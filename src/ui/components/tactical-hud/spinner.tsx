@@ -7,43 +7,54 @@ export interface SpinnerProps extends SpinnerBaseProps {
   effects?: TacticalHudEffects;
 }
 
-const getSizeStyles = (size: string = 'md') => {
-  switch (size) {
-    case 'xs': return 'h-3 w-3 border-[1.5px]';
-    case 'sm': return 'h-4 w-4 border-2';
-    case 'md': return 'h-6 w-6 border-2';
-    case 'lg': return 'h-9 w-9 border-[3px]';
-    case 'xl': return 'h-12 w-12 border-4';
-    default: return 'h-6 w-6 border-2';
-  }
+const sizeStyles: Record<NonNullable<SpinnerProps['size']>, string> = {
+  xs: 'h-5 w-5',
+  sm: 'h-6 w-6',
+  md: 'h-8 w-8',
+  lg: 'h-10 w-10',
+  xl: 'h-12 w-12',
 };
 
-const getVariantStyles = (variant: string = 'default') => {
+function resolveHud(variant: string = 'default'): string {
   switch (variant) {
-    case 'primary': return 'border-[var(--th-plasma-1)]/30 border-t-[var(--th-plasma-1)]';
-    case 'secondary': return 'border-[var(--text-secondary)]/30 border-t-[var(--text-secondary)]';
-    case 'accent': return 'border-[var(--th-plasma-1)]/30 border-t-[var(--th-plasma-1)]';
-    case 'destructive': return 'border-[var(--th-plasma-3)]/30 border-t-[var(--th-plasma-3)]';
-    case 'ghost': return 'border-[var(--text-muted)]/30 border-t-[var(--text-muted)]';
-    default: return 'border-[var(--th-plasma-1)]/30 border-t-[var(--th-plasma-1)]';
+    case 'success':
+      return 'var(--df-success)';
+    case 'warning':
+      return 'var(--df-warning)';
+    case 'destructive':
+      return 'var(--df-destructive)';
+    case 'secondary':
+    case 'neutral':
+      return 'var(--th-text-dim)';
+    default:
+      return 'var(--th-bracket)';
   }
+}
+
+const bracket = {
+  clipPath: 'polygon(0 0,100% 0,100% 28%,28% 28%,28% 100%,0 100%)',
 };
 
 export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
   ({ className, effects = 'on', size = 'md', variant = 'default', ...props }, ref) => {
+    const hud = resolveHud(variant);
+
     return (
       <SpinnerBase
         ref={ref}
         size={size}
         variant={variant}
-        className={cn(tacticalHudEffectsClass(effects), 
-          'animate-spin rounded-full border-t-transparent',
-          getSizeStyles(size),
-          getVariantStyles(variant),
-          className
-        )}
+        className={cn(tacticalHudEffectsClass(effects), 'relative inline-flex items-center justify-center', sizeStyles[size], className)}
         {...props}
-      />
+      >
+        <div className="absolute inset-0 animate-[thScan_0.95s_linear_infinite]">
+          <span className="absolute left-0 top-0 h-[30%] w-[30%]" style={{ ...bracket, backgroundColor: hud }} />
+          <span className="absolute right-0 top-0 h-[30%] w-[30%] rotate-90" style={{ ...bracket, backgroundColor: hud }} />
+          <span className="absolute left-0 bottom-0 h-[30%] w-[30%] -rotate-90" style={{ ...bracket, backgroundColor: hud }} />
+          <span className="absolute right-0 bottom-0 h-[30%] w-[30%] rotate-180" style={{ ...bracket, backgroundColor: hud }} />
+          <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full animate-ping" style={{ backgroundColor: hud }} />
+        </div>
+      </SpinnerBase>
     );
   }
 );

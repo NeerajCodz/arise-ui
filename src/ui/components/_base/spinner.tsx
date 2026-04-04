@@ -45,7 +45,7 @@ export interface SpinnerBaseProps extends React.HTMLAttributes<HTMLDivElement> {
  * - Arc: --v-accent
  */
 export const SpinnerBase = React.forwardRef<HTMLDivElement, SpinnerBaseProps>(
-  ({ size = 'md', label = 'Loading...', variant, ...props }, ref) => (
+  ({ size = 'md', label = 'Loading...', variant, children, ...props }, ref) => (
     <div
       ref={ref}
       role="status"
@@ -54,6 +54,7 @@ export const SpinnerBase = React.forwardRef<HTMLDivElement, SpinnerBaseProps>(
       data-variant={variant}
       {...props}
     >
+      {children}
       <span className="sr-only" style={{ 
         position: 'absolute',
         width: '1px',

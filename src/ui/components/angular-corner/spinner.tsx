@@ -4,43 +4,67 @@ import { SpinnerBase, type SpinnerBaseProps } from '../_base/spinner';
 
 export interface SpinnerProps extends SpinnerBaseProps {}
 
-const getSizeStyles = (size: string = 'md') => {
-  switch (size) {
-    case 'xs': return 'h-3 w-3 border-[1.5px]';
-    case 'sm': return 'h-4 w-4 border-2';
-    case 'md': return 'h-6 w-6 border-2';
-    case 'lg': return 'h-9 w-9 border-[3px]';
-    case 'xl': return 'h-12 w-12 border-4';
-    default: return 'h-6 w-6 border-2';
-  }
+const sizeStyles: Record<NonNullable<SpinnerProps['size']>, string> = {
+  xs: 'h-5 w-5',
+  sm: 'h-6 w-6',
+  md: 'h-8 w-8',
+  lg: 'h-10 w-10',
+  xl: 'h-12 w-12',
 };
 
-const getVariantStyles = (variant: string = 'default') => {
+const octagonClip = 'polygon(18% 0%,82% 0%,100% 18%,100% 82%,82% 100%,18% 100%,0% 82%,0% 18%)';
+const pipPositions = [
+  'top-0 left-1/2 -translate-x-1/2',
+  'left-0 top-1/2 -translate-y-1/2',
+  'right-0 top-1/2 -translate-y-1/2',
+  'bottom-0 left-1/2 -translate-x-1/2',
+] as const;
+
+function resolveAccent(variant: string = 'default'): string {
   switch (variant) {
-    case 'primary': return 'border-[var(--ac-accent)]/30 border-t-[var(--ac-accent)]';
-    case 'secondary': return 'border-[var(--text-secondary)]/30 border-t-[var(--text-secondary)]';
-    case 'accent': return 'border-[var(--ac-accent)]/30 border-t-[var(--ac-accent)]';
-    case 'destructive': return 'border-[var(--ac-destructive)]/30 border-t-[var(--ac-destructive)]';
-    case 'ghost': return 'border-[var(--text-muted)]/30 border-t-[var(--text-muted)]';
-    default: return 'border-[var(--ac-accent)]/30 border-t-[var(--ac-accent)]';
+    case 'success':
+      return 'var(--df-success)';
+    case 'warning':
+      return 'var(--df-warning)';
+    case 'destructive':
+      return 'var(--df-destructive)';
+    case 'secondary':
+    case 'neutral':
+      return 'var(--ac-border)';
+    default:
+      return 'var(--ac-accent)';
   }
-};
+}
 
 export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
   ({ className, size = 'md', variant = 'default', ...props }, ref) => {
+    const accent = resolveAccent(variant);
+
     return (
       <SpinnerBase
         ref={ref}
         size={size}
         variant={variant}
-        className={cn(
-          'animate-spin rounded-full border-t-transparent',
-          getSizeStyles(size),
-          getVariantStyles(variant),
-          className
-        )}
+        className={cn('relative inline-flex items-center justify-center', sizeStyles[size], className)}
         {...props}
-      />
+      >
+        <div
+          className="absolute inset-0 animate-spin [animation-duration:1.15s]"
+          style={{ clipPath: octagonClip, border: `2px solid ${accent}` }}
+        />
+        <div
+          className="absolute inset-[24%] animate-spin [animation-direction:reverse] [animation-duration:0.8s] opacity-60"
+          style={{ clipPath: octagonClip, border: `2px solid ${accent}` }}
+        />
+        <div className="absolute inset-[38%] animate-ping [animation-duration:1.2s] rounded-sm" style={{ backgroundColor: accent }} />
+        {pipPositions.map((position, index) => (
+          <span
+            key={`ac-pip-${index}`}
+            className={cn('absolute h-1 w-1 animate-pulse rounded-[1px]', position)}
+            style={{ backgroundColor: accent, animationDelay: `${index * 80}ms` }}
+          />
+        ))}
+      </SpinnerBase>
     );
   }
 );

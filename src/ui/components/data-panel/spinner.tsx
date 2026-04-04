@@ -4,43 +4,64 @@ import { SpinnerBase, type SpinnerBaseProps } from '../_base/spinner';
 
 export interface SpinnerProps extends SpinnerBaseProps {}
 
-const getSizeStyles = (size: string = 'md') => {
-  switch (size) {
-    case 'xs': return 'h-3 w-3 border-[1.5px]';
-    case 'sm': return 'h-4 w-4 border-2';
-    case 'md': return 'h-6 w-6 border-2';
-    case 'lg': return 'h-9 w-9 border-[3px]';
-    case 'xl': return 'h-12 w-12 border-4';
-    default: return 'h-6 w-6 border-2';
-  }
+const sizeStyles: Record<NonNullable<SpinnerProps['size']>, string> = {
+  xs: 'h-6 w-6',
+  sm: 'h-7 w-7',
+  md: 'h-9 w-9',
+  lg: 'h-11 w-11',
+  xl: 'h-14 w-14',
 };
 
-const getVariantStyles = (variant: string = 'default') => {
-  switch (variant) {
-    case 'primary': return 'border-[var(--dp-accent)]/30 border-t-[var(--dp-accent)]';
-    case 'secondary': return 'border-[var(--text-secondary)]/30 border-t-[var(--text-secondary)]';
-    case 'accent': return 'border-[var(--dp-accent)]/30 border-t-[var(--dp-accent)]';
-    case 'destructive': return 'border-[var(--dp-critical)]/30 border-t-[var(--dp-critical)]';
-    case 'ghost': return 'border-[var(--text-muted)]/30 border-t-[var(--text-muted)]';
-    default: return 'border-[var(--dp-accent)]/30 border-t-[var(--dp-accent)]';
-  }
+const dotOffsets: Record<NonNullable<SpinnerProps['size']>, string[]> = {
+  xs: ['10%', '32%', '54%', '76%'],
+  sm: ['10%', '32%', '54%', '76%'],
+  md: ['10%', '32%', '54%', '76%'],
+  lg: ['10%', '32%', '54%', '76%'],
+  xl: ['10%', '32%', '54%', '76%'],
 };
+
+function resolveAccent(variant: string = 'default'): string {
+  switch (variant) {
+    case 'success':
+      return 'var(--df-success)';
+    case 'warning':
+      return 'var(--df-warning)';
+    case 'destructive':
+      return 'var(--df-destructive)';
+    case 'secondary':
+    case 'neutral':
+      return 'var(--dp-border)';
+    default:
+      return 'var(--dp-accent)';
+  }
+}
 
 export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
   ({ className, size = 'md', variant = 'default', ...props }, ref) => {
+    const accent = resolveAccent(variant);
+
     return (
       <SpinnerBase
         ref={ref}
         size={size}
         variant={variant}
-        className={cn(
-          'animate-spin rounded-full border-t-transparent',
-          getSizeStyles(size),
-          getVariantStyles(variant),
-          className
-        )}
+        className={cn('relative inline-flex items-center justify-center', sizeStyles[size], className)}
         {...props}
-      />
+      >
+        <div className="absolute inset-0 overflow-hidden border border-[var(--dp-border)]">
+          <div
+            className="absolute left-0 right-0 h-[18%] animate-[dpScan_1.1s_linear_infinite]"
+            style={{ backgroundColor: `color-mix(in srgb, ${accent} 32%, transparent)` }}
+          />
+        </div>
+        {dotOffsets[size].map((left, index) => (
+          <span
+            key={`dp-dot-${index}`}
+            className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full animate-pulse"
+            style={{ left, backgroundColor: accent, animationDelay: `${index * 120}ms` }}
+          />
+        ))}
+      </SpinnerBase>
     );
   }
 );

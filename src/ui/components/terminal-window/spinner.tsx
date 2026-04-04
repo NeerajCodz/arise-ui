@@ -1,37 +1,62 @@
 import * as React from 'react';
-import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SpinnerBase, type SpinnerBaseProps } from '../_base/spinner';
 import { terminalWindowEffectsClass, type TerminalWindowEffects } from './_effects';
 
-
-export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
-  size?: 'sm' | 'default' | 'lg' | 'xl';
+export interface SpinnerProps extends SpinnerBaseProps {
   effects?: TerminalWindowEffects;
 }
 
-const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
-  ({ className, size = 'default', effects = 'on', ...props }, ref) => {
-    const sizeClasses = {
-      sm: 'h-4 w-4',
-      default: 'h-6 w-6',
-      lg: 'h-8 w-8',
-      xl: 'h-12 w-12',
-    };
+const sizeStyles: Record<NonNullable<SpinnerProps['size']>, string> = {
+  xs: 'h-6 w-8',
+  sm: 'h-7 w-10',
+  md: 'h-8 w-12',
+  lg: 'h-10 w-14',
+  xl: 'h-12 w-16',
+};
+
+const textBySize: Record<NonNullable<SpinnerProps['size']>, string> = {
+  xs: 'text-[7px]',
+  sm: 'text-[8px]',
+  md: 'text-[9px]',
+  lg: 'text-[10px]',
+  xl: 'text-[11px]',
+};
+
+function resolvePhosphor(variant: string = 'default'): string {
+  switch (variant) {
+    case 'success':
+      return 'var(--df-success)';
+    case 'warning':
+      return 'var(--df-warning)';
+    case 'destructive':
+      return 'var(--df-destructive)';
+    case 'secondary':
+    case 'neutral':
+      return 'var(--tm-phosphor-dim)';
+    default:
+      return 'var(--tm-phosphor)';
+  }
+}
+
+export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
+  ({ className, size = 'md', effects = 'on', variant = 'default', ...props }, ref) => {
+    const phosphor = resolvePhosphor(variant);
 
     return (
-      <div ref={ref} className={cn(terminalWindowEffectsClass(effects), 'flex items-center justify-center', className)} {...props}>
-        <Loader2
-          className={cn(
-            'animate-spin text-[var(--tm-phosphor)]',
-            sizeClasses[size],
-            className
-          )}
-        />
-        <span className='sr-only'>Loading...</span>
-      </div>
+      <SpinnerBase
+        ref={ref}
+        size={size}
+        variant={variant}
+        className={cn(terminalWindowEffectsClass(effects), 'relative inline-flex items-center justify-center overflow-hidden border border-[var(--tm-phosphor-dim)] bg-[var(--tm-bg)]', sizeStyles[size], className)}
+        {...props}
+      >
+        <span className={cn('font-mono uppercase tracking-[0.2em] animate-[tmType_1s_steps(4,end)_infinite]', textBySize[size])} style={{ color: phosphor }}>
+          load
+        </span>
+        <span className="ml-0.5 h-[58%] w-[1.5px] animate-pulse" style={{ backgroundColor: phosphor }} />
+      </SpinnerBase>
     );
   }
 );
 Spinner.displayName = 'Spinner';
-
-export { Spinner };

@@ -7,43 +7,60 @@ export interface SpinnerProps extends SpinnerBaseProps {
   effects?: HoloFrameEffects;
 }
 
-const getSizeStyles = (size: string = 'md') => {
-  switch (size) {
-    case 'xs': return 'h-3 w-3 border-[1.5px]';
-    case 'sm': return 'h-4 w-4 border-2';
-    case 'md': return 'h-6 w-6 border-2';
-    case 'lg': return 'h-9 w-9 border-[3px]';
-    case 'xl': return 'h-12 w-12 border-4';
-    default: return 'h-6 w-6 border-2';
-  }
+const sizeStyles: Record<NonNullable<SpinnerProps['size']>, string> = {
+  xs: 'h-5 w-5',
+  sm: 'h-6 w-6',
+  md: 'h-8 w-8',
+  lg: 'h-10 w-10',
+  xl: 'h-12 w-12',
 };
 
-const getVariantStyles = (variant: string = 'default') => {
+const frameClip = 'polygon(14% 0%,100% 0%,86% 100%,0% 100%)';
+
+function resolveGlow(variant: string = 'default'): string {
   switch (variant) {
-    case 'primary': return 'border-[var(--hf-border-main)]/30 border-t-[var(--hf-border-main)]';
-    case 'secondary': return 'border-[var(--hf-text)]/30 border-t-[var(--hf-text)]';
-    case 'accent': return 'border-[var(--hf-border-main)]/30 border-t-[var(--hf-border-main)]';
-    case 'destructive': return 'border-[var(--hf-chromatic-r)]/30 border-t-[var(--hf-chromatic-r)]';
-    case 'ghost': return 'border-[var(--hf-text)]/30 border-t-[var(--hf-text)]';
-    default: return 'border-[var(--hf-border-main)]/30 border-t-[var(--hf-border-main)]';
+    case 'success':
+      return 'var(--df-success)';
+    case 'warning':
+      return 'var(--df-warning)';
+    case 'destructive':
+      return 'var(--df-destructive)';
+    case 'secondary':
+    case 'neutral':
+      return 'var(--hf-text)';
+    default:
+      return 'var(--hf-border-main)';
   }
-};
+}
 
 export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
   ({ className, effects = 'on', size = 'md', variant = 'default', ...props }, ref) => {
+    const glow = resolveGlow(variant);
+
     return (
       <SpinnerBase
         ref={ref}
         size={size}
         variant={variant}
-        className={cn(holoFrameEffectsClass(effects), 
-          'animate-spin rounded-full border-t-transparent',
-          getSizeStyles(size),
-          getVariantStyles(variant),
-          className
-        )}
+        className={cn(holoFrameEffectsClass(effects), 'relative inline-flex items-center justify-center', sizeStyles[size], className)}
         {...props}
-      />
+      >
+        <div
+          className="absolute inset-0 animate-spin [animation-duration:1.2s]"
+          style={{
+            clipPath: frameClip,
+            border: `2px solid ${glow}`,
+            boxShadow: `0 0 10px color-mix(in srgb, ${glow} 45%, transparent)`,
+          }}
+        />
+        <div
+          className="absolute inset-[22%] animate-[hfGlitch_0.9s_steps(2,end)_infinite]"
+          style={{
+            clipPath: frameClip,
+            border: `1px solid color-mix(in srgb, ${glow} 65%, transparent)`,
+          }}
+        />
+      </SpinnerBase>
     );
   }
 );

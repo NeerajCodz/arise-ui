@@ -1,178 +1,52 @@
-# UI Versions (Design System)
+# Version Specifications
 
-The Cyber UI system includes 19 distinct visual versions, each with a unique aesthetic and design language. Each version applies consistent styling across all components.
+This folder contains per-version visual specifications and two base authoring documents.
 
-## All Versions
+## Base Documents
 
-1. **[angular-corner](./angular-corner.md)** - Sharp angles, corner clips
-   - Military/stealth aesthetic with octagonal or hex-clipped corners
-   - Thick multi-layered borders following clipped paths
-   - Sharp directional highlights on angled edges
+| File | Purpose |
+| --- | --- |
+| [`_base.md`](_base.md) | Specification template for a single version |
+| [`_base-2.md`](_base-2.md) | Quality checklist for reviewing version specs |
 
-2. **[border](./border.md)** - Prominent border focus
-   - Emphasizes strong, visible borders as primary design element
-   - Border-centric visual hierarchy
+## Version Index
 
-3. **[circuit-board](./circuit-board.md)** - PCB-like traces and nodes
-   - Technical aesthetic with decorative trace extensions
-   - Interrupted lines with nodal connections
-   - Signal pulses traveling along borders
+| Version | Category | Spec |
+| --- | --- | --- |
+| `angular-corner` | Geometric / tactical | [`angular-corner.md`](angular-corner.md) |
+| `border` | Geometric / minimal | [`border.md`](border.md) |
+| `circuit-board` | Technical / traced | [`circuit-board.md`](circuit-board.md) |
+| `compact` | Density-focused | [`compact.md`](compact.md) |
+| `data-panel` | Instrument panel | [`data-panel.md`](data-panel.md) |
+| `default` | Neutral baseline | [`default.md`](default.md) |
+| `energy-shield` | Luminous | [`energy-shield.md`](energy-shield.md) |
+| `ghost` | Subtle / transparent | [`ghost.md`](ghost.md) |
+| `glass-morphism` | Frosted | [`glass-morphism.md`](glass-morphism.md) |
+| `holo-frame` | Holographic frame | [`holo-frame.md`](holo-frame.md) |
+| `honey-comb` | Organic / hex | [`honey-comb.md`](honey-comb.md) |
+| `large` | Spacious | [`large.md`](large.md) |
+| `matrix-grid` | Grid-based digital | [`matrix-grid.md`](matrix-grid.md) |
+| `neon` | High-contrast neon | [`neon.md`](neon.md) |
+| `padding` | Spacious padding | [`padding.md`](padding.md) |
+| `quantum-gate` | Sci-fi geometry | [`quantum-gate.md`](quantum-gate.md) |
+| `raised` | Elevated depth | [`raised.md`](raised.md) |
+| `tactical-hud` | HUD / military | [`tactical-hud.md`](tactical-hud.md) |
+| `tech-panel` | Instrumented panel | [`tech-panel.md`](tech-panel.md) |
+| `terminal-window` | Retro terminal | [`terminal-window.md`](terminal-window.md) |
 
-4. **[compact](./compact.md)** - Dense, minimal spacing
-   - Reduced padding and margins for compact layouts
-   - High information density
-   - Tighter component clustering
+## Document Flow
 
-5. **[data-panel](./data-panel.md)** - Industrial data visualization
-   - Technical data display aesthetic
-   - Grid and panel-based layouts
-   - Industrial/functional styling
-
-6. **[default](./default.md)** - Clean baseline
-   - Standard, neutral appearance
-   - Foundation for other versions
-   - Balanced and accessible design
-
-7. **[energy-shield](./energy-shield.md)** - Glowing energy barriers
-   - Luminous, radiant effect
-   - Energy field aesthetic with bright glows
-   - Power-based visual metaphor
-
-8. **[ghost](./ghost.md)** - Subtle, minimal presence
-   - Faint, almost invisible by default
-   - Reveals on interaction
-   - Lightweight and unobtrusive
-
-9. **[glass-morphism](./glass-morphism.md)** - Frosted glass effect
-   - Frosted rounded rectangles with high blur backdrop
-   - Semi-transparent appearance with depth
-   - Modern and clean aesthetic
-
-10. **[holo-frame](./holo-frame.md)** - Holographic framing
-    - Holographic aesthetic with special framing
-    - Sci-fi dimensional effect
-    - Multi-layered appearance
-
-11. **[large](./large.md)** - Spacious sizing
-    - Increased component sizes
-    - Generous padding and margins
-    - Prominent visual presence
-
-12. **[matrix-grid](./matrix-grid.md)** - Matrix grid patterns
-    - Grid-based geometric patterns
-    - Digital/matrix aesthetic
-    - Systematic grid layout
-
-13. **[neon](./neon.md)** - Glowing neon borders
-    - High-contrast vibrant neon tubes
-    - Thick multi-colored glow effects
-    - Intense outer glow on variant colors
-
-14. **[padding](./padding.md)** - Generous internal spacing
-    - Increased internal padding
-    - Breathing room within components
-    - Spacious comfortable layout
-
-15. **[quantum-gate](./quantum-gate.md)** - Quantum-tech aesthetic
-    - Quantum computing visual metaphor
-    - Complex geometric patterns
-    - Tech-forward styling
-
-16. **[honeycomb](./honeycomb.md)** - Rounded, capsule-style UI
-    - Rounded, capsule-like shapes with honeycomb pattern
-    - Soft, approachable aesthetic
-    - Organic, flowing forms with hexagonal motifs
-
-17. **[tactical-hud](./tactical-hud.md)** - Military HUD elements
-    - Tactical interface aesthetic
-    - Military/combat oriented styling
-    - Targeting and diagnostic overlays
-
-18. **[tech-panel](./tech-panel.md)** - Technical panels
-    - High-tech panel styling
-    - Technical control interfaces
-    - Functional, instrumental design
-
-19. **[terminal-window](./terminal-window.md)** - Retro terminal console
-    - Monospaced fonts and command-line interface
-    - CRT-style flicker and scanlines
-    - Retro-computing aesthetic
-
-## Using Versions
-
-Each version can be applied to any component via the `version` prop:
-
-```tsx
-// Using default version
-<CyberButton version="default">Click me</CyberButton>
-
-// Using glass-morphism version
-<CyberButton version="glass-morphism">Click me</CyberButton>
-
-// Using neon version
-<CyberButton version="neon">Click me</CyberButton>
-
-// Using terminal-window version
-<CyberButton version="terminal-window">Click me</CyberButton>
+```mermaid
+flowchart LR
+  A[_base.md] --> C[Version spec files]
+  B[_base-2.md] --> C
+  C --> D[Implementation and review]
 ```
 
-## Key Differences from Variants
+## Authoring Notes
 
-- **Versions** control **structure, shapes, borders, and visual identity**
-- **Variants** control **colors** (semantic meaning)
-- A component has both a version (how it looks) and a variant (what color it is)
+1. Keep slugs aligned with implementation directories where possible.
+2. Use tables for token and type mappings.
+3. Keep behavior descriptions tied to observable UI states.
+4. Avoid introducing new naming conventions without updating shared docs.
 
-```tsx
-// Version = glass-morphism (structure/style)
-// Variant = success (color/semantic meaning)
-<CyberButton version="glass-morphism" variant="success">
-  Confirm
-</CyberButton>
-```
-
-## Key Differences from Types
-
-- **Versions** control the **distinct visual design system** (19 different aesthetics)
-- **Types** control the **component rendering style** within a version (solid, outline, ghost, etc.)
-- Each version can support all types
-
-```tsx
-// Version = neon (overall aesthetic)
-// Type = solid (rendering style)
-// Variant = destructive (color)
-<CyberButton version="neon" type="solid" variant="destructive">
-  Delete
-</CyberButton>
-```
-
-## Version Characteristics
-
-Each version includes:
-- **Shape/Geometry** - Corner styles, clipping, overall form
-- **Border Styling** - Width, style, multi-layered effects
-- **Glow/Lighting Effects** - Shadow depth, luminosity, special effects
-- **Animation Behaviors** - Transition styles, state changes
-- **CSS Variables/Tokens** - Custom properties for fine-tuning
-
-## Implementation Structure
-
-Versions are implemented through:
-
-```
-src/ui/
-  components/
-    <VERSION_NAME>/        # 19 folders, one per version
-      button.tsx
-      card.tsx
-      alert.tsx
-      ... (all 60+ components)
-  
-  config/
-    components/
-      <VERSION_NAME>/      # Version-specific configuration
-        button.tsx         # Animations, effects, shapes
-        card.tsx
-        ...
-```
-
-See [../types.md](../types.md) and [../variants.md](../variants.md) for related concepts.
