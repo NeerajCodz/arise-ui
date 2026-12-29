@@ -1,5 +1,6 @@
 "use client"
 
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import * as React from "react";
 import { TogglePrimitive } from '../_base/toggle';
@@ -35,11 +36,11 @@ export const toggleShapeClass = (style?: React.CSSProperties, asChild = false) =
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
-    VariantProps<typeof toggleVariants>
->(({ className, variant, size, style, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, visualType, variant, size, style, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(toggleVariants({ variant, size }), toggleShapeClass(style, props.asChild), className)}
+    className={cn(toggleVariants({ variant: resolveToggleStructure(visualType, variant), size }), toggleShapeClass(style, props.asChild), className)}
     style={style}
     {...props}
   />

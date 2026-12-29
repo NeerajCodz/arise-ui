@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -29,11 +30,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> & { effects?: TacticalHudEffects } &
-    VariantProps<typeof toggleVariants>
->(({ className, effects = 'on', variant, size, style, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, effects = 'on', visualType, variant, size, style, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(tacticalHudEffectsClass(effects), toggleVariants({ variant, size, className }))}
+    className={cn(tacticalHudEffectsClass(effects), toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     style={{ ...bracketsStyle, '--corner': '6px', ...style } as React.CSSProperties}
     {...props}
   />

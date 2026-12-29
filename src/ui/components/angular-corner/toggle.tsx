@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -32,11 +33,11 @@ export const toggleShapeClass = (style?: React.CSSProperties, asChild = false) =
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
-    VariantProps<typeof toggleVariants>
->(({ className, variant, size, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(toggleVariants({ variant, size }), toggleShapeClass(props.style, props.asChild), className)}
+    className={cn(toggleVariants({ variant: resolveToggleStructure(visualType, variant), size }), toggleShapeClass(props.style, props.asChild), className)}
     {...props}
   />
 ));

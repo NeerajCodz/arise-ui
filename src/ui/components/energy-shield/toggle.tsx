@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
@@ -29,11 +30,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> & { effects?: EnergyShieldEffects } &
-    VariantProps<typeof toggleVariants>
->(({ className, effects = 'on', variant, size, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, effects = 'on', visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(energyShieldEffectsClass(effects), toggleVariants({ variant, size, className }))}
+    className={cn(energyShieldEffectsClass(effects), toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     style={{ } as React.CSSProperties}
     {...props}
   />

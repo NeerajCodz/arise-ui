@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -30,13 +31,13 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ElementRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
-    VariantProps<typeof toggleVariants> & { effects?: boolean }
->(({ className, variant, size, effects = true, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput & { effects?: boolean }
+>(({ className, visualType, variant, size, effects = true, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
     className={cn(
-      toggleVariants({ variant, size, className }),
-      effects && variant === 'outline' && getNeonGlow(true),
+      toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }),
+      effects && resolveToggleStructure(visualType, variant) === 'outline' && getNeonGlow(true),
       effects && "data-[state=on]:shadow-[0_0_15px_var(--ne-primary)]"
     )}
     {...props}
