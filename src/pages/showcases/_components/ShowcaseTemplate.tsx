@@ -99,7 +99,7 @@ export function ShowcaseTemplate({
   );
 
   return (
-    <div className="w-full flex flex-col items-center px-8 py-12">
+    <div className="w-full flex flex-col items-center px-0 sm:px-4 py-4 sm:py-8">
       <ShowcaseHeader
         componentName={componentName}
         availableTypes={availableTypes}

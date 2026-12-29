@@ -15,7 +15,7 @@ export function ScrollAreaShowcase() {
       defaultType="default"
       columns={3}
       renderComponent={({ version, variant, effects }) => (
-        <ScrollArea version={version} variant={variant} effects={effects} className="h-[200px] w-[250px] rounded-md border p-4">
+        <ScrollArea version={version} variant={variant} effects={effects} className="h-[200px] w-full max-w-[250px] min-w-0 rounded-md border p-4">
           <div className="space-y-2">
             {Array.from({ length: 20 }).map((_, i) => (
               <div key={i} className="text-sm">
