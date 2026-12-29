@@ -259,3 +259,39 @@
 @media (forced-colors: active) {
   .arise-system-objective-list > li[data-state] > .arise-system-objective-list__icon { color: CanvasText; }
 }
+
+.arise-system-metric-list {
+  display: grid;
+  gap: 0.85rem;
+}
+.arise-system-metric-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  border-block-end: 1px solid var(--arise-system-edge, var(--color-border, #1a3a52));
+  padding-block-end: 0.65rem;
+}
+.arise-system-metric-list dt,
+.arise-system-metric-list dd {
+  margin: 0;
+}
+.arise-system-metric-list dd {
+  color: var(--arise-system-accent, var(--color-accent, #00d9ff));
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 1rem;
+  text-align: end;
+}
+.arise-system-metric-list__meter {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.arise-system-metric-list__progress {
+  --tm-phosphor: var(--arise-system-accent, var(--color-accent, #00d9ff));
+  min-width: 0;
+}
+@media (forced-colors: active) {
+  .arise-system-metric-list dd { color: CanvasText; }
+  .arise-system-metric-list > div { border-color: CanvasText; }
+}

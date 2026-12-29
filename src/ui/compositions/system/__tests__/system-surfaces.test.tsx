@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SystemNotification, SystemObjectiveList, SystemPanel } from '../system-surfaces';
+import { SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel } from '../system-surfaces';
 import { getClipPath } from '../../../utils/clip-paths';
 
 test('SystemPanel is a named section with unclipped content and optional slots', () => {
@@ -110,4 +110,23 @@ test('SystemObjectiveList refuses duplicate IDs or blank visible titles before r
   const item = { id: 'one', title: 'Objective one', state: 'pending' } as const;
   assert.throws(() => renderToStaticMarkup(<SystemObjectiveList items={[item, item]} />), /unique/);
   assert.throws(() => renderToStaticMarkup(<SystemObjectiveList items={[{ ...item, title: ' ' }]} />), /nonblank.*title/);
+});
+
+
+test('SystemMetricList exposes exact semantic terms and bounded progress values', () => {
+  const markup = renderToStaticMarkup(<SystemMetricList aria-label="Field state" items={[
+    { id: 'tier', label: 'Tier', kind: 'text', value: '02' },
+    { id: 'size', label: 'Capacity', kind: 'ratio', value: 8, max: 12 },
+    { id: 'readiness', label: 'Readiness', kind: 'progress', value: 72 },
+  ]} />);
+  assert.match(markup, /^<dl[^>]*aria-label="Field state"/);
+  assert.match(markup, /<dt>Tier<\/dt><dd>02<\/dd>/);
+  assert.match(markup, /<dt>Capacity<\/dt><dd>8 \/ 12<\/dd>/);
+  assert.match(markup, /<dt>Readiness<\/dt><dd>72%<\/dd><dd[^>]*arise-system-metric-list__meter/);
+  const progress = markup.match(/<div[^>]*role="progressbar"[^>]*>/)?.[0];
+  assert.ok(progress);
+  for (const [key, value] of [['aria-label','Readiness'],['aria-valuemin','0'],['aria-valuemax','100'],['aria-valuenow','72']]) assert.match(progress, new RegExp(`\\s${key}="${value}"`));
+  assert.equal((markup.match(/role="progressbar"/g) ?? []).length, 1);
+  assert.match(renderToStaticMarkup(<SystemMetricList items={[]} />), /^<dl[^>]*><\/dl>$/);
+  assert.throws(() => renderToStaticMarkup(<SystemMetricList items={[{id:'bad',label:'Bad',kind:'progress',value:101}]} />), /0–100/);
 });

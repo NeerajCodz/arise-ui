@@ -99,32 +99,6 @@
   border-color: var(--preview-warning);
 }
 
-.arise-system-preview__metrics {
-  display: grid;
-  gap: 0.85rem;
-}
-.arise-system-preview__metrics > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.5rem 0.75rem;
-  align-items: center;
-  border-block-end: 1px solid var(--preview-edge);
-  padding-block-end: 0.65rem;
-}
-.arise-system-preview__metrics dt,
-.arise-system-preview__metrics dd {
-  margin: 0;
-}
-.arise-system-preview__metrics dd {
-  color: var(--preview-accent);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 1rem;
-  text-align: end;
-}
-.arise-system-preview__readiness-meter {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
 .arise-system-preview__progress {
   --tm-phosphor: var(--preview-accent);
   min-width: 0;

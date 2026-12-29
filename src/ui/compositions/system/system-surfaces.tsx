@@ -15,6 +15,8 @@ import {
   AlertTitleBase,
 } from '../../components/_base/alert';
 import { getClipPath } from '../../utils/clip-paths';
+import { Progress as TerminalProgress } from '../../components/terminal-window/progress';
+import { systemMetricLabel, validateSystemMetricItems, type SystemMetricItem } from './system-metrics';
 import { getSystemObjectiveLabel, validateSystemObjectiveItems, type SystemObjectiveItem, type SystemObjectiveState } from './system-objectives';
 
 /** Compositions deliberately reuse the existing angular-corner geometry.
@@ -248,3 +250,31 @@ export const SystemObjectiveList = React.forwardRef<HTMLUListElement, SystemObje
   },
 );
 SystemObjectiveList.displayName = 'SystemObjectiveList';
+
+
+export interface SystemMetricListProps extends Omit<React.ComponentPropsWithoutRef<'dl'>, 'children' | 'role'> {
+  items: readonly SystemMetricItem[];
+}
+
+/** Present labeled, explicit field metrics with optional bounded percentage bars. */
+export const SystemMetricList = React.forwardRef<HTMLDListElement, SystemMetricListProps>(
+  function SystemMetricList({ items, className, ...props }, ref) {
+    validateSystemMetricItems(items);
+    return (
+      <dl {...props} ref={ref} className={joinClasses('arise-system-metric-list', className)}>
+        {items.map(item => (
+          <div key={item.id}>
+            <dt>{item.label}</dt>
+            <dd>{systemMetricLabel(item)}</dd>
+            {item.kind === 'progress' && (
+              <dd className="arise-system-metric-list__meter">
+                <TerminalProgress effects="off" aria-label={item.label} value={item.value} max={100} className="arise-system-metric-list__progress" />
+              </dd>
+            )}
+          </div>
+        ))}
+      </dl>
+    );
+  },
+);
+SystemMetricList.displayName = 'SystemMetricList';

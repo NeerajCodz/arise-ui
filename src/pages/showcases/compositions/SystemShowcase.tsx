@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, Gift } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Progress, SystemNotification, SystemObjectiveList, SystemPanel, summarizeSystemObjectives, type SystemEffects, type SystemObjectiveItem } from '@arise-ui/ui';
+import { Progress, SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, summarizeSystemObjectives, type SystemEffects, type SystemMetricItem, type SystemObjectiveItem } from '@arise-ui/ui';
 import './system-showcase.css';
 
 const tasks: readonly SystemObjectiveItem[] = [
@@ -12,6 +12,12 @@ const tasks: readonly SystemObjectiveItem[] = [
 ];
 
 const { total, completed, remaining, percent } = summarizeSystemObjectives(tasks);
+
+const fieldMetrics: readonly SystemMetricItem[] = [
+  { id: 'tier', label: 'Access tier', kind: 'text', value: '02' },
+  { id: 'capacity', label: 'Available capacity', kind: 'ratio', value: 8, max: 12 },
+  { id: 'readiness', label: 'Readiness', kind: 'progress', value: 72 },
+];
 
 export function SystemShowcase() {
   const [effects, setEffects] = useState<SystemEffects>('on');
@@ -68,24 +74,7 @@ export function SystemShowcase() {
           effects={effects}
           status={<span className="arise-system-preview__tag" data-state="complete">Ready</span>}
         >
-          <dl className="arise-system-preview__metrics">
-            <div><dt>Access tier</dt><dd>02</dd></div>
-            <div><dt>Available capacity</dt><dd>8 / 12</dd></div>
-            <div>
-              <dt>Readiness</dt><dd>72%</dd>
-              <dd className="arise-system-preview__readiness-meter">
-                {/* This existing family forwards value to Radix and updates its fill.
-                    No CRT effects, even when the surrounding panel glow is enabled. */}
-                <Progress
-                  version="terminal-window"
-                  effects="off"
-                  value={72}
-                  aria-label="Readiness"
-                  className="arise-system-preview__progress"
-                />
-              </dd>
-            </div>
-          </dl>
+          <SystemMetricList aria-label="Field metrics" items={fieldMetrics} />
         </SystemPanel>
 
         <SystemPanel
