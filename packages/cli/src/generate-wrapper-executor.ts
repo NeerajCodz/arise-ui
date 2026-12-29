@@ -131,7 +131,7 @@ export function executeGenerateWrapper(argv: readonly string[], scope: WrapperEx
   let creation: 'not-created' | 'may-have-created' = 'not-created';
   try {
     const parsed = parseGenerateWrapper(argv);
-    if (!parsed.ok) return { ok: false, error: parsed.error, creation };
+    if (parsed.ok === false) return { ok: false, error: parsed.error, creation };
     const plan = parsed.plan;
     // This is an internal scope attestation, never an inferred permission.
     // Do not execute a caller accessor or reuse a changing cwd after validation.

@@ -30,7 +30,7 @@ function runWrapper(argv: readonly string[]): CliResult {
   if (!acknowledged) return refuseWrapper('Explicit --acknowledge-stable-project is required.');
 
   const result = executeGenerateWrapper(request, { cwd: process.cwd(), exclusiveOwnerControlled: true });
-  if (!result.ok) {
+  if (result.ok === false) {
     return {
       exitCode: 1, stdout: [],
       stderr: [
