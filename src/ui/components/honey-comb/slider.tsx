@@ -22,10 +22,7 @@ const Slider = React.forwardRef<
     </SliderPrimitive.Track>
     {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
       <SliderPrimitive.Thumb key={index}
-        className="block h-5 w-5 border-2 border-[var(--hc-accent)] bg-[var(--hc-bg)] ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--hc-accent)]"
-        style={{
-           clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
-        }}
+        className="block h-5 w-5 cyber-shape-frame cyber-shape-hex-flat [--cyber-border-width:2px] [--cyber-border-color:var(--hc-accent)] [--cyber-focus-color:var(--hc-accent-bright)] [--cyber-focus-width:3px] bg-[var(--hc-bg)] transition-colors disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--hc-accent)]"
       />
     ))}
   </SliderPrimitive.Root>

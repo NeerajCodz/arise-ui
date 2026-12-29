@@ -3,8 +3,6 @@ import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { SliderPrimitive } from '../_base/slider';
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const Slider = React.forwardRef<
   React.ComponentRef<typeof SliderPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>
@@ -18,15 +16,13 @@ const Slider = React.forwardRef<
     {...props}
   >
     <SliderPrimitive.Track
-      className="relative h-2 w-full grow overflow-hidden data-[orientation=vertical]:h-full data-[orientation=vertical]:w-2 bg-[var(--ac-bg)] border border-[var(--ac-border)] [--corner:2px]"
-      style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
+      className="relative h-2 w-full grow overflow-hidden data-[orientation=vertical]:h-full data-[orientation=vertical]:w-2 bg-[var(--ac-bg)] cyber-shape-frame-after [--cyber-cut-tl:2px] [--cyber-cut-tr:2px] [--cyber-cut-br:2px] [--cyber-cut-bl:2px] [--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)]"
     >
       <SliderPrimitive.Range className="absolute h-full data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-full bg-[var(--ac-accent)]" />
     </SliderPrimitive.Track>
     {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
       <SliderPrimitive.Thumb key={index}
-        className="block h-5 w-5 border-2 border-[var(--ac-accent)] bg-[var(--ac-surface)] ring-offset-[var(--ac-bg)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ac-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [--corner:2px]"
-        style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
+        className="block h-5 w-5 cyber-shape-frame [--cyber-cut-tl:2px] [--cyber-cut-tr:2px] [--cyber-cut-br:2px] [--cyber-cut-bl:2px] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] [--cyber-focus-color:var(--ac-edge-light)] [--cyber-focus-width:3px] bg-[var(--ac-surface)] transition-colors disabled:pointer-events-none disabled:opacity-50"
       />
     ))}
   </SliderPrimitive.Root>
