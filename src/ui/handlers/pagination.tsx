@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { createHandler } from "../core/create-handler";
+import { paginationDomProps } from "../components/_shared/pagination-navigation";
 import type { BaseUIProps } from "../types/common";
 
 export interface PaginationProps extends React.ComponentProps<"nav"> {
@@ -53,7 +54,7 @@ const Pagination = ({ className, version = "default", variant = "default", effec
       role="navigation"
       aria-label="pagination"
       className={`mx-auto flex w-full justify-center ${className || ""}`}
-      {...props}
+      {...paginationDomProps(props)}
     />
   </PaginationContext.Provider>
 );

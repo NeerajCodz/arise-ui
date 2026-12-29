@@ -1,3 +1,4 @@
+import { paginationDomProps } from '../_shared/pagination-navigation';
 import { Slot } from '@radix-ui/react-slot';
 import * as React from 'react';
 /**
@@ -66,7 +67,7 @@ export const PaginationBase = React.forwardRef<HTMLElement, PaginationBaseProps>
       data-type={type}
       data-size={size}
       data-variant={variant}
-      {...props}
+      {...paginationDomProps(props)}
     />
   )
 );
@@ -82,7 +83,7 @@ export interface PaginationContentBaseProps extends React.ComponentPropsWithoutR
  * PaginationContentBase - List container for pagination items
  */
 export const PaginationContentBase = React.forwardRef<HTMLUListElement, PaginationContentBaseProps>(
-  (props, ref) => <ul ref={ref} {...props} />
+  (props, ref) => <ul ref={ref} {...paginationDomProps(props)} />
 );
 PaginationContentBase.displayName = 'PaginationContentBase';
 
@@ -96,7 +97,7 @@ export interface PaginationItemBaseProps extends React.ComponentPropsWithoutRef<
  * PaginationItemBase - Individual pagination item wrapper
  */
 export const PaginationItemBase = React.forwardRef<HTMLLIElement, PaginationItemBaseProps>(
-  (props, ref) => <li ref={ref} {...props} />
+  (props, ref) => <li ref={ref} {...paginationDomProps(props)} />
 );
 PaginationItemBase.displayName = 'PaginationItemBase';
 
@@ -134,7 +135,7 @@ export const PaginationLinkBase = React.forwardRef<HTMLAnchorElement, Pagination
         ref={ref as React.Ref<HTMLAnchorElement>}
         aria-current={isActive ? 'page' : undefined}
         data-active={isActive || undefined}
-        {...props}
+        {...paginationDomProps(props)}
       />
     );
   }
@@ -266,7 +267,7 @@ export interface PaginationEllipsisBaseProps extends React.ComponentPropsWithout
  */
 export const PaginationEllipsisBase = React.forwardRef<HTMLSpanElement, PaginationEllipsisBaseProps>(
   ({ children = '…', ...props }, ref) => (
-    <span ref={ref} aria-hidden="true" {...props}>
+    <span ref={ref} aria-hidden="true" {...paginationDomProps(props)}>
       {children}
     </span>
   )

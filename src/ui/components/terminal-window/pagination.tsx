@@ -1,3 +1,4 @@
+import { paginationDomProps } from '../_shared/pagination-navigation';
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -9,7 +10,7 @@ const Pagination = ({ className, effects = 'on', ...props }: React.ComponentProp
     role='navigation'
     aria-label='pagination'
     className={cn(terminalWindowEffectsClass(effects), 'mx-auto flex w-full justify-center font-mono', className)}
-    {...props}
+    {...paginationDomProps(props)}
   />
 );
 Pagination.displayName = 'Pagination';
@@ -21,7 +22,7 @@ const PaginationContent = React.forwardRef<
   <ul
     ref={ref}
     className={cn(terminalWindowEffectsClass(effects), 'flex flex-row items-center gap-1', className)}
-    {...props}
+    {...paginationDomProps(props)}
   />
 ));
 PaginationContent.displayName = 'PaginationContent';
@@ -30,7 +31,7 @@ const PaginationItem = React.forwardRef<
   HTMLLIElement,
   React.ComponentProps<'li'> & { effects?: TerminalWindowEffects }
 >(({ className, effects = 'on', ...props }, ref) => (
-  <li ref={ref} className={cn(terminalWindowEffectsClass(effects), className)} {...props} />
+  <li ref={ref} className={cn(terminalWindowEffectsClass(effects), className)} {...paginationDomProps(props)} />
 ));
 PaginationItem.displayName = 'PaginationItem';
 
@@ -57,7 +58,7 @@ const PaginationLink = ({
       isActive && 'border-[var(--tm-phosphor)] bg-[var(--tm-phosphor)]/10',
       className
     )}
-    {...props}
+    {...paginationDomProps(props)}
   />
 );
 PaginationLink.displayName = 'PaginationLink';
@@ -104,7 +105,7 @@ const PaginationEllipsis = ({
   <span
     aria-hidden
     className={cn(terminalWindowEffectsClass(effects), 'flex h-9 w-9 items-center justify-center', className)}
-    {...props}
+    {...paginationDomProps(props)}
   >
     <MoreHorizontal className='h-4 w-4' />
     <span className='sr-only'>More pages</span>

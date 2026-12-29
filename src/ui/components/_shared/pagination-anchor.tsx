@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { nativePaginationAnchorProps, resolvePaginationTarget } from './pagination-navigation';
+import { nativePaginationAnchorProps, paginationDomProps, resolvePaginationTarget } from './pagination-navigation';
 
 type RouterLinkProps = React.ComponentPropsWithoutRef<typeof Link>;
 export type PaginationAnchorProps = Omit<RouterLinkProps, 'to' | 'href'> & {
@@ -18,10 +18,11 @@ export type PaginationAnchorProps = Omit<RouterLinkProps, 'to' | 'href'> & {
 export const PaginationAnchor = React.forwardRef<HTMLAnchorElement, PaginationAnchorProps>(
   ({ href, to, ...props }, ref) => {
     const target = resolvePaginationTarget(useInRouterContext(), href, to);
+    const domProps = paginationDomProps(props);
     if (target.kind === 'router') {
-      return <Link ref={ref} to={target.to} {...props} />;
+      return <Link ref={ref} to={target.to} {...domProps} />;
     }
-    const anchorProps = nativePaginationAnchorProps(props) as React.ComponentPropsWithoutRef<'a'>;
+    const anchorProps = nativePaginationAnchorProps(domProps) as React.ComponentPropsWithoutRef<'a'>;
     return <a ref={ref} href={target.href} {...anchorProps} />;
   }
 );

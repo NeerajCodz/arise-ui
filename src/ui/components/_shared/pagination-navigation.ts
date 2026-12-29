@@ -42,3 +42,13 @@ const routerOnlyProps = new Set([
 export function nativePaginationAnchorProps(props: Readonly<Record<string, unknown>>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(props).filter(([key]) => !routerOnlyProps.has(key)));
 }
+
+
+/** UI selection aliases do not belong on native Pagination elements.
+ * Remove exactly these two props at a native sink; preserve all ordinary
+ * anchor, list and Router options, value identity, and the original input.
+ */
+export function paginationDomProps<T extends object>(props: T): Omit<T, 'uiType' | 'visualType'> {
+  const { uiType: _uiType, visualType: _visualType, ...domProps } = props as T & { uiType?: unknown; visualType?: unknown };
+  return domProps as Omit<T, 'uiType' | 'visualType'>;
+}

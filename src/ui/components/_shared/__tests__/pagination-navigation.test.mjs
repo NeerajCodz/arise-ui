@@ -75,3 +75,41 @@ test('every original Link-based Pagination family routes through the one context
     assert.doesNotMatch(code, /from ['"]react-router-dom['"]/);
   }
 });
+
+test('Pagination DOM filtering removes only UI selection aliases and preserves ordinary prop identity', () => {
+  const { paginationDomProps } = navigation;
+  assert.equal(typeof paginationDomProps, 'function');
+  const style = { color: 'cyan' };
+  const onClick = () => {};
+  const to = { pathname: '/next' };
+  const customSymbol = Symbol('custom');
+  const native = { [customSymbol]: 'keep', className: 'page', style, onClick, to, type: 'text/html', href: '/next', variant: 'info',
+    size: 'md', version: 'neon', effects: 'off', 'aria-current': 'page', 'data-visual-type': 'outline' };
+  const source = Object.freeze({ ...native, uiType: 'outline', visualType: 'ghost' });
+  const result = paginationDomProps(source);
+  assert.deepEqual(result, native);
+  assert.notEqual(result, source);
+  for (const key of ['style', 'onClick', 'to']) assert.equal(result[key], native[key]);
+  assert.deepEqual(paginationDomProps({ uiType: undefined, visualType: null }), {});
+});
+
+test('all 21 Pagination families and shared native sinks remove UI-only aliases only at the DOM boundary', async () => {
+  const { VERSIONS } = await import('../../../../../packages/core/src/versions.ts');
+  const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
+  const routerFamilies = new Set(['angular-corner', 'compact', 'data-panel', 'energy-shield', 'holo-frame', 'pill', 'quantum-gate', 'tech-panel']);
+  function assertSinks(code, expected, source) {
+    const sinks = [...code.replaceAll('React.Ref<HTMLAnchorElement>', 'ReactRef').matchAll(/<(nav|ul|li|a|span|Comp)\b(?:(?!<)[\s\S])*?\{\.\.\.(props|paginationDomProps\(props\))\}/g)];
+    assert.equal(sinks.length, expected, source + ': sink inventory changed');
+    for (const match of sinks) assert.equal(match[2], 'paginationDomProps(props)', source + ': leaked UI props at ' + match[1]);
+  }
+  for (const version of VERSIONS) {
+    const expected = version === 'default' ? 0 : ['border','circuit-board'].includes(version) ? 1 : routerFamilies.has(version) ? 4 : 5;
+    assertSinks(read(`../../${version}/pagination.tsx`), expected, version);
+  }
+  assertSinks(read('../../_base/pagination.tsx'), 5, '_base');
+  assertSinks(read('../../../handlers/pagination.tsx'), 1, 'public root');
+  const adapter = read('../pagination-anchor.tsx');
+  assert.match(adapter, /const domProps = paginationDomProps\(props\)/);
+  assert.match(adapter, /<Link\b[^>]*\{\.\.\.domProps\}/);
+  assert.match(adapter, /nativePaginationAnchorProps\(domProps\)/);
+});
