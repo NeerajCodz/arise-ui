@@ -9,7 +9,7 @@ test('panel families only read declared or provider-generated family tokens', ()
   const prefixes = [...block.matchAll(/(?:'([^']+)'|(\w+)):\s*'([^']+)'/g)].map(m => [m[1] || m[2], m[3]]);
   const generated = [...read('src/ui/core/variant-style-provider.tsx').matchAll(/\[prefixed\('([^']+)'\)\]/g)].map(m=>m[1]);
   const map = { background:'bg', 'text-primary':'text', 'text-secondary':'text-dim', 'text-muted':'text-dim' };
-  const components = 'card alert badge item accordion progress skeleton spinner calendar aspect-ratio chart carousel table data-table'.split(' ');
+  const components = 'card alert badge item accordion progress skeleton spinner calendar aspect-ratio chart carousel table data-table sidebar collapsible scroll-area pagination breadcrumb'.split(' ');
   let count=0;
   assert.equal(prefixes.length,21);
   for (const [version,prefix] of prefixes) {
@@ -23,5 +23,5 @@ test('panel families only read declared or provider-generated family tokens', ()
       count++;
     }
   }
-  assert.equal(count,294);
+  assert.equal(count,399);
 });
