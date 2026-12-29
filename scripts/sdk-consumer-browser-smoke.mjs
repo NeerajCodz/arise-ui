@@ -435,6 +435,9 @@ async function main() {
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
       if(width!==768) {
+        for(const id of ['consumer-angular-frame','consumer-quantum-frame']){
+          assert.equal(await evaluate('document.getElementById('+JSON.stringify(id)+')?.dataset.type'),'outline','packed card must render the requested outline: '+id);
+        }
         await assertBrowserOutline(send,evaluate,{selector:'#consumer-angular-frame',cuts:[12,12,12,12],stroke:2,pseudo:'::after'});
         await assertBrowserOutline(send,evaluate,{selector:'#consumer-quantum-frame',cuts:[20,0,20,0],stroke:1,pseudo:'::after'});
       }

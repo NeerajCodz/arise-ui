@@ -748,7 +748,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       ['quantum-gate',[20,0,20,0],1],
       ['honey-comb',[20,0,20,0],1],
     ]) {
-      await assertBrowserOutline(send,evaluate,{selector:'[data-showcase-family="'+family+'"] .cyber-shape-frame-after',cuts,stroke,pseudo:'::after'});
+      const selector='[data-showcase-family="'+family+'"] .cyber-shape-frame-after';
+      if(family==='angular-corner'||family==='quantum-gate') {
+        assert.equal(await evaluate('document.querySelector('+JSON.stringify(selector)+')?.dataset.type'),'outline','gallery must render the selected outline variant: '+family);
+      }
+      await assertBrowserOutline(send,evaluate,{selector,cuts,stroke,pseudo:'::after'});
     }
     console.log('PASS: actual symmetric and opposing cut card perimeters in three gallery families');
 

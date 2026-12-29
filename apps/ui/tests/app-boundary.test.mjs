@@ -81,3 +81,10 @@ test('shared docs showcase controls have continuous frames and keyboard-accessib
   assert.match(header, /aria-pressed=\{effectsEnabled\}/);
   assert.equal([...header.matchAll(/<button\s+type="button"/g)].length, 3);
 });
+
+test('card showcase forwards its selected structural type through the public Card API', () => {
+  const source=read('src/pages/showcases/layout/CardShowcase.tsx');
+  assert.match(source,/defaultType="outline"/);
+  assert.match(source,/type=\{type === 'outline' \|\| type === 'solid' \? type : 'default'\}/);
+  assert.doesNotMatch(source,/uiType=\{type\}/);
+});

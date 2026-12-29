@@ -17,7 +17,7 @@ export function CardShowcase() {
       renderComponent={({ version, type, variant, effects }) => (
         <Card
           version={version}
-          uiType={type}
+          type={type === 'outline' || type === 'solid' ? type : 'default'}
           variant={variant}
           effects={effects}
           className="w-64"
