@@ -108,9 +108,13 @@ function assertFocusSnapshot(state, label) {
 function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) {
   assert.equal(state.label, 'Completion grant preview');
   assert.deepEqual(state.items.map(item => item.id), ['merit','token']);
-  assert.deepEqual(state.items.map(item => item.checked), ['merit','token'].map(id=>id===selected?'true':'false'));
+  assert.deepEqual(state.items.map(item => item.checked), ['merit','token'].map(id=>id===selected));
+  assert.ok(state.items[0].name);
+  assert.equal(state.items[1].name,state.items[0].name);
   for(const item of state.items) {
-    assert.equal(item.type,'button');
+    assert.equal(item.type,'radio');
+    assert.equal(item.value,item.id);
+    assert.equal(item.labelLinked,true);
     assert.equal(item.detailLinked,true);
     assert.ok(Number.isFinite(item.left)&&Number.isFinite(item.right)&&item.left>=-1&&item.right<=state.clientWidth+1&&item.right>item.left,'inventory tile overflow');
     assert.ok(item.height>=44,'inventory tile below 44px');
@@ -135,8 +139,8 @@ test('inventory witness rejects wrong selection, detail and focus or clipped til
   const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
     description:'Illustrative merit points shown before completion; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
     focusEvidence:{active:true,visible:true,width:'2px',style:'solid',offset:'3px',color:'rgb(0, 217, 255)',expectedColor:'rgb(0, 217, 255)' },
-    items:[{id:'merit',checked:'true',type:'button',detailLinked:true,left:10,right:160,height:44},
-      {id:'token',checked:'false',type:'button',detailLinked:true,left:170,right:310,height:44}]};
+    items:[{id:'merit',checked:true,type:'radio',value:'merit',name:'group',labelLinked:true,detailLinked:true,left:10,right:160,height:44},
+      {id:'token',checked:false,type:'radio',value:'token',name:'group',labelLinked:true,detailLinked:true,left:170,right:310,height:44}]};
   assert.doesNotThrow(()=>assertInventorySnapshot(good,'merit',true));
   for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
     {...good,description:'Illustrative access token shown before completion; not issued by this preview.'},
@@ -144,9 +148,11 @@ test('inventory witness rejects wrong selection, detail and focus or clipped til
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(1, 2, 3, 0)',expectedColor:'rgba(1, 2, 3, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgb(1 2 3 / 0%)',expectedColor:'rgb(1 2 3 / 0%)'}},
     {...good,focusEvidence:{...good.focusEvidence,offset:'0px'}},
-    {...good,items:[good.items[0],{...good.items[1],checked:'true'}]},
+    {...good,items:[good.items[0],{...good.items[1],checked:true}]},
     {...good,items:[good.items[0],{...good.items[1],right:350}]},
-    {...good,items:[good.items[0],{...good.items[1],detailLinked:false}]}]) {
+    {...good,items:[good.items[0],{...good.items[1],detailLinked:false}]},
+    {...good,items:[good.items[0],{...good.items[1],labelLinked:false}]},
+    {...good,items:[good.items[0],{...good.items[1],name:'other'}]}]) {
     assert.throws(()=>assertInventorySnapshot(bad,'merit',true));
   }
 });
@@ -375,14 +381,16 @@ function pageSnapshot() {
 
 function inventorySnapshot() {
   const root=document.querySelector('.arise-system-inventory');
-  const group=root?.querySelector('[role="radiogroup"]');
-  const label=group&&document.getElementById(group.getAttribute('aria-labelledby')||'');
+  const group=root?.querySelector('fieldset');
+  const label=group?.querySelector('legend');
   const detail=root?.querySelector('.arise-system-inventory__detail');
-  const items=[...(group?.querySelectorAll('[role="radio"]')??[])].map(item=>{
-    const rect=item.getBoundingClientRect();
-    return {id:item.getAttribute('data-item-id'), checked:item.getAttribute('aria-checked'),type:item.getAttribute('type'),
+  const items=[...(group?.querySelectorAll('input[type="radio"]')??[])].map(item=>{
+    const tile=item.closest('label');
+    const rect=tile?.getBoundingClientRect();
+    return {id:item.getAttribute('data-item-id'), checked:item.checked,type:item.type,value:item.value,name:item.name,
+      labelLinked:!!(tile&&Array.from(item.labels??[]).includes(tile)),
       detailLinked:!!(detail&&item.getAttribute('aria-controls')===detail.id),
-      left:rect.left,right:rect.right,height:rect.height};
+      left:rect?.left,right:rect?.right,height:rect?.height};
   });
   const active=document.activeElement;
   const focusStyle=active&&getComputedStyle(active);
@@ -420,7 +428,7 @@ function focusSnapshot(selector, forceRoot, forced) {
       element.tabIndex = -1;
       element.focus({ preventScroll: true });
     }
-    element.append(probe);
+    (element.localName==='input'?element.parentElement:element).append(probe);
     const style = getComputedStyle(element);
     return {
       active: document.activeElement === element,
@@ -579,18 +587,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       return true;
     });
     await checkInventory('merit');
-    await click('.arise-system-inventory [data-item-id="token"]');
+    await click('.arise-system-inventory__tile:has([data-item-id="token"])');
     await checkInventory('token');
     await poll('actual inventory token pointer focus',()=>evaluate('document.activeElement===document.querySelector('+JSON.stringify('.arise-system-inventory [data-item-id="token"]')+')'));
     const arrow = {key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37,nativeVirtualKeyCode:37};
-    // Hold the physical key until actual roving focus and controlled selection
-    // settle; immediate keyUp can race asynchronous radio focus handling.
+    // Genuine quick tap: native radios must select and focus without extending key duration.
     await send('Input.dispatchKeyEvent',{type:'keyDown',...arrow});
-    try {
-      await checkInventory('merit',true);
-    } finally {
-      await send('Input.dispatchKeyEvent',{type:'keyUp',...arrow});
-    }
+    await send('Input.dispatchKeyEvent',{type:'keyUp',...arrow});
     await checkInventory('merit',true);
     console.log('PASS: actual inventory pointer selection, linked details and radio keyboard focus');
 

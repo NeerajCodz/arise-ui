@@ -145,9 +145,12 @@ test('inventory is an accessible controlled System composition, not an invented 
   const css=source('../system-surfaces.css');
   assert.match(barrel,/export \{ SystemInventory \} from '\.\/compositions\/system\/system-surfaces';/);
   assert.match(gallery,/<SystemInventory\b[^>]*items=\{rewards\}[^>]*selectedId=\{selectedReward\}/);
-  assert.match(component,/<RadioGroupBase\b[^>]*aria-labelledby=\{labelId\}[^>]*value=\{selectedId\?\?''\}/);
-  assert.match(component,/<RadioGroupItemBase\b[^>]*type="button"[^>]*aria-controls=\{detailId\}/);
+  assert.match(component, /<fieldset\b[^>]*className="arise-system-inventory__group"/);
+  assert.match(component, /<legend\b[^>]*>\{label\}<\/legend>/);
+  assert.match(component, /<input\b[^>]*type="radio"[^>]*name=\{groupName\}[^>]*checked=\{item.id === selectedId\}[^>]*aria-controls=\{detailId\}/);
+  assert.match(component, /onChange=\{event => \{ if \(event.currentTarget.checked\) onSelectionChange\(item.id\); \}\}/);
+  assert.doesNotMatch(component, /import \{ RadioGroupBase, RadioGroupItemBase \}/);
   assert.match(css,/\.arise-system-inventory__grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*9rem\),\s*1fr\)\)/);
   assert.match(css,/\.arise-system-inventory__tile\s*\{[^}]*min-block-size:\s*44px/);
-  assert.match(css,/\.arise-system-inventory__tile:focus-visible\s*\{[^}]*outline:/);
+  assert.match(css,/\.arise-system-inventory__radio:focus-visible\s*\{[^}]*outline:/);
 });
