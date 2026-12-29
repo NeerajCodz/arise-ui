@@ -1,0 +1,209 @@
+import * as React from 'react';
+import { AlertOctagon, AlertTriangle, CheckCircle, Info, Terminal, X } from 'lucide-react';
+import {
+  CardContentBase,
+  CardFooterBase,
+  CardHeaderBase,
+  CardTitleBase,
+} from '../../components/_base/card';
+import {
+  AlertBase,
+  AlertCloseBase,
+  AlertContentBase,
+  AlertDescriptionBase,
+  AlertIconBase,
+  AlertTitleBase,
+} from '../../components/_base/alert';
+import { getClipPath } from '../../utils/clip-paths';
+
+/** Compositions deliberately reuse the existing angular-corner geometry.
+ * Consumers should import ./system-surfaces.css alongside these exports.
+ */
+export type SystemTone = 'info' | 'success' | 'warning' | 'destructive' | 'neutral';
+export type SystemEffects = 'on' | 'off';
+export type SystemAnnouncement = 'polite' | 'assertive' | 'off';
+
+const frameShape = getClipPath('angular-corner', 'card');
+
+const toneDetails = {
+  info: { label: 'Information', Icon: Info },
+  success: { label: 'Success', Icon: CheckCircle },
+  warning: { label: 'Warning', Icon: AlertTriangle },
+  destructive: { label: 'Error', Icon: AlertOctagon },
+  neutral: { label: 'Notice', Icon: Terminal },
+} satisfies Record<SystemTone, { label: string; Icon: typeof Info }>;
+
+function frameStyle(style?: React.CSSProperties) {
+  return {
+    ...style,
+    '--arise-system-shape': frameShape,
+  } as React.CSSProperties;
+}
+
+function joinClasses(...values: (string | undefined)[]) {
+  return values.filter(Boolean).join(' ');
+}
+
+function hasSlot(value: React.ReactNode) {
+  return value !== undefined && value !== null && value !== false;
+}
+
+/** The frame is decorative only; the wrapper and its interactive content
+ * are never clipped, so controls retain their visible focus outlines.
+ */
+function SystemFrame() {
+  return (
+    <span className="arise-system-frame" aria-hidden="true">
+      <span className="arise-system-frame__outline" />
+      <span className="arise-system-frame__surface" />
+      <span className="arise-system-frame__upper-mark" />
+      <span className="arise-system-frame__lower-mark" />
+    </span>
+  );
+}
+
+export interface SystemPanelProps extends Omit<
+  React.ComponentPropsWithoutRef<'section'>,
+  'title' | 'children' | 'aria-labelledby' | 'aria-describedby'
+> {
+  /** Nonempty phrasing content for the section heading. */
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  eyebrow?: React.ReactNode;
+  status?: React.ReactNode;
+  footer?: React.ReactNode;
+  tone?: SystemTone;
+  effects?: SystemEffects;
+  headingLevel?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+  children?: React.ReactNode;
+}
+
+export const SystemPanel = React.forwardRef<HTMLElement, SystemPanelProps>(
+  function SystemPanel({
+    title,
+    description,
+    eyebrow,
+    status,
+    footer,
+    tone = 'info',
+    effects = 'on',
+    headingLevel = 'h2',
+    children,
+    className,
+    style,
+    ...props
+  }, ref) {
+    const titleId = React.useId();
+    const descriptionId = `${titleId}-description`;
+
+    return (
+      <section
+        {...props}
+        ref={ref}
+        aria-labelledby={titleId}
+        aria-describedby={hasSlot(description) ? descriptionId : undefined}
+        data-tone={tone}
+        data-effects={effects}
+        className={joinClasses('arise-system-shell', 'arise-system-panel', className)}
+        style={frameStyle(style)}
+      >
+        <SystemFrame />
+        <CardHeaderBase className="arise-system-panel__header">
+          <div className="arise-system-panel__headline">
+            {hasSlot(eyebrow) && <span className="arise-system-panel__eyebrow">{eyebrow}</span>}
+            <CardTitleBase as={headingLevel} id={titleId} className="arise-system-panel__title">
+              {title}
+            </CardTitleBase>
+            {hasSlot(description) && (
+              <div id={descriptionId} className="arise-system-panel__description">
+                {description}
+              </div>
+            )}
+          </div>
+          {hasSlot(status) && <div className="arise-system-panel__status">{status}</div>}
+        </CardHeaderBase>
+        {hasSlot(children) && <CardContentBase className="arise-system-panel__body">{children}</CardContentBase>}
+        {hasSlot(footer) && <CardFooterBase className="arise-system-panel__footer">{footer}</CardFooterBase>}
+      </section>
+    );
+  },
+);
+SystemPanel.displayName = 'SystemPanel';
+
+export interface SystemNotificationProps extends Omit<
+  React.ComponentPropsWithoutRef<'div'>,
+  'title' | 'children' | 'role' | 'aria-labelledby' | 'aria-live' | 'aria-atomic'
+> {
+  /** Nonempty phrasing content for the notification label. */
+  title: React.ReactNode;
+  tone?: SystemTone;
+  effects?: SystemEffects;
+  /** Destructive notifications are assertive by default; others are polite.
+   * Choose off for examples or content that should not be announced.
+   */
+  announce?: SystemAnnouncement;
+  /** Informational phrasing content; place action controls outside the live region. */
+  children?: React.ReactNode;
+  onDismiss?: () => void;
+  dismissLabel?: string;
+}
+
+export const SystemNotification = React.forwardRef<HTMLDivElement, SystemNotificationProps>(
+  function SystemNotification({
+    title,
+    tone = 'info',
+    effects = 'on',
+    announce,
+    children,
+    onDismiss,
+    dismissLabel = 'Dismiss notification',
+    className,
+    style,
+    ...props
+  }, ref) {
+    const titleId = React.useId();
+    const announcement = announce ?? (tone === 'destructive' ? 'assertive' : 'polite');
+    const role = announcement === 'off' ? 'group' : announcement === 'assertive' ? 'alert' : 'status';
+    const { Icon, label } = toneDetails[tone];
+
+    return (
+      <div
+        {...props}
+        ref={ref}
+        data-tone={tone}
+        data-effects={effects}
+        className={joinClasses('arise-system-shell', 'arise-system-notification', className)}
+        style={frameStyle(style)}
+      >
+        <SystemFrame />
+        <AlertBase
+          variant={tone === 'neutral' ? 'default' : tone}
+          role={role}
+          aria-labelledby={titleId}
+          aria-atomic={announcement === 'off' ? undefined : true}
+          dismissible={Boolean(onDismiss)}
+          className="arise-system-notification__live"
+        >
+          <AlertIconBase className="arise-system-notification__symbol">
+            <Icon size={18} strokeWidth={1.65} aria-hidden="true" />
+          </AlertIconBase>
+          <AlertContentBase className="arise-system-notification__copy">
+            <span className="arise-system-notification__severity">{label}</span>
+            <AlertTitleBase id={titleId} className="arise-system-notification__title">{title}</AlertTitleBase>
+            {hasSlot(children) && <AlertDescriptionBase className="arise-system-notification__description">{children}</AlertDescriptionBase>}
+          </AlertContentBase>
+        </AlertBase>
+        {onDismiss && (
+          <AlertCloseBase
+            aria-label={dismissLabel}
+            className="arise-system-notification__dismiss"
+            onClick={onDismiss}
+          >
+            <X size={18} aria-hidden="true" />
+          </AlertCloseBase>
+        )}
+      </div>
+    );
+  },
+);
+SystemNotification.displayName = 'SystemNotification';
