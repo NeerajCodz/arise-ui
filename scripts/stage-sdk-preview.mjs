@@ -246,7 +246,8 @@ function main() {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const stage = path.join(root, stageRelative);
   const packageJson = JSON.parse(regularBytes(path.join(root, 'package.json')).toString('utf8'));
-  const lock = JSON.parse(regularBytes(path.join(root, 'package-lock.json')).toString('utf8'));
+  const lockBytes = regularBytes(path.join(root, 'package-lock.json'));
+  const lock = JSON.parse(lockBytes.toString('utf8'));
   const buildDirectory = path.join(root, 'build');
   if (pathEntryExists(buildDirectory) && !lstatSync(buildDirectory).isDirectory()) throw new Error('Unsafe SDK build directory');
   const info = assembleSdkPreview(stage, packageJson, lock);
@@ -269,6 +270,10 @@ function main() {
       const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
       if (result[0].integrity !== integrity) throw new Error('Packed tarball integrity mismatch');
       validateSdkTarball(bytes, info.files);
+      writeFileSync(path.join(work, 'sdk-pack-receipt.json'), JSON.stringify({
+        version: 1, manifest: info.manifest, files: info.files, rootLockSha256: sha(lockBytes),
+        tarball: { filename, sha256: sha(bytes), integrity },
+      }, null, 2) + '\n', { flag: 'wx' });
       for (const name of ['cache', 'user.npmrc', 'global.npmrc']) rmSync(path.join(work, name), { recursive: true, force: true });
       preserved = true;
       console.log('Verified local private SDK tarball:', tarball, 'sha256=' + sha(bytes));
