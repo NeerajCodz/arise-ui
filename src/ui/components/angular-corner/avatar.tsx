@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import { AvatarBase, AvatarFallbackBase, AvatarImageBase, type AvatarBaseProps } from '../_base/avatar';
 
 export interface AvatarProps extends AvatarBaseProps {}
@@ -19,15 +20,20 @@ const getSizeStyles = (size: string = 'md') => {
 };
 
 const Avatar = React.forwardRef<React.ComponentRef<typeof AvatarBase>, AvatarProps>(
-  ({ className, size = 'md', shape = 'circle', style, ...props }, ref) => {
+  ({ className, size = 'md', shape = 'circle', style, asChild, ...props }, ref) => {
+    const framed = shouldUseShapeFrame(style, asChild);
     return (
       <AvatarBase
         ref={ref}
         size={size}
         shape={shape}
-        style={{ clipPath: AC_CLIP_PATH, ...style }}
+        asChild={asChild}
+        style={framed ? style : { clipPath: AC_CLIP_PATH, ...style }}
         className={cn(
-          'relative flex shrink-0 overflow-hidden bg-[var(--ac-surface)] border-2 border-[var(--ac-border)]',
+          'relative flex shrink-0 overflow-hidden bg-[var(--ac-surface)]',
+          framed
+            ? 'cyber-shape-frame [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)]'
+            : 'border-2 border-[var(--ac-border)]',
           getSizeStyles(size),
           className
         )}
