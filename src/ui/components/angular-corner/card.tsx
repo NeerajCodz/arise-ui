@@ -1,3 +1,4 @@
+import { shapeFrameClass } from '../_shared/shape-frame';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { CardBase, CardContentBase, CardDescriptionBase, CardFooterBase, CardHeaderBase, CardTitleBase, type CardBaseProps } from '../_base/card';
@@ -51,17 +52,18 @@ const getSizeStyles = (size: string = 'md') => {
 };
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, type = 'default', size = 'md', clickable, style, ...props }, ref) => {
+  ({ className, type = 'default', size = 'md', clickable, style, asChild, ...props }, ref) => {
     return (
       <CardBase
         ref={ref}
         type={type}
         size={size}
         clickable={clickable}
+        asChild={asChild}
         style={style}
         className={cn(
           'transition-all duration-300 relative font-mono',
-          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]', asChild),
           getVisualTypeStyles(type),
           getSizeStyles(size),
           clickable && 'cursor-pointer hover:[--cyber-border-color:var(--ac-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',

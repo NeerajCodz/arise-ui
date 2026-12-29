@@ -13,3 +13,15 @@ export function shouldUseShapeFrame(style?: CSSProperties, asChild = false): boo
     )
   ));
 }
+
+/**
+ * Use the same tone and thickness on the native box when its perimeter is
+ * caller-defined. The caller's inline CSS (including side-specific borders)
+ * still takes precedence, and a zero-width themed variant remains borderless.
+ */
+export const nativeShapeFrameClass =
+  '[border-style:solid] [border-width:var(--cyber-border-width,0px)] [border-color:var(--cyber-border-color,transparent)]';
+
+export function shapeFrameClass(style: CSSProperties | undefined, contour: string, asChild = false): string {
+  return shouldUseShapeFrame(style, asChild) ? contour : nativeShapeFrameClass;
+}

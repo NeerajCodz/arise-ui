@@ -1,3 +1,4 @@
+import { shapeFrameClass } from '../_shared/shape-frame';
 import { alertPaint } from '../_shared/alert-paint';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
@@ -16,7 +17,8 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         dismissible={dismissible}
         style={style}
         className={cn(
-          'relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-[var(--text-primary)] cyber-shape-frame-after [--cyber-cut-tl:8px] [--cyber-cut-tr:8px] [--cyber-cut-br:8px] [--cyber-cut-bl:8px] [--cyber-border-width:var(--alert-stroke)] [--cyber-border-color:var(--alert-tone)] data-[dismissible]:pr-14',
+          'relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-[var(--text-primary)] [--cyber-border-width:var(--alert-stroke)] [--cyber-border-color:var(--alert-tone)] data-[dismissible]:pr-14',
+          shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:8px] [--cyber-cut-tr:8px] [--cyber-cut-br:8px] [--cyber-cut-bl:8px]'),
           alertPaint(variant, type),
           className
         )}

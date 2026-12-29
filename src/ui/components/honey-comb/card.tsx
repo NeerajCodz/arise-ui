@@ -1,3 +1,4 @@
+import { shapeFrameClass } from "../_shared/shape-frame";
 
 import * as React from "react";
 
@@ -11,7 +12,8 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "cyber-shape-frame-after rounded-none [--cyber-cut-tl:20px] [--cyber-cut-tr:0px] [--cyber-cut-br:20px] [--cyber-cut-bl:0px] [--cyber-border-width:1px] [--cyber-border-color:var(--hc-border)] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
+      shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:20px] [--cyber-cut-tr:0px] [--cyber-cut-br:20px] [--cyber-cut-bl:0px]"),
+      "rounded-none [--cyber-border-width:1px] [--cyber-border-color:var(--hc-border)] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
       className
     )}
     style={{

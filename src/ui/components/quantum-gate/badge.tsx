@@ -1,3 +1,4 @@
+import { shapeFrameClass } from '../_shared/shape-frame';
 import * as React from 'react';
 import { BadgeBase, type BadgeBaseProps } from '../_base/badge';
 import { cn } from '@/lib/utils';
@@ -71,7 +72,7 @@ const getSizeStyles = (size: string = 'md') => {
 
 export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
   ({ className, effects = 'on', type = 'default', variant, size = 'md', style, children, onRemove, removable, ...props }, ref) => {
-    // Merge custom style with clip-path, unless unstyled or link
+    // Preserve the caller style and the default fold token.
     const componentStyle = (type !== 'unstyled' && type !== 'link')
       ? { '--fold': '6px', ...style } as React.CSSProperties
       : style;
@@ -89,7 +90,7 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         style={componentStyle}
         className={cn(quantumGateEffectsClass(effects), 
           'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-colors duration-200 motion-reduce:transition-none',
-          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]'),
           getVisualTypeStyles(type),
           getVariantStyles(variant),
           getSizeStyles(size),

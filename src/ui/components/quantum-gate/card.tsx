@@ -1,3 +1,4 @@
+import { shapeFrameClass } from '../_shared/shape-frame';
 import * as React from 'react';
 import { CardBase, CardHeaderBase, CardTitleBase, CardDescriptionBase, CardContentBase, CardFooterBase, type CardBaseProps } from '../_base/card';
 import { cn } from '@/lib/utils';
@@ -62,17 +63,18 @@ const getSizeStyles = (size: string = 'md') => {
 };
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, effects = 'on', type = 'default', size = 'md', clickable, style, ...props }, ref) => {
+  ({ className, effects = 'on', type = 'default', size = 'md', clickable, style, asChild, ...props }, ref) => {
     return (
       <CardBase
         ref={ref}
         type={type}
         size={size}
         clickable={clickable}
+        asChild={asChild}
         style={style}
         className={cn(quantumGateEffectsClass(effects), 
           'transition-all duration-400 relative font-sans',
-          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]', asChild),
           getVisualTypeStyles(type),
           effects === 'off' && 'before:!hidden',
           getSizeStyles(size),

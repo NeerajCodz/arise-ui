@@ -1,3 +1,4 @@
+import { shapeFrameClass } from "../_shared/shape-frame";
 
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -6,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { hexGridPattern } from "./_effects";
 
 const alertVariants = cva(
-  "cyber-shape-frame-after [--cyber-cut-tl:10px] [--cyber-cut-tr:0px] [--cyber-cut-br:10px] [--cyber-cut-bl:0px] [--cyber-border-width:1px] relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground font-body bg-[var(--hc-bg)]",
+  "[--cyber-border-width:1px] relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground font-body bg-[var(--hc-bg)]",
   {
     variants: {
       variant: {
@@ -28,7 +29,7 @@ const Alert = React.forwardRef<
   <div
     ref={ref}
     role="alert"
-    className={cn(alertVariants({ variant }), className)}
+    className={cn(shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:10px] [--cyber-cut-tr:0px] [--cyber-cut-br:10px] [--cyber-cut-bl:0px]"), alertVariants({ variant }), className)}
     style={{
         backgroundImage: hexGridPattern,
         backgroundSize: "60px 104px",

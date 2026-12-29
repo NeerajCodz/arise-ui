@@ -1,3 +1,4 @@
+import { shapeFrameClass, shouldUseShapeFrame } from '../_shared/shape-frame';
 import { cn } from '@/lib/utils';
 import { ItemActionBase, ItemBadgeBase, ItemBase, ItemContentBase, ItemDescriptionBase, ItemIconBase, ItemIndicatorBase, ItemTitleBase, type ItemBaseProps } from '@/ui/components/_base/item';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -23,7 +24,7 @@ const itemVariants = cva(
         xl: "py-5 px-6 text-lg [--corner:10px]",
       },
       interactive: {
-        true: "cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ac-accent)]",
+        true: "cursor-pointer focus-visible:ring-1 focus-visible:ring-[var(--ac-accent)]",
         false: "pointer-events-none",
       },
       selected: {
@@ -59,7 +60,8 @@ const Item = React.forwardRef<HTMLDivElement, ItemProps>(
         disabled={disabled}
         className={cn(
             'font-mono',
-            type !== 'unstyled' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]',
+            type !== 'unstyled' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]'),
+            interactive && !shouldUseShapeFrame(style) && 'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-edge-light)]',
             itemVariants({ type, size, interactive, selected, disabled, className })
         )}
         style={style}
@@ -126,11 +128,13 @@ const ItemIndicator = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTM
 ItemIndicator.displayName = 'ItemIndicator';
 
 const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpanElement>>(
-  ({ className, ...props }, ref) => (
+  ({ className, style, ...props }, ref) => (
     <ItemBadgeBase
       ref={ref}
+      style={style}
       className={cn(
-          "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)] [--corner:2px] ml-auto flex h-5 min-w-5 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
+          shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]"),
+          "[--corner:2px] ml-auto flex h-5 min-w-5 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
           "group-hover:[--cyber-border-color:var(--ac-accent)] group-hover:text-[var(--ac-accent)] transition-colors",
           className
       )}
@@ -141,11 +145,14 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
 ItemBadge.displayName = 'ItemBadge';
 
 const ItemAction = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttributes<HTMLButtonElement>>(
-  ({ className, ...props }, ref) => (
+  ({ className, style, ...props }, ref) => (
     <ItemActionBase
       ref={ref}
+      style={style}
       className={cn(
-        "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)] [--corner:3px] ml-auto flex h-7 w-7 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:transparent] text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:[--cyber-border-color:var(--ac-accent)] hover:text-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 focus:outline-none transition-all",
+        shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]"),
+          "[--corner:3px] ml-auto flex h-7 w-7 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:transparent] text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:[--cyber-border-color:var(--ac-accent)] hover:text-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 transition-all",
+        !shouldUseShapeFrame(style) && "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-edge-light)]",
         className
       )}
       {...props}

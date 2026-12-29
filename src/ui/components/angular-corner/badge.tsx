@@ -1,3 +1,4 @@
+import { shapeFrameClass } from '../_shared/shape-frame';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 import * as React from 'react';
@@ -80,7 +81,7 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         style={style}
         className={cn(
           'inline-flex items-center justify-center font-mono uppercase tracking-wider transition-colors duration-200 motion-reduce:transition-none',
-          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]'),
           getVisualTypeStyles(type),
           getVariantStyles(variant),
           getSizeStyles(size),
