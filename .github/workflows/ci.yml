@@ -126,6 +126,9 @@ jobs:
       - name: UI color rendering
         run: npm run test:ui-colors
 
+      - name: VersionColor inline style leases
+        run: node --test src/ui/providers/__tests__/version-inline-style-leases.test.mjs
+
       - name: Color context source contract
         run: node --test packages/ui/tests/color-context-contract.test.mjs
 
