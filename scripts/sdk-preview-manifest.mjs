@@ -1,0 +1,71 @@
+// Prototype for a private aggregate web package. Call only with the complete
+// independently inspected emitted-runtime and declaration import closures.
+// This function does not inspect files, create a tarball, or authorize release.
+const blocked = new Set(['@google/genai', 'dotenv', 'express',
+  '@tailwindcss/vite', '@vitejs/plugin-react', 'vite', '@types/express', '@types/express-serve-static-core']);
+const peers = new Set(['react', 'react-dom']);
+const initialAdditional = ['@radix-ui/react-direction'];
+
+function packageName(specifier) {
+  if (typeof specifier !== 'string' || !/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*(?:\/[a-zA-Z0-9._-]+)*$/.test(specifier)
+      || specifier.split('/').some(segment => segment === '.' || segment === '..')) return null;
+  const segments = specifier.split('/');
+  return segments[0].startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
+}
+
+function canonicalIntegrity(value) {
+  const match = typeof value === 'string' && /^(sha256|sha384|sha512)-([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return false;
+  const bytes = Buffer.from(match[2], 'base64');
+  const length = { sha256: 32, sha384: 48, sha512: 64 }[match[1]];
+  return bytes.length === length && bytes.toString('base64') === match[2];
+}
+
+function lockedVersion(lock, name) {
+  const record = lock.packages?.['node_modules/' + name];
+  if (!record || typeof record.version !== 'string' || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(record.version)
+      || !canonicalIntegrity(record.integrity)
+      || record.resolved !== 'https://registry.npmjs.org/' + name + '/-/' + name.split('/').at(-1) + '-' + record.version + '.tgz') {
+    throw new Error('Missing locked integrity or exact registry version for ' + name);
+  }
+  return record.version;
+}
+
+export function createPrivateSdkPreviewManifest({
+  runtimeImports, declarationImports, packageJson, lock,
+  approvedAdditionalDependencies = [],
+}) {
+  const approved = new Set([...Object.keys(packageJson.dependencies), ...initialAdditional, ...approvedAdditionalDependencies]);
+  const dependencies = new Map();
+  for (const id of [...runtimeImports, ...declarationImports]) {
+    const name = packageName(id);
+    if (!name || blocked.has(name) || !approved.has(name)) throw new Error('Unapproved or invalid SDK import ' + id);
+    const version = lockedVersion(lock, name);
+    if (!peers.has(name)) dependencies.set(name, version);
+  }
+  for (const name of peers) {
+    const version = lockedVersion(lock, name);
+    if (!version.startsWith('19.') || packageJson.dependencies[name] !== '^19.0.0') {
+      throw new Error('Unexpected SDK peer version for ' + name);
+    }
+  }
+
+  // Keep declaration output outside dist so the existing immutable bundle
+  // inventory can still be verified after type generation.
+  const types = './types/packages/ui/src/index.d.ts';
+  const entry = './dist/index.js';
+  return {
+    name: '@arise-ui/sdk-preview',
+    version: '0.0.0',
+    private: true,
+    type: 'module',
+    description: 'Private Arise UI web SDK preview; not a published package.',
+    main: entry,
+    types,
+    exports: { '.': { types, import: entry }, './styles.css': './dist/styles.css' },
+    files: ['dist', 'types', 'README.md'],
+    sideEffects: ['**/*.css'],
+    dependencies: Object.fromEntries([...dependencies].sort(([a], [b]) => a.localeCompare(b))),
+    peerDependencies: { react: '^19.0.0', 'react-dom': '^19.0.0' },
+  };
+}
