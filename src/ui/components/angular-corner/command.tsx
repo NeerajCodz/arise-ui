@@ -3,8 +3,7 @@ import { Search } from 'lucide-react';
 import * as React from 'react';
 import { CommandPrimitive } from '../_base/command';
 import { Dialog, DialogContent } from './dialog';
-
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
+import { angularCorners, angularFrame } from '../_shared/angular-frame';
 
 const Command = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive>,
@@ -13,10 +12,11 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      'flex h-full w-full flex-col overflow-hidden bg-[var(--ac-surface)] text-[var(--text-primary)] border border-[var(--ac-border)]',
+      angularFrame,
+      angularCorners,
+      'flex h-full w-full flex-col overflow-hidden bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)] [--corner:8px]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}
     {...props}
   />
 ));
