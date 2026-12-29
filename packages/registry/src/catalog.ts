@@ -58,6 +58,8 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('hover-card', 'Hover Card', 'Overlays & Feedback', 'Hover preview with content and trigger on the default public source.', ['HoverCard', 'HoverCardContent', 'HoverCardTrigger'], '/ui/hover-card', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/hover-card.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input'], '/ui/input'),
   entry('label', 'Label', 'Inputs & Actions', 'Control label with a selectable visual version.', ['Label'], '/ui/label'),
+  entry('menubar', 'Menubar', 'Navigation & Layout', 'Default public compound menu with assembled root members.', ['Menubar'], '/ui/menubar', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/menubar.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('navigation-menu', 'Navigation Menu', 'Navigation & Layout', 'Default public compound navigation with List, Item, Content, Trigger and other attached parts. Alternate handler coverage is incomplete.', ['NavigationMenu'], '/ui/navigation-menu', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/navigation-menu.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('popover', 'Popover', 'Overlays & Feedback', 'Compound anchored overlay with Trigger, Content and Anchor on the root.', ['Popover'], '/ui/popover'),
   entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress'], '/ui/progress'),
   // The public compound root and Item alias both reach the handler's versioned option.
@@ -78,6 +80,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('tabs', 'Tabs', 'Navigation & Layout', 'Compound tab navigation with List, Trigger and Content parts.', ['Tabs'], '/ui/tabs'),
   entry('textarea', 'Textarea', 'Inputs & Actions', 'Multiline input from the default public source.', ['Textarea'], '/ui/textarea', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/textarea.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('toggle', 'Toggle', 'Inputs & Actions', 'Pressed-state control from the default public source.', ['Toggle'], '/ui/toggle', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toggle.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('toggle-group', 'Toggle Group', 'Inputs & Actions', 'Default public compound toggle selection with Item attached to the root.', ['ToggleGroup'], '/ui/toggle-group', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toggle-group.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   // The public barrel directly exports the default Tooltip source, not its version handler.
   entry('tooltip', 'Tooltip', 'Overlays & Feedback', 'Default tooltip trigger, content and provider.', ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'], '/ui/tooltip', {
     sourceKind: 'default-only',

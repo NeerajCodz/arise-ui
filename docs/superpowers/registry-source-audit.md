@@ -56,8 +56,9 @@ remains empty.
 Pagination has complete named targets but is outside this slice; preserve the
 separately reviewed navigation contract. Command and ContextMenu direct default
 roots omit child APIs used in the showcases and remain deferred. ToggleGroup,
-Menubar and NavigationMenu are assembled from default components in the barrel;
-their alternate versioned handlers are not the same public contract.
+Menubar and NavigationMenu are now cataloged as default-only compound roots
+assembled from default components in the barrel; their alternate versioned
+handlers are not the same public contract.
 NavigationMenu's handler named targets are additionally incomplete in 13 source
 families. No full family parity is inferred from the handler folders.
 

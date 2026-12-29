@@ -27,6 +27,8 @@ const expected = {
   'hover-card': ['HoverCard', 'HoverCardContent', 'HoverCardTrigger'],
   input: ['Input'],
   label: ['Label'],
+  menubar: ['Menubar'],
+  'navigation-menu': ['NavigationMenu'],
   popover: ['Popover'],
   progress: ['Progress'],
   'radio-group': ['RadioGroup', 'RadioGroupItem'],
@@ -46,9 +48,10 @@ const expected = {
   tabs: ['Tabs'],
   textarea: ['Textarea'],
   toggle: ['Toggle'],
+  'toggle-group': ['ToggleGroup'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
 };
-const defaultOnlySlugs = new Set(['hover-card', 'slider', 'switch', 'textarea', 'toggle', 'tooltip']);
+const defaultOnlySlugs = new Set(['hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -68,7 +71,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps forty-three public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps forty-six public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -88,6 +91,34 @@ test('catalog maps forty-three public SDK entries to actual barrel exports and c
   assert.match(radioHandler, /const RadioGroupExport = Object\.assign\(RadioGroup, \{\s*Item: RadioGroupItem,\s*\}\);/);
   assert.match(radioHandler, /export default RadioGroupExport;/);
   publicExports.set('src/ui/handlers/radio-group.tsx', new Set(['RadioGroup', 'RadioGroupItem']));
+  // Compound default roots are assembled in the barrel rather than re-exported.
+  // Verify their import binding, exact Object.assign membership and all underlying
+  // named source exports before recording the root as a public SDK export.
+  for (const [slug, root, members] of [
+    ['toggle-group', 'ToggleGroup', ['Item']],
+    ['menubar', 'Menubar', ['Menu','Trigger','Content','Item','Separator','Label','CheckboxItem','RadioGroup','RadioItem','Portal','SubContent','SubTrigger','Group','Sub','Shortcut']],
+    ['navigation-menu', 'NavigationMenu', ['List','Item','Content','Trigger','Link','Indicator','Viewport']],
+  ] as const) {
+    const sourcePath = `src/ui/components/default/${slug}.tsx`;
+    const imported = [...barrel.matchAll(new RegExp(`import\\s*\\{([^}]+)\\}\\s*from\\s*['"]\\./components/default/${slug}['"]`, 'g'))];
+    assert.equal(imported.length, 1, slug);
+    const bindings = new Map(imported[0][1].split(',').map(member => {
+      const [source, local = source] = member.trim().split(/\s+as\s+/);
+      return [local, source];
+    }));
+    assert.equal(bindings.get(`${root}Root`), root);
+    const assignments = [...barrel.matchAll(new RegExp(`export const ${root} = Object\\.assign\\(${root}Root,\\s*\\{([^}]+)\\}\\);`, 'g'))];
+    assert.equal(assignments.length, 1, slug);
+    const assigned = assignments[0][1].split(',').map(pair => pair.trim()).filter(Boolean).map(pair => pair.split(/\s*:\s*/));
+    assert.deepEqual(assigned, members.map(name => [name, root + name]));
+    const names = namedSourceExports(readSource(sourcePath));
+    assert.ok(names.has(root));
+    for (const member of members) {
+      assert.equal(bindings.get(root + member), root + member);
+      assert.ok(names.has(root + member), `${slug}: missing ${member}`);
+    }
+    publicExports.set(sourcePath, new Set([root]));
+  }
   assert.deepEqual(CATALOG.map((x) => x.slug).sort(), Object.keys(expected));
   for (const [slug, exports] of Object.entries(expected)) {
     const entry = getCatalogEntry(slug);
@@ -129,8 +160,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 43);
-  assert.equal(CATALOG.length, 43);
+  assert.equal(filterCatalog('  ').length, 46);
+  assert.equal(CATALOG.length, 46);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -245,6 +276,8 @@ test('catalog links explicitly to existing local showcase routes without implyin
     'hover-card': ['/ui/hover-card', 'overlays/HoverCardShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
     label: ['/ui/label', 'inputs/LabelShowcase'],
+    menubar: ['/ui/menubar', 'navigation/MenubarShowcase'],
+    'navigation-menu': ['/ui/navigation-menu', 'navigation/NavigationMenuShowcase'],
     popover: ['/ui/popover', 'overlays/PopoverShowcase'],
     progress: ['/ui/progress', 'feedback/ProgressShowcase'],
     'radio-group': ['/ui/radio-group', 'inputs/RadioGroupShowcase'],
@@ -264,6 +297,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     tabs: ['/ui/tabs', 'navigation/TabsShowcase'],
     textarea: ['/ui/textarea', 'inputs/TextareaShowcase'],
     toggle: ['/ui/toggle', 'buttons/ToggleShowcase'],
+    'toggle-group': ['/ui/toggle-group', 'buttons/ToggleGroupShowcase'],
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
   };
   for (const [slug, [path, example]] of Object.entries(examples)) {

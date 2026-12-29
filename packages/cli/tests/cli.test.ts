@@ -24,18 +24,18 @@ test('help gives local commands and honest source-only scope', () => {
   }
 });
 
-test('list reports forty-three entries and separates source from verified versions', () => {
+test('list reports forty-six entries and separates source from verified versions', () => {
   const result = runCli(['list']);
   assert.equal(result.exitCode, 0);
   const entries = rows(result.stdout);
-  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'tooltip']);
+  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'menubar', 'navigation-menu', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
   for (const line of entries) {
     const slug = line.split('\t')[0];
-    const kind = slug.startsWith('system-') ? 'composition' : ['hover-card','slider','switch','textarea','toggle','tooltip'].includes(slug) ? 'default-only' : 'versioned-handler';
+    const kind = slug.startsWith('system-') ? 'composition' : ['hover-card','menubar','navigation-menu','slider','switch','textarea','toggle','toggle-group','tooltip'].includes(slug) ? 'default-only' : 'versioned-handler';
     const count = kind === 'composition' ? 0 : kind === 'default-only' ? 1 : slug === 'alert-dialog' ? 20 : 21;
     assert.ok(line.endsWith(`\tsource-kind=${kind}\tweb=source-present\tnative=unimplemented\tsource-versions=${count}\tverified-versions=0`));
   }
-  assert.match(text(result.stdout), /43 components/);
+  assert.match(text(result.stdout), /46 components/);
   assert.equal(result.stderr.length, 0);
 });
 
@@ -53,7 +53,7 @@ test('doctor checks actual registry metadata and does not certify SDK readiness'
   const result = runCli(['doctor']);
   assert.equal(result.exitCode, 0);
   assert.match(text(result.stdout), /registry metadata valid/i);
-  assert.match(text(result.stdout), /43 components/);
+  assert.match(text(result.stdout), /46 components/);
   assert.match(text(result.stdout), /not SDK readiness/i);
   assert.equal(result.stderr.length, 0);
 });
@@ -253,7 +253,7 @@ test('actual CLI planning does not modify existing files, symlink destinations o
 
 // The versioned gallery handlers for these entries are not the public SDK default exports.
 test('default-only public entries refuse every alternate canonical source version', () => {
-  const defaultOnly = ['hover-card', 'slider', 'switch', 'textarea', 'toggle', 'tooltip'];
+  const defaultOnly = ['hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip'];
   const canonical = getCatalogEntryForPlanTest();
   for (const slug of defaultOnly) {
     const args = ['plan', slug, '--target', 'components/control.tsx'];
