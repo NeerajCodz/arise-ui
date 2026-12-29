@@ -20,7 +20,7 @@ function assertAnchors(markup: string, prefix: string) {
   assert.match(markup, /aria-label="Go to previous page"/);
   assert.match(markup, /aria-label="Go to next page"/);
   assert.match(markup, /data-testid="current-page"/);
-  assert.doesNotMatch(markup, /ref=|to="\[object Object\]"/);
+  assert.doesNotMatch(markup, /\s(?:ref=|to="\[object Object\]")/);
 }
 
 for (const version of versions) {
