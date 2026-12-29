@@ -41,7 +41,7 @@ export interface DirectionProviderBaseProps {
  * </DirectionProvider>
  * ```
  */
-export const DirectionProviderBase = DirectionPrimitive.Provider;
+export const DirectionProviderBase: typeof DirectionPrimitive.Provider = DirectionPrimitive.Provider;
 
 // ============================================================================
 // Direction (shorthand)

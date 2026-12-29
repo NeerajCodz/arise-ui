@@ -87,3 +87,8 @@ test('emitter refuses dangling receipt entry before compiler or type output writ
   assert.throws(() => lstatSync(path.join(stage, 'types')), { code: 'ENOENT' });
   assert.equal(lstatSync(receipt).isSymbolicLink(), true);
 });
+
+test('Direction provider gives declaration emitter a nameable public Radix type without wrapping runtime provider', () => {
+  const source = readFileSync(new URL('../../src/ui/components/_base/direction.tsx', import.meta.url), 'utf8');
+  assert.match(source, /export const DirectionProviderBase:\s*typeof DirectionPrimitive\.Provider\s*=\s*DirectionPrimitive\.Provider;/);
+});

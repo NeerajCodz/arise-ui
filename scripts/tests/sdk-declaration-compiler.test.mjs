@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import ts from 'typescript';
 import { collectSdkDeclarations } from '../emit-sdk-declarations.mjs';
@@ -92,4 +93,21 @@ test('compiler cannot hide a relative app node_modules import in package types',
 test('compiler diagnoses unresolved aliases rather than emitting placeholder declarations', t => {
   const root = fixture(t, 'export type { Missing } from "@/missing";');
   assert.throws(() => collectSdkDeclarations(ts, root), /Cannot find module.*@\/missing/);
+});
+
+test('actual DirectionProviderBase emits a reference to the public Radix Provider type', () => {
+  const source = fileURLToPath(new URL('../../src/ui/components/_base/direction.tsx', import.meta.url));
+  const program = ts.createProgram([source], {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX,
+    declaration: true, emitDeclarationOnly: true, noEmitOnError: true, skipLibCheck: true,
+  });
+  const messages = diagnostics => diagnostics.map(item =>
+    ts.flattenDiagnosticMessageText(item.messageText, '\n'));
+  assert.deepEqual(messages(ts.getPreEmitDiagnostics(program)), []);
+  const output = [];
+  const result = program.emit(undefined, (_file, text) => output.push(text), undefined, true);
+  assert.equal(result.emitSkipped, false);
+  assert.deepEqual(messages(result.diagnostics), []);
+  assert.match(output.join('\n'), /export declare const DirectionProviderBase:\s*typeof DirectionPrimitive\.Provider;/);
 });
