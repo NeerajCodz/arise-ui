@@ -134,3 +134,22 @@ test('packed Dialog canary nests real title and description in Header for coordi
   assert.match(browser,/aria-describedby/);
   assert.match(browser,/assert.deepEqual\(opened,/);
 });
+
+test('packed VersionColorProvider fixture mounts sibling public providers and reads actual root inline ownership', () => {
+  const source = read('main.tsx');
+  assert.match(source, /<VersionColorProvider initialTheme=\{LEASE_A\}>/);
+  assert.match(source, /<VersionColorProvider initialTheme=\{LEASE_B\}>/);
+  assert.match(source, /{leaseA && <VersionColorProvider/);
+  assert.match(source, /{leaseB && <VersionColorProvider/);
+  assert.match(source, /document\.documentElement\.style\.setProperty\(LEASE_TOKEN, 'host-baseline', 'important'\)/);
+  assert.match(source, /document\.documentElement\.style\.removeProperty\(LEASE_SECONDARY\)/);
+  assert.match(source, /style\.setProperty\(LEASE_TOKEN, 'host-external', 'important'\)/);
+  assert.match(source, /useEffect\(\(\) => \{ setLeasePhase/);
+  const browser = readFileSync(new URL('../sdk-consumer-browser-smoke.mjs',import.meta.url),'utf8');
+  assert.match(browser, /function versionColorLeaseSnapshot\(\)/);
+  assert.match(browser, /document\.documentElement\.style/);
+  assert.match(browser, /getPropertyPriority\(name\)/);
+  assert.match(browser, /await click\('#lease-toggle-a'\)/);
+  assert.match(browser, /await click\('#lease-toggle-b'\)/);
+  assert.match(browser, /await click\('#lease-host-overwrite'\)/);
+});

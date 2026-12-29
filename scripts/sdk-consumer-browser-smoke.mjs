@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertInitialConsumer,
   assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus,
-  assertCommandCanary, assertContextMenuCanary } from './sdk-consumer-browser-contract.mjs';
+  assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -139,6 +139,18 @@ function commandSnapshot() {
     visibleOptions:[...list.querySelectorAll('[role=option]')].filter(visible).map(item=>item.textContent.trim()),
     activeDescendant,activeOption:active?.textContent.trim()??null,activeLinked:!!(active&&list.contains(active)&&active.getAttribute('role')==='option'&&active.hasAttribute('cmdk-item')&&visible(active)&&active.getAttribute('aria-selected')==='true'&&active.getAttribute('aria-disabled')!=='true'),
     emptyVisible:visible(document.querySelector('[data-canary="command-empty"]')),count:document.getElementById('command-count')?.textContent};
+}
+
+function versionColorLeaseSnapshot() {
+  const style=document.documentElement.style;
+  const names=Array.from({length:style.length},(_,index)=>style.item(index));
+  const read=name=>({present:names.includes(name),value:style.getPropertyValue(name),priority:style.getPropertyPriority(name)});
+  return {
+    aMounted:!!document.getElementById('lease-provider-a'),bMounted:!!document.getElementById('lease-provider-b'),
+    phase:document.getElementById('lease-effect-phase')?.textContent,
+    primary:read('--arise-lease-fixture'),secondary:read('--arise-lease-fixture-absent'),
+    unrelated:read('--arise-lease-fixture-unrelated'),palette:read('--df-accent'),
+  };
 }
 
 function contextSnapshot() {
@@ -329,11 +341,42 @@ async function main() {
     await closeContext();
     console.log('PASS: public default Command filtering/selection and ContextMenu right-click/keyboard/disabled item');
 
+    const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
+    const palette=await poll('actual VersionColor initial host baseline',async()=>{
+      const state=await leaseSnapshot();
+      assertVersionColorLeaseCanary(state,'off-off','host-baseline','important',null,state.palette);
+      return state.palette;
+    },health);
+    const lease=(phase,primary,priority,secondary,secondaryPriority='')=>poll('actual VersionColor leases '+phase+' '+primary,async()=>{
+      assertVersionColorLeaseCanary(await leaseSnapshot(),phase,primary,priority,secondary,palette,secondaryPriority);return true;
+    },health);
+    await click('#lease-toggle-a');
+    await lease('on-off','lease-a','','lease-a-secondary');
+    await click('#lease-toggle-b');
+    await lease('on-on','lease-b','','lease-b-secondary');
+    await click('#lease-toggle-a'); // older sibling releases first, no clobber of B
+    await lease('off-on','lease-b','','lease-b-secondary');
+    await click('#lease-toggle-b');
+    await lease('off-off','host-baseline','important',null);
+
+    await click('#lease-toggle-a');
+    await lease('on-off','lease-a','','lease-a-secondary');
+    await click('#lease-toggle-b');
+    await lease('on-on','lease-b','','lease-b-secondary');
+    await click('#lease-host-overwrite');
+    await lease('on-on','host-external','important','host-external-secondary','important');
+    await click('#lease-toggle-b'); // outside host now owns both keys
+    await lease('on-off','host-external','important','host-external-secondary','important');
+    await click('#lease-toggle-a');
+    await lease('off-off','host-external','important','host-external-secondary','important');
+    console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
+
+
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);

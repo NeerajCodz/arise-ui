@@ -6,7 +6,7 @@ import {
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, Select, Spinner, SystemNotification, SystemPanel,
-  Typography, UIProvider, getTypographySourceParts, useColors, useTheme, useVersion,
+  Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
@@ -24,6 +24,38 @@ function RoutedPagination() {
       </Pagination.Item></Pagination.Content>
     </Pagination>
   </>;
+}
+
+// Dedicated fixture-owned inline custom properties, not the SDK palette.
+// The public providers still write document-wide; this checks cleanup only.
+const LEASE_TOKEN = '--arise-lease-fixture';
+const LEASE_SECONDARY = '--arise-lease-fixture-absent';
+const LEASE_UNRELATED = '--arise-lease-fixture-unrelated';
+const LEASE_A = { [LEASE_TOKEN]: 'lease-a', [LEASE_SECONDARY]: 'lease-a-secondary' };
+const LEASE_B = { [LEASE_TOKEN]: 'lease-b', [LEASE_SECONDARY]: 'lease-b-secondary' };
+
+function VersionColorLeaseCanary() {
+  const [leaseA, setLeaseA] = useState(false);
+  const [leaseB, setLeaseB] = useState(false);
+  const [leasePhase, setLeasePhase] = useState('');
+  // Passive-effect witness, after descendant provider effects/cleanup, rather
+  // than asserting just an immediate React state/DOM toggle.
+  useEffect(() => { setLeasePhase((leaseA ? 'on' : 'off') + '-' + (leaseB ? 'on' : 'off')); }, [leaseA, leaseB]);
+  const hostOverwrite = () => {
+    const style = document.documentElement.style;
+    style.setProperty(LEASE_TOKEN, 'host-external', 'important');
+    style.setProperty(LEASE_SECONDARY, 'host-external-secondary', 'important');
+  };
+  return <section id="lease-region" aria-label="Version color lease fixture">
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+      <button id="lease-toggle-a" type="button" aria-pressed={leaseA} onClick={() => setLeaseA(value => !value)}>Toggle lease A</button>
+      <button id="lease-toggle-b" type="button" aria-pressed={leaseB} onClick={() => setLeaseB(value => !value)}>Toggle lease B</button>
+      <button id="lease-host-overwrite" type="button" onClick={hostOverwrite}>Host overwrite</button>
+    </div>
+    <output id="lease-effect-phase">{leasePhase}</output>
+    {leaseA && <VersionColorProvider initialTheme={LEASE_A}><span id="lease-provider-a">Lease A</span></VersionColorProvider>}
+    {leaseB && <VersionColorProvider initialTheme={LEASE_B}><span id="lease-provider-b">Lease B</span></VersionColorProvider>}
+  </section>;
 }
 
 function Consumer() {
@@ -158,9 +190,13 @@ function Consumer() {
     <MemoryRouter initialEntries={['/first']}><RoutedPagination /></MemoryRouter>
     <p id="slot-target">Slot fragment target</p>
     <p id="target">Pagination fragment target</p>
+    <VersionColorLeaseCanary />
   </main>;
 }
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Missing fixture root');
+document.documentElement.style.setProperty(LEASE_TOKEN, 'host-baseline', 'important');
+document.documentElement.style.removeProperty(LEASE_SECONDARY);
+document.documentElement.style.setProperty(LEASE_UNRELATED, 'unrelated-host', 'important');
 createRoot(container).render(<UIProvider defaultMode="cyan" defaultVersion="default"><Consumer /></UIProvider>);

@@ -239,3 +239,29 @@ test('Command and ContextMenu acceptance rejects false focus, selection and hidd
     assert.throws(() => contract.assertContextMenuCanary(bad,'context-last','0'));
   }
 });
+
+test('VersionColorProvider canary requires real mount phases, exact inline priority/absence and unchanged unrelated/palette tokens', () => {
+  const property = (value, priority='', present=true) => ({present,value,priority});
+  const palette = property('hsl(189 100% 50%)');
+  const baseline = {aMounted:false,bMounted:false,phase:'off-off',
+    primary:property('host-baseline','important'),secondary:property('','',false),
+    unrelated:property('unrelated-host','important'),palette};
+  const a = {...baseline,aMounted:true,phase:'on-off',primary:property('lease-a'),secondary:property('lease-a-secondary')};
+  const ab = {...a,bMounted:true,phase:'on-on',primary:property('lease-b'),secondary:property('lease-b-secondary')};
+  const b = {...ab,aMounted:false,phase:'off-on'};
+  const external = {...baseline,primary:property('host-external','important'),secondary:property('host-external-secondary','important')};
+  assert.doesNotThrow(() => contract.assertVersionColorLeaseCanary(baseline,'off-off','host-baseline','important',null,palette));
+  assert.doesNotThrow(() => contract.assertVersionColorLeaseCanary(a,'on-off','lease-a','','lease-a-secondary',palette));
+  assert.doesNotThrow(() => contract.assertVersionColorLeaseCanary(ab,'on-on','lease-b','','lease-b-secondary',palette));
+  assert.doesNotThrow(() => contract.assertVersionColorLeaseCanary(b,'off-on','lease-b','','lease-b-secondary',palette));
+  assert.doesNotThrow(() => contract.assertVersionColorLeaseCanary(external,'off-off','host-external','important','host-external-secondary',palette,'important'));
+  for (const damage of [
+    {aMounted:true}, {bMounted:true}, {phase:'on-off'},
+    {primary:property('host-baseline')}, {primary:property('host-baseline','important',false)},
+    {secondary:property('','',true)}, {secondary:property('stale')},
+    {unrelated:property('changed','important')}, {unrelated:property('unrelated-host')},
+    {palette:property('hsl(0 0% 0%)')},
+  ]) assert.throws(() => contract.assertVersionColorLeaseCanary({...baseline,...damage},'off-off','host-baseline','important',null,palette));
+  const noPalette=property('','',false);
+  assert.throws(() => contract.assertVersionColorLeaseCanary({...baseline,palette:noPalette},'off-off','host-baseline','important',null,noPalette), /palette/);
+});
