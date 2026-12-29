@@ -67,5 +67,34 @@ jobs:
       - name: UI color rendering
         run: npm run test:ui-colors
 
+      - name: Color context source contract
+        run: node --test packages/ui/tests/color-context-contract.test.mjs
+
       - name: Build showcase
         run: npm run build
+
+      - name: Private SDK candidate contracts
+        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs
+
+      - name: Build private ESM SDK candidate
+        run: node node_modules/vite/bin/vite.js build --config vite.sdk.config.ts
+
+      - name: Inspect emitted SDK artifacts
+        run: node scripts/sdk-artifact-inspection.mjs
+
+      - name: Built System UI browser acceptance
+        shell: bash
+        run: |
+          chrome=''
+          for candidate in /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser; do
+            if [[ -e "$candidate" ]]; then
+              chrome="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$chrome" || ! -x "$chrome" ]]; then
+            echo 'No executable preinstalled Chrome/Chromium (no download fallback).' >&2
+            exit 1
+          fi
+          "$chrome" --version
+          node --test scripts/system-ui-smoke.test.mjs
