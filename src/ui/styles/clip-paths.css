@@ -69,13 +69,13 @@
 }
 
 /* Keep keyboard focus inside the cut instead of using an outline that would
-   be clipped away. Components can supply a contrasting focus treatment. */
+   be clipped away. Widen the frame even if rest and focus colors match. */
 :where(.cyber-shape-frame, .cyber-shape-frame-after, .cyber-shape-angular-symmetric,
   .cyber-shape-angular-card, .cyber-shape-angular-small, .cyber-shape-angular-avatar,
   .cyber-shape-bevel, .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo,
   .cyber-shape-tag, .cyber-shape-hex):focus-visible {
   --_cyber-render-color: var(--cyber-focus-color, currentColor);
-  --_cyber-render-width: var(--cyber-focus-width, max(2px, var(--cyber-border-width, 1px)));
+  --_cyber-render-width: var(--cyber-focus-width, max(2px, calc(var(--cyber-border-width, 1px) + 2px)));
 }
 
 .cyber-shape-angular-symmetric {

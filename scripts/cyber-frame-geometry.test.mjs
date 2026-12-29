@@ -83,10 +83,11 @@ function polygon(value, width, height) {
   });
 }
 
-function geometry(variant, width, height, extras = {}) {
+function geometry(variant, width, height, extras = {}, focused = false) {
   const properties = {
     ...merge(findRules((selector) => selector.startsWith(':where(') && selector.includes('.cyber-shape-frame') && !selector.includes('::') && !selector.includes(':focus-visible'))),
     ...merge(findRules((selector) => selector.split(',').every((x) => /^\.[\w-]+$/.test(x.trim())) && selector.split(',').map((x) => x.trim()).includes(`.${variant}`))),
+    ...(focused ? merge(findRules((selector) => selector.endsWith(':focus-visible') && selector.includes('.cyber-shape-frame'))) : {}),
     ...extras,
   };
   return ['outer', 'inner'].map((side) => polygon(resolve(properties[`--_cyber-ring-${side}`], properties), width, height));
@@ -150,6 +151,27 @@ for (const [variant, points] of Object.entries({
     }
   });
 }
+
+test('focus is visibly wider even when its color equals the resting frame', () => {
+  for (const thickness of [0, 2, 3]) {
+    const style = {
+      '--cyber-border-width': `${thickness}px`,
+      '--cyber-border-color': 'currentColor',
+      '--cyber-focus-color': 'currentColor',
+    };
+    const normal = geometry('cyber-shape-angular-symmetric', 100, 48, style);
+    const focus = geometry('cyber-shape-angular-symmetric', 100, 48, style, true);
+    assert.ok(!painted(normal, [50, thickness + 1.5]), 'outside the resting stroke');
+    assert.ok(painted(focus, [50, thickness + 1.5]), 'inside the focus stroke');
+    assert.ok(!painted(focus, [50, thickness + 2.5]), 'focus interior remains open');
+  }
+  const custom = geometry('cyber-shape-angular-symmetric', 100, 48, {
+    '--cyber-border-width': '3px',
+    '--cyber-focus-width': '6px',
+  }, true);
+  assert.ok(painted(custom, [50, 5.5]));
+  assert.ok(!painted(custom, [50, 6.5]));
+});
 
 test('both frame pseudo choices paint an even-odd ring without a rectangular border', () => {
   const declarations = findRules((selector) => selector.includes('.cyber-shape-frame') && selector.includes('::before') && selector.includes('::after'));
