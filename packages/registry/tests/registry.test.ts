@@ -19,6 +19,8 @@ const expected = {
   carousel: ['Carousel'],
   checkbox: ['Checkbox'],
   collapsible: ['Collapsible'],
+  command: ['Command', 'CommandEmpty', 'CommandGroup', 'CommandInput', 'CommandItem', 'CommandList', 'CommandSeparator', 'CommandShortcut'],
+  'context-menu': ['ContextMenu', 'ContextMenuCheckboxItem', 'ContextMenuContent', 'ContextMenuGroup', 'ContextMenuItem', 'ContextMenuLabel', 'ContextMenuPortal', 'ContextMenuRadioGroup', 'ContextMenuRadioItem', 'ContextMenuSeparator', 'ContextMenuShortcut', 'ContextMenuSub', 'ContextMenuSubContent', 'ContextMenuSubTrigger', 'ContextMenuTrigger'],
   'data-table': ['DataTable'],
   dialog: ['Dialog'],
   'digital-clock': ['DigitalClock'],
@@ -52,7 +54,7 @@ const expected = {
   'toggle-group': ['ToggleGroup'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
 };
-const defaultOnlySlugs = new Set(['hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
+const defaultOnlySlugs = new Set(['command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -72,7 +74,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps forty-seven public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps forty-nine public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -161,8 +163,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 47);
-  assert.equal(CATALOG.length, 47);
+  assert.equal(filterCatalog('  ').length, 49);
+  assert.equal(CATALOG.length, 49);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -269,6 +271,8 @@ test('catalog links explicitly to existing local showcase routes without implyin
     card: ['/ui/card', 'layout/CardShowcase'],
     checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
     collapsible: ['/ui/collapsible', 'layout/CollapsibleShowcase'],
+    command: ['/ui/command', 'navigation/CommandShowcase'],
+    'context-menu': ['/ui/context-menu', 'overlays/ContextMenuShowcase'],
     'data-table': ['/ui/data-table', 'data-display/DataTableShowcase'],
     dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
     'digital-clock': ['/ui/digital-clock', 'data-display/DigitalClockShowcase'],
