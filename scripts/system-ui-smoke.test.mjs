@@ -51,24 +51,128 @@ function assertSnapshot(state, width) {
       left >= -1 && right <= width + 1 && right <= state.clientWidth + 1 && right > left,
       'element outside viewport: ' + JSON.stringify({ width, left, right }));
   }
+  assert.equal(state.scrollY, 0, 'snapshot must start at top of page');
+  assert.ok(Number.isFinite(state.navBottom) && Number.isFinite(state.contentTop) &&
+    state.navBottom > 0 && state.navBottom <= state.contentTop + 1, 'navigation covers showcase content');
+  const labels = ['DASHBOARD', 'PANELS', 'ELEMENTS', 'SHOWCASES'];
+  assert.equal(state.navTargets.length, labels.length, 'missing navigation targets');
+  let previousRight = 0;
+  for (const [i, target] of state.navTargets.entries()) {
+    assert.equal(target.label, labels[i], 'unexpected navigation label');
+    assert.equal(target.name, labels[i], 'unexpected navigation label or accessible name');
+    assert.equal(target.visible, true, 'missing visible navigation label: ' + labels[i]);
+    assert.equal(target.hit, true, 'obscured navigation target: ' + labels[i]);
+    const { left, right, top, bottom } = target;
+    assert.ok([left, right, top, bottom].every(Number.isFinite) &&
+      left >= -1 && right <= state.clientWidth + 1 && right > left &&
+      top >= -1 && bottom <= state.navBottom + 1 && bottom > top,
+    'navigation target is outside its bounds');
+    if (width < 640) {
+      assert.ok(right - left >= 44 && bottom - top >= 44,
+        'navigation target is below 44px at narrow width: ' + labels[i]);
+    }
+    assert.ok(left >= previousRight - 1, 'overlapping navigation targets');
+    previousRight = right;
+  }
   assert.deepEqual(state.readiness, { min: '0', max: '100', now: '72' });
   assert.deepEqual(state.objective, { min: '0', max: '100', now: '50', text: '2 of 4 tasks complete' });
 }
 
-test('snapshot checks reject overflow and incorrect accessible progress', () => {
-  const good = { path: '/ui/system', heading: 'System UI', viewport: 320, clientWidth: 320,
-    scrollWidth: 320, navLinks: ['/', '/panels', '/elements', '/ui'],
-    bounds: [[0, 320], [4, 76], [78, 153], [155, 231], [233, 316]],
+function assertFrameState(state, effects, forced, reduced) {
+  assert.equal(state.forced, forced, 'unexpected forced-colors match');
+  assert.equal(state.reduced, reduced, 'unexpected reduced-motion match');
+  assert.ok(allShellsInState(state.effects, effects), 'unexpected shell effects attributes');
+  assert.equal(state.frames.length, 7, 'missing frame snapshots');
+  for (const filters of state.frames) {
+    assert.equal(filters.length, 1, 'expected exactly one immediate frame per shell');
+    if (effects === 'on' && !forced && !reduced) {
+      assert.match(filters[0], /^drop-shadow\(.+\)$/, 'missing computed glow filter');
+    } else {
+      assert.equal(filters[0], 'none', 'decorative glow must be suppressed');
+    }
+  }
+}
+
+function assertFocusSnapshot(state, label) {
+  assert.equal(state.active, true, label + ': not the active element');
+  assert.equal(state.visible, true, label + ': missing :focus-visible');
+  assert.equal(state.width, '2px', label + ': unexpected outline width');
+  assert.equal(state.style, 'solid', label + ': unexpected outline style');
+  assert.equal(state.offset, '3px', label + ': unexpected outline offset');
+  assert.ok(typeof state.expectedColor === 'string' && state.expectedColor.length > 0,
+    label + ': missing expected outline color');
+  assert.equal(state.color, state.expectedColor, label + ': unexpected outline color');
+}
+
+function validSnapshot() {
+  const labels = ['DASHBOARD', 'PANELS', 'ELEMENTS', 'SHOWCASES'];
+  return {
+    path: '/ui/system', heading: 'System UI', viewport: 320, clientWidth: 320, scrollWidth: 320,
+    scrollY: 0, navBottom: 94, contentTop: 128,
+    navLinks: ['/', '/panels', '/elements', '/ui'],
+    bounds: [[0, 320], [24, 88], [92, 156], [160, 224], [228, 292]],
+    navTargets: labels.map((label, i) => ({
+      label, name: label, visible: true, hit: true,
+      left: 24 + i * 68, right: 88 + i * 68, top: 24, bottom: 68,
+    })),
     readiness: { min: '0', max: '100', now: '72' },
-    objective: { min: '0', max: '100', now: '50', text: '2 of 4 tasks complete' } };
+    objective: { min: '0', max: '100', now: '50', text: '2 of 4 tasks complete' },
+  };
+}
+
+test('snapshot checks reject overflow and incorrect accessible progress', () => {
+  const good = validSnapshot();
   assert.doesNotThrow(() => assertSnapshot(good, 320));
   assert.throws(() => assertSnapshot({ ...good, scrollWidth: 380 }, 320), /horizontal document overflow/);
   assert.throws(() => assertSnapshot({ ...good, bounds: [[-20, 320], ...good.bounds.slice(1)] }, 320), /element outside viewport/);
-  assert.throws(() => assertSnapshot({ ...good, clientWidth: 300, scrollWidth: 300 }, 320), /element outside viewport/);
+  assert.throws(() => assertSnapshot({ ...good, clientWidth: 280, scrollWidth: 280 }, 320), /element outside viewport/);
   assert.throws(() => assertSnapshot({ ...good, navLinks: ['/'] }, 320), /missing or unexpected navigation links/);
   assert.throws(() => assertSnapshot({ ...good, bounds: good.bounds.slice(0, 4) }, 320), /missing showcase or navigation bounds/);
   assert.throws(() => assertSnapshot({ ...good, readiness: { ...good.readiness, now: '0' } }, 320));
   assert.throws(() => assertSnapshot({ ...good, objective: { ...good.objective, text: '50%' } }, 320));
+});
+
+test('navigation checks reject obscured content, missing visible labels and undersized or overlapping targets', () => {
+  const good = validSnapshot();
+  const updateTarget = (i, update) => ({
+    ...good, navTargets: good.navTargets.map((target, j) => j === i ? { ...target, ...update } : target),
+  });
+  assert.throws(() => assertSnapshot({ ...good, scrollY: 30 }, 320), /top of page/);
+  assert.throws(() => assertSnapshot({ ...good, contentTop: 80 }, 320), /navigation covers/);
+  assert.throws(() => assertSnapshot(updateTarget(0, { visible: false }), 320), /visible navigation label/);
+  assert.throws(() => assertSnapshot(updateTarget(0, { name: 'D' }), 320), /navigation label/);
+  assert.throws(() => assertSnapshot(updateTarget(0, { hit: false }), 320), /obscured navigation target/);
+  assert.throws(() => assertSnapshot(updateTarget(0, { bottom: 50 }), 320), /44px/);
+  assert.throws(() => assertSnapshot(updateTarget(0, { right: 100 }), 320), /overlapping navigation/);
+});
+
+const goodEffects = (filter = 'drop-shadow(rgb(0, 217, 255) 0px 0px 5px)') =>
+  ({ effects: Array(7).fill('on'), frames: Array.from({ length: 7 }, () => [filter]),
+    forced: false, reduced: false });
+
+test('paint checks require actual frame filters and observed media, not just data attributes', () => {
+  assert.doesNotThrow(() => assertFrameState(goodEffects(), 'on', false, false));
+  assert.throws(() => assertFrameState(goodEffects('none'), 'on', false, false), /glow filter/);
+  assert.throws(() => assertFrameState({ ...goodEffects(), frames: Array.from({ length: 7 }, () => []) }, 'on', false, false), /immediate frame/);
+  assert.throws(() => assertFrameState(goodEffects('none'), 'on', true, false), /forced-colors/);
+  assert.doesNotThrow(() => assertFrameState({ ...goodEffects('none'), forced: true }, 'on', true, false));
+  assert.throws(() => assertFrameState({ ...goodEffects(), forced: true }, 'on', true, false), /suppressed/);
+  assert.doesNotThrow(() => assertFrameState({ ...goodEffects('none'), reduced: true }, 'on', false, true));
+  assert.throws(() => assertFrameState(goodEffects('none'), 'on', false, true), /reduced-motion/);
+  assert.doesNotThrow(() => assertFrameState({ ...goodEffects('none'), effects: Array(7).fill('off') }, 'off', false, false));
+});
+
+test('focus checks reject lost focus, absent focus-visible, missing outlines and wrong colors', () => {
+  const focus = { active: true, visible: true, width: '2px', style: 'solid', offset: '3px',
+    color: 'rgb(1, 2, 3)', expectedColor: 'rgb(1, 2, 3)' };
+  assert.doesNotThrow(() => assertFocusSnapshot(focus, 'fixture'));
+  assert.throws(() => assertFocusSnapshot({ ...focus, active: false }, 'fixture'), /active element/);
+  assert.throws(() => assertFocusSnapshot({ ...focus, visible: false }, 'fixture'), /focus-visible/);
+  assert.throws(() => assertFocusSnapshot({ ...focus, width: '0px' }, 'fixture'), /outline width/);
+  assert.throws(() => assertFocusSnapshot({ ...focus, style: 'none' }, 'fixture'), /outline style/);
+  assert.throws(() => assertFocusSnapshot({ ...focus, offset: '0px' }, 'fixture'), /outline offset/);
+  assert.throws(() => assertFocusSnapshot({ ...focus, color: 'rgb(4, 5, 6)' }, 'fixture'), /outline color/);
+  assert.throws(() => assertFocusSnapshot({ ...focus, color: '', expectedColor: '' }, 'fixture'), /expected outline color/);
 });
 
 test('readiness and DevTools identity checks reject the wrong service or target', () => {
@@ -188,7 +292,23 @@ async function connect(url, onEvent) {
 
 function pageSnapshot() {
   const preview = document.querySelector('.arise-system-preview');
-  const links = [...document.querySelectorAll('nav a')];
+  const nav = document.querySelector('nav[aria-label="Primary"]');
+  const links = [...(nav?.querySelectorAll('a') || [])];
+  function targetSnapshot(link) {
+    const { left, right, top, bottom, width, height } = link.getBoundingClientRect();
+    const label = link.querySelector('span');
+    const labelBounds = label?.getBoundingClientRect();
+    const style = label && getComputedStyle(label);
+    return {
+      label: label?.textContent, name: link.getAttribute('aria-label'),
+      visible: Boolean(labelBounds && labelBounds.width > 0 && labelBounds.height > 0 &&
+        labelBounds.left >= left - 1 && labelBounds.right <= right + 1 &&
+        labelBounds.top >= top - 1 && labelBounds.bottom <= bottom + 1 &&
+        style.display !== 'none' && style.visibility === 'visible'),
+      hit: link.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+      left, right, top, bottom,
+    };
+  }
   function progress(label, text) {
     const el = preview?.querySelector('[role="progressbar"][aria-label="' + label + '"]');
     return el && { min: el.getAttribute('aria-valuemin'), max: el.getAttribute('aria-valuemax'),
@@ -197,12 +317,58 @@ function pageSnapshot() {
   return {
     path: location.pathname, heading: preview?.querySelector('h1')?.textContent, viewport: innerWidth,
     clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
-    navLinks: links.map(el => el.getAttribute('href')),
+    scrollY, navBottom: nav?.getBoundingClientRect().bottom, contentTop: preview?.getBoundingClientRect().top,
+    navLinks: links.map(el => el.getAttribute('href')), navTargets: links.map(targetSnapshot),
     bounds: [preview, ...links].filter(Boolean).map(el => {
       const { left, right } = el.getBoundingClientRect(); return [left, right];
     }),
     readiness: progress('Readiness', false), objective: progress('Objective completion', true),
   };
+}
+
+function frameSnapshot() {
+  const shells = [...document.querySelectorAll('.arise-system-preview .arise-system-shell')];
+  return {
+    effects: shells.map(shell => shell.dataset.effects),
+    frames: shells.map(shell => [...shell.querySelectorAll(':scope > .arise-system-frame')]
+      .map(frame => getComputedStyle(frame).filter)),
+    forced: matchMedia('(forced-colors: active)').matches,
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  };
+}
+
+// Browser-side probe only: exercise a consumer's optional root tabIndex
+// without adding an unnecessary tab stop to the production showcase.
+function focusSnapshot(selector, forceRoot, forced) {
+  const element = document.querySelector(selector);
+  if (!element) throw Error('Missing focus target: ' + selector);
+  const previousFocus = document.activeElement;
+  const previousTabIndex = element.getAttribute('tabindex');
+  const probe = document.createElement('span');
+  probe.hidden = true;
+  probe.style.forcedColorAdjust = 'none';
+  probe.style.color = forced ? 'Highlight' : 'var(--arise-system-accent)';
+  try {
+    if (forceRoot) {
+      element.tabIndex = -1;
+      element.focus({ preventScroll: true });
+    }
+    element.append(probe);
+    const style = getComputedStyle(element);
+    return {
+      active: document.activeElement === element,
+      visible: element.matches(':focus-visible'),
+      width: style.outlineWidth, style: style.outlineStyle, offset: style.outlineOffset,
+      color: style.outlineColor, expectedColor: getComputedStyle(probe).color,
+    };
+  } finally {
+    probe.remove();
+    if (forceRoot) {
+      if (previousTabIndex === null) element.removeAttribute('tabindex');
+      else element.setAttribute('tabindex', previousTabIndex);
+      previousFocus?.focus({ preventScroll: true });
+    }
+  }
 }
 
 test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () => {
@@ -258,6 +424,43 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
       await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
     }
+    async function settle() {
+      await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    }
+    async function setMedia(forced, reduced) {
+      await send('Emulation.setEmulatedMedia', { features: [
+        { name: 'forced-colors', value: forced ? 'active' : 'none' },
+        { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' },
+      ] });
+      await settle();
+    }
+    async function captureTop(width) {
+      await evaluate('window.scrollTo({top: 0, left: 0, behavior: "instant"})');
+      await settle();
+      assertSnapshot(await evaluate('(' + pageSnapshot.toString() + ')()'), width);
+    }
+    async function checkFrameState(effects, forced, reduced) {
+      assertFrameState(await evaluate('(' + frameSnapshot.toString() + ')()'), effects, forced, reduced);
+    }
+    async function tab() {
+      const params = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 };
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', ...params });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+    }
+    async function checkFocus(dismissSelector, restoreSelector, forced) {
+      // Tab from the actual preceding button, not a synthetic focus event.
+      await evaluate('document.querySelector(' + JSON.stringify(restoreSelector) + ').focus()');
+      await tab();
+      for (const [selector, temporaryRoot, label] of [
+        [dismissSelector, false, 'notification dismiss'],
+        ['.arise-system-preview .arise-system-panel', true, 'panel root'],
+        ['.arise-system-preview .arise-system-notification', true, 'notification root'],
+      ]) {
+        const state = await evaluate('(' + focusSnapshot.toString() + ')(' +
+          JSON.stringify(selector) + ',' + temporaryRoot + ',' + forced + ')');
+        assertFocusSnapshot(state, label);
+      }
+    }
     async function click(selector) {
       const point = await evaluate('(() => { const el = document.querySelector(' + JSON.stringify(selector) +
         '); if (!el) throw Error("Missing control"); el.scrollIntoView({ block: "center", inline: "center" }); const r = el.getBoundingClientRect(); return { x: r.left + r.width/2, y: r.top + r.height/2 }; })()');
@@ -267,11 +470,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     }
 
     await viewport(1440);
+    await setMedia(false, false);
     const navigation = await send('Page.navigate', { url: origin + '/ui/system' });
     assert.ok(!navigation.errorText, navigation.errorText);
     await poll('System UI and both progress bars', () => evaluate('document.querySelector(".arise-system-preview h1")?.textContent === "System UI" && document.querySelectorAll(".arise-system-preview [role=progressbar]").length === 2'));
     await delay(400);
-    assertSnapshot(await evaluate('(' + pageSnapshot.toString() + ')()'), 1440);
+    await captureTop(1440);
+    await checkFrameState('on', false, false);
 
     const dismiss = 'button[aria-label="Dismiss sample briefing"]';
     const restore = '.arise-system-preview__controls button:not([aria-pressed])';
@@ -287,13 +492,23 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
           ').getAttribute("aria-pressed"), effects: [...document.querySelectorAll(".arise-system-preview .arise-system-shell")].map(el => el.dataset.effects) })');
         return state.pressed === pressed && allShellsInState(state.effects, value);
       });
+      await checkFrameState(value, false, false);
     }
-    console.log('PASS: 1440px, progress ARIA, dismissal/restore/focus and glow toggle');
+    await checkFocus(dismiss, restore, false);
+    // These are computed-style assertions, not physical contrast measurements.
+    await setMedia(true, false);
+    await checkFrameState('on', true, false);
+    await checkFocus(dismiss, restore, true);
+    await setMedia(false, true);
+    await checkFrameState('on', false, true);
+    await setMedia(false, false);
+    await checkFrameState('on', false, false);
+    console.log('PASS: 1440px bounds, progress ARIA, dismissal/restore, keyboard focus and computed glow/outline');
 
     for (const width of [768, 320]) {
       await viewport(width);
-      assertSnapshot(await evaluate('(' + pageSnapshot.toString() + ')()'), width);
-      console.log('PASS: ' + width + 'px viewport and progress ARIA');
+      await captureTop(width);
+      console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
     }
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
