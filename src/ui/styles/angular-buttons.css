@@ -108,4 +108,39 @@
   .arise-quantum-button--soft {
     --cyber-border-color: color-mix(in srgb, var(--qg-border, #6600ff) 55%, transparent);
   }
+
+  .arise-energy-button {
+    --arise-energy-accent: var(--es-plasma-1, #00aaff);
+    --cyber-border-color: color-mix(in srgb, var(--es-hex-line, #00aaff) 55%, var(--es-surface, #0a1428));
+    --cyber-focus-color: var(--es-impact, #fff);
+    --cyber-focus-width: 3px;
+  }
+
+  .arise-energy-button--bright {
+    --cyber-border-color: var(--es-plasma-2, #42fbb2);
+  }
+
+  .arise-energy-button--accent {
+    --cyber-border-color: var(--arise-energy-accent);
+  }
+
+  .arise-energy-button--danger {
+    --cyber-border-color: var(--es-plasma-3, #8c00ff);
+  }
+
+  .arise-energy-button--quiet {
+    --cyber-border-color: transparent;
+  }
+
+  .arise-energy-button--soft {
+    --cyber-border-color: color-mix(in srgb, var(--arise-energy-accent) 35%, transparent);
+  }
+
+  .arise-energy-button:hover:not(:disabled, [aria-disabled='true']) {
+    --cyber-border-color: var(--es-plasma-2, #42fbb2);
+  }
+
+  .arise-energy-button--danger:hover:not(:disabled, [aria-disabled='true']) {
+    --cyber-border-color: var(--es-plasma-3, #8c00ff);
+  }
 }
