@@ -9,7 +9,6 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
 
@@ -83,23 +82,16 @@ const DialogContent = React.forwardRef<
   const context = React.useContext(DialogContext);
   
   return (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogContentHandler
-        ref={ref}
-        className={className}
-        version={context.version}
-        variant={context.variant}
-        effects={context.effects}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-          <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
-      </DialogContentHandler>
-    </DialogPortal>
+    <DialogContentHandler
+      ref={ref}
+      className={className}
+      version={context.version}
+      variant={context.variant}
+      effects={context.effects}
+      {...props}
+    >
+      {children}
+    </DialogContentHandler>
   );
 });
 DialogContent.displayName = DialogPrimitive.Content.displayName;
