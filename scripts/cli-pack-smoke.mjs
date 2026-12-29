@@ -4,7 +4,7 @@ import { closeSync, constants, cpSync, fchmodSync, fstatSync, lstatSync, mkdirSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { isDeepStrictEqual as equal } from 'node:util';
+import { isDeepStrictEqual as equal, types as utilTypes } from 'node:util';
 import { createCliCandidateManifest, inspectStagedCliCandidate } from './cli-candidate-contract.mjs';
 import { assertIsolatedConsumerDir } from './sdk-consumer-lock.mjs';
 import { pathEntryExists } from './sdk-declaration-contract.mjs';
@@ -189,10 +189,36 @@ function smokeBin(bin, cwd, env) {
   return cases.length + negatives.length;
 }
 
-// Standalone gate: invoke only after the reviewed locked compilation and
-// compiled-copy smoke. No registry dependency, release, or publish operation.
-function main() {
-  if (process.argv.length !== 2 || process.platform !== 'linux') throw new Error('Usage (Linux): node scripts/cli-pack-smoke.mjs');
+function assertSynchronousVisitor(visitor) {
+  if (typeof visitor !== 'function' || utilTypes.isAsyncFunction(visitor) || utilTypes.isGeneratorFunction(visitor)) {
+    throw new Error('Installed CLI visitor must be synchronous');
+  }
+}
+
+// Internal seam used by the real gate and synthetic inventory fixtures. This
+// checks an already-inspected installed tree and caller's immutable inputs,
+// not archive/compiler provenance. Never execute a synthetic fixture bin.
+export function withInspectedCliBin(fixture, expected, unchanged, visitor) {
+  assertSynchronousVisitor(visitor);
+  unchanged();
+  const bin = verifyInstalledCli(fixture, expected);
+  try {
+    const result = visitor(bin);
+    if (result && typeof result.then === 'function') throw new Error('Installed CLI visitor must be synchronous');
+    return result;
+  } finally {
+    unchanged();
+    if (verifyInstalledCli(fixture, expected) !== bin) throw new Error('Installed CLI bin changed during visitor');
+  }
+}
+
+// Invoke only after reviewed locked compilation and compiled-copy smoke.
+// All normal pack, install and standalone canaries run BEFORE the visitor,
+// while the verified absolute bin exists. No registry dependency, release,
+// publish operation, or persistent installed-bin path.
+export function withVerifiedInstalledCli(visitor) {
+  assertSynchronousVisitor(visitor);
+  if (process.platform !== 'linux') throw new Error('Installed CLI acceptance requires Linux');
   const repo = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
   const stage = path.join(repo, 'build/arise-cli-preview');
   const expected = inspectStagedCliCandidate(stage);
@@ -244,7 +270,9 @@ function main() {
     validateCliFixtureLock(JSON.parse(lockBytes.toString('utf8')), integrity);
     const unchanged = () => {
       if (!regularBytes(manifestPath).equals(manifestBytes) || !regularBytes(fixtureArchive).equals(tar)
-          || !regularBytes(lockPath).equals(lockBytes)) throw new Error('CLI fixture input changed');
+          || !regularBytes(lockPath).equals(lockBytes) || !regularBytes(path.join(pack, filename)).equals(tar)
+          || !equal(inspectStagedCliCandidate(stage), expected)) throw new Error('CLI fixture input changed');
+      verifyCliPackStageModes(copy, expected);
     };
     unchanged();
     assertIsolatedConsumerDir(fixture, repo);
@@ -253,14 +281,21 @@ function main() {
     unchanged();
     const bin = verifyInstalledCli(fixture, expected);
     const commands = smokeBin(bin, cwd, env);
-    unchanged();
-    verifyInstalledCli(fixture, expected);
-    console.log('Private packed installed-bin PASS:', JSON.stringify({ package: pkg.name, files: expected.files.length,
-      tarballSha256: sha(tar), fixtureLockSha256: sha(lockBytes), executable: binPath, commands }));
+    const receipt = Object.freeze({ package: pkg.name, files: expected.files.length,
+      tarballSha256: sha(tar), fixtureLockSha256: sha(lockBytes), executable: binPath, commands });
+    const result = withInspectedCliBin(fixture, expected, unchanged,
+      installedBin => visitor(Object.freeze({ bin: installedBin, receipt })));
+    return { receipt, result };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
     process.umask(oldUmask);
   }
+}
+
+function main() {
+  if (process.argv.length !== 2) throw new Error('Usage (Linux): node scripts/cli-pack-smoke.mjs');
+  const { receipt } = withVerifiedInstalledCli(() => undefined);
+  console.log('Private packed installed-bin PASS:', JSON.stringify(receipt));
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
