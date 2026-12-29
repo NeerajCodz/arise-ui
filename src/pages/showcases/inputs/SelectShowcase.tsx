@@ -14,11 +14,11 @@ export function SelectShowcase() {
       availableTypes={SELECT_TYPES}
       defaultType="default"
       renderComponent={({ version, variant, effects }) => (
-        <Select>
-          <SelectTrigger version={version} variant={variant} effects={effects} className="w-[180px]">
+        <Select version={version} variant={variant} effects={effects ?? 'off'}>
+          <SelectTrigger aria-label="Choose a preview option" className="w-full max-w-[180px]">
             <SelectValue placeholder="Select option" />
           </SelectTrigger>
-          <SelectContent version={version}>
+          <SelectContent>
             <SelectItem value="option1">Option 1</SelectItem>
             <SelectItem value="option2">Option 2</SelectItem>
             <SelectItem value="option3">Option 3</SelectItem>

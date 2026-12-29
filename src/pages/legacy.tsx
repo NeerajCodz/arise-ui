@@ -133,7 +133,7 @@ const LiveIndicator = ({ withText = false }: { withText?: boolean }) => (
         </div>
       )}
       <div className="relative bg-[color:var(--legacy-accent-quiet)] p-2 border border-[color:var(--docs-frame)]">
-        <Play aria-hidden="true" size={18} className="fill-[var(--docs-accent)] text-[color:var(--docs-visible-accent)]" />
+        <Play aria-hidden="true" size={18} className="fill-[var(--docs-visible-accent)] text-[color:var(--docs-visible-accent)]" />
       </div>
     </div>
   </div>

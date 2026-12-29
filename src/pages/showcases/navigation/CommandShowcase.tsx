@@ -15,8 +15,8 @@ export function CommandShowcase() {
       defaultType="default"
       columns={3}
       renderComponent={({ version, variant, effects }) => (
-        <Command version={version} variant={variant} effects={effects} className="rounded-lg border shadow-md">
-          <CommandInput placeholder="Type a command..." />
+        <Command version={version} variant={variant} effects={effects ?? 'off'}>
+          <CommandInput aria-label="Search preview commands" placeholder="Type a command..." />
           <CommandList>
             <CommandEmpty>No results found.</CommandEmpty>
             <CommandGroup heading="Suggestions">
