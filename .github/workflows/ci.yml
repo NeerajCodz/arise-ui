@@ -26,6 +26,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install locked dependencies
+        id: locked_install
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Typecheck
@@ -83,10 +84,11 @@ jobs:
         run: node --test packages/ui/tests/color-context-contract.test.mjs
 
       - name: Build showcase
+        id: showcase_build
         run: npm run build
 
       - name: Private SDK candidate contracts
-        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs
+        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs
 
       - name: Build private ESM SDK candidate
         run: node node_modules/vite/bin/vite.js build --config vite.sdk.config.ts
@@ -98,9 +100,14 @@ jobs:
         run: node --test scripts/tests/sdk-declaration-compiler.test.mjs
 
       - name: Emit private SDK declarations
+        id: sdk_declarations
         run: node scripts/emit-sdk-declarations.mjs
 
+      - name: Verify local private SDK tarball
+        run: node scripts/stage-sdk-preview.mjs --pack
+
       - name: Built System UI browser acceptance
+        if: ${{ !cancelled() && steps.showcase_build.outcome == 'success' }}
         shell: bash
         run: |
           chrome=''
@@ -116,3 +123,54 @@ jobs:
           fi
           "$chrome" --version
           node --test scripts/system-ui-smoke.test.mjs
+
+      - name: Compile and smoke private offline CLI
+        if: ${{ !cancelled() && steps.locked_install.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_OPTIONS= NODE_PATH=
+          repo=$(pwd -P)
+          [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
+          node --test scripts/tests/cli-candidate-contract.test.mjs
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const lock=JSON.parse(readFileSync('package-lock.json','utf8')); const installed=JSON.parse(readFileSync('node_modules/typescript/package.json','utf8')); if (installed.version!==lock.packages['node_modules/typescript'].version) process.exit(1)"
+          if [[ -e build || -L build ]]; then
+            [[ -d build && ! -L build ]]
+          else
+            mkdir -- build
+          fi
+          [[ "$(realpath -e build)" == "$repo/build" ]]
+          [[ ! -e build/arise-cli-preview && ! -L build/arise-cli-preview ]]
+          mkdir -- build/arise-cli-preview
+          node node_modules/typescript/bin/tsc -p tsconfig.cli.candidate.json
+          node scripts/cli-candidate-contract.mjs
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$runner_tmp" != "$repo" && "$runner_tmp" != "$repo/"* ]]
+          scratch=$(mktemp -d "$runner_tmp/arise-cli-smoke.XXXXXX")
+          [[ "$(realpath -e "$scratch")" == "$runner_tmp/"arise-cli-smoke.* ]]
+          trap 'rm -rf -- "$scratch"' EXIT
+          cp -R -- build/arise-cli-preview "$scratch/stage"
+          mkdir -- "$scratch/cwd"
+          bin="$scratch/stage/dist/cli/src/cli.js"
+          cd -- "$scratch/cwd"
+          node "$bin" doctor > "$scratch/doctor.txt"
+          grep -F 'Registry metadata valid' "$scratch/doctor.txt"
+          grep -F 'not SDK readiness' "$scratch/doctor.txt"
+          node "$bin" list --query System > "$scratch/list.txt"
+          grep -F 'system-panel' "$scratch/list.txt"
+          grep -F 'system-notification' "$scratch/list.txt"
+          node "$bin" plan button --target components/button.tsx --dry-run > "$scratch/plan.txt"
+          grep -Fx 'mode=source-inspection-only' "$scratch/plan.txt"
+          grep -Fx 'writes=0' "$scratch/plan.txt"
+          node "$bin" help > "$scratch/help.txt"
+          grep -F 'No install, consumer writes, or publishing' "$scratch/help.txt"
+          if node "$bin" init > "$scratch/negative.out" 2> "$scratch/negative.err"; then
+            echo 'Unsupported init unexpectedly succeeded' >&2
+            exit 1
+          else
+            [[ $? -eq 1 ]]
+          fi
+          [[ ! -s "$scratch/negative.out" ]]
+          grep -F 'Unknown or unsupported command: init' "$scratch/negative.err"
+          [[ -z "$(find . -mindepth 1 -print -quit)" ]]
+          echo 'Private compiled CLI copy smoke passed (not installed-bin acceptance).'
