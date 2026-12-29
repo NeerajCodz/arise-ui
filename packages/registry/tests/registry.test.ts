@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import * as registryApi from '../src/index.ts';
+import * as catalogInternal from '../src/catalog.ts';
 import { CATALOG, filterCatalog, getCatalogEntry, validateCatalogConsistency, type CatalogEntry } from '../src/index.ts';
 import { TYPOGRAPHY_PARTS, getTypographySourceParts } from '../../../src/ui/handlers/typography-parts.ts';
 
@@ -315,6 +317,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
     typography: ['/ui/typography', 'data-display/TypographyShowcase'],
   };
+  assert.deepEqual(Object.keys(examples).sort(), CATALOG.filter(item => item.showcase !== undefined).map(item => item.slug).sort());
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
     assert.deepEqual(item.showcase, {
@@ -549,4 +552,33 @@ test('partial named-part schema rejects sparse arrays without counting missing s
   for (const [label, item] of cases) await t.test(label, () => {
     assert.equal(validateCatalogConsistency([item]).valid, false, label);
   });
+});
+
+
+test('source-only entries deliberately omit showcase without inventing routes or exposing the factory', () => {
+  const entry=catalogInternal.entry;
+  assert.equal(typeof entry,'function');
+  assert.equal(Object.hasOwn(registryApi,'entry'),false);
+  const source={sourceKind:'default-only',sourcePath:'src/ui/components/default/sample.tsx',sourceVersions:['default']} as const;
+  const item=entry('sample','Sample','Data Display','Source-only example',['Sample'],undefined,source);
+  assert.equal(Object.hasOwn(item,'showcase'),false);
+  assert.equal(validateCatalogConsistency([item]).valid,true);
+  assert.ok(Object.isFrozen(item)&&Object.isFrozen(item.exportNames)&&Object.isFrozen(item.sourceVersions));
+  assert.deepEqual(item.verifiedVersions,[]);
+  assert.equal(item.nativeStatus,'unimplemented');
+  const linked=entry('sample','Sample','Data Display','Source-only example',['Sample'],'/ui/sample',source);
+  assert.deepEqual(linked.showcase,{path:'/ui/sample',source:'catalog-source'});
+  assert.ok(Object.isFrozen(linked.showcase));
+  assert.throws(()=>entry('sample','Sample','Data Display','Source-only example',['Sample'],undefined,{...source,showcaseSource:'alternate-handler'}),/showcase path/i);
+  for(const path of ['',null] as const) {
+    const invalid=entry('sample','Sample','Data Display','Source-only example',['Sample'],path as string,source);
+    assert.equal(validateCatalogConsistency([invalid]).valid,false);
+  }
+  const typography=getCatalogEntry('typography')!;
+  const partial=entry('sample','Sample','Data Display','Source-only partial example',['Sample'],undefined,{
+    sourceKind:'partial-family-handler', sourcePath:'src/ui/handlers/sample.tsx',
+    sourceVersions:[], sourceParts:typography.sourceParts,
+  });
+  assert.equal(partial.sourceParts,typography.sourceParts);
+  assert.equal(validateCatalogConsistency([partial]).valid,true);
 });

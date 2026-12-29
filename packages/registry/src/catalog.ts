@@ -12,12 +12,13 @@ interface Source {
   sourceParts?: CatalogSourceParts;
 }
 
-function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string, source: Source = {}): CatalogEntry {
+export function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string | undefined, source: Source = {}): CatalogEntry {
+  if (showcasePath === undefined && source.showcaseSource !== undefined) throw new Error('Showcase source requires a showcase path');
   return Object.freeze({
     slug, title, category, description,
     sourcePath: source.sourcePath ?? `src/ui/handlers/${slug}.tsx`,
     sourceKind: source.sourceKind ?? 'versioned-handler',
-    showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }),
+    ...(showcasePath === undefined ? {} : { showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }) }),
     exportNames: Object.freeze([...exportNames]),
     sourceVersions: source.sourceVersions === undefined ? SOURCE_VERSIONS : Object.freeze([...source.sourceVersions]),
     ...(source.sourceParts ? { sourceParts: source.sourceParts } : {}),
