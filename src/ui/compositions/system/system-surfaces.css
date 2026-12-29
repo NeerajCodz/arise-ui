@@ -261,10 +261,14 @@
 }
 
 .arise-system-metric-list {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: 0.85rem;
 }
 .arise-system-metric-list > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem 0.75rem;
@@ -294,4 +298,8 @@
 @media (forced-colors: active) {
   .arise-system-metric-list dd { color: CanvasText; }
   .arise-system-metric-list > div { border-color: CanvasText; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arise-system-metric-list__progress > * { transition: none; }
 }

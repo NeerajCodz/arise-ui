@@ -24,3 +24,10 @@ test('public metric list preserves semantic labels, readiness progress and SDK s
   assert.match(surface, /aria-label=\{item.label\}[\s\S]*?value=\{item.value\}[\s\S]*?max=\{100\}/);
   assert.match(css,/\.arise-system-metric-list__meter\s*\{[\s\S]*?grid-column:\s*1 \/ -1/);
 });
+
+test('extracted metric progress preserves reduced-motion and narrow wrapping guards', () => {
+  const css = readFileSync(new URL('../system-surfaces.css', import.meta.url),'utf8');
+  assert.match(css,/\.arise-system-metric-list\s*\{[^}]*min-inline-size:\s*0;[^}]*overflow-wrap:\s*anywhere;/);
+  assert.match(css,/\.arise-system-metric-list > div\s*\{[^}]*min-inline-size:\s*0;[^}]*overflow-wrap:\s*anywhere;/);
+  assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\.arise-system-metric-list__progress > \*\s*\{\s*transition:\s*none;/);
+});
