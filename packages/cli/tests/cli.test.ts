@@ -24,18 +24,18 @@ test('help gives local commands and honest source-only scope', () => {
   }
 });
 
-test('list reports twenty-six entries and separates source from verified versions', () => {
+test('list reports thirty-two entries and separates source from verified versions', () => {
   const result = runCli(['list']);
   assert.equal(result.exitCode, 0);
   const entries = rows(result.stdout);
-  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'checkbox', 'collapsible', 'dialog', 'input', 'label', 'progress', 'radio-group', 'select', 'separator', 'skeleton', 'spinner', 'system-notification', 'system-panel', 'table', 'tabs', 'tooltip']);
+  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'dialog', 'drawer', 'dropdown-menu', 'input', 'label', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'spinner', 'system-notification', 'system-panel', 'table', 'tabs', 'tooltip']);
   for (const line of entries) {
     const slug = line.split('\t')[0];
     const kind = slug.startsWith('system-') ? 'composition' : slug === 'tooltip' ? 'default-only' : 'versioned-handler';
     const count = kind === 'composition' ? 0 : kind === 'default-only' ? 1 : slug === 'alert-dialog' ? 20 : 21;
     assert.ok(line.endsWith(`\tsource-kind=${kind}\tweb=source-present\tnative=unimplemented\tsource-versions=${count}\tverified-versions=0`));
   }
-  assert.match(text(result.stdout), /26 components/);
+  assert.match(text(result.stdout), /32 components/);
   assert.equal(result.stderr.length, 0);
 });
 
@@ -53,7 +53,7 @@ test('doctor checks actual registry metadata and does not certify SDK readiness'
   const result = runCli(['doctor']);
   assert.equal(result.exitCode, 0);
   assert.match(text(result.stdout), /registry metadata valid/i);
-  assert.match(text(result.stdout), /26 components/);
+  assert.match(text(result.stdout), /32 components/);
   assert.match(text(result.stdout), /not SDK readiness/i);
   assert.equal(result.stderr.length, 0);
 });
@@ -78,13 +78,14 @@ test('actual private executable returns stdout and process status', () => {
   const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
   const good = spawnSync(process.execPath, [cli, 'list', '--category', 'Data Display'], { encoding: 'utf8' });
   assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /7 components/);
+  assert.match(good.stdout, /8 components/);
   assert.match(good.stdout, /^avatar\t/m);
   assert.match(good.stdout, /^badge\t/m);
   assert.match(good.stdout, /^progress\t/m);
   assert.match(good.stdout, /^skeleton\t/m);
   assert.match(good.stdout, /^spinner\t/m);
   assert.match(good.stdout, /^calendar\t/m);
+  assert.match(good.stdout, /^carousel\t/m);
   assert.match(good.stdout, /^table\t/m);
   assert.equal(good.stderr, '');
   const bad = spawnSync(process.execPath, [cli, 'add', 'button'], { encoding: 'utf8' });

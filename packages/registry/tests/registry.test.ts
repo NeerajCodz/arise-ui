@@ -14,15 +14,21 @@ const expected = {
   'button-group': ['ButtonGroup'],
   calendar: ['Calendar'],
   card: ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'],
+  carousel: ['Carousel'],
   checkbox: ['Checkbox'],
   collapsible: ['Collapsible'],
   dialog: ['Dialog'],
+  drawer: ['Drawer'],
+  'dropdown-menu': ['DropdownMenu'],
   input: ['Input'],
   label: ['Label'],
+  popover: ['Popover'],
   progress: ['Progress'],
   'radio-group': ['RadioGroup', 'RadioGroupItem'],
+  'scroll-area': ['ScrollArea', 'ScrollBar'],
   select: ['Select'],
   separator: ['Separator'],
+  sheet: ['Sheet'],
   skeleton: ['Skeleton'],
   spinner: ['Spinner'],
   'system-notification': ['SystemNotification'],
@@ -50,7 +56,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps twenty-six public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps thirty-two public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -106,8 +112,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 26);
-  assert.equal(CATALOG.length, 26);
+  assert.equal(filterCatalog('  ').length, 32);
+  assert.equal(CATALOG.length, 32);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -208,16 +214,22 @@ test('catalog links explicitly to existing local showcase routes without implyin
     button: ['/ui/button', 'buttons/ButtonShowcase'],
     'button-group': ['/ui/button-group', 'buttons/ButtonGroupShowcase'],
     calendar: ['/ui/calendar', 'data-display/CalendarShowcase'],
+    carousel: ['/ui/carousel', 'data-display/CarouselShowcase'],
     card: ['/ui/card', 'layout/CardShowcase'],
     checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
     collapsible: ['/ui/collapsible', 'layout/CollapsibleShowcase'],
     dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
+    drawer: ['/ui/drawer', 'overlays/DrawerShowcase'],
+    'dropdown-menu': ['/ui/dropdown-menu', 'overlays/DropdownMenuShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
     label: ['/ui/label', 'inputs/LabelShowcase'],
+    popover: ['/ui/popover', 'overlays/PopoverShowcase'],
     progress: ['/ui/progress', 'feedback/ProgressShowcase'],
     'radio-group': ['/ui/radio-group', 'inputs/RadioGroupShowcase'],
+    'scroll-area': ['/ui/scroll-area', 'layout/ScrollAreaShowcase'],
     select: ['/ui/select', 'inputs/SelectShowcase'],
     separator: ['/ui/separator', 'layout/SeparatorShowcase'],
+    sheet: ['/ui/sheet', 'overlays/SheetShowcase'],
     skeleton: ['/ui/skeleton', 'data-display/SkeletonShowcase'],
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
@@ -294,5 +306,34 @@ test('new compound catalog entries expose the public roots, not private handler 
     const actual = [...assignment[1].matchAll(/(\w+):\s*(\w+)/g)].map(match => [match[1], match[2]]);
     assert.deepEqual(actual, members.map(name => [name, root + name]), slug);
     assert.match(source, new RegExp('export default ' + root + 'Export;'));
+  }
+});
+
+
+test('compound source descriptions match named root parts, and ScrollBar is not a separate family dispatch', () => {
+  const parts = {
+    carousel: ['Content', 'Item', 'Previous', 'Next'],
+    drawer: ['Trigger', 'Portal', 'Close', 'Overlay', 'Content', 'Header', 'Footer', 'Title', 'Description'],
+    'dropdown-menu': ['Trigger', 'Content', 'Item', 'CheckboxItem', 'RadioItem', 'Label', 'Separator', 'Shortcut', 'SubContent', 'SubTrigger'],
+    popover: ['Trigger', 'Content', 'Anchor'],
+    'scroll-area': ['ScrollBar'],
+    sheet: ['Trigger', 'Close', 'Portal', 'Content', 'Header', 'Footer', 'Title', 'Description', 'Overlay'],
+  };
+  for (const [slug, members] of Object.entries(parts)) {
+    const item = getCatalogEntry(slug);
+    assert.ok(item, slug);
+    const source = readSource(item.sourcePath);
+    const root = source.match(/const \w+Export = Object\.assign\(\w+, \{([\s\S]*?)\}\);/);
+    assert.ok(root, slug);
+    for (const member of members) assert.match(root[1], new RegExp(`\\b${member}(?:\\s*:|\\s*,|\\s*$)`), `${slug}.${member}`);
+  }
+  const scrollArea = getCatalogEntry('scroll-area')!;
+  assert.match(scrollArea.description, /ScrollBar.*not.*version.dispatch/i);
+  assert.doesNotMatch(readSource(scrollArea.sourcePath), /exportName:\s*['"]ScrollBar['"]/);
+});
+
+test('stale or partial family contracts are deliberately not cataloged as full public controls', () => {
+  for (const slug of ['analog-clock', 'digital-clock', 'aspect-ratio', 'data-table', 'sonner', 'typography']) {
+    assert.equal(getCatalogEntry(slug), undefined, `${slug}: source modules alone do not establish the typed public family contract`);
   }
 });
