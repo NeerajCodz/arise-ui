@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { forwardRef, type ComponentPropsWithoutRef, type ReactElement } from 'react';
@@ -8,21 +7,10 @@ import { Button } from '../../handlers/button';
 import { VERSIONS } from '../../types/common';
 import { ButtonBase } from '../../components/_base/button';
 import { Button as GhostButton } from '../../components/ghost/button';
+import { renderPipeableToString } from './render-pipeable.ts';
 
 function renderLazy(element: ReactElement): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const output = new PassThrough();
-    let html = '';
-    output.setEncoding('utf8');
-    output.on('data', chunk => { html += chunk; });
-    output.on('error', reject);
-    output.on('end', () => resolve(html));
-    const stream = renderToPipeableStream(element, {
-      onAllReady: () => stream.pipe(output),
-      onError: reject,
-      onShellError: reject,
-    });
-  });
+  return renderPipeableToString(element, renderToPipeableStream, 15_000, 'public Button SSR timed out');
 }
 
 function tagFor(markup: string, element: 'button' | 'a', name: string): string {

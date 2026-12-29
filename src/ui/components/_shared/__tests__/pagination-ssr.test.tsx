@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import * as React from 'react';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { Pagination } from '@arise-ui/ui';
+import { renderPipeableToString } from '../../../core/__tests__/render-pipeable.ts';
 
 const versions = ['angular-corner', 'compact', 'data-panel', 'energy-shield', 'holo-frame', 'pill', 'quantum-gate', 'tech-panel'] as const;
 
@@ -67,21 +67,7 @@ for (const version of versions) {
 // The public compound handler uses lazy dynamic family modules; wait for real SSR
 // rather than accepting renderToString's Suspense loading placeholder.
 function renderPublic(node: React.ReactNode): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const output = new PassThrough();
-    output.setEncoding('utf8');
-    let markup = '';
-    let timeout: ReturnType<typeof setTimeout>;
-    const stream = renderToPipeableStream(node, {
-      onAllReady() { stream.pipe(output); },
-      onError(error) { clearTimeout(timeout); reject(error); },
-      onShellError(error) { clearTimeout(timeout); reject(error); },
-    });
-    timeout = setTimeout(() => { stream.abort(); reject(new Error('public Pagination SSR timed out')); }, 15000);
-    output.on('data', chunk => { markup += chunk; });
-    output.on('end', () => { clearTimeout(timeout); resolve(markup); });
-    output.on('error', error => { clearTimeout(timeout); reject(error); });
-  });
+  return renderPipeableToString(node, renderToPipeableStream, 15_000, 'public Pagination SSR timed out');
 }
 
 test('public SDK Pagination compound consumer works in both contexts', { timeout: 30000 }, async () => {

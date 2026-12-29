@@ -75,6 +75,9 @@ jobs:
       - name: System surface rendering
         run: node --import tsx --test src/ui/compositions/system/__tests__/system-surfaces.test.tsx
 
+      - name: Single-pipe SSR fixture lifecycle
+        run: node --test src/ui/core/__tests__/render-pipeable.test.mjs
+
       - name: Pagination navigation contract
         run: node --test src/ui/components/_shared/__tests__/pagination-navigation.test.mjs
 
