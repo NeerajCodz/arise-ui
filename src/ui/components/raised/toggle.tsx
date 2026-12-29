@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center rounded-[4px] text-sm font-medium ring-offset-[var(--ra-bg)] transition-all hover:bg-[var(--ra-surface)] hover:text-[var(--ra-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ra-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--ra-accent)] data-[state=on]:text-white shadow-[2px_2px_0_var(--ra-shadow)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_var(--ra-shadow)] data-[state=on]:shadow-inner',
+  'inline-flex items-center justify-center rounded-[4px] text-sm font-medium ring-offset-[var(--ra-bg)] transition-all hover:bg-[var(--ra-surface)] hover:text-[var(--ra-text)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ra-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--ra-accent)] data-[state=on]:text-white shadow-[2px_2px_0_var(--ra-shadow)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_var(--ra-shadow)] data-[state=on]:shadow-inner',
   {
     variants: {
       variant: {

@@ -29,7 +29,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--qg-bg)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--qg-iris-1)] data-[state=active]:text-[var(--qg-bg)] data-[state=active]:shadow-sm ',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--qg-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--qg-iris-1)] data-[state=active]:text-[var(--qg-bg)] data-[state=active]:shadow-sm ',
       className
     )}
     style={{ } as React.CSSProperties}
@@ -45,7 +45,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'mt-4 ring-offset-[var(--qg-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 p-4 border border-[var(--qg-border)] bg-[var(--qg-surface)] ',
+      'mt-4 ring-offset-[var(--qg-bg)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 p-4 border border-[var(--qg-border)] bg-[var(--qg-surface)] ',
       className
     )}
     style={{ } as React.CSSProperties}

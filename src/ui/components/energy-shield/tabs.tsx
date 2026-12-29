@@ -28,7 +28,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(energyShieldEffectsClass(effects), 
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--es-bg)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--es-plasma-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--es-plasma-1)] data-[state=active]:text-[var(--es-bg)] data-[state=active]:shadow-sm ',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--es-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--es-plasma-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--es-plasma-1)] data-[state=active]:text-[var(--es-bg)] data-[state=active]:shadow-sm ',
       className
     )}
     style={{ } as React.CSSProperties}
@@ -44,7 +44,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(energyShieldEffectsClass(effects), 
-      'mt-4 ring-offset-[var(--es-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--es-plasma-1)] focus-visible:ring-offset-2 p-4 border border-[var(--es-hex-line)] bg-[var(--es-surface)] ',
+      'mt-4 ring-offset-[var(--es-bg)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--es-plasma-1)] focus-visible:ring-offset-2 p-4 border border-[var(--es-hex-line)] bg-[var(--es-surface)] ',
       className
     )}
     style={{ } as React.CSSProperties}

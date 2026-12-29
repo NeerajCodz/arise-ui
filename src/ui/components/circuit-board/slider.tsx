@@ -34,7 +34,7 @@ const Slider = React.forwardRef<React.ComponentRef<typeof SliderBase>, SliderPro
         <SliderRangeBase className="absolute h-full data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-full bg-[var(--cb-trace-lit)] shadow-[0_0_5px_var(--cb-trace-lit)]" />
       </SliderTrackBase>
       {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
-        <SliderThumbBase key={index} className="block h-4 w-4 rounded-none bg-[var(--cb-trace-lit)] shadow-[0_0_8px_var(--cb-trace-lit)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 hover:scale-110 transition-transform" />
+        <SliderThumbBase key={index} className="block h-4 w-4 rounded-none bg-[var(--cb-trace-lit)] shadow-[0_0_8px_var(--cb-trace-lit)] transition-colors arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 hover:scale-110 transition-transform" />
       ))}
     </SliderBase>
   )
