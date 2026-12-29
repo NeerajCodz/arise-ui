@@ -45,6 +45,8 @@ jobs:
         id: root_typecheck
         run: npm run lint
 
+      - name: Cut-corner geometry and angular controls
+        run: node --test scripts/cyber-frame-geometry.test.mjs packages/ui/tests/angular-button-contours.test.mjs packages/ui/tests/angular-field-contours.test.mjs
       - name: SDK boundary
         run: npm run test:sdk-boundary
 
