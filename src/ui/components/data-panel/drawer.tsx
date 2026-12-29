@@ -1,3 +1,4 @@
+import { overlayFrame } from '../_shared/overlay-frame';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { DrawerPrimitive } from '../_base/drawer';
@@ -26,7 +27,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-50 bg-black/80', className)}
+    className={cn('fixed inset-0 z-50 bg-black/80 motion-reduce:animate-none! motion-reduce:transition-none!', className)}
     {...props}
   />
 ));
@@ -41,14 +42,16 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col border border-[var(--dp-border)] bg-[var(--dp-surface)] text-[var(--text-primary)] shadow-2xl',
+        overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--dp-border,var(--color-border))_40%,var(--dp-text,var(--color-foreground)))]', 1, 'cyber-shape-frame'),
+        '[--cyber-cut-tl:20px] [--cyber-cut-tr:20px] [--cyber-cut-br:0px] [--cyber-cut-bl:0px] fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col bg-[var(--dp-surface)] text-[var(--text-primary)] shadow-2xl motion-reduce:animate-none! motion-reduce:transition-none!',
         className
       )}
-      style={{ clipPath: 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% 100%, 0% 100%)', '--corner': '20px' } as React.CSSProperties}
       {...props}
     >
+      {props.asChild ? children : <>
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-[var(--dp-border)] opacity-50" />
       {children}
+      </>}
     </DrawerPrimitive.Content>
   </DrawerPortal>
 ));

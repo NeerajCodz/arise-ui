@@ -1,3 +1,4 @@
+import { overlayFrame } from '../_shared/overlay-frame';
 import * as React from 'react';
 import { DropdownMenuPrimitive } from '../_base/dropdown-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
@@ -26,7 +27,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-(--qg-iris-1) focus:text-(--qg-bg) data-[state=open]:bg-(--qg-iris-1) data-[state=open]:text-(--qg-bg) font-sans',
+      'flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-(--qg-iris-1) focus:text-(--qg-bg) data-[state=open]:bg-(--qg-iris-1) data-[state=open]:text-(--qg-bg) font-sans forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]',
       inset && 'pl-8',
       className
     )}
@@ -46,11 +47,10 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'z-50 min-w-[8rem] overflow-hidden border border-(--qg-border) bg-(--qg-surface) p-1 text-(--text-primary) shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
-      '[clip-path:polygon(var(--fold)_0%,100%_0%,100%_calc(100%-var(--fold)),calc(100%-var(--fold))_100%,0%_100%,0%_var(--fold))]',
+      overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--qg-border,var(--color-border))_40%,var(--qg-text,var(--color-foreground)))]', 1, 'cyber-shape-frame'),
+      '[--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px] [--fold:8px] z-50 min-w-[8rem] overflow-hidden bg-(--qg-surface) p-1 text-(--text-primary) shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none',
       className
     )}
-    style={{ '--fold': '8px' } as React.CSSProperties}
     {...props}
   />
 ));
@@ -66,11 +66,10 @@ const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(quantumGateEffectsClass(effects), 
-        'z-50 min-w-[8rem] overflow-hidden border border-(--qg-border) bg-(--qg-surface) p-1 text-(--text-primary) shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
-        '[clip-path:polygon(var(--fold)_0%,100%_0%,100%_calc(100%-var(--fold)),calc(100%-var(--fold))_100%,0%_100%,0%_var(--fold))]',
+        overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--qg-border,var(--color-border))_40%,var(--qg-text,var(--color-foreground)))]', 1, 'cyber-shape-frame'),
+        '[--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px] [--fold:8px] z-50 min-w-[8rem] overflow-hidden bg-(--qg-surface) p-1 text-(--text-primary) shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none',
         className
       )}
-      style={{ '--fold': '8px' } as React.CSSProperties}
       {...props}
     />
   </DropdownMenuPrimitive.Portal>
@@ -86,7 +85,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-(--qg-iris-1) focus:text-(--qg-bg) data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-sans',
+      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-(--qg-iris-1) focus:text-(--qg-bg) data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-sans forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]',
       inset && 'pl-8',
       className
     )}
@@ -102,7 +101,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--qg-iris-1)] focus:text-[var(--qg-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-sans',
+      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--qg-iris-1)] focus:text-[var(--qg-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-sans forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]',
       className
     )}
     checked={checked}
@@ -126,7 +125,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--qg-iris-1)] focus:text-[var(--qg-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-sans',
+      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--qg-iris-1)] focus:text-[var(--qg-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-sans forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]',
       className
     )}
     {...props}

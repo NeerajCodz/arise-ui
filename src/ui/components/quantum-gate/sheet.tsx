@@ -1,3 +1,4 @@
+import { overlayFrame } from '../_shared/overlay-frame';
 import * as React from 'react';
 import { SheetPrimitive } from '../_base/sheet';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -20,7 +21,7 @@ const SheetOverlay = React.forwardRef<
 >(({ className, effects = 'on', ...props }, ref) => (
   <SheetPrimitive.Overlay
     className={cn(quantumGateEffectsClass(effects), 
-      'fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
+      'fixed inset-0 z-50 bg-black/80  data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none',
       className
     )}
     {...props}
@@ -30,16 +31,16 @@ const SheetOverlay = React.forwardRef<
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  'fixed z-50 gap-4 bg-(--qg-surface) p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-400 data-[state=open]:duration-500 border-(--qg-border) text-(--text-primary)',
+  '[--fold:20px] fixed z-50 gap-4 bg-(--qg-surface) p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-400 data-[state=open]:duration-500 text-(--text-primary) motion-reduce:animate-none motion-reduce:transition-none',
   {
     variants: {
       side: {
-        top: 'inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
+        top: 'inset-x-0 top-0 [--cyber-cut-tl:0px] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:var(--fold)] data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top',
         bottom:
-          'inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
-        left: 'inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm',
+          'inset-x-0 bottom-0 [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:var(--fold)] [--cyber-cut-br:0px] [--cyber-cut-bl:0px] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
+        left: 'inset-y-0 left-0 h-full w-3/4 [--cyber-cut-tl:0px] [--cyber-cut-tr:var(--fold)] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm',
         right:
-          'inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
+          'inset-y-0 right-0 h-full w-3/4 [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:0px] [--cyber-cut-bl:var(--fold)] data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
       },
     },
     defaultVariants: {
@@ -56,39 +57,27 @@ interface SheetContentProps
   effects?: QuantumGateEffects;
 }
 
-const getClipPath = (side: 'top' | 'bottom' | 'left' | 'right') => {
-  switch (side) {
-    case 'left': return 'polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%)';
-    case 'right': return 'polygon(var(--fold) 0, 100% 0, 100% 100%, var(--fold) 100%, 0 calc(100% - var(--fold)), 0 var(--fold))';
-    case 'top': return 'polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, var(--fold) 100%, 0 calc(100% - var(--fold)))';
-    case 'bottom': return 'polygon(0 var(--fold), var(--fold) 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%)';
-    default: return 'none';
-  }
-};
-
 const SheetContent = React.forwardRef<
   React.ComponentRef<typeof SheetPrimitive.Content>,
   SheetContentProps
 >(({ side = 'right', className, children, effects = 'on', ...props }, ref) => (
   <SheetPortal>
-    <SheetOverlay />
+    <SheetOverlay effects={effects} />
     <SheetPrimitive.Content
       ref={ref}
-      className={cn(quantumGateEffectsClass(effects), sheetVariants({ side }), 
-        'relative before:absolute before:inset-0 before:bg-linear-to-br before:from-(--qg-iris-1)/5 before:to-(--qg-iris-2)/5 before:pointer-events-none',
+      className={cn(quantumGateEffectsClass(effects), overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--qg-border,var(--color-border))_40%,var(--qg-text,var(--color-foreground)))]', 1, 'cyber-shape-frame-after'), sheetVariants({ side: side ?? 'right' }),
+        'before:absolute before:inset-0 before:bg-linear-to-br before:from-(--qg-iris-1)/5 before:to-(--qg-iris-2)/5 before:pointer-events-none',
         className
       )}
-      style={{ 
-        '--fold': '20px', 
-        clipPath: getClipPath(side || 'right')
-      } as React.CSSProperties}
       {...props}
     >
+      {props.asChild ? children : <>
       {children}
-      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-(--qg-bg) transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-(--qg-iris-1) focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-(--qg-iris-1) data-[state=open]:text-(--qg-bg) text-(--text-muted) hover:text-(--qg-iris-1)">
+      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-(--qg-bg) transition-opacity hover:opacity-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-foreground)] forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none data-[state=open]:bg-(--qg-iris-1) data-[state=open]:text-(--qg-bg) text-(--text-muted) hover:text-(--qg-iris-1)">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>
+      </>}
     </SheetPrimitive.Content>
   </SheetPortal>
 ));

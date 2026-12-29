@@ -1,3 +1,4 @@
+import { overlayFrame, overlayFocus } from '../_shared/overlay-frame';
 import * as React from 'react';
 import { SwitchPrimitive } from '../_base/switch';
 import { SwitchBase, SwitchThumbBase, type SwitchBaseProps } from '../_base/switch';
@@ -7,8 +8,6 @@ import { holoFrameEffectsClass, type HoloFrameEffects } from './_effects';
 export interface SwitchProps extends SwitchBaseProps {
   effects?: HoloFrameEffects;
 }
-
-const TRACK_CLIP = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
@@ -21,38 +20,36 @@ const getSizeStyles = (size: string = 'md') => {
 
 const getThumbSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-3 w-3 translate-x-0.5 data-[state=checked]:translate-x-[18px]';
-    case 'md': return 'h-4 w-4 translate-x-1 data-[state=checked]:translate-x-[22px]';
-    case 'lg': return 'h-6 w-6 translate-x-1 data-[state=checked]:translate-x-[26px]';
-    default: return 'h-4 w-4 translate-x-1 data-[state=checked]:translate-x-[22px]';
+    case 'sm': return 'h-3 w-3 translate-x-1 data-[state=checked]:translate-x-4 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-4';
+    case 'md': return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
+    case 'lg': return 'h-6 w-6 translate-x-1.5 data-[state=checked]:translate-x-[26px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[26px]';
+    default: return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
   }
 };
 
 export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive.Root>, SwitchProps>(
-  ({ className, effects = 'on', size = 'md', style, ...props }, ref) => {
+  ({ className, effects = 'on', size = 'md', ...props }, ref) => {
     return (
       <SwitchBase
         ref={ref}
         size={size}
-        style={{
-          clipPath: TRACK_CLIP,
-          ...style
-        }}
         className={cn(holoFrameEffectsClass(effects), 
-          'peer inline-flex shrink-0 cursor-pointer items-center border border-[var(--hf-border-dim)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--hf-bg)] disabled:cursor-not-allowed disabled:opacity-50',
+          overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hf-border-dim,var(--color-border))_40%,var(--hf-text,var(--color-foreground)))]', 1, 'cyber-shape-frame'),
+          overlayFocus(props, '[--cyber-focus-color:var(--text-primary,var(--color-foreground))]'),
+          '[--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)] peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))]',
           'data-[state=checked]:bg-[var(--hf-border-main)] data-[state=unchecked]:bg-[var(--hf-bg)]',
           getSizeStyles(size),
           className
         )}
         {...props}
       >
-        <SwitchThumbBase
+        {props.asChild ? props.children : <SwitchThumbBase
           className={cn(holoFrameEffectsClass(effects), 
-            'pointer-events-none block bg-[var(--hf-border-main)] shadow-lg ring-0 transition-transform data-[state=checked]:bg-[var(--hf-bg)]',
+            'pointer-events-none block bg-[var(--hf-border-main)] ring-0 transition-transform motion-reduce:transition-none forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none] data-[state=checked]:bg-[var(--hf-bg)]',
             getThumbSizeStyles(size),
             '[clip-path:polygon(30%_0%,70%_0%,100%_30%,100%_70%,70%_100%,30%_100%,0%_70%,0%_30%)]' // Octagonal thumb
           )}
-        />
+        />}
       </SwitchBase>
     );
   }
