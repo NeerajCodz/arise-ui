@@ -30,6 +30,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Typecheck
+        id: root_typecheck
         run: npm run lint
 
       - name: SDK boundary
@@ -92,27 +93,42 @@ jobs:
       - name: Color context source contract
         run: node --test packages/ui/tests/color-context-contract.test.mjs
 
+      # Collect independent real build evidence after typecheck even if an
+      # earlier fixture fails. There is no continue-on-error: that failure
+      # still fails this job. Cancellation and failed prerequisites stop work.
       - name: Build showcase
         id: showcase_build
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
         run: npm run build
 
       - name: Private SDK candidate contracts
+        id: sdk_contracts
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
         run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs
 
       - name: Build private ESM SDK candidate
+        id: sdk_build
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
         run: node node_modules/vite/bin/vite.js build --config vite.sdk.config.ts
 
       - name: Inspect emitted SDK artifacts
+        id: sdk_artifacts
+        if: ${{ !cancelled() && steps.sdk_build.outcome == 'success' }}
         run: node scripts/sdk-artifact-inspection.mjs
 
       - name: Declaration compiler fixture
+        id: declaration_fixture
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
         run: node --test scripts/tests/sdk-declaration-compiler.test.mjs
 
       - name: Emit private SDK declarations
         id: sdk_declarations
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' && steps.declaration_fixture.outcome == 'success' }}
         run: node scripts/emit-sdk-declarations.mjs
 
       - name: Verify local private SDK tarball
+        id: sdk_pack
+        if: ${{ !cancelled() && steps.sdk_contracts.outcome == 'success' && steps.sdk_artifacts.outcome == 'success' && steps.sdk_declarations.outcome == 'success' }}
         run: node scripts/stage-sdk-preview.mjs --pack
 
       - name: Built System UI browser acceptance
