@@ -36,7 +36,7 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
       <AccordionTriggerBase
         ref={ref}
         className={cn(
-          'focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-4 py-4 font-mono font-bold uppercase tracking-wider transition-all hover:text-[var(--ac-accent)] [&[data-state=open]>svg]:rotate-180',
+          'focus-visible:outline-2 focus-visible:outline-offset-[-7px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-4 py-4 font-mono font-bold uppercase tracking-wider transition-all hover:text-[var(--ac-accent)] [&[data-state=open]>svg]:rotate-180',
           className
         )}
         {...props}

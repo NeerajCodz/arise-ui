@@ -74,6 +74,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
           'transition-all duration-400 relative font-sans',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]',
           getVisualTypeStyles(type),
+          effects === 'off' && 'before:!hidden',
           getSizeStyles(size),
           clickable && 'cursor-pointer hover:[--cyber-border-color:var(--qg-iris-1)] hover:shadow-[0_0_20px_rgba(102,0,255,0.2)] active:scale-[0.99] hover:before:opacity-30',
           className
@@ -94,7 +95,7 @@ CardHeader.displayName = 'CardHeader';
 
 const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement> & { effects?: QuantumGateEffects }>(
   ({ className, effects = 'on', ...props }, ref) => (
-    <CardTitleBase ref={ref} className={cn(quantumGateEffectsClass(effects), 'font-bold leading-none tracking-tight uppercase font-sans bg-linear-to-br from-(--qg-iris-2) to-(--qg-iris-1) bg-clip-text text-transparent', className)} {...props} />
+    <CardTitleBase ref={ref} className={cn(quantumGateEffectsClass(effects), 'font-bold leading-none tracking-tight uppercase font-sans', effects === 'off' ? 'text-(--qg-iris-2)' : 'bg-linear-to-br from-(--qg-iris-2) to-(--qg-iris-1) bg-clip-text text-transparent', className)} {...props} />
   )
 );
 CardTitle.displayName = 'CardTitle';
