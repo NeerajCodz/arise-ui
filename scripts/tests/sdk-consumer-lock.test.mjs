@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
   createConsumerManifest, validateConsumerLock, verifyApprovedCache,
-  cacheContentPath, assertIsolatedConsumerDir, verifyInstalledPeers,
+  cacheContentPath, assertIsolatedConsumerDir, verifyInstalledPeers, assertApprovedCacheScope,
 } from '../sdk-consumer-lock.mjs';
 
 const integrity = bytes => 'sha512-' + createHash('sha512').update(bytes).digest('base64');
@@ -148,4 +148,38 @@ test('installed React and ReactDOM resolve to exactly the same fixture-local ide
   write('node_modules/@arise-ui/sdk-preview/node_modules/react/package.json', '{"name":"react","version":"19.2.4","main":"index.js"}');
   write('node_modules/@arise-ui/sdk-preview/node_modules/react/index.js', 'module.exports = {};');
   assert.throws(() => verifyInstalledPeers(consumer, sdk.name, manifest), /React peer identity/);
+});
+
+test('approved disposable cache must not resolve inside checkout or consumer fixture', t => {
+  const base = mkdtempSync(path.join(tmpdir(), 'arise-cache-scope-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const repo = path.join(base, 'repo');
+  const fixture = path.join(base, 'fixture');
+  const external = path.join(base, 'cache');
+  for (const directory of [repo, fixture, external]) mkdirSync(directory);
+  for (const parent of [repo, fixture]) {
+    const bad = path.join(parent,'cache');
+    mkdirSync(bad);
+    assert.throws(() => assertApprovedCacheScope(bad,repo,fixture), /outside source checkout and consumer fixture/);
+  }
+  const alias = path.join(base,'ancestor-alias');
+  symlinkSync(repo,alias);
+  assert.throws(() => assertApprovedCacheScope(path.join(alias,'cache'),repo,fixture), /outside source checkout and consumer fixture/);
+  assert.equal(assertApprovedCacheScope(external,repo,fixture),external);
+});
+
+test('approved disposable cache cannot be an ancestor of source or fixture, nor contain symlinked write paths', t => {
+  const base = mkdtempSync(path.join(tmpdir(),'arise-disjoint-cache-'));
+  t.after(() => rmSync(base,{recursive:true,force:true}));
+  const repo = path.join(base,'repo');
+  const fixture = path.join(base,'fixture');
+  const cache = path.join(base,'cache');
+  for (const dir of [repo,fixture,cache]) mkdirSync(dir);
+  assert.throws(() => assertApprovedCacheScope(base,repo,fixture), /disjoint/);
+  mkdirSync(path.join(cache,'_cacache'));
+  symlinkSync(repo,path.join(cache,'_cacache','index-v5'));
+  assert.throws(() => assertApprovedCacheScope(cache,repo,fixture), /Unsafe cache entry/);
+  rmSync(path.join(cache,'_cacache','index-v5'));
+  symlinkSync(fixture,path.join(cache,'_logs'));
+  assert.throws(() => assertApprovedCacheScope(cache,repo,fixture), /Unsafe cache entry/);
 });

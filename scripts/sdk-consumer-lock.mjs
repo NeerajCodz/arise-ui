@@ -240,6 +240,30 @@ function inside(root, child) {
   return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
 }
 
+export function assertApprovedCacheScope(cache, repo, fixture) {
+  if (!pathEntryExists(cache) || !lstatSync(cache).isDirectory()) throw new Error('Missing approved disposable npm cache');
+  const actual = realpathSync(cache);
+  const source = realpathSync(repo);
+  const consumer = realpathSync(fixture);
+  if (inside(source, actual) || inside(consumer, actual) || inside(actual, source) || inside(actual, consumer)) {
+    throw new Error('Approved npm cache must be outside source checkout and consumer fixture, with disjoint realpaths');
+  }
+  // npm may modify cache index/log files during its offline operation. Inspect
+  // directory entries without following links or reading unrelated cache bytes.
+  // A disposable cache must have no pre-existing aliased or special write paths.
+  const pending = [actual];
+  while (pending.length) {
+    const directory = pending.pop();
+    for (const name of readdirSync(directory)) {
+      const entry = path.join(directory, name);
+      const status = lstatSync(entry);
+      if (status.isDirectory()) pending.push(entry);
+      else if (!status.isFile() || status.nlink !== 1) throw new Error('Unsafe cache entry ' + entry);
+    }
+  }
+  return actual;
+}
+
 export function verifyApprovedCache(cache, records) {
   if (!pathEntryExists(cache) || !lstatSync(cache).isDirectory()) throw new Error('Missing approved disposable npm cache');
   const root = realpathSync(cache);
