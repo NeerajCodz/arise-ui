@@ -1,0 +1,9 @@
+{
+  "name": "@arise-ui/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Framework-free source utilities shared by Arise UI packages.",
+  "exports": { ".": "./src/index.ts" },
+  "sideEffects": false
+}
