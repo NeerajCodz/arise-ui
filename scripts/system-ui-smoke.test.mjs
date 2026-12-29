@@ -9,6 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
 import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
+import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -270,6 +271,48 @@ test('forced keyboard focus witness rejects wrong system paint and invisible out
   await assert.doesNotReject(assertForcedFocus(fake(state),config));
   for(const bad of [{...state,forced:false},{...state,focus:false},{...state,color:'rgb(0, 0, 0)'},{...state,rgba:[0,0,128,0]},{...state,stroke:1},{...state,outlineStyle:'none'}])
     await assert.rejects(assertForcedFocus(fake(bad),config));
+});
+
+
+const legacyPanelShapes = ['v1','v2','v3','v4','v5','v6','v7'];
+
+function legacyPanelsSnapshot() {
+  const probe=document.createElement('span');probe.hidden=true;probe.style.forcedColorAdjust='none';document.body.append(probe);
+  const resolve=color=>{probe.style.color=color;return getComputedStyle(probe).color;};
+  const canvas=resolve('Canvas'),canvasText=resolve('CanvasText');probe.remove();
+  const frames=[...document.querySelectorAll('main [data-legacy-frame]')].map(frame=>{
+    const box=frame.getBoundingClientRect(),svg=frame.querySelector('svg'),polygon=svg?.querySelector('polygon');
+    const svgBox=svg?.getBoundingClientRect(),style=polygon?getComputedStyle(polygon):null;
+    return {shape:frame.dataset.legacyFrame,left:box.left,right:box.right,width:box.width,height:box.height,
+      svgWidth:svgBox?.width,svgHeight:svgBox?.height,points:polygon?.getAttribute('points'),
+      pointerEvents:getComputedStyle(frame).pointerEvents,ariaHidden:frame.getAttribute('aria-hidden'),vectorEffect:polygon?.getAttribute('vector-effect'),fill:style?.fill,stroke:style?.stroke,strokeWidth:style?.strokeWidth};
+  });
+  return {frames,viewport:innerWidth,forced:matchMedia('(forced-colors: active)').matches,canvas,canvasText};
+}
+
+function assertLegacyPanels(state,width,forced) {
+  assert.equal(state.viewport,width);assert.equal(state.forced,forced);
+  assert.deepEqual(state.frames.map(row=>row.shape),legacyPanelShapes);
+  for(const row of state.frames) {
+    assert.ok([row.left,row.right,row.width,row.height,row.svgWidth,row.svgHeight].every(Number.isFinite),row.shape+' missing laid-out SVG');
+    assert.ok(row.left>=-1&&row.right<=width+1&&row.width>0&&row.height>0,row.shape+' horizontally clipped');
+    assert.ok(Math.abs(row.width-row.svgWidth)<.02&&Math.abs(row.height-row.svgHeight)<.02,row.shape+' SVG does not fill observer box');
+    assert.equal(row.pointerEvents,'none');assert.equal(row.ariaHidden,'true');assert.equal(row.vectorEffect,'non-scaling-stroke');assert.equal(parseFloat(row.strokeWidth),1);
+    const parse=points=>String(points??'').trim().split(/\s+/).map(pair=>pair.split(',').map(Number));
+    const actual=parse(row.points),expected=parse(getLegacyFramePoints(row.shape,row.width,row.height));
+    assert.equal(actual.length,expected.length,row.shape+' wrong number of points');
+    for(let i=0;i<actual.length;i++) assert.ok(actual[i].length===2&&actual[i].every((v,j)=>Number.isFinite(v)&&Math.abs(v-expected[i][j])<.02),row.shape+' stale or malformed polygon coordinate '+i);
+    if(forced){assert.equal(row.fill,state.canvas,row.shape+' forced fill not Canvas');assert.equal(row.stroke,state.canvasText,row.shape+' forced stroke not CanvasText');assert.notEqual(row.fill,row.stroke,row.shape+' invisible forced stroke');}
+  }
+}
+
+test('legacy SVG layout canary rejects stale points, clipped bounds, intercepted input and missing forced-color contrast',()=>{
+  const good={viewport:320,forced:true,canvas:'rgb(255, 255, 255)',canvasText:'rgb(0, 0, 0)',frames:legacyPanelShapes.map(shape=>({shape,left:12,right:308,width:296,height:192,svgWidth:296,svgHeight:192,points:getLegacyFramePoints(shape,296,192),pointerEvents:'none',ariaHidden:'true',vectorEffect:'non-scaling-stroke',fill:'rgb(255, 255, 255)',stroke:'rgb(0, 0, 0)',strokeWidth:'1px'}))};
+  assert.doesNotThrow(()=>assertLegacyPanels(good,320,true));
+  for(const bad of [{points:getLegacyFramePoints('v1',352,192)},{svgWidth:288},{right:330},{pointerEvents:'auto'},{stroke:'rgb(255, 255, 255)'},{points:'NaN,0'}]){
+    assert.throws(()=>assertLegacyPanels({...good,frames:[{...good.frames[0],...bad},...good.frames.slice(1)]},320,true));
+  }
+  assert.throws(()=>assertLegacyPanels({...good,frames:good.frames.slice(1)},320,true));
 });
 
 function validSnapshot() {
@@ -810,6 +853,41 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await assertBrowserOutline(send,evaluate,{selector,cuts,stroke,pseudo:'::after'});
     }
     console.log('PASS: actual symmetric and opposing cut card perimeters in three gallery families');
+
+    // Effects is a real setting: folded shimmer changes while the structural
+    // ring remains recognizable and normally painted in both states.
+    const qg='[data-showcase-family="quantum-gate"] .cyber-shape-frame-after';
+    const qgState=()=>evaluate('(()=>{const c=document.querySelector('+JSON.stringify(qg)+'),b=document.querySelector('+JSON.stringify(effectsButton)+'),fold=getComputedStyle(c,"::before"),ring=getComputedStyle(c,"::after");return {pressed:b.getAttribute("aria-pressed"),fold:fold.display,opacity:Number(fold.opacity),image:fold.backgroundImage,ring:ring.clipPath,color:ring.backgroundColor}})()');
+    const off=await qgState();
+    assert.equal(off.pressed,'false');assert.equal(off.fold,'none');assert.match(off.ring,/^polygon\(/);assert.ok(opaqueColor(off.color));
+    await click(effectsButton);
+    await poll('actual quantum card effects on',async()=>{const s=await qgState();return s.pressed==='true'&&s.fold!=='none'&&s.opacity>0&&s.image.startsWith('conic-gradient(')&&s.ring===off.ring&&s.color===off.color});
+    await click(effectsButton);
+    await poll('actual quantum card effects off',async()=>{const s=await qgState();return s.pressed==='false'&&s.fold==='none'&&s.ring===off.ring&&s.color===off.color});
+    console.log('PASS: actual Quantum Card optional shimmer toggles without losing the structural contour');
+
+    // Actual pointerless gallery backdrops are not substitute hit masks.
+    await assertBrowserOutline(send,evaluate,{selector:'[data-showcase-family="angular-corner"] .arise-docs-version-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
+    await viewport(1440);
+    await visit('/ui','!!document.querySelector(".arise-docs-index-backdrop.cyber-shape-frame")');
+    await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-index-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
+    console.log('PASS: actual gallery index and version card backing perimeters');
+
+    await viewport(1440);
+    await setMedia(false,false);
+    await visit('/panels','document.querySelectorAll("main [data-legacy-frame]").length === 7');
+    const legacy=(width,forced)=>poll('legacy panels '+width+' forced='+forced,async()=>{
+      const state=await evaluate('('+legacyPanelsSnapshot.toString()+')()');assertLegacyPanels(state,width,forced);return state;
+    });
+    const wide=await legacy(1440,false);
+    await viewport(320);
+    const narrow=await legacy(320,false);
+    assert.ok(narrow.frames.every((row,i)=>row.width < wide.frames[i].width && row.points!==wide.frames[i].points),'legacy SVG did not resize after viewport change');
+    await setMedia(true,false);
+    await legacy(320,true);
+    await setMedia(false,false);
+    console.log('PASS: actual seven legacy SVG panels, ResizeObserver geometry and forced-color stroke');
+
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
