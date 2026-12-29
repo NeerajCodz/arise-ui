@@ -20,3 +20,18 @@ test('Dialog family content remains a boundary while all lazy structural child h
   assert.match(contentWrapper, /<React.Suspense fallback=\{null\}>\s*<DialogContentBoundaryContext.Provider value=\{true\}>\s*<DialogContentHandler\b[\s\S]*?>\s*\{children\}\s*<\/DialogContentHandler>\s*<\/DialogContentBoundaryContext.Provider>\s*<\/React.Suspense>/);
   assert.doesNotMatch(source,/console\.error\s*=|VisuallyHidden|aria-hidden="true"/);
 });
+
+test('alert, drawer and both Sheet public Content paths coordinate lazy modal descendants',()=>{
+ for(const [file,fam,parts] of [['alert-dialog','AlertDialog',['Content','Action','Cancel','Title','Description','Header','Footer','Overlay']],['drawer','Drawer',['Content','Overlay','Title','Description','Header','Footer']],['sheet','Sheet',['Content','Overlay','Title','Description','Header','Footer']]]){
+   const s=read('../'+file+'.tsx');assert.match(s,new RegExp('const '+fam+'ContentBoundaryContext = React.createContext\\(false\\)'));
+   for(const part of parts){ const name=fam+part+(fam==='Sheet'&&part==='Content'?'Renderer':'Handler');const h=s.slice(s.indexOf('const '+name+' =')).split('});',1)[0];assert.match(h,new RegExp('parentSuspenseContext:\\s*'+fam+'ContentBoundaryContext'),name); }
+   if(fam==='Sheet'){assert.match(s,/<React.Suspense fallback=\{null\}>\s*<SheetContentBoundaryContext.Provider value=\{true\}>\s*<SheetContentRenderer ref=\{ref\} \{\.\.\.props\} \/>/);assert.match(s,/Content: SheetContentHandler,/);assert.match(s,/SheetContentHandler as SheetContent,/);}
+   else {const b=s.slice(s.indexOf('const '+fam+'Content ='),s.indexOf(fam+'Content.displayName'));assert.match(b,new RegExp('<React.Suspense fallback=\\{null\\}>\\s*<'+fam+'ContentBoundaryContext.Provider value=\\{true\\}>\\s*<'+fam+'Portal>\\s*<'+fam+'ContentHandler\\b'));}
+ }
+});
+test('AlertDialog asChild retains one caller host and fallback labels use Radix ids',()=>{
+ const s=read('../alert-dialog.tsx'),b=s.slice(s.indexOf('const AlertDialogContent ='),s.indexOf('AlertDialogContent.displayName'));
+ assert.match(b,/let content = children/);assert.match(b,/if \(props.asChild\)/);assert.match(b,/React.cloneElement\(children, undefined, <>\{children.props.children\}\{fallback\}<\/>\)/);
+ assert.match(b,/<AlertDialogPrimitive.Title className="sr-only">Confirmation<\/AlertDialogPrimitive.Title>/);assert.match(b,/<AlertDialogPrimitive.Description className="sr-only">Confirm or cancel this action.<\/AlertDialogPrimitive.Description>/);
+ assert.match(b,/<AlertDialogContentHandler[\s\S]*?\{\.\.\.props\}\s*>\s*\{content\}\s*<\/AlertDialogContentHandler>/);assert.doesNotMatch(b,/aria-labelledby=\{|aria-describedby=\{|React.useId\(|fallbackTitleId|fallbackDescriptionId/);
+});

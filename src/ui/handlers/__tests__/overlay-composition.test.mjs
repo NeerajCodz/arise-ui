@@ -211,3 +211,13 @@ test('checked Angular and Pill switch thumbs use selected provider ink',()=>{
   }
   assert.match(read('components/pill/switch.tsx'),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
 });
+
+test('direct combobox delegates its painted perimeter to the inner Command, not a clipped rectangle',()=>{
+  for(const family of ['angular-corner','pill']){
+    const s=read('components/'+family+'/combobox.tsx');
+    assert.match(s,/<PopoverContent style=\{\{ clipPath: 'none', border: 0, padding: 0, width: 200, background: 'transparent', boxShadow: 'none' \}\}>/);
+    assert.match(s,/<Command aria-label=\{placeholder\}>/);
+    assert.doesNotMatch(s,/AC_CLIP_PATH|<Command className="border-none">/);
+    if(family==='pill')assert.equal((s.match(/rounded-full border/g)??[]).length,2);
+  }
+});
