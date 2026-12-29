@@ -45,3 +45,15 @@ test('canonical version inventory cannot be modified before registry consumption
   assert.equal(resolveKnownVersion(before[0]), before[0]);
   assert.equal(resolveKnownVersion('test-injected-family'), 'default');
 });
+
+test('spinner showcase forwards canonical versions without a stale identity map', () => {
+  const source = readFileSync(new URL('../../../pages/showcases/data-display/SpinnerShowcase.tsx', import.meta.url), 'utf8');
+  assert.match(source, /import \{ VERSIONS \} from '@\/ui\/types\/common';/);
+  assert.match(source, /\bversions=\{\[\.\.\.VERSIONS\]\}/);
+  assert.match(source, /\bversion=\{version\}/);
+  assert.doesNotMatch(source, /\bSPINNER_VERSION_MAP\b/);
+  for (const version of VERSIONS) {
+    const implementation = readFileSync(new URL(`../../components/${version}/spinner.tsx`, import.meta.url), 'utf8');
+    assert.match(implementation, /\bexport\s+(?:\{\s*Spinner\b|(?:const|function)\s+Spinner\b)/, version);
+  }
+});
