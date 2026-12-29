@@ -9,7 +9,8 @@ test('each slider variant delegates count to the shared data-driven thumbs and h
     item.isDirectory() && !item.name.startsWith('_')
   ).map((item) => item.name)) {
     const source = readFileSync(new URL(`${family}/slider.tsx`, root), 'utf8');
-    assert.match(source, /Array\.from\(\{ length: getSliderThumbCount\(props\) \}/, family);
+    assert.match(source, /<SliderThumbs value=\{props\.value\} defaultValue=\{props\.defaultValue\}/, family);
+    assert.match(source, /renderThumb=\{\(index\) => \(/, family);
     assert.match(source, /<(?:SliderThumbBase|SliderPrimitive\.Thumb)\s+key=\{index\}/, family);
     assert.match(source, /data-\[orientation=vertical\]:flex-col/, family);
     assert.match(source, /data-\[orientation=vertical\]:h-full/, family);
@@ -24,4 +25,11 @@ test('controlled slider values determine thumb count before defaults; missing va
   assert.equal(getSliderThumbCount({ defaultValue: [20, 80] }), 2);
   assert.equal(getSliderThumbCount({ value: [10, 50, 90], defaultValue: [0] }), 3);
   assert.equal(getSliderThumbCount({ value: [], defaultValue: [0] }), 0);
+});
+
+test('uncontrolled thumbs retain their initial count rather than reading a later defaultValue while controlled arrays can resize', () => {
+  const source = readFileSync(new URL('_shared/slider-thumbs.tsx', root), 'utf8');
+  assert.match(source, /useState\(\(\) => getSliderThumbCount\(\{ defaultValue \}\)\)/);
+  assert.match(source, /value\?\.length \?\? initialCount/);
+  assert.match(source, /Array\.from\(\{ length: count \}/);
 });

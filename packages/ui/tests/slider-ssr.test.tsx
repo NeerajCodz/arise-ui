@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Slider as DefaultSlider } from '@arise-ui/ui';
+import { Slider as AngularSlider } from '../../../src/ui/components/angular-corner/slider';
+import { Slider as HoneySlider } from '../../../src/ui/components/honey-comb/slider';
+import { Slider as PillSlider } from '../../../src/ui/components/pill/slider';
+import { SliderThumbs } from '../../../src/ui/components/_shared/slider-thumbs';
+
+// Actual React server rendering verifies initial structure, not Radix's
+// measured thumb positions or live value/keyboard behavior after hydration.
+test('shared thumb collection initializes defaults and honors controlled cardinality on the server', () => {
+  const renderThumb = (index: number) => <span key={index} data-slider-index={index} />;
+  for (const [props, count] of [
+    [{ defaultValue: [20, 80] }, 2],
+    [{ value: [10, 50, 90], defaultValue: [40] }, 3],
+    [{ value: [], defaultValue: [20, 80] }, 0],
+    [{}, 1],
+  ] as const) {
+    const markup = renderToStaticMarkup(<SliderThumbs {...props} renderThumb={renderThumb} />);
+    assert.equal((markup.match(/data-slider-index=/g) ?? []).length, count);
+  }
+});
+
+test('public default and representative gallery families render initial Radix range thumb structure', () => {
+  for (const Slider of [DefaultSlider, AngularSlider, HoneySlider, PillSlider]) {
+    const markup = renderToStaticMarkup(<Slider defaultValue={[20, 80]} orientation="vertical" />);
+    assert.match(markup, /data-orientation="vertical"/);
+    assert.equal((markup.match(/role="slider"/g) ?? []).length, 2);
+  }
+});

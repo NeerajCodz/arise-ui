@@ -1,4 +1,4 @@
-import { getSliderThumbCount } from '../_shared/slider-values';
+import { SliderThumbs } from '../_shared/slider-thumbs';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { SliderPrimitive } from '../_base/slider';
@@ -20,11 +20,11 @@ const Slider = React.forwardRef<
     >
       <SliderPrimitive.Range className="absolute h-full data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-full bg-[var(--ac-accent)]" />
     </SliderPrimitive.Track>
-    {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
+    <SliderThumbs value={props.value} defaultValue={props.defaultValue} renderThumb={(index) => (
       <SliderPrimitive.Thumb key={index}
         className="block h-5 w-5 cyber-shape-frame [--cyber-cut-tl:2px] [--cyber-cut-tr:2px] [--cyber-cut-br:2px] [--cyber-cut-bl:2px] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] [--cyber-focus-color:var(--ac-edge-light)] [--cyber-focus-width:3px] bg-[var(--ac-surface)] transition-colors disabled:pointer-events-none disabled:opacity-50"
       />
-    ))}
+    )} />
   </SliderPrimitive.Root>
 ));
 Slider.displayName = SliderPrimitive.Root.displayName;

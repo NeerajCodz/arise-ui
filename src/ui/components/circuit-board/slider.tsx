@@ -1,4 +1,4 @@
-import { getSliderThumbCount } from '../_shared/slider-values';
+import { SliderThumbs } from '../_shared/slider-thumbs';
 import { cn } from '@/lib/utils';
 import { SliderBase, SliderRangeBase, SliderThumbBase, SliderTrackBase, type SliderBaseProps } from '@/ui/components/_base/slider';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -33,9 +33,9 @@ const Slider = React.forwardRef<React.ComponentRef<typeof SliderBase>, SliderPro
       <SliderTrackBase className="relative h-1 w-full grow overflow-hidden data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1 rounded-none bg-[var(--cb-trace-dim)]/20 border border-[var(--cb-trace-dim)]/50">
         <SliderRangeBase className="absolute h-full data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-full bg-[var(--cb-trace-lit)] shadow-[0_0_5px_var(--cb-trace-lit)]" />
       </SliderTrackBase>
-      {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
+      <SliderThumbs value={props.value} defaultValue={props.defaultValue} renderThumb={(index) => (
         <SliderThumbBase key={index} className="block h-4 w-4 rounded-none bg-[var(--cb-trace-lit)] shadow-[0_0_8px_var(--cb-trace-lit)] transition-colors arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 hover:scale-110 transition-transform" />
-      ))}
+      )} />
     </SliderBase>
   )
 );
