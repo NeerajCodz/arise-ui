@@ -43,3 +43,16 @@ export function summarizeSystemObjectives(items: readonly Pick<SystemObjectiveIt
   const total = items.length;
   return { total, completed, remaining: total - completed, percent: total ? completed / total * 100 : 0 };
 }
+
+export type SystemQuestState = 'empty' | 'pending' | 'active' | 'complete';
+
+/** Derive the overall state without treating an empty quest as finished. */
+export function summarizeSystemQuest(items: readonly SystemObjectiveItem[]) {
+  validateSystemObjectiveItems(items);
+  const summary = summarizeSystemObjectives(items);
+  const state: SystemQuestState = summary.total === 0 ? 'empty'
+    : summary.completed === summary.total ? 'complete'
+    : summary.completed > 0 || items.some(item => item.state === 'active') ? 'active'
+    : 'pending';
+  return { ...summary, state };
+}
