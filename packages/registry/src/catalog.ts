@@ -85,6 +85,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('label', 'Label', 'Inputs & Actions', 'Control label with a selectable visual version.', ['Label'], '/ui/label'),
   entry('menubar', 'Menubar', 'Navigation & Layout', 'Default public compound menu with assembled root members.', ['Menubar'], '/ui/menubar', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/menubar.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('navigation-menu', 'Navigation Menu', 'Navigation & Layout', 'Default public compound navigation with List, Item, Content, Trigger and other attached parts. Alternate handler coverage is incomplete.', ['NavigationMenu'], '/ui/navigation-menu', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/navigation-menu.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('pagination', 'Pagination', 'Navigation & Layout', 'Compound page navigation with Content, Item, Link, Previous, Next and Ellipsis on the public root; ordinary hrefs with native or Router-aware navigation by family.', ['Pagination'], '/ui/pagination'),
   entry('popover', 'Popover', 'Overlays & Feedback', 'Compound anchored overlay with Trigger, Content and Anchor on the root.', ['Popover'], '/ui/popover'),
   entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress'], '/ui/progress'),
   // The public compound root and Item alias both reach the handler's versioned option.

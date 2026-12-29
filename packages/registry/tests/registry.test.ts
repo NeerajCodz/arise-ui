@@ -32,6 +32,7 @@ const expected = {
   label: ['Label'],
   menubar: ['Menubar'],
   'navigation-menu': ['NavigationMenu'],
+  pagination: ['Pagination'],
   popover: ['Popover'],
   progress: ['Progress'],
   'radio-group': ['RadioGroup', 'RadioGroupItem'],
@@ -76,7 +77,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps fifty public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps fifty-one public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -165,8 +166,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 50);
-  assert.equal(CATALOG.length, 50);
+  assert.equal(filterCatalog('  ').length, 51);
+  assert.equal(CATALOG.length, 51);
   assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, 11);
   assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 15);
 });
@@ -287,6 +288,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     label: ['/ui/label', 'inputs/LabelShowcase'],
     menubar: ['/ui/menubar', 'navigation/MenubarShowcase'],
     'navigation-menu': ['/ui/navigation-menu', 'navigation/NavigationMenuShowcase'],
+    pagination: ['/ui/pagination', 'navigation/PaginationShowcase'],
     popover: ['/ui/popover', 'overlays/PopoverShowcase'],
     progress: ['/ui/progress', 'feedback/ProgressShowcase'],
     'radio-group': ['/ui/radio-group', 'inputs/RadioGroupShowcase'],
@@ -376,6 +378,7 @@ test('new compound catalog entries expose the public roots, not private handler 
   const compounds = {
     breadcrumb: ['List', 'Item', 'Link', 'Page', 'Separator', 'Ellipsis'],
     collapsible: ['Trigger', 'Content'],
+    pagination: ['Content', 'Item', 'Link', 'Previous', 'Next', 'Ellipsis'],
     table: ['Header', 'Body', 'Footer', 'Head', 'Row', 'Cell', 'Caption'],
     tabs: ['List', 'Trigger', 'Content'],
   };

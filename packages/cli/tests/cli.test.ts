@@ -24,11 +24,11 @@ test('help gives local commands and honest source-only scope', () => {
   }
 });
 
-test('list reports fifty entries and separates source from verified versions', () => {
+test('list reports fifty-one entries and separates source from verified versions', () => {
   const result = runCli(['list']);
   assert.equal(result.exitCode, 0);
   const entries = rows(result.stdout);
-  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'command', 'context-menu', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'menubar', 'navigation-menu', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'toggle-group', 'tooltip', 'typography']);
+  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'command', 'context-menu', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'menubar', 'navigation-menu', 'pagination', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'toggle-group', 'tooltip', 'typography']);
   for (const line of entries) {
     const slug = line.split('\t')[0];
     const kind = slug === 'typography' ? 'partial-family-handler' : slug.startsWith('system-') ? 'composition' : ['command','context-menu','hover-card','menubar','navigation-menu','slider','switch','textarea','toggle','toggle-group','tooltip'].includes(slug) ? 'default-only' : 'versioned-handler';
@@ -36,7 +36,7 @@ test('list reports fifty entries and separates source from verified versions', (
     const suffix = slug === 'typography' ? '\tnamed-part-families=5\tno-named-part-families=16\tnamed-part-contract=14' : '';
     assert.ok(line.endsWith(`\tsource-kind=${kind}\tweb=source-present\tnative=unimplemented\tsource-versions=${count}\tverified-versions=0${suffix}`));
   }
-  assert.match(text(result.stdout), /50 components/);
+  assert.match(text(result.stdout), /51 components/);
   assert.match(text(result.stdout), /complete named families or a fixed default source; named-part inventories are separate/);
   assert.equal(result.stderr.length, 0);
 });
@@ -55,7 +55,7 @@ test('doctor checks actual registry metadata and does not certify SDK readiness'
   const result = runCli(['doctor']);
   assert.equal(result.exitCode, 0);
   assert.match(text(result.stdout), /registry metadata valid/i);
-  assert.match(text(result.stdout), /50 components/);
+  assert.match(text(result.stdout), /51 components/);
   assert.match(text(result.stdout), /not SDK readiness/i);
   assert.equal(result.stderr.length, 0);
 });
@@ -173,7 +173,7 @@ test('unknown slugs, unavailable source families and unsupported platforms refus
   const cases = [
     { args: ['plan', 'Button', ...target], error: /unknown component slug/i },
     { args: ['plan', 'button ', ...target], error: /unknown component slug/i },
-    { args: ['plan', 'pagination', ...target], error: /unknown component slug/i },
+    { args: ['plan', 'not-real-control', ...target], error: /unknown component slug/i },
     { args: ['plan', '../button', ...target], error: /unknown component slug/i },
     { args: ['plan', 'button', ...target, '--version', 'unknown'], error: /not listed.*source versions/i },
     { args: ['plan', 'alert-dialog', ...target, '--version', 'padding'], error: /not listed.*source versions/i },
@@ -300,4 +300,21 @@ test('Typography plan reports per-family named parts and refuses claiming incomp
   const result = cliApi.planSourceInspection({ slug: 'typography', targetPath: 'components/typography.tsx' });
   assert.equal(result.ok, true);
   if (result.ok) assert.equal(result.plan.sourceParts, typography.sourceParts);
+});
+
+
+test('Pagination source-only plan accepts all canonical named families and no invented ones', () => {
+  const target = ['--target', 'components/pagination.tsx'];
+  for (const version of getCatalogEntryForPlanTest()) {
+    const result = runCli(['plan','pagination',...target,'--version',version]);
+    assert.equal(result.exitCode,0,text(result.stderr));
+    assert.match(text(result.stdout),/^source-kind=versioned-handler$/m);
+    assert.match(text(result.stdout),/^catalog-source=src\/ui\/handlers\/pagination\.tsx$/m);
+    assert.match(text(result.stdout),/^verified-versions=none$/m);
+    assert.match(text(result.stdout),/^writes=0$/m);
+  }
+  const absent = runCli(['plan','pagination',...target]);
+  assert.equal(absent.exitCode,0);
+  assert.match(text(absent.stdout),/^requested-version=none$/m);
+  assert.equal(runCli(['plan','pagination',...target,'--version','other']).exitCode,1);
 });

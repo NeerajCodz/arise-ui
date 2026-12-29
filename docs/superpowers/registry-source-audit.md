@@ -75,8 +75,12 @@ family availability or verified runtime/native behavior.
 
 ## Remaining routed controls
 
-Pagination has complete named targets but is outside this slice; preserve the
-separately reviewed navigation contract. ToggleGroup,
+Pagination is cataloged with its existing typed compound root and six named
+targets in all 21 canonical families. The previously reviewed navigation
+contract retains ordinary hrefs; Router-aware families use native anchors
+outside a Router, while the other families retain native navigation. This is
+source inventory, not a claim of identical runtime behavior in all families.
+ToggleGroup,
 Menubar and NavigationMenu are now cataloged as default-only compound roots
 assembled from default components in the barrel; their alternate versioned
 handlers are not the same public contract.
