@@ -15,8 +15,6 @@ interface ComboboxProps {
     visualType?: string; // Kept for compatibility, though mainly styles popover trigger
 }
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 export function Combobox({ 
     options, 
     value, 
@@ -47,15 +45,8 @@ export function Combobox({
             <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
           </button>
         </PopoverTrigger>
-        <PopoverContent className='w-[200px] p-0 border-none bg-transparent shadow-none' style={{ clipPath: 'none' }}>
-           {/* PopoverContent already has style, but here we want the Command to handle the shape if needed, or just let PopoverContent handle it.
-               Actually PopoverContent in angular-corner has the clip-path. So we can just put Command inside.
-               But Command also has a border. We might want to remove border from Command if PopoverContent has it.
-               However, our Command component is designed to be standalone.
-               Let's just put Command inside. The PopoverContent has padding p-4, we might want p-0 for combobox.
-           */}
-           <div className="w-full" style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}>
-              <Command className="border-none">
+        <PopoverContent style={{ clipPath: 'none', border: 0, padding: 0, width: 200, background: 'transparent', boxShadow: 'none' }}>
+              <Command aria-label={placeholder}>
                 <CommandInput placeholder={placeholder} />
                 <CommandList>
                   <CommandEmpty>{emptyText}</CommandEmpty>
@@ -81,7 +72,6 @@ export function Combobox({
                   </CommandGroup>
                 </CommandList>
               </Command>
-           </div>
         </PopoverContent>
       </Popover>
     )
