@@ -17,8 +17,6 @@ export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   setApi?: (api: CarouselApi) => void;
 }
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
   ({ orientation = 'horizontal', opts, setApi, plugins, className, children, ...props }, ref) => {
     const [, api] = useEmblaCarousel(
@@ -113,7 +111,7 @@ const CarouselContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HT
     const { orientation } = React.useContext(CarouselContext)!;
 
     return (
-      <div ref={ref} className="overflow-hidden" style={{ clipPath: AC_CLIP_PATH, '--corner': '16px' } as React.CSSProperties}>
+      <div ref={ref} className="overflow-hidden rounded-[1.75rem]">
         <div
           className={cn(
             'flex',

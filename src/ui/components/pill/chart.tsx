@@ -116,7 +116,7 @@ const ChartTooltipContent = React.forwardRef<
                       <div
                         className={cn(
                           'shrink-0 border-[--color-border] bg-[--color-bg]',
-                          indicator === 'dot' && 'h-2.5 w-2.5',
+                          indicator === 'dot' && 'h-2.5 w-2.5 rounded-full',
                           indicator === 'line' && 'w-1',
                           indicator === 'dashed' && 'w-0 border-[1.5px] border-dashed bg-transparent',
                           nestLabel && indicator === 'dashed' && 'my-0.5'
@@ -125,7 +125,6 @@ const ChartTooltipContent = React.forwardRef<
                           {
                             '--color-bg': indicatorColor,
                             '--color-border': indicatorColor,
-                            'clipPath': indicator === 'dot' ? 'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)' : undefined
                           } as React.CSSProperties
                         }
                       />
@@ -200,10 +199,9 @@ const ChartLegendContent = React.forwardRef<
               <itemConfig.icon />
             ) : (
               <div
-                className="h-2 w-2 shrink-0"
+                className="h-2 w-2 shrink-0 rounded-full"
                 style={{
-                  backgroundColor: item.color,
-                  clipPath: 'polygon(20% 0%, 80% 0%, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0% 80%, 0% 20%)'
+                  backgroundColor: item.color
                 }}
               />
             )}
