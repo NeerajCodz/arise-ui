@@ -97,3 +97,32 @@ test('overlay gallery gives selected theme to each compound root', () => {
     assert.match(sheet, new RegExp('<Sheet' + part + ' version=\\{version\\} variant=\\{variant\\}'));
   }
 });
+
+test('Angular overlay fallback preserves caller-native and borderless Slot paint', async () => {
+  const { angularFrame, angularFocus } = await import('../../components/_shared/angular-frame.ts');
+  for (const [props, cls, width, tone, expected, native] of [
+    [{}, '', 2, 'neutral', 2, false],
+    [{}, 'p-0 border-none bg-transparent', 1, 'neutral', 0, false],
+    [{style:{clipPath:'none'}},'border-0',1,'neutral',0,true],
+    [{style:{border:'2px solid red'}},'',2,'accent',2,true],
+    [{asChild:true},'',1,'destructive',1,true],
+    [{style:{color:'red'}},'',1,'neutral',1,false],
+  ]) {
+    const classes=angularFrame(props,cls,width,tone);
+    assert.equal(classes.includes('cyber-shape-frame'),!native,classes);
+    assert.equal((classes.match(/\[--cyber-border-width:/g)??[]).length,1);
+    assert.ok(classes.includes('[--cyber-border-width:'+expected+'px]'));
+    assert.equal((classes.match(/\[--cyber-border-color:/g)??[]).length,1);
+  }
+  assert.match(angularFrame({}),/--ac-text/);
+  assert.match(angularFocus({style:{clipPath:'none'}}),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
+});
+test('overlay keyboard selection draws actual forced-color stroke and slots receive one child', () => {
+  for (const family of ['angular-corner','pill']) {
+    for(const part of ['dialog','sheet','drawer','select']) assert.match(read('components/'+family+'/'+part+'.tsx'),/props\.asChild \? children : <>/, family+'/'+part);
+    for(const part of ['checkbox','radio-group','switch']) assert.match(read('components/'+family+'/'+part+'.tsx'),/props\.asChild \? props\.children : </,family+'/'+part);
+    for(const part of ['dropdown-menu','context-menu','select']) assert.match(read('components/'+family+'/'+part+'.tsx'),/forced-colors:focus:\[outline:2px_solid_Highlight\]/,family+'/'+part);
+    assert.match(read('components/'+family+'/command.tsx'),/forced-colors:aria-selected:\[outline:2px_solid_Highlight\]/);
+    for(const part of ['dialog','sheet','toast']) assert.match(read('components/'+family+'/'+part+'.tsx'),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
+  }
+});
