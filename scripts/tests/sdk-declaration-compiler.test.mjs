@@ -20,7 +20,7 @@ function fixture(t, entrySource) {
   write('tsconfig.sdk.types.json', JSON.stringify({
     compilerOptions: {
       module: 'ESNext', moduleResolution: 'Bundler', target: 'ES2022', strict: true,
-      types: [], declaration: true, emitDeclarationOnly: true, noEmit: false,
+      types: [], resolveJsonModule: true, declaration: true, emitDeclarationOnly: true, noEmit: false,
       noEmitOnError: true, declarationMap: false, rootDir: '.', outDir: 'build/arise-sdk-preview/types',
       paths: { '@/*': ['./src/*'] },
     },
@@ -110,4 +110,26 @@ test('actual DirectionProviderBase emits a reference to the public Radix Provide
   assert.equal(result.emitSkipped, false);
   assert.deepEqual(messages(result.diagnostics), []);
   assert.match(output.join('\n'), /export declare const DirectionProviderBase:\s*typeof DirectionPrimitive\.Provider;/);
+});
+
+test('declaration emit handles imported JSON without skipping or manufacturing declarations for JSON', t => {
+  const root = fixture(t, [
+    'import palette from "@/ui/config/colors.json";',
+    'import unused from "@/ui/config/unused.json";',
+    'export type Palette = typeof palette;',
+    'export const count: number = unused.count;',
+  ].join('\n'));
+  const config = path.join(root, 'src/ui/config');
+  mkdirSync(config, { recursive: true });
+  writeFileSync(path.join(config, 'colors.json'), '{"accent":"cyan"}\n');
+  writeFileSync(path.join(config, 'unused.json'), '{"count":2}\n');
+  const result = collectSdkDeclarations(ts, root);
+  const main = result.files.get('packages/ui/src/index.d.ts');
+  assert.match(main, /from ["']\.\.\/\.\.\/\.\.\/src\/ui\/config\/colors\.json["']/);
+  assert.match(main, /type Palette = typeof palette/);
+  assert.match(main, /declare const count: number/);
+  assert.equal(result.files.get('src/ui/config/colors.json'), '{"accent":"cyan"}\n');
+  assert.equal(result.files.has('src/ui/config/unused.json'), false);
+  assert.deepEqual([...result.files.keys()].sort(), ['packages/ui/src/index.d.ts', 'src/ui/config/colors.json']);
+  assert.deepEqual(result.externalImports, []);
 });

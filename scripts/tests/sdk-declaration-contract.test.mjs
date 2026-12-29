@@ -92,3 +92,12 @@ test('Direction provider gives declaration emitter a nameable public Radix type 
   const source = readFileSync(new URL('../../src/ui/components/_base/direction.tsx', import.meta.url), 'utf8');
   assert.match(source, /export const DirectionProviderBase:\s*typeof DirectionPrimitive\.Provider\s*=\s*DirectionPrimitive\.Provider;/);
 });
+
+test('SDK declaration-only emission targets each internal non-JSON source and requires its exact output', () => {
+  const emitter = readFileSync(new URL('../emit-sdk-declarations.mjs', import.meta.url), 'utf8');
+  assert.match(emitter, /!file\.isDeclarationFile\s*&&\s*file\.scriptKind\s*!==\s*ts\.ScriptKind\.JSON/);
+  assert.match(emitter, /program\.emit\(sourceFile,/);
+  assert.doesNotMatch(emitter, /program\.emit\(undefined,/);
+  assert.match(emitter, /if \(result\.emitSkipped\) throw new Error\('SDK declaration emit was skipped for '/);
+  assert.match(emitter, /captured !== 1 \|\| !records\.has\(expected\)/);
+});

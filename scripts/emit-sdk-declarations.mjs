@@ -81,18 +81,33 @@ export function collectSdkDeclarations(ts, sourceRoot) {
     records.set(file, { original, text });
   }
 
-  const result = program.emit(undefined, (filename, data, bom, _onError, sourceFiles) => {
-    const relative = path.relative(outDir, filename).split(path.sep).join('/');
-    if (!sourceFiles || sourceFiles.length !== 1) throw new Error('Unmapped SDK declaration output: ' + filename);
-    const original = path.resolve(sourceFiles[0].fileName);
-    if (!/\.d\.(?:ts|mts|cts)$/.test(relative) || relative !== declarationPathForSource(root, original)) {
-      throw new Error('Unexpected SDK declaration output: ' + filename);
-    }
-    add(relative, original, bom ? '\uFEFF' + data : data);
-  }, undefined, true);
-  if (result.emitSkipped || result.diagnostics.length) {
+  // TS 5.8.3 visits imported JSON in an aggregate declaration-only emit,
+  // but getOutputPathsFor assigns JSON no declarationFilePath and the emitter
+  // marks the aggregate emitSkipped (even with zero errors). Emit each actual
+  // eligible code source explicitly, keeping the full pre-emit diagnostics
+  // and noEmitOnError policy. No ignored skip or partially accepted output.
+  const emitSources = program.getSourceFiles().filter(file =>
+    !file.isDeclarationFile && file.scriptKind !== ts.ScriptKind.JSON
+    && !program.isSourceFileFromExternalLibrary(file),
+  );
+  for (const sourceFile of emitSources) {
+    const original = path.resolve(sourceFile.fileName);
+    const expected = declarationPathForSource(root, original);
+    let captured = 0;
+    const result = program.emit(sourceFile, (filename, data, bom, _onError, sourceFiles) => {
+      const relative = path.relative(outDir, filename).split(path.sep).join('/');
+      if (!sourceFiles || sourceFiles.length !== 1 || path.resolve(sourceFiles[0].fileName) !== original) {
+        throw new Error('Unmapped SDK declaration output: ' + filename + ' for ' + expected);
+      }
+      if (!/\.d\.(?:ts|mts|cts)$/.test(relative) || relative !== expected) {
+        throw new Error('Unexpected SDK declaration output: ' + filename + ' for ' + expected);
+      }
+      captured++;
+      add(relative, original, bom ? '\uFEFF' + data : data);
+    }, undefined, true);
     if (result.diagnostics.length) throw diagnosticsError(ts, result.diagnostics);
-    throw new Error('SDK declaration emit was skipped');
+    if (result.emitSkipped) throw new Error('SDK declaration emit was skipped for ' + expected + ' (captured ' + captured + ')');
+    if (captured !== 1 || !records.has(expected)) throw new Error('Missing or duplicate SDK declaration output: ' + expected);
   }
 
   // TypeScript does not emit input declaration files. Copy only reached
