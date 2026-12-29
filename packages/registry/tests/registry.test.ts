@@ -41,6 +41,7 @@ const expected = {
   sonner: ['Sonner'],
   spinner: ['Spinner'],
   switch: ['Switch'],
+  'system-metric-list': ['SystemMetricList'],
   'system-notification': ['SystemNotification'],
   'system-objective-list': ['SystemObjectiveList'],
   'system-panel': ['SystemPanel'],
@@ -71,7 +72,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps forty-six public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps forty-seven public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -159,9 +160,9 @@ test('catalog maps forty-six public SDK entries to actual barrel exports and con
 test('search combines case-insensitive query and category without changing catalog', () => {
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
-  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 46);
-  assert.equal(CATALOG.length, 46);
+  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel']);
+  assert.equal(filterCatalog('  ').length, 47);
+  assert.equal(CATALOG.length, 47);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -290,6 +291,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     sonner: ['/ui/sonner', 'feedback/SonnerShowcase'],
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     switch: ['/ui/switch', 'inputs/SwitchShowcase'],
+    'system-metric-list': ['/ui/system', 'compositions/SystemShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-objective-list': ['/ui/system', 'compositions/SystemShowcase'],
     'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
@@ -325,6 +327,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
   assert.match(system, /<SystemNotification\b/);
   assert.match(system, /import \{[^}]*\bSystemObjectiveList\b[^}]*\} from '@arise-ui\/ui'/);
   assert.match(system, /<SystemObjectiveList\b/);
+  assert.match(system, /<SystemMetricList\b/);
   // The existing web demo deliberately imports a different Tooltip implementation.
   const tooltip = readSource('src/pages/showcases/overlays/TooltipShowcase.tsx');
   assert.match(tooltip, /import \{[^}]*\bTooltip\b[^}]*\} from '@\/ui\/handlers\/tooltip'/);

@@ -24,18 +24,18 @@ test('help gives local commands and honest source-only scope', () => {
   }
 });
 
-test('list reports forty-six entries and separates source from verified versions', () => {
+test('list reports forty-seven entries and separates source from verified versions', () => {
   const result = runCli(['list']);
   assert.equal(result.exitCode, 0);
   const entries = rows(result.stdout);
-  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'menubar', 'navigation-menu', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
+  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'menubar', 'navigation-menu', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
   for (const line of entries) {
     const slug = line.split('\t')[0];
     const kind = slug.startsWith('system-') ? 'composition' : ['hover-card','menubar','navigation-menu','slider','switch','textarea','toggle','toggle-group','tooltip'].includes(slug) ? 'default-only' : 'versioned-handler';
     const count = kind === 'composition' ? 0 : kind === 'default-only' ? 1 : slug === 'alert-dialog' ? 20 : 21;
     assert.ok(line.endsWith(`\tsource-kind=${kind}\tweb=source-present\tnative=unimplemented\tsource-versions=${count}\tverified-versions=0`));
   }
-  assert.match(text(result.stdout), /46 components/);
+  assert.match(text(result.stdout), /47 components/);
   assert.equal(result.stderr.length, 0);
 });
 
@@ -53,7 +53,7 @@ test('doctor checks actual registry metadata and does not certify SDK readiness'
   const result = runCli(['doctor']);
   assert.equal(result.exitCode, 0);
   assert.match(text(result.stdout), /registry metadata valid/i);
-  assert.match(text(result.stdout), /46 components/);
+  assert.match(text(result.stdout), /47 components/);
   assert.match(text(result.stdout), /not SDK readiness/i);
   assert.equal(result.stderr.length, 0);
 });
@@ -78,7 +78,7 @@ test('actual private executable returns stdout and process status', () => {
   const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
   const good = spawnSync(process.execPath, [cli, 'list', '--category', 'Data Display'], { encoding: 'utf8' });
   assert.equal(good.status, 0, good.stderr);
-  assert.match(good.stdout, /13 components/);
+  assert.match(good.stdout, /14 components/);
   assert.match(good.stdout, /^analog-clock\t/m);
   assert.match(good.stdout, /^aspect-ratio\t/m);
   assert.match(good.stdout, /^digital-clock\t/m);
@@ -88,6 +88,7 @@ test('actual private executable returns stdout and process status', () => {
   assert.match(good.stdout, /^progress\t/m);
   assert.match(good.stdout, /^skeleton\t/m);
   assert.match(good.stdout, /^spinner\t/m);
+  assert.match(good.stdout, /^system-metric-list\t/m);
   assert.match(good.stdout, /^system-objective-list\t/m);
   assert.match(good.stdout, /^calendar\t/m);
   assert.match(good.stdout, /^carousel\t/m);
@@ -155,7 +156,7 @@ test('plan handles default-only and composition sources without inventing family
   assert.match(text(tooltip.stdout), /^source-kind=default-only$/m);
   assert.match(text(tooltip.stdout), /^catalog-source=src\/ui\/components\/default\/tooltip\.tsx$/m);
   assert.match(text(tooltip.stdout), /^requested-version=default$/m);
-  for (const slug of ['system-panel', 'system-objective-list']) {
+  for (const slug of ['system-panel', 'system-objective-list', 'system-metric-list']) {
     const system = runCli(['plan', slug, ...target]);
     assert.equal(system.exitCode, 0, text(system.stderr));
     assert.match(text(system.stdout), /^source-kind=composition$/m);

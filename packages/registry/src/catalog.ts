@@ -73,6 +73,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('sonner', 'Sonner', 'Overlays & Feedback', 'Versioned toast notification host; historical descriptive names without family sources are not source versions.', ['Sonner'], '/ui/sonner'),
   entry('spinner', 'Spinner', 'Data Display', 'Loading indicator with selectable visual versions.', ['Spinner'], '/ui/spinner'),
   entry('switch', 'Switch', 'Inputs & Actions', 'Binary switch from the default public source.', ['Switch'], '/ui/switch', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/switch.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('system-metric-list', 'System Metric List', 'Data Display', 'Labeled field metrics with explicit text, ratio and percentage progress.', ['SystemMetricList'], '/ui/system', systemSource),
   entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
   entry('system-objective-list', 'System Objective List', 'Data Display', 'Read-only objective task list with explicit completion states.', ['SystemObjectiveList'], '/ui/system', systemSource),
   entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], '/ui/system', systemSource),
