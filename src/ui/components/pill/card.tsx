@@ -7,7 +7,7 @@ export interface CardProps extends CardBaseProps {}
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-primary)] shadow-sm';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-sm';
     case 'solid':
       return 'bg-[var(--ac-accent-dim)] border-2 border-[var(--ac-accent)] text-[var(--ac-edge-light)]';
     case 'outline':
@@ -21,11 +21,11 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'soft':
       return 'bg-[var(--ac-accent)]/10 border-2 border-[var(--ac-accent)]/20 text-[var(--text-primary)]';
     case 'neutral':
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-secondary)]';
     case 'subtle':
       return 'bg-[var(--ac-surface)]/50 border-none text-[var(--text-secondary)]';
     case 'elevated':
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
     case 'flat':
       return 'bg-transparent border-none text-[var(--text-primary)] p-0';
     case 'tinted':
@@ -37,7 +37,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)]';
   }
 };
 
@@ -60,7 +60,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         clickable={clickable}
         style={style}
         className={cn(
-          'transition-all duration-300 relative font-mono',
+          'arise-selectable-cut-panel transition-all duration-300 relative font-mono',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'rounded-[2.25rem] data-[size=sm]:rounded-[1.75rem] data-[size=lg]:rounded-[2.75rem]',
           getVisualTypeStyles(type),
           getSizeStyles(size),

@@ -221,12 +221,41 @@
 /* Use system colors when the ring is drawn as a background rather than an
    actual CSS border, since forced-color mode otherwise replaces its fill. */
 @media (forced-colors: active) {
+  /* Card/Item expose both attributes for their selected state. A filled
+     background alone is not a reliable selected indicator in forced colors. */
+  .arise-selectable-cut-panel[data-selected][aria-selected='true']:is(.cyber-shape-frame, .cyber-shape-frame-after) {
+    --_cyber-selected-width: max(2px, var(--cyber-border-width, 1px));
+    --_cyber-render-width: var(--_cyber-selected-width);
+  }
+
+  .arise-selectable-cut-panel[data-selected][aria-selected='true']:is(.cyber-shape-frame, .cyber-shape-frame-after):focus-visible {
+    --_cyber-render-width: max(calc(var(--_cyber-selected-width) + 2px), var(--cyber-focus-width, 2px));
+  }
+
+  .arise-selectable-cut-panel[data-selected][aria-selected='true']:not(.cyber-shape-frame, .cyber-shape-frame-after) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .arise-selectable-cut-panel[data-selected][aria-selected='true']:not(.cyber-shape-frame, .cyber-shape-frame-after):focus-visible {
+    outline-width: 4px;
+  }
+
+  .arise-selectable-cut-panel[data-selected][aria-selected='true'][aria-disabled='true']:not(.cyber-shape-frame, .cyber-shape-frame-after, :focus-visible) {
+    outline-color: GrayText;
+  }
+
   :where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
     .cyber-shape-angular-small, .cyber-shape-angular-avatar, .cyber-shape-bevel,
     .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex)::before,
   :where(.cyber-shape-frame-after)::after {
     forced-color-adjust: none;
     background-color: CanvasText;
+  }
+
+  :where(.arise-selectable-cut-panel[data-selected][aria-selected='true'].cyber-shape-frame)::before,
+  :where(.arise-selectable-cut-panel[data-selected][aria-selected='true'].cyber-shape-frame-after)::after {
+    background-color: Highlight;
   }
 
   :where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
@@ -238,8 +267,8 @@
 
   :where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
     .cyber-shape-angular-small, .cyber-shape-angular-avatar, .cyber-shape-bevel,
-    .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex):is(:disabled, [aria-disabled='true'])::before,
-  :where(.cyber-shape-frame-after):is(:disabled, [aria-disabled='true'])::after {
+    .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex):is(:disabled, [aria-disabled='true']):not(:focus-visible)::before,
+  :where(.cyber-shape-frame-after):is(:disabled, [aria-disabled='true']):not(:focus-visible)::after {
     background-color: GrayText;
   }
 }

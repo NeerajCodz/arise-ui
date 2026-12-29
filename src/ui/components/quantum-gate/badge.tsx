@@ -13,37 +13,37 @@ export interface BadgeProps extends BadgeBaseProps {
 const getVisualTypeStyles = (type: string = 'default') => {
   switch (type) {
     case 'default':
-      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary)';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary)';
     case 'solid':
       return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-(--qg-bg) font-bold';
     case 'outline':
-      return 'bg-transparent [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-(--qg-iris-1)';
+      return 'bg-transparent [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--qg-iris-2)';
     case 'ghost':
       return 'bg-transparent [--cyber-border-width:0px] text-(--text-secondary) hover:bg-(--qg-surface)';
     case 'inverse':
       return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-bg)] text-(--qg-bg) font-bold';
     case 'contrast':
-      return 'bg-(--qg-iris-3) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-3)] text-white font-bold';
+      return 'bg-(--qg-iris-3) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-3)] text-(--qg-bg) font-bold';
     case 'soft':
-      return 'bg-(--qg-iris-1)/10 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_20%,transparent)] text-(--qg-iris-1)';
+      return 'bg-(--qg-iris-1)/10 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_20%,transparent)] text-(--qg-iris-2)';
     case 'neutral':
-      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-secondary)';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-secondary)';
     case 'subtle':
       return 'bg-(--qg-surface)/50 [--cyber-border-width:0px] text-(--text-secondary)';
     case 'elevated':
-      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary) shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary) shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
     case 'flat':
       return 'bg-transparent [--cyber-border-width:0px] text-(--text-primary) p-0';
     case 'tinted':
       return 'bg-(--qg-iris-1)/20 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_30%,transparent)] text-(--qg-iris-2)';
     case 'link':
-      return 'bg-transparent [--cyber-border-width:0px] text-(--qg-iris-1) hover:underline p-0 clip-path-none';
+      return 'bg-transparent [--cyber-border-width:0px] text-(--qg-iris-2) hover:underline p-0 clip-path-none';
     case 'disabled':
       return 'bg-(--qg-bg) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-border)_50%,transparent)] text-(--text-muted) opacity-50';
     case 'unstyled':
       return '';
     default:
-      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary)';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary)';
   }
 };
 
@@ -51,7 +51,7 @@ const getVariantStyles = (variant?: string) => {
     if (!variant) return '';
     switch (variant) {
         case 'destructive':
-            return 'data-[variant=destructive]:[--cyber-border-color:var(--qg-iris-3)] data-[variant=destructive]:text-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:bg-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:text-white';
+            return 'data-[variant=destructive]:[--cyber-border-color:var(--qg-iris-3)] data-[variant=destructive]:text-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:bg-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:text-(--qg-bg)';
         case 'success':
             return 'data-[variant=success]:[--cyber-border-color:var(--color-green-500)] data-[variant=success]:text-green-500 data-[variant=success]:data-[type=solid]:bg-green-900 data-[variant=success]:data-[type=solid]:text-green-300';
         case 'warning':

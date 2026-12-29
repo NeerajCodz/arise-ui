@@ -8,7 +8,7 @@ export interface CardProps extends CardBaseProps {}
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-primary)] shadow-sm';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-sm';
     case 'solid':
       return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-edge-light)]';
     case 'outline':
@@ -22,11 +22,11 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'soft':
       return 'bg-[var(--ac-accent)]/10 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_20%,transparent)] text-[var(--text-primary)]';
     case 'neutral':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-secondary)]';
     case 'subtle':
       return 'bg-[var(--ac-surface)]/50 [--cyber-border-width:0px] text-[var(--text-secondary)]';
     case 'elevated':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
     case 'flat':
       return 'bg-transparent [--cyber-border-width:0px] text-[var(--text-primary)] p-0';
     case 'tinted':
@@ -38,7 +38,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)]';
   }
 };
 
@@ -62,7 +62,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         asChild={asChild}
         style={style}
         className={cn(
-          'transition-all duration-300 relative font-mono',
+          'arise-selectable-cut-panel transition-all duration-300 relative font-mono',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]', asChild),
           getVisualTypeStyles(type),
           getSizeStyles(size),

@@ -2,7 +2,7 @@ import type { AlertType, AlertVariant } from '../_base/alert';
 
 // Angular and Pill share the AC palette, not the same geometry.
 const tones: Record<AlertVariant, string> = {
-  default: '[--alert-tone:var(--ac-border)]',
+  default: '[--alert-tone:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))]',
   info: '[--alert-tone:var(--ac-accent)]',
   success: '[--alert-tone:var(--color-success)]',
   warning: '[--alert-tone:var(--color-warning)]',

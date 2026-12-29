@@ -19,37 +19,37 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
 
   switch (visualType) {
     case 'default':
-      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-[rgba(200,180,255,0.8)] before:opacity-10');
+      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-[rgba(200,180,255,0.8)] before:opacity-10');
     case 'solid':
-      return cn(base, 'bg-[rgba(102,0,255,0.15)] [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-(--text-primary) before:opacity-25');
+      return cn(base, 'bg-[rgba(102,0,255,0.15)] [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary) before:opacity-25');
     case 'outline':
       return cn(base, 'bg-transparent [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-2)] text-(--qg-iris-2) before:opacity-5');
     case 'ghost':
       return cn(base, 'bg-transparent [--cyber-border-width:0px] text-(--text-secondary) before:opacity-0');
     case 'inverse':
-      return cn(base, 'bg-(--qg-iris-1)/20 [--cyber-border-width:0px] text-(--qg-bg) before:opacity-40');
+      return cn(base, 'bg-(--qg-iris-1)/20 [--cyber-border-width:0px] text-(--qg-fold-light) before:opacity-40');
     case 'contrast':
       return cn(base, 'bg-[#000] [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-3)] text-white before:opacity-20');
     case 'soft':
       return cn(base, 'bg-[rgba(102,0,255,0.05)] [--cyber-border-width:1px] [--cyber-border-color:rgba(102,0,255,0.2)] text-[rgba(180,160,220,0.7)] before:opacity-5');
     case 'neutral':
-      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-border)_50%,transparent)] text-(--text-secondary) before:opacity-10');
+      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-secondary) before:opacity-10');
     case 'subtle':
       return cn(base, 'bg-(--qg-surface)/50 [--cyber-border-width:0px] text-(--text-secondary) before:opacity-5');
     case 'elevated':
-      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary) shadow-[0_4px_20px_rgba(0,0,0,0.5)] before:opacity-15');
+      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary) shadow-[0_4px_20px_rgba(0,0,0,0.5)] before:opacity-15');
     case 'flat':
       return 'bg-transparent [--cyber-border-width:0px] text-(--text-primary) p-0';
     case 'tinted':
       return cn(base, 'bg-(--qg-iris-1)/20 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_30%,transparent)] text-(--qg-iris-2) before:opacity-20');
     case 'link':
-      return 'bg-transparent [--cyber-border-width:0px] text-(--qg-iris-1) hover:underline p-0 clip-path-none';
+      return 'bg-transparent [--cyber-border-width:0px] text-(--qg-iris-2) hover:underline p-0 clip-path-none';
     case 'disabled':
       return 'bg-(--qg-bg) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-border)_50%,transparent)] text-(--text-muted) opacity-50 cursor-not-allowed';
     case 'unstyled':
       return '';
     default:
-      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary) before:opacity-10');
+      return cn(base, 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary) before:opacity-10');
   }
 };
 
@@ -73,7 +73,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         asChild={asChild}
         style={style}
         className={cn(quantumGateEffectsClass(effects), 
-          'transition-all duration-400 relative font-sans',
+          'arise-selectable-cut-panel transition-all duration-400 relative font-sans',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]', asChild),
           getVisualTypeStyles(type),
           effects === 'off' && 'before:!hidden',
@@ -97,7 +97,7 @@ CardHeader.displayName = 'CardHeader';
 
 const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement> & { effects?: QuantumGateEffects }>(
   ({ className, effects = 'on', ...props }, ref) => (
-    <CardTitleBase ref={ref} className={cn(quantumGateEffectsClass(effects), 'font-bold leading-none tracking-tight uppercase font-sans', effects === 'off' ? 'text-(--qg-iris-2)' : 'bg-linear-to-br from-(--qg-iris-2) to-(--qg-iris-1) bg-clip-text text-transparent', className)} {...props} />
+    <CardTitleBase ref={ref} className={cn(quantumGateEffectsClass(effects), 'font-bold leading-none tracking-tight uppercase font-sans', effects === 'off' ? 'text-(--qg-iris-2)' : 'bg-linear-to-br from-(--qg-iris-2) to-[color-mix(in_srgb,var(--qg-iris-1)_55%,var(--qg-fold-light))] bg-clip-text text-transparent forced-colors:bg-none forced-colors:[color:CanvasText]', className)} {...props} />
   )
 );
 CardTitle.displayName = 'CardTitle';

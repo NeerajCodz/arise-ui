@@ -83,12 +83,17 @@ function polygon(value, width, height) {
   });
 }
 
-function geometry(variant, width, height, extras = {}, focused = false, inherited = {}) {
+function geometry(variant, width, height, extras = {}, focused = false, inherited = {}, forcedSelected = false) {
   const properties = {
     ...inherited,
     ...merge(findRules((selector) => selector.startsWith(':where(') && selector.includes('.cyber-shape-frame') && !selector.includes('::') && !selector.includes(':focus-visible'))),
     ...merge(findRules((selector) => selector.split(',').every((x) => /^\.[\w-]+$/.test(x.trim())) && selector.split(',').map((x) => x.trim()).includes(`.${variant}`))),
-    ...(focused ? merge(findRules((selector) => selector.endsWith(':focus-visible') && selector.includes('.cyber-shape-frame'))) : {}),
+    ...(focused ? merge(findRules((selector) => selector.startsWith(':where(') && selector.endsWith(':focus-visible') && selector.includes('.cyber-shape-frame'))) : {}),
+    ...(forcedSelected ? merge(findRules((selector) =>
+      selector.startsWith('.arise-selectable-cut-panel') &&
+      selector.includes(':is(.cyber-shape-frame, .cyber-shape-frame-after)') &&
+      (focused || !selector.endsWith(':focus-visible'))
+    )) : {}),
     ...extras,
   };
   return ['outer', 'inner'].map((side) => polygon(resolve(properties[`--_cyber-ring-${side}`], properties), width, height));
@@ -215,6 +220,18 @@ test('flat hex can use the Honey switch shoulder without affecting nested/defaul
   }
   const nested = geometry('cyber-shape-hex-flat', 44, 24, {}, false, { '--cyber-hex-flat-shoulder': '0.1' });
   assert.equal(nested[0][0][0], 11);
+});
+
+test('forced selected panels show a real stroke and still widen on focus', () => {
+  for (const [base, selectedWidth] of [[0,2], [3,3]]) {
+    const tokens = { '--cyber-border-width': `${base}px` };
+    const selected = geometry('cyber-shape-angular-symmetric', 100, 48, tokens, false, {}, true);
+    const focusedSelected = geometry('cyber-shape-angular-symmetric', 100, 48, tokens, true, {}, true);
+    assert.ok(painted(selected,[50,selectedWidth-.5]));
+    assert.ok(!painted(selected,[50,selectedWidth+.5]));
+    assert.ok(painted(focusedSelected,[50,selectedWidth+1.5]));
+    assert.ok(!painted(focusedSelected,[50,selectedWidth+2.5]));
+  }
 });
 
 test('both frame pseudo choices paint an even-odd ring without a rectangular border', () => {

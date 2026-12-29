@@ -16,7 +16,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         dismissible={dismissible}
         style={style}
         className={cn(
-          'relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-[var(--text-primary)] rounded-[1.75rem] border-solid [border-width:var(--alert-stroke)] [border-color:var(--alert-tone)] data-[dismissible]:pr-14',
+          'relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-current rounded-[1.75rem] border-solid [border-width:var(--alert-stroke)] [border-color:var(--alert-tone)] data-[dismissible]:pr-14',
           alertPaint(variant, type),
           className
         )}
@@ -24,7 +24,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
       >
         {children}
         {dismissible && (
-          <AlertCloseBase className="absolute right-2 top-2 grid size-9 place-items-center rounded-sm opacity-70 ring-offset-[var(--ac-bg)] transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-[var(--ac-accent)] focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-[var(--ac-surface)]">
+          <AlertCloseBase className="absolute right-2 top-2 grid size-9 place-items-center rounded-sm opacity-70 ring-offset-[var(--ac-bg)] transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-current forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none data-[state=open]:bg-[var(--ac-surface)]">
             <X className="h-4 w-4" />
           </AlertCloseBase>
         )}

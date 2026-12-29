@@ -11,9 +11,9 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: "text-[var(--hc-text-primary)] [--cyber-border-color:var(--hc-border)]",
+        default: "text-[var(--hc-text-primary)] [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_65%,var(--hc-accent))]",
         destructive:
-          "[--cyber-border-color:color-mix(in_oklab,var(--color-destructive)_50%,transparent)] text-destructive dark:[--cyber-border-color:var(--color-destructive)] [&>svg]:text-destructive",
+          "[--cyber-border-color:color-mix(in_srgb,var(--color-destructive)_80%,transparent)] text-destructive dark:[--cyber-border-color:var(--color-destructive)] [&>svg]:text-destructive",
       },
     },
     defaultVariants: {
