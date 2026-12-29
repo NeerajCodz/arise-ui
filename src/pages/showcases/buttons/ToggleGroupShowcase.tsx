@@ -23,17 +23,18 @@ export function ToggleGroupShowcase() {
           uiType={type}
           variant={variant}
           effects={effects}
+          aria-label="Text formatting"
           type="multiple"
           defaultValue={["bold"]}
         >
-          <ToggleGroupItem value="bold">
-            <Bold className="h-4 w-4" />
+          <ToggleGroupItem value="bold" aria-label="Bold">
+            <Bold aria-hidden="true" className="h-4 w-4" />
           </ToggleGroupItem>
-          <ToggleGroupItem value="italic">
-            <Italic className="h-4 w-4" />
+          <ToggleGroupItem value="italic" aria-label="Italic">
+            <Italic aria-hidden="true" className="h-4 w-4" />
           </ToggleGroupItem>
-          <ToggleGroupItem value="underline">
-            <Underline className="h-4 w-4" />
+          <ToggleGroupItem value="underline" aria-label="Underline">
+            <Underline aria-hidden="true" className="h-4 w-4" />
           </ToggleGroupItem>
         </ToggleGroup>
       )}

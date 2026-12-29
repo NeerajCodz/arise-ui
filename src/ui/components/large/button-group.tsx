@@ -1,46 +1,26 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
-import { ButtonProps } from '@/ui/components/large/button';
+import { ButtonGroupBase, type ButtonGroupBaseProps } from '../_base/button-group';
+import { buttonGroupSeamClass } from '../_shared/button-group-layout';
 
-interface ButtonGroupProps extends React.HTMLAttributes<HTMLDivElement> {
-  orientation?: 'horizontal' | 'vertical';
-}
-
-const ButtonGroup = React.forwardRef<HTMLDivElement, ButtonGroupProps>(
-  ({ className, orientation = 'horizontal', children, ...props }, ref) => {
-    return (
-      <div
-        ref={ref}
-        className={cn(
-          'inline-flex rounded-2xl shadow-sm',
-          orientation === 'vertical' ? 'flex-col' : 'flex-row',
-          className
-        )}
-        {...props}
-      >
-        {React.Children.map(children, (child, index) => {
-          if (!React.isValidElement(child)) return null;
-          
-          return React.cloneElement(child as React.ReactElement<ButtonProps>, {
-            className: cn(
-              (child.props as any).className,
-              'rounded-none border-[var(--lg-border)] focus:z-10',
-              orientation === 'horizontal' && index === 0 && 'rounded-l-2xl',
-              orientation === 'horizontal' &&
-                index === React.Children.count(children) - 1 &&
-                'rounded-r-2xl',
-              orientation === 'vertical' && index === 0 && 'rounded-t-2xl',
-              orientation === 'vertical' &&
-                index === React.Children.count(children) - 1 &&
-                'rounded-b-2xl',
-              orientation === 'horizontal' && index !== 0 && '-ml-[1px]',
-              orientation === 'vertical' && index !== 0 && '-mt-[1px]'
-            ),
-          });
-        })}
-      </div>
-    );
-  }
+const ButtonGroup = React.forwardRef<HTMLDivElement, ButtonGroupBaseProps>(
+  ({ className, orientation = 'horizontal', attached = true, ...props }, ref) => (
+    <ButtonGroupBase
+      ref={ref}
+      orientation={orientation}
+      attached={attached}
+      className={cn(
+        'inline-flex',
+        orientation === 'vertical' ? 'flex-col' : 'flex-row',
+        attached ? buttonGroupSeamClass(orientation) : 'gap-2',
+        attached && 'rounded-2xl shadow-sm [&>*]:border-[var(--lg-border)]',
+        attached && orientation === 'horizontal' && '[&>*:first-child]:rounded-s-2xl [&>*:last-child]:rounded-e-2xl',
+        attached && orientation === 'vertical' && '[&>*:first-child]:rounded-t-2xl [&>*:last-child]:rounded-b-2xl',
+        className
+      )}
+      {...props}
+    />
+  )
 );
 ButtonGroup.displayName = 'ButtonGroup';
 

@@ -16,10 +16,10 @@ export function ButtonGroupShowcase() {
       defaultType="default"
       columns={3}
       renderComponent={({ version, variant, effects }) => (
-        <ButtonGroup version={version} variant={variant} effects={effects}>
-          <Button>First</Button>
-          <Button>Second</Button>
-          <Button>Third</Button>
+        <ButtonGroup version={version} variant={variant} effects={effects} aria-label="Related actions">
+          <Button version={version} variant={variant} effects={effects}>First</Button>
+          <Button version={version} variant={variant} effects={effects}>Second</Button>
+          <Button version={version} variant={variant} effects={effects}>Third</Button>
         </ButtonGroup>
       )}
     />

@@ -1,3 +1,4 @@
+import { buttonGroupSeamClass } from '../_shared/button-group-layout';
 import * as React from 'react';
 import { ButtonGroupBase, type ButtonGroupBaseProps } from '../_base/button-group';
 import { cn } from '@/lib/utils';
@@ -14,11 +15,7 @@ const ButtonGroup = React.forwardRef<HTMLDivElement, ButtonGroupProps>(
         className={cn(
           'flex',
           orientation === 'vertical' ? 'flex-col' : 'flex-row',
-          // If attached, we need to handle borders and negative margins. 
-          // For angular-corner with clip-paths, attaching is hard. 
-          // We'll simulate it by removing inner borders/gaps if attached, but clip-paths might overlap.
-          // Better to just use a small gap for this theme to preserve the "modules" look.
-          attached ? 'gap-[1px]' : 'gap-2',
+          attached ? buttonGroupSeamClass(orientation, 2) : 'gap-2',
           className
         )}
         {...props}
