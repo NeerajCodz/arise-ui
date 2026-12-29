@@ -887,6 +887,47 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await poll('actual quantum card effects off',async()=>{const s=await qgState();return s.pressed==='false'&&s.fold==='none'&&s.ring===off.ring&&s.color===off.color});
     console.log('PASS: actual Quantum Card optional shimmer toggles without losing the structural contour');
 
+    // The same actual gallery controls must select different structural and
+    // semantic variants. A source token check cannot prove visible contrast on
+    // the surrounding docs surface; inspect normal paint without diagnostic dye.
+    const angularCard='[data-showcase-family="angular-corner"] .cyber-shape-frame-after';
+    const honeyCard='[data-showcase-family="honey-comb"] .cyber-shape-frame-after';
+    const variantField='.arise-docs-showcase-controls select:has(option[value="neutral"])';
+    const cardSelection=()=>evaluate(`(() => {
+      const type=document.querySelector(${JSON.stringify(typeField)}),variant=document.querySelector(${JSON.stringify(variantField)});
+      const angular=document.querySelector(${JSON.stringify(angularCard)}),honey=document.querySelector(${JSON.stringify(honeyCard)});
+      const a=getComputedStyle(angular),h=getComputedStyle(honey);
+      return {controls:[type.value,variant.value],angularType:angular.dataset.type,angularVariant:angular.dataset.variant,
+        honeyType:honey.dataset.type,angularSurface:a.backgroundColor,honeyGrid:h.backgroundImage};
+    })()`);
+    async function chooseCard(type,variant) {
+      // Establish fixture state through the real controlled select events, not
+      // class/style mutation or direct component state injection.
+      for(const [selector,value] of [[typeField,type],[variantField,variant]]) {
+        await evaluate(`(() => {
+          const select=document.querySelector(${JSON.stringify(selector)}),value=${JSON.stringify(value)};
+          if(!select||![...select.options].some(option=>option.value===value)) throw Error('Missing real card option: '+value);
+          if(select.value!==value){select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));}
+        })()`);
+      }
+      await poll('actual card '+type+' / '+variant,async()=>{
+        const s=await cardSelection();
+        return s.controls[0]===type&&s.controls[1]===variant&&s.angularType===type&&s.angularVariant===variant&&s.honeyType===type;
+      });
+      await delay(400); // allow the actual cards' 300ms color transitions
+      const s=await cardSelection();
+      assert.deepEqual(s.controls,[type,variant]);
+      assert.equal(s.angularType,type);assert.equal(s.angularVariant,variant);assert.equal(s.honeyType,type);
+      assert.equal(opaqueColor(s.angularSurface),type==='default','actual Angular structural surface');
+      if(type==='outline') assert.equal(s.honeyGrid,'none','Honey outline must not retain the filled lattice');
+      else assert.match(s.honeyGrid,/radial-gradient\(.*linear-gradient\(/,'Honey default must retain its actual lattice');
+      await assertActualNormalPaint(send,evaluate,{selector:angularCard,pseudo:'::after',minWidth:2});
+    }
+    for(const variant of ['default','neutral']) for(const type of ['outline','default']) await chooseCard(type,variant);
+    // Restore the original route settings before other independent witnesses.
+    await chooseCard('outline','default');
+    console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+
     // Actual pointerless gallery backdrops are not substitute hit masks.
     const backingLayout=await evaluate(`(() => {
       const card=document.querySelector('[data-showcase-family="angular-corner"]');
