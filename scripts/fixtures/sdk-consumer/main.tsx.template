@@ -182,6 +182,16 @@ function Consumer() {
       </AlertDialog.Content>
     </AlertDialog>
 
+    <AlertDialog version="angular-corner">
+      <AlertDialog.Trigger asChild><button id="alert-labeled-trigger" type="button">Open custom labeled alert</button></AlertDialog.Trigger>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}>
+        <section id="alert-labeled-host" aria-label="Custom confirmation" data-caller-host="labeled" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
+          <p>Custom host label.</p>
+          <AlertDialog.Cancel id="alert-labeled-cancel">Cancel</AlertDialog.Cancel>
+        </section>
+      </AlertDialog.Content>
+    </AlertDialog>
+
     <Select version="default" value={selected} onValueChange={setSelected}>
       <Select.Trigger id="select-trigger" aria-label="Choose option"><Select.Value /></Select.Trigger>
       <Select.Content>

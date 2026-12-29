@@ -345,6 +345,7 @@ async function main() {
     for(const [kind,title,description,shape] of [
       ['explicit','Explicit confirmation','Cancel this example.','angular'],
       ['fallback','Confirmation','Confirm or cancel this action.','pill'],
+      ['labeled','Custom confirmation','Confirm or cancel this action.','angular'],
     ]) {
       const trigger='#alert-'+kind+'-trigger',host='#alert-'+kind+'-host',cancel='#alert-'+kind+'-cancel';
       const read=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify(trigger)+')');
