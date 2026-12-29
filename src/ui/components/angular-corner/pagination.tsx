@@ -40,8 +40,6 @@ type PaginationLinkProps = {
 } & Pick<ButtonProps, 'size'> &
   React.ComponentProps<typeof PaginationAnchor>;
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const PaginationLink = ({
   className,
   isActive,
@@ -55,10 +53,9 @@ const PaginationLink = ({
         visualType: isActive ? 'solid' : 'ghost',
         size,
       }),
-      'font-mono',
+      'font-mono [--corner:6px]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH, '--corner': '6px' } as React.CSSProperties}
     {...props}
   />
 );
