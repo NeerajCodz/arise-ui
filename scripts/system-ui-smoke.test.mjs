@@ -867,6 +867,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: actual Quantum Card optional shimmer toggles without losing the structural contour');
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
+    const backingLayout=await evaluate(`(() => {
+      const card=document.querySelector('[data-showcase-family="angular-corner"]');
+      const label=card.querySelector('.arise-docs-version-tag');
+      const backing=card.querySelector('.arise-docs-version-backdrop');
+      const parent=getComputedStyle(backing.parentElement);
+      return {labelBottom:label.getBoundingClientRect().bottom,frameTop:backing.getBoundingClientRect().top,overflowX:parent.overflowX,overflowY:parent.overflowY};
+    })()`);
+    assert.ok(backingLayout.labelBottom<=backingLayout.frameTop+.5,'version tag must not cover the top perimeter');
+    assert.equal(backingLayout.overflowX,'visible','decorative frame shell must not clip its outline');
+    assert.equal(backingLayout.overflowY,'visible','decorative frame shell must not clip its outline');
     await assertBrowserOutline(send,evaluate,{selector:'[data-showcase-family="angular-corner"] .arise-docs-version-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
     await viewport(1440);
     await visit('/ui','!!document.querySelector(".arise-docs-index-backdrop.cyber-shape-frame")');

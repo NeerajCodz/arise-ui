@@ -47,43 +47,43 @@ export function VersionGrid({
           className="arise-docs-version-card group relative min-w-0"
         >
           {/* Version Label */}
-          <div className="arise-docs-version-tag cyber-shape-tag absolute -top-3 left-4 z-10">
+          <div className="arise-docs-version-tag cyber-shape-tag inline-block mb-2 ml-4">
             <span className="text-[10px] font-black uppercase tracking-widest">
               {version}
             </span>
           </div>
 
           {/* Component Container */}
-          <div className="relative p-4 sm:p-8 min-h-[200px] flex items-center justify-center overflow-hidden">
+          <div className="relative">
             <span aria-hidden="true" className="arise-docs-version-backdrop cyber-shape-frame" />
-
-            {/* Render Component */}
-            <div className="relative z-10 w-full flex items-center justify-center">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`${version}-${isAnimating ? animationDirection : 'idle'}`}
-                  initial={
-                    isAnimating
-                      ? animationDirection === 'in'
-                        ? { opacity: 0, y: 14, scale: 0.96 }
+            <div className="relative z-10 p-4 sm:p-8 min-h-[200px] flex items-center justify-center overflow-hidden">
+              {/* Render Component */}
+              <div className="relative z-10 w-full flex items-center justify-center">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={`${version}-${isAnimating ? animationDirection : 'idle'}`}
+                    initial={
+                      isAnimating
+                        ? animationDirection === 'in'
+                          ? { opacity: 0, y: 14, scale: 0.96 }
+                          : { opacity: 1, y: 0, scale: 1 }
                         : { opacity: 1, y: 0, scale: 1 }
-                      : { opacity: 1, y: 0, scale: 1 }
-                  }
-                  animate={
-                    isAnimating
-                      ? animationDirection === 'in'
-                        ? { opacity: 1, y: 0, scale: 1 }
-                        : { opacity: 0.25, y: -12, scale: 0.98 }
-                      : { opacity: 1, y: 0, scale: 1 }
-                  }
-                  transition={{ duration: 0.35, ease: 'easeOut' }}
-                  className="w-full flex items-center justify-center"
-                >
-                  {renderComponent(version)}
-                </motion.div>
-              </AnimatePresence>
+                    }
+                    animate={
+                      isAnimating
+                        ? animationDirection === 'in'
+                          ? { opacity: 1, y: 0, scale: 1 }
+                          : { opacity: 0.25, y: -12, scale: 0.98 }
+                        : { opacity: 1, y: 0, scale: 1 }
+                    }
+                    transition={{ duration: 0.35, ease: 'easeOut' }}
+                    className="w-full flex items-center justify-center"
+                  >
+                    {renderComponent(version)}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
             </div>
-
           </div>
         </motion.div>
       ))}

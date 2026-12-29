@@ -315,6 +315,8 @@
 .arise-docs-version-tag {
   --cyber-border-color: var(--docs-frame);
   padding: 0.25rem 1.5rem 0.25rem 0.625rem;
+  max-inline-size: calc(100% - 1rem);
+  overflow-wrap: anywhere;
   background: var(--docs-surface);
 }
 
