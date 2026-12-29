@@ -101,3 +101,8 @@ test('SDK declaration-only emission targets each internal non-JSON source and re
   assert.match(emitter, /if \(result\.emitSkipped\) throw new Error\('SDK declaration emit was skipped for '/);
   assert.match(emitter, /captured !== 1 \|\| !records\.has\(expected\)/);
 });
+
+test('Sonner merge helper names the public option type while retaining other caller props', () => {
+  const source = readFileSync(new URL('../../src/ui/components/_shared/sonner-style-props.ts', import.meta.url), 'utf8');
+  assert.match(source, /mergeSonnerStyleProps<P extends StyleProps>\(family: StyleProps, caller: P\): Omit<P, keyof StyleProps> & \{ className: string; toastOptions: SonnerToastOptions \}/);
+});

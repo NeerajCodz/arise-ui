@@ -22,7 +22,7 @@ export function mergeSonnerToastOptions(
 }
 
 /** Keep the family container's group hooks; append additional caller classes. */
-export function mergeSonnerStyleProps<P extends StyleProps>(family: StyleProps, caller: P) {
+export function mergeSonnerStyleProps<P extends StyleProps>(family: StyleProps, caller: P): Omit<P, keyof StyleProps> & { className: string; toastOptions: SonnerToastOptions } {
   return {
     ...caller,
     className: [family.className, caller.className].filter(Boolean).join(' ').trim(),

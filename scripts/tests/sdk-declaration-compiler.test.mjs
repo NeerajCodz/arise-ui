@@ -133,3 +133,19 @@ test('declaration emit handles imported JSON without skipping or manufacturing d
   assert.deepEqual([...result.files.keys()].sort(), ['packages/ui/src/index.d.ts', 'src/ui/config/colors.json']);
   assert.deepEqual(result.externalImports, []);
 });
+
+test('actual Sonner style merge emits a nameable public option return type', () => {
+  const source = fileURLToPath(new URL('../../src/ui/components/_shared/sonner-style-props.ts', import.meta.url));
+  const program = ts.createProgram([source], {
+    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler, declaration: true,
+    emitDeclarationOnly: true, noEmitOnError: true, skipLibCheck: true,
+  });
+  const messages = diagnostics => diagnostics.map(item => ts.flattenDiagnosticMessageText(item.messageText, '\n'));
+  assert.deepEqual(messages(ts.getPreEmitDiagnostics(program)), []);
+  const output = [];
+  const result = program.emit(program.getSourceFile(source), (_file, text) => output.push(text), undefined, true);
+  assert.equal(result.emitSkipped, false);
+  assert.deepEqual(messages(result.diagnostics), []);
+  assert.match(output.join('\n'), /mergeSonnerStyleProps<P extends StyleProps>[\s\S]*Omit<P, keyof StyleProps>[\s\S]*toastOptions: SonnerToastOptions/);
+});
