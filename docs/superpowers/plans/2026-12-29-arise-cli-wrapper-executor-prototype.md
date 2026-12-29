@@ -1,15 +1,16 @@
 # Local SystemPanel wrapper filesystem prototype
 
-This isolated Linux prototype is not imported by the live CLI, help or
-compiled bin graph. Use only from a reviewed internal harness against a new,
-exclusively owner-controlled disposable project. The caller must explicitly
-attest that scope; the executor does not prove that other writers are absent.
+This Linux prototype is wired into the executable only; the metadata runner
+is still read-only. Use initially from a reviewed harness against a new,
+exclusively owner-controlled disposable project. The explicit
+`--acknowledge-stable-project` flag attests that scope; it does not prove
+that other writers are absent. Installed wrapper acceptance remains pending.
 
 The pure parser accepts only `generate-wrapper system-panel` with explicit
 portable relative project (or `.`) and `.tsx` destination. Dry-run is the
 default. The executor checks canonical cwd, project and existing parent,
 directory ownership and absence of group/world write permissions,
-realpath/no-symlink identity, and no nested target package/dependency scopes.
+realpath/no-symlink identity, and no nested target package/dependency scopes. Exact-name collisions are checked on this Linux filesystem; no case-insensitive portability guarantee is claimed.
 It refuses a missing parent or any occupied destination, including an
 identical or dangling target. No directories are created.
 
@@ -49,5 +50,4 @@ node --test packages/cli/tests/generate-wrapper-executor.test.ts
 
 The next genuine acceptance must use an independently verified fresh SDK
 fixture, generate before a new strict compile/build/browser receipt, and
-verify actual re-export usage. No live command or installed-bin scope is
-enabled by this prototype.
+verify actual re-export usage. The source executable exposes the narrow command, but this prototype does not itself qualify the installed bin or SDK integration.

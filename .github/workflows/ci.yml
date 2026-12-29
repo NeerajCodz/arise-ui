@@ -91,7 +91,7 @@ jobs:
         run: node --test packages/registry/tests/registry.test.ts
 
       - name: Offline CLI
-        run: node --test packages/cli/tests/cli.test.ts
+        run: node --test packages/cli/tests/cli.test.ts packages/cli/tests/generate-wrapper.test.ts packages/cli/tests/generate-wrapper-executor.test.ts
 
       - name: System surface styles
         run: node --test src/ui/compositions/system/__tests__/system-surfaces-css.test.mjs src/ui/compositions/system/__tests__/system-objectives.test.mjs src/ui/compositions/system/__tests__/system-metrics.test.mjs
@@ -315,16 +315,26 @@ jobs:
           grep -Fx 'mode=source-inspection-only' "$scratch/plan.txt"
           grep -Fx 'writes=0' "$scratch/plan.txt"
           node "$bin" help > "$scratch/help.txt"
-          grep -F 'No install, consumer writes, or publishing' "$scratch/help.txt"
-          if node "$bin" init > "$scratch/negative.out" 2> "$scratch/negative.err"; then
-            echo 'Unsupported init unexpectedly succeeded' >&2
-            exit 1
-          else
-            [[ $? -eq 1 ]]
-          fi
-          [[ ! -s "$scratch/negative.out" ]]
-          grep -F 'Unknown or unsupported command: init' "$scratch/negative.err"
-          [[ -z "$(find . -mindepth 1 -print -quit)" ]]
+          grep -F 'No install, source copying, or publishing' "$scratch/help.txt"
+          grep -F -- '--acknowledge-stable-project' "$scratch/help.txt"
+          grep -F 'not safe against hostile concurrent ancestor changes' "$scratch/help.txt"
+          expect_refusal() {
+            local marker=$1
+            shift
+            if node "$bin" "$@" > "$scratch/negative.out" 2> "$scratch/negative.err"; then
+              echo "Unexpected CLI success: $1" >&2
+              exit 1
+            else
+              [[ $? -eq 1 ]]
+            fi
+            [[ ! -s "$scratch/negative.out" ]]
+            grep -F "$marker" "$scratch/negative.err"
+            [[ -z "$(find . -mindepth 1 -print -quit)" ]]
+          }
+          expect_refusal 'Unknown or unsupported command: init' init
+          expect_refusal 'Unknown or unsupported command: add' add system-panel
+          expect_refusal 'Explicit --acknowledge-stable-project is required' generate-wrapper system-panel --project . --target Panel.tsx --write
+          expect_refusal 'Wrapper generation refused:' generate-wrapper system-panel --project . --target Panel.tsx --write --acknowledge-stable-project
           echo 'Private compiled CLI copy smoke passed (not installed-bin acceptance).'
 
       - name: Verify private packed installed CLI bin

@@ -1,4 +1,4 @@
-// Preparatory pure contract: deliberately absent from CLI dispatch and exports.
+// Pure request contract consumed by the executable-only dispatcher.
 // No filesystem, package resolution, template lookup, network, or SDK import.
 const packageName = '@arise-ui/sdk-preview' as const;
 const content = '// Generated local import wrapper; requires the installed private Arise SDK.\n'

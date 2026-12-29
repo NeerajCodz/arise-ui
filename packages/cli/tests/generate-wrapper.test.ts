@@ -130,14 +130,14 @@ test('parser uses one descriptor snapshot rather than later argument property re
   assert.equal(parser.parseGenerateWrapper(revoked.proxy).ok, false);
 });
 
-test('wrapper content names are actual public barrel exports and command stays unexposed', () => {
+test('wrapper content names are actual public barrel exports and metadata runner cannot execute writes', () => {
   const barrel = readFileSync(new URL('../../../src/ui/index.ts', import.meta.url), 'utf8');
   assert.match(barrel, /export \{[^}]*\bSystemPanel\b[^}]*\} from '\.\/compositions\/system\/system-surfaces'/);
   assert.match(barrel, /export type \{[^}]*\bSystemPanelProps\b[^}]*\} from '\.\/compositions\/system\/system-surfaces'/);
-  assert.equal(runCli(argv).exitCode, 1);
+  assert.equal(runCli([...argv, '--acknowledge-stable-project', '--write']).exitCode, 1);
   assert.doesNotMatch(readFileSync(new URL('../src/generate-wrapper.ts', import.meta.url), 'utf8'), /^\s*import\s/m);
-  assert.doesNotMatch(runCli(['help']).stdout.join('\n'), /generate-wrapper/);
-  for (const file of ['index.ts','runner.ts','cli.ts','plan.ts']) {
+  assert.match(runCli(['help']).stdout.join('\n'), /generate-wrapper.*--acknowledge-stable-project/);
+  for (const file of ['index.ts','runner.ts','plan.ts']) {
     assert.doesNotMatch(readFileSync(new URL('../src/' + file, import.meta.url), 'utf8'), /from ['"][^'"]*generate-wrapper/);
   }
 });

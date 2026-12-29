@@ -1,15 +1,16 @@
 # Preparatory SDK-backed wrapper parser
 
-This is a pure request and content contract, **not a live CLI command**. Do not
-invoke it as an installed command or claim file generation is available.
+The pure request/content parser is now reached only through the executable's
+narrow wrapper dispatch. This is a source candidate: installed wrapper
+behavior with a real SDK remains unverified.
 
-Proposed syntax:
+Executable syntax:
 
 ```text
-generate-wrapper system-panel --project <relative-project-or-.> --target <project-relative-file.tsx> [--dry-run|--write]
+arise-ui-preview generate-wrapper system-panel --project <relative-project-or-.> --target <project-relative-file.tsx> --acknowledge-stable-project [--dry-run|--write]
 ```
 
-Both paths must be explicit, use portable slash-separated ASCII path segments,
+The executable requires exactly one standalone acknowledgment of exclusive, stable project custody; it does not establish safety against hostile concurrent ancestor changes. Both paths must be explicit, use portable slash-separated ASCII path segments,
 and remain exactly as supplied. Absolute paths, traversal, hidden/directive
 segments, Windows device names, dependency directories, unsupported flags,
 other slugs and conflicting or duplicate options are refused. `--write` records
@@ -22,9 +23,9 @@ The content is only two explanatory comments and one public re-export of
 `SystemPanel` and its type from `@arise-ui/sdk-preview`. The consumer must install
 the admitted private SDK, explicitly opt in to its full-document stylesheet
 and configure the provider. The generated wrapper does not add imports for CSS,
-a provider, or component implementation files and does not change the project.
+a provider, or component implementation files and does not alter project configuration.
 
-Before any future write executor is exposed, independently verify the
+Before accepting installed wrapper generation, independently verify the
 installed private CLI and SDK, the canonical project path, exact approved
 SDK archive/lock/receipt and actual package identity, existing canonical
 target parent within that project, absence of path aliases/symlinks and an
@@ -39,6 +40,7 @@ Pure contract only:
 node --test packages/cli/tests/generate-wrapper.test.ts
 ```
 
-The parser is intentionally not imported by the live CLI entry, runner or
-source-plan module. Existing compiled ten-module closure and help stay
-unchanged until a separate reviewed implementation.
+The executable imports the filesystem executor, which imports this parser.
+The exported metadata runner and source-plan module remain read-only and
+cannot dispatch wrapper writes. The compiled closure adds exactly those two
+modules; actual installed generation requires its own verified SDK fixture.

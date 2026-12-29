@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -153,4 +155,104 @@ test('scope must use own data values and caller accessors are never invoked', li
   assert.equal(result.ok, false);
   assert.equal(reads, 0);
   assert.equal(existsSync(f.target), false);
+});
+
+
+test('actual CLI dispatch requires exactly one standalone scope acknowledgment and explicit write', linux, t => {
+  const f = fixture(t);
+  const packageBytes = readFileSync(f.packageFile);
+  const lockBytes = readFileSync(f.lockFile);
+  const archiveBytes = readFileSync(f.archive);
+  const sdkBytes = readFileSync(f.sdkPackage);
+  const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+  const invoke = (arguments_: readonly string[], cwd = f.cwd) => {
+    const result = spawnSync(process.execPath, [cli, ...arguments_], {
+      cwd, encoding: 'utf8', timeout: 10_000, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' },
+    });
+    assert.ifError(result.error);
+    return result;
+  };
+  const ack = '--acknowledge-stable-project';
+  for (const rejected of [
+    args, [...args, '--write'], [...args, ack, ack], [...args, ack, '--write', '--dry-run'],
+    ['generate-wrapper','system-panel','--project',ack,'app','--target','components/Panel.tsx','--write'],
+    ['generate-wrapper','system-panel','--project','app','--target',ack,'components/Panel.tsx','--write'],
+    ['generate-wrapper','button',...args.slice(2),ack,'--write'],
+  ]) {
+    const result = invoke(rejected);
+    assert.equal(result.status, 1, JSON.stringify(rejected));
+    assert.equal(result.stdout, '');
+    assert.ok(result.stderr);
+    assert.equal(existsSync(f.target), false);
+  }
+  const dry = invoke([...args.slice(0, 2), ack, ...args.slice(2)]);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(dry.stderr, '');
+  assert.match(dry.stdout, /^mode=dry-run$/m);
+  assert.match(dry.stdout, /^package-assessment=local-identity-only$/m);
+  assert.match(dry.stdout, /^writes=0$/m);
+  assert.match(dry.stdout, /SystemPanelProps/);
+  assert.equal(existsSync(f.target), false);
+  const write = invoke([...args, '--write', ack]);
+  assert.equal(write.status, 0, write.stderr);
+  assert.match(write.stdout, /^mode=created$/m);
+  assert.match(write.stdout, /^writes=1$/m);
+  assert.equal(readFileSync(f.target,'utf8'), content);
+  const inode = lstatSync(f.target).ino;
+  const again = invoke([...args, ack, '--write']);
+  assert.equal(again.status, 1, again.stderr);
+  assert.match(again.stderr, /refusing overwrite/);
+  assert.equal(lstatSync(f.target).ino, inode);
+  assert.equal(readFileSync(f.target,'utf8'), content);
+  assert.deepEqual(readFileSync(f.packageFile), packageBytes);
+  assert.deepEqual(readFileSync(f.lockFile), lockBytes);
+  assert.deepEqual(readFileSync(f.archive), archiveBytes);
+  assert.deepEqual(readFileSync(f.sdkPackage), sdkBytes);
+  assert.deepEqual(readdirSync(f.parent), ['Panel.tsx']);
+  for (const forbidden of [['init'], ['add','system-panel']]) {
+    const result = invoke(forbidden);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unknown or unsupported command/);
+  }
+  const missing = invoke(['generate-wrapper','system-panel','--project','.','--target','Panel.tsx',ack,'--write']);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /Wrapper generation refused/);
+  assert.equal(existsSync(path.join(f.cwd,'Panel.tsx')), false);
+  const help = invoke(['help']);
+  assert.equal(help.status, 0);
+  assert.match(help.stdout, /Usage: arise-ui-preview/);
+  assert.match(help.stdout, /--acknowledge-stable-project/);
+  assert.match(help.stdout, /not safe against hostile concurrent ancestor changes/);
+  assert.match(help.stdout, /No install, source copying, or publishing/);
+});
+
+test('actual CLI reports possible creation after a real post-open readback failure', {
+  skip: process.platform !== 'linux' || process.getuid?.() === 0,
+}, t => {
+  const f = fixture(t);
+  const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+  // Real permission failure: open with umask 0777 creates a mode-000 file.
+  // A normal non-root user can write via the new fd but cannot reopen it for
+  // verification. No injected production fault or cleanup path.
+  const child = [
+    "import {pathToFileURL} from 'node:url';",
+    'process.umask(0o777);',
+    'process.argv=[process.execPath,...process.argv.slice(1)];',
+    'await import(pathToFileURL(process.argv[1]).href);',
+  ].join('\n');
+  const lockBytes = readFileSync(f.lockFile);
+  const result = spawnSync(process.execPath, [
+    '--input-type=module', '-e', child, cli, ...args, '--acknowledge-stable-project', '--write',
+  ], { cwd: f.cwd, encoding: 'utf8', timeout: 10_000, env: { ...process.env, NODE_OPTIONS: '', NODE_PATH: '' } });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stderr);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /creation=may-have-created/);
+  assert.match(result.stderr, /No cleanup was attempted/);
+  assert.equal(lstatSync(f.target).mode & 0o777, 0);
+  // Restore readability in the disposable test, only after proving the
+  // application did not remove or silently replace the created file.
+  chmodSync(f.target, 0o600);
+  assert.equal(readFileSync(f.target,'utf8'), content);
+  assert.deepEqual(readFileSync(f.lockFile), lockBytes);
 });

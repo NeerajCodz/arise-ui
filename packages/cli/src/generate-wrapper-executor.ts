@@ -3,7 +3,7 @@ import path from 'node:path';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { parseGenerateWrapper, type WrapperRequestPlan } from './generate-wrapper.ts';
 
-// Prototype only: no live CLI dispatch, installed package import, or npm.
+// Called only by executable dispatch; no installed SDK import or npm.
 // The caller must own and exclusively control a private Linux fixture. This
 // attestation does not prove concurrent ancestor changes are impossible.
 export interface WrapperExecutionScope {

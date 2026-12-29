@@ -160,7 +160,7 @@ function smokeBin(bin, cwd, env) {
     [['doctor'], ['Registry metadata valid', 'not SDK readiness']],
     [['list', '--query', 'System'], ['system-panel', 'system-notification']],
     [['plan', 'button', '--target', 'components/button.tsx', '--dry-run'], ['mode=source-inspection-only', 'writes=0']],
-    [['help'], ['No install, consumer writes, or publishing']],
+    [['help'], ['No install, source copying, or publishing', '--acknowledge-stable-project', 'not safe against hostile concurrent ancestor changes']],
   ];
   for (const [args, markers] of cases) {
     const result = run(bin, args, cwd, env);
@@ -170,11 +170,23 @@ function smokeBin(bin, cwd, env) {
     }
     if (readdirSync(cwd).length) throw new Error('Installed CLI unexpectedly wrote files');
   }
-  const negative = run(bin, ['init'], cwd, env);
-  if (negative.status !== 1 || negative.stdout.trim()
-      || !negative.stderr.includes('Unknown or unsupported command: init') || readdirSync(cwd).length) {
-    throw new Error('Installed CLI unsupported-command contract failed');
+  // This no-dependency CLI fixture deliberately has no SDK project. The
+  // wrapper must refuse both missing acknowledgment and missing SDK/project;
+  // actual generation is separately gated on a fresh verified SDK fixture.
+  const wrapper = ['generate-wrapper', 'system-panel', '--project', '.', '--target', 'Panel.tsx', '--write'];
+  const negatives = [
+    [['init'], 'Unknown or unsupported command: init'],
+    [['add', 'system-panel'], 'Unknown or unsupported command: add'],
+    [wrapper, 'Explicit --acknowledge-stable-project is required'],
+    [[...wrapper, '--acknowledge-stable-project'], 'Wrapper generation refused:'],
+  ];
+  for (const [args, marker] of negatives) {
+    const result = run(bin, args, cwd, env);
+    if (result.status !== 1 || result.stdout.trim() || !result.stderr.includes(marker) || readdirSync(cwd).length) {
+      throw new Error('Installed CLI refusal contract failed: ' + args[0]);
+    }
   }
+  return cases.length + negatives.length;
 }
 
 // Standalone gate: invoke only after the reviewed locked compilation and
@@ -240,11 +252,11 @@ function main() {
     mustRun('npm', ['ci', ...npmFlags, '--bin-links=true'], fixture, env);
     unchanged();
     const bin = verifyInstalledCli(fixture, expected);
-    smokeBin(bin, cwd, env);
+    const commands = smokeBin(bin, cwd, env);
     unchanged();
     verifyInstalledCli(fixture, expected);
     console.log('Private packed installed-bin PASS:', JSON.stringify({ package: pkg.name, files: expected.files.length,
-      tarballSha256: sha(tar), fixtureLockSha256: sha(lockBytes), executable: binPath, commands: 5 }));
+      tarballSha256: sha(tar), fixtureLockSha256: sha(lockBytes), executable: binPath, commands }));
   } finally {
     rmSync(scratch, { recursive: true, force: true });
     process.umask(oldUmask);

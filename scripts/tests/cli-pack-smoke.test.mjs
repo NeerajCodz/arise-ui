@@ -55,6 +55,7 @@ function installed(t) {
   const files = {
     'package.json': JSON.stringify(pkg, null, 2) + '\n',
     ...Object.fromEntries(['cli/src/cli.js','cli/src/index.js','cli/src/runner.js','cli/src/plan.js',
+      'cli/src/generate-wrapper.js','cli/src/generate-wrapper-executor.js',
       'registry/src/index.js','registry/src/catalog.js','registry/src/types.js','registry/src/validate.js',
       'core/src/index.js','core/src/versions.js'].map(name => ['dist/' + name, name === 'cli/src/cli.js' ? '#!/usr/bin/env node\nexport {};\n' : 'export {};\n'])),
   };

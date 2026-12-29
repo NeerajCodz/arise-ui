@@ -21,14 +21,18 @@ function fail(message: string): CliResult {
 function help(): CliResult {
   return ok([
     'Arise UI — private offline registry CLI',
-    'Usage: node packages/cli/src/cli.ts <command>',
+    'Usage: arise-ui-preview <command> (source checkout: node packages/cli/src/cli.ts <command>)',
     '  help | --help | -h',
     '  list [--query <text>] [--category <name>] [--status <source-present|verified>]',
     '  doctor',
     '  plan <slug> --target <relative-file.tsx> [--version <source-family>] [--platform web] [--dry-run]',
     '  plan is inspection-only, always dry-run; no templates are installed or written.',
+    '  generate-wrapper system-panel --project <relative-or-.> --target <relative-file.tsx> --acknowledge-stable-project [--dry-run|--write]',
+    '  Acknowledge exclusive control of a stable private Linux project and its path. This is not safe against hostile concurrent ancestor changes.',
+    '  generate-wrapper defaults to dry-run; only explicit --write creates one fixed SDK re-export. No overwrite or parent creation.',
+    '  Wrapper checks local private SDK identity only; no trust, installation or build certification.',
     `Categories: ${REGISTRY_CATEGORIES.join(', ')}`,
-    'No install, consumer writes, or publishing. Source inventory only; not a shipped SDK.',
+    'Metadata commands do not write consumer files. No install, source copying, or publishing. Not a shipped SDK.',
   ]);
 }
 
