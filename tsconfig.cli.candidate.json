@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "rootDir": "packages",
+    "outDir": "build/arise-cli-preview/dist",
+    "rewriteRelativeImportExtensions": true,
+    "newLine": "lf",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmitOnError": true
+  },
+  "files": ["packages/cli/src/cli.ts"]
+}

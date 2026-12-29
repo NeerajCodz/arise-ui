@@ -1,5 +1,5 @@
 import type { CatalogEntry, RegistryCategory, ShowcaseSource, SourceKind } from './types.ts';
-import { VERSIONS } from '../../../src/ui/types/common.ts';
+import { VERSIONS } from '../../core/src/index.ts';
 
 // Canonical named visual families, not a runtime certification list.
 export const SOURCE_VERSIONS: readonly string[] = Object.freeze([...VERSIONS].sort());
