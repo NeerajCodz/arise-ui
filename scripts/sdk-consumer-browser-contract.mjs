@@ -219,3 +219,30 @@ export function assertVisibleKeyboardFocus(state) {
     });
   assert.ok(outline||ring,'keyboard focus lacks a visible nonzero outline or changed ring');
 }
+
+export function assertCommandCanary(state, query, match, count) {
+  assert.equal(state.value,query);
+  assert.equal(state.query,query);
+  assert.equal(state.role,'combobox');
+  assert.equal(state.focused,true);
+  assert.equal(state.listLinked,true);
+  assert.equal(state.count,count);
+  assert.deepEqual(state.visibleOptions,match===null?[]:[match]);
+  if (match===null) {
+    assert.equal(state.emptyVisible,true,'missing visible empty state');
+  } else {
+    assert.equal(state.activeOption,match);
+    assert.equal(state.activeLinked,true,'active option must be linked and selected in the actual list');
+    assert.equal(state.emptyVisible,false);
+  }
+}
+
+export function assertContextMenuCanary(state, focus, count) {
+  assert.equal(state.role,'menu');
+  assert.equal(state.open,true);
+  assert.deepEqual(state.labels,['First action','Blocked action','Last action']);
+  assert.equal(state.disabled,true);
+  assert.equal(state.hasDisabledMarker,true);
+  if(focus!==null) assert.equal(state.focus,focus);
+  assert.equal(state.count,count);
+}

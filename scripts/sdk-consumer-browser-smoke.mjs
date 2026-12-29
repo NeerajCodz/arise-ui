@@ -11,7 +11,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertInitialConsumer,
-  assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus } from './sdk-consumer-browser-contract.mjs';
+  assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus,
+  assertCommandCanary, assertContextMenuCanary } from './sdk-consumer-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -125,6 +126,29 @@ export function initialSnapshot(document=globalThis.document,location=globalThis
     cardBodyContainsForm:!!(cardBody&&form&&form.tagName==='FORM'&&cardBody!==form&&cardBody.contains(form)),
   };
 }
+function commandSnapshot() {
+  const input=document.querySelector('[data-canary="command-input"]');
+  const list=document.querySelector('[data-canary="command-list"]');
+  if(!input||!list)return null;
+  const visible=element=>!!element&&!element.closest('[hidden]')&&element.getBoundingClientRect().width>0&&
+    element.getBoundingClientRect().height>0&&getComputedStyle(element).visibility==='visible';
+  const active=document.getElementById(input.getAttribute('aria-activedescendant')||'');
+  return {value:input.value,query:document.getElementById('command-query')?.textContent,role:input.getAttribute('role'),
+    focused:document.activeElement===input,listLinked:document.getElementById(input.getAttribute('aria-controls')||'')===list&&list.getAttribute('role')==='listbox',
+    visibleOptions:[...list.querySelectorAll('[role=option]')].filter(visible).map(item=>item.textContent.trim()),
+    activeOption:active?.textContent.trim()??null,activeLinked:!!(active&&list.contains(active)&&active.getAttribute('aria-selected')==='true'),
+    emptyVisible:visible(document.querySelector('[data-canary="command-empty"]')),count:document.getElementById('command-count')?.textContent};
+}
+
+function contextSnapshot() {
+  const menu=document.querySelector('[data-canary="context-menu"][data-state=open]');
+  if(!menu)return null;
+  const disabled=menu.querySelector('[data-canary="context-disabled"]');
+  return {role:menu.getAttribute('role'),open:true,labels:[...menu.querySelectorAll('[role=menuitem]')].map(item=>item.textContent.trim()),
+    disabled:disabled?.getAttribute('aria-disabled')==='true',hasDisabledMarker:disabled?.hasAttribute('data-disabled')===true,
+    focus:document.activeElement?.getAttribute('data-canary'),count:document.getElementById('context-count')?.textContent};
+}
+
 function widthSnapshot(ids) {
   const elements=ids.map(id=>document.getElementById(id)).filter(Boolean);
   return {viewport:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
@@ -198,14 +222,14 @@ async function main() {
     }
     const text=id=>evaluate('document.getElementById('+JSON.stringify(id)+')?.textContent');
     const waitText=(id,value)=>poll(id+' = '+value,async()=>await text(id)===value,health);
-    async function click(selector, byText) {
+    async function click(selector, byText, button='left') {
       const point=await evaluate('(()=>{const nodes=[...document.querySelectorAll('+JSON.stringify(selector)+')];const el='+
         (byText===undefined?'nodes[0]':'nodes.find(n=>n.textContent.trim()==='+JSON.stringify(byText)+')')+
         ';if(!el)throw Error("Missing control");el.scrollIntoView({block:"center",inline:"center",behavior:"instant"});const r=el.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))};})()');
       assert.equal(point.hit,true,'Obscured or non-interactive control: '+selector);
       const {x,y}=point;
-      await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
-      await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+      await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button,clickCount:1,...(button==='right'?{buttons:2}:{})});
+      await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button,clickCount:1,...(button==='right'?{buttons:0}:{})});
     }
     async function key(name,code,native) {
       const params={key:name,code,windowsVirtualKeyCode:native,nativeVirtualKeyCode:native};
@@ -259,11 +283,55 @@ async function main() {
     await click('#router-link');await waitText('router-location','/second');
     assertRouterNavigation({before,after:await evaluate('location.href'),location:await text('router-location')});
     console.log('PASS: Select/Radio, notification dismissal, native pagination and shared Router navigation');
+
+    const command=(query,match,count)=>poll('actual Command '+query,async()=>{
+      assertCommandCanary(await evaluate('('+commandSnapshot.toString()+')()'),query,match,count);return true;
+    },health);
+    await click('[data-canary="command-input"]');
+    await send('Input.insertText',{text:'rename'});
+    await command('rename','rename','0');
+    await key('Enter','Enter',13);
+    await waitText('command-action','rename');
+    await waitText('command-count','1');
+    for(let i=0;i<6;i++)await key('Backspace','Backspace',8);
+    await waitText('command-query','');
+    await send('Input.insertText',{text:'zzzzzzzz'});
+    await command('zzzzzzzz',null,'1');
+
+    const context=(focus,count)=>poll('actual ContextMenu '+(focus??'open'),async()=>{
+      assertContextMenuCanary(await evaluate('('+contextSnapshot.toString()+')()'),focus,count);return true;
+    },health);
+    const closeContext=()=>poll('context menu dismissed',()=>evaluate('!document.querySelector("[data-canary=context-menu][data-state=open]")'),health);
+    await click('#before-context');
+    await key('Tab','Tab',9);
+    await poll('context trigger keyboard focus',()=>evaluate('document.activeElement?.getAttribute("data-canary")==="context-trigger"'),health);
+    await click('[data-canary="context-trigger"]',undefined,'right');
+    await context(null,'0');
+    await key('Home','Home',36);
+    await context('context-first','0');
+    await key('ArrowDown','ArrowDown',40);
+    await context('context-last','0');
+    await key('Escape','Escape',27);
+    await closeContext();
+    assert.equal(await text('context-action'),'none');
+    assert.equal(await text('context-count'),'0');
+    await click('[data-canary="context-trigger"]',undefined,'right');
+    await context(null,'0');
+    await key('Home','Home',36);
+    await context('context-first','0');
+    await key('ArrowDown','ArrowDown',40);
+    await context('context-last','0');
+    await key('Enter','Enter',13);
+    await waitText('context-action','last');
+    await waitText('context-count','1');
+    await closeContext();
+    console.log('PASS: public default Command filtering/selection and ContextMenu right-click/keyboard/disabled item');
+
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
