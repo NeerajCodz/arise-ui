@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+
+const fixture = new URL('../fixtures/sdk-consumer/', import.meta.url);
+const read = file => readFileSync(new URL(file + '.template', fixture), 'utf8');
+
+test('consumer examples are template-only outside root TypeScript, with strict fixture-owned compiler settings', () => {
+  assert.deepEqual(readdirSync(fixture).sort(), [
+    'README.md', 'index.html.template', 'main.tsx.template', 'tsconfig.json.template',
+    'type-contract.tsx.template', 'verify-resolution.mjs.template',
+  ]);
+  const config = JSON.parse(read('tsconfig.json'));
+  assert.equal(config.compilerOptions.moduleResolution, 'Bundler');
+  assert.equal(config.compilerOptions.strict, true);
+  assert.equal(config.compilerOptions.skipLibCheck, false);
+  assert.equal(config.compilerOptions.paths, undefined);
+  assert.equal(config.compilerOptions.baseUrl, undefined);
+  assert.equal(config.extends, undefined);
+  assert.deepEqual(config.include, ['main.tsx', 'type-contract.tsx']);
+});
+
+test('the runnable fixture imports only the provisional SDK package, CSS, React and Router, never checkout aliases', () => {
+  const source = read('main.tsx');
+  const imports = [...source.matchAll(/(?:from\s+|^import\s*)['"]([^'"]+)['"]/gm)].map(match => match[1]);
+  assert.deepEqual(new Set(imports), new Set([
+    '@arise-ui/sdk-preview', '@arise-ui/sdk-preview/styles.css', 'react', 'react-dom/client', 'react-router-dom',
+  ]));
+  assert.match(source, /<MemoryRouter initialEntries=\{\['\/first'\]\}>/);
+  assert.match(source, /<Pagination version="angular-corner"/);
+  assert.match(source, /<Button asChild version="default" visualType="outline">/);
+  assert.match(source, /<Button id="default-button" version="default"/);
+  assert.match(source, /<Button id="angular-button" version="angular-corner"/);
+  assert.match(source, /<UIProvider defaultMode="cyan"/);
+  assert.match(source, /<Select.Item\b/);
+  assert.match(source, /<RadioGroupItem\b/);
+  assert.match(source, /<Typography.H2 version="border"/);
+  assert.doesNotMatch(source, /from ['"](?:@\/|\.\.|@arise-ui\/ui)/);
+});
+
+test('documented acceptance requires an isolated fixture dependency tree and a real browser, not the source contracts', () => {
+  const readme = readFileSync(new URL('README.md', fixture), 'utf8');
+  assert.match(readme, /npm ci --offline --ignore-scripts/);
+  assert.match(readme, /react-router-dom@7\.13\.1/);
+  assert.match(readme, /same.*realpath/i);
+  assert.match(readme, /not.*browser acceptance/i);
+  const resolution = read('verify-resolution.mjs');
+  assert.match(resolution, /createRequire/);
+  assert.match(resolution, /realpathSync/);
+  assert.match(resolution, /react-router/);
+  assert.match(resolution, /node_modules/);
+});
+
+test('identity script rejects duplicates anchored in ReactDOM or Router core, checks both conditions and lock versions', async t => {
+  const { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const root = mkdtempSync(path.join(tmpdir(), 'arise-fixture-identity-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const nm = path.join(root, 'node_modules');
+  const save = (file, data) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, data); };
+  function pkg(dir, name, version, sub = {}) {
+    const exports = { '.': { import: './index.mjs', require: './index.cjs' } };
+    for (const key of Object.keys(sub)) exports['./' + key] = { import: './' + key + '.mjs', require: './' + key + '.cjs' };
+    save(path.join(dir, 'package.json'), JSON.stringify({ name, version, exports }));
+    for (const name of ['index', ...Object.keys(sub)]) for (const extension of ['mjs', 'cjs']) save(path.join(dir, name + '.' + extension), '// no runtime module execution\n');
+  }
+  pkg(path.join(nm, '@arise-ui/sdk-preview'), '@arise-ui/sdk-preview', '0.0.0');
+  pkg(path.join(nm, 'react'), 'react', '19.2.4', { 'jsx-runtime': true });
+  pkg(path.join(nm, 'react-dom'), 'react-dom', '19.2.4', { client: true });
+  pkg(path.join(nm, 'react-router-dom'), 'react-router-dom', '7.13.1');
+  pkg(path.join(nm, 'react-router'), 'react-router', '7.13.1');
+  const lock = { lockfileVersion: 3, packages: { '': {}, 'node_modules/react': { version: '19.2.4' }, 'node_modules/react-dom': { version: '19.2.4' } } };
+  save(path.join(root, 'package-lock.json'), JSON.stringify(lock));
+  save(path.join(root, 'verify-resolution.mjs'), read('verify-resolution.mjs'));
+  function run(flag = true) {
+    return spawnSync(process.execPath, [...(flag ? ['--experimental-import-meta-resolve'] : []), path.join(root, 'verify-resolution.mjs')],
+      { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, NODE_OPTIONS: '' } });
+  }
+  assert.equal(run().status, 0, run().stderr);
+  for (const owner of ['react-dom', 'react-router']) {
+    const duplicate = path.join(nm, owner, 'node_modules', 'react');
+    pkg(duplicate, 'react', '19.2.4', { 'jsx-runtime': true });
+    assert.notEqual(run().status, 0, owner + ' nested React was accepted');
+    rmSync(path.join(nm, owner, 'node_modules'), { recursive: true });
+  }
+  const sdkNested = path.join(nm,'@arise-ui/sdk-preview','node_modules');
+  pkg(path.join(sdkNested,'react-router-dom'),'react-router-dom','7.13.1');
+  const duplicateRouter = run();
+  assert.notEqual(duplicateRouter.status,0);
+  assert.match(duplicateRouter.stderr,/duplicate ESM import resolution for react-router-dom/);
+  rmSync(sdkNested,{recursive:true});
+  const reactEntry = path.join(nm,'react','index.mjs');
+  rmSync(reactEntry);
+  save(path.join(nm,'react','real-index.mjs'),'// same package target');
+  symlinkSync('real-index.mjs',reactEntry);
+  const link = run();
+  assert.notEqual(link.status,0);
+  assert.match(link.stderr,/symlink inside installed package/);
+  rmSync(reactEntry);
+  save(reactEntry,'// normal ESM entry');
+  const phantom = { ...lock, packages: { ...lock.packages, 'node_modules/other/node_modules/react': { version: '19.2.4' } } };
+  save(path.join(root, 'package-lock.json'), JSON.stringify(phantom));
+  assert.notEqual(run().status, 0, 'duplicate lock React was accepted');
+  save(path.join(root, 'package-lock.json'), JSON.stringify(lock));
+  assert.notEqual(run(false).status, 0, 'missing parent-aware ESM flag was accepted');
+  assert.equal(run().status, 0, run().stderr);
+});

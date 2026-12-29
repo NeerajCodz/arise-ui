@@ -1,0 +1,33 @@
+import { createRef, type ComponentProps } from 'react';
+import {
+  Button, RadioGroup, RadioGroupItem, Select, SystemPanel,
+  UIProvider, Typography, type ColorContextValue, type SelectItemComponentProps,
+  type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
+} from '@arise-ui/sdk-preview';
+
+type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
+type Assert<T extends true> = T;
+type IsAny<T> = 0 extends (1 & T) ? true : false;
+export type ProviderMode = Assert<Same<NonNullable<UIProviderProps['defaultMode']>, ThemeMode>>;
+export type TypedRadio = Assert<IsAny<typeof RadioGroupItem> extends false ? true : false>;
+export type SelectRoot = Assert<Same<SelectRootComponentProps, ComponentProps<typeof Select>>>;
+export type SelectItem = Assert<Same<SelectItemComponentProps, ComponentProps<typeof Select.Item>>>;
+export type SelectValue = Assert<Same<SelectItemComponentProps['value'], string>>;
+export type NullableColors = Assert<null extends ColorContextValue['colors'] ? true : false>;
+
+export const provider = <UIProvider defaultMode="cyan"><SystemPanel title="Types" ref={createRef<HTMLElement>()}>
+  <Typography.H2 version="border">Heading</Typography.H2>
+  <RadioGroup defaultValue="a"><RadioGroupItem value="a" ref={createRef<HTMLButtonElement>()} /></RadioGroup>
+</SystemPanel></UIProvider>;
+// @ts-expect-error SystemPanel requires a title.
+export const missingPanelTitle = <SystemPanel />;
+// @ts-expect-error SystemPanel's tone is constrained.
+export const invalidPanelTone = <SystemPanel title="Invalid" tone="blue" />;
+// @ts-expect-error Native form type is htmlType, not public visual type.
+export const invalidVisualType = <Button type="submit" />;
+// @ts-expect-error Actual Select accepts a string value.
+export const invalidSelectRoot: SelectRootComponentProps = { value: 12 };
+// @ts-expect-error Actual Select.Item requires a value.
+export const invalidSelectItem: SelectItemComponentProps = {};
+// @ts-expect-error Named RadioGroupItem requires a string value.
+export const invalidRadio = <RadioGroupItem value={1} />;

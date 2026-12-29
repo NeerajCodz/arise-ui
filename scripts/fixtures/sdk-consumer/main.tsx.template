@@ -1,0 +1,123 @@
+import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import {
+  Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
+  RadioGroup, RadioGroupItem, Select, Spinner, SystemNotification, SystemPanel,
+  Typography, UIProvider, getTypographySourceParts, useColors, useTheme, useVersion,
+} from '@arise-ui/sdk-preview';
+import '@arise-ui/sdk-preview/styles.css';
+
+const ForwardedButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
+  (props, ref) => <button ref={ref} {...props} />,
+);
+
+function RoutedPagination() {
+  const location = useLocation();
+  return <>
+    <output id="router-location">{location.pathname}</output>
+    <Pagination version="angular-corner" aria-label="Router pagination">
+      <Pagination.Content><Pagination.Item>
+        <Pagination.Link href="/second" id="router-link">Route two</Pagination.Link>
+      </Pagination.Item></Pagination.Content>
+    </Pagination>
+  </>;
+}
+
+function Consumer() {
+  const { mode } = useTheme();
+  const { colors, variables, currentTheme } = useColors();
+  const { version, setVersion } = useVersion();
+  const panel = useRef<HTMLElement>(null);
+  const [panelRef, setPanelRef] = useState('');
+  const [notice, setNotice] = useState(true);
+  const [input, setInput] = useState('initial');
+  const [submits, setSubmits] = useState(0);
+  const [resets, setResets] = useState(0);
+  const [disabledClicks, setDisabledClicks] = useState(0);
+  const [selected, setSelected] = useState('alpha');
+  const [radio, setRadio] = useState('first');
+  useEffect(() => { setPanelRef(panel.current?.tagName ?? 'missing'); }, []);
+
+  return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gap: '1rem' }}>
+    <SystemPanel id="system-panel" title="Consumer System panel" ref={panel}>
+      <output id="panel-ref">{panelRef}</output>
+      <div>Mode: <output id="theme-mode">{mode}</output></div>
+      <div>Color theme: <output id="color-theme">{currentTheme}</output></div>
+      <div>Color data: <output id="color-data">{colors ? 'present' : 'missing'}</output></div>
+      <div>Accent token: <output id="accent-token">{variables['--df-accent'] ?? ''}</output></div>
+      <div>Version: <output id="current-version">{version}</output></div>
+      <button id="switch-version" type="button" onClick={() => setVersion('angular-corner')}>Switch family</button>
+      <Button id="inherited-button">Inherited</Button>
+    </SystemPanel>
+
+    {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
+      dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
+
+    <Card version="default">
+      <CardHeader><CardTitle>Card from packed SDK</CardTitle></CardHeader>
+      <CardContent>
+        <form id="fixture-form" onSubmit={event => { event.preventDefault(); setSubmits(value => value + 1); }}
+          onReset={() => { setResets(value => value + 1); setInput('initial'); }}>
+          <label htmlFor="consumer-input">Consumer input</label>
+          <Input version="default" id="consumer-input" value={input} onChange={event => setInput(event.target.value)} />
+          <output id="input-value">{input}</output>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <Button id="default-button" version="default">Default</Button>
+            <Button id="angular-button" version="angular-corner">Angular</Button>
+            <Button id="submit-button" version="default" type="outline" htmlType="submit">Submit</Button>
+            <Button id="reset-button" version="default" htmlType="reset">Reset</Button>
+            <Button id="disabled-button" version="default" disabled onClick={() => setDisabledClicks(value => value + 1)}>Disabled</Button>
+            <Button version="default" asChild><a id="slot-anchor" href="#target">Native anchor</a></Button>
+            <Button version="default" asChild><button id="slot-native">Native child</button></Button>
+            <Dialog version="default">
+              <Dialog.Trigger asChild>
+                <Button asChild version="default" visualType="outline">
+                  <ForwardedButton id="custom-dialog-trigger">Open custom dialog</ForwardedButton>
+                </Button>
+              </Dialog.Trigger>
+              <Dialog.Content>
+                <Dialog.Title>Consumer dialog</Dialog.Title>
+                <Dialog.Description>Check Escape and focus return.</Dialog.Description>
+              </Dialog.Content>
+            </Dialog>
+          </div>
+          <div>Submits: <output id="submits">{submits}</output></div>
+          <div>Resets: <output id="resets">{resets}</output></div>
+          <div>Disabled clicks: <output id="disabled-clicks">{disabledClicks}</output></div>
+        </form>
+      </CardContent>
+    </Card>
+
+    <Select version="default" value={selected} onValueChange={setSelected}>
+      <Select.Trigger id="select-trigger" aria-label="Choose option"><Select.Value /></Select.Trigger>
+      <Select.Content>
+        <Select.Item value="alpha">Alpha</Select.Item>
+        <Select.Item value="beta">Beta</Select.Item>
+      </Select.Content>
+    </Select>
+    <output id="select-value">{selected}</output>
+    <RadioGroup version="default" value={radio} onValueChange={setRadio} aria-label="Choose radio">
+      <RadioGroupItem value="first" id="radio-first" aria-label="First" />
+      <RadioGroup.Item value="second" id="radio-second" aria-label="Second" />
+    </RadioGroup>
+    <output id="radio-value">{radio}</output>
+    <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
+
+    <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
+    <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>
+    <output id="typography-parts">{getTypographySourceParts('border').includes('H2') ? 'H2-present' : 'H2-missing'}</output>
+
+    <Pagination version="angular-corner" aria-label="Routerless pagination">
+      <Pagination.Content><Pagination.Item>
+        <Pagination.Link href="#target" id="native-pagination">Native pagination</Pagination.Link>
+      </Pagination.Item></Pagination.Content>
+    </Pagination>
+    <MemoryRouter initialEntries={['/first']}><RoutedPagination /></MemoryRouter>
+    <p id="target">Fragment target</p>
+  </main>;
+}
+
+const container = document.getElementById('root');
+if (!container) throw new Error('Missing fixture root');
+createRoot(container).render(<UIProvider defaultMode="cyan" defaultVersion="default"><Consumer /></UIProvider>);
