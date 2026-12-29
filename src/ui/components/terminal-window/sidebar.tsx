@@ -298,7 +298,7 @@ const SidebarInput = React.forwardRef<
       ref={ref}
       data-sidebar='input'
       className={cn(terminalWindowEffectsClass(effects), 
-        'flex h-8 w-full rounded-none bg-[var(--tm-bg)] border border-[var(--tm-phosphor)] px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--tm-phosphor-dim)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tm-phosphor)] disabled:cursor-not-allowed disabled:opacity-50 text-[var(--tm-phosphor)] font-mono',
+        'flex h-8 w-full rounded-none bg-[var(--tm-bg)] border border-[var(--tm-phosphor)] px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--tm-phosphor-dim)] focus-visible:outline-none arise-forced-focus focus-visible:ring-1 focus-visible:ring-[var(--tm-phosphor)] disabled:cursor-not-allowed disabled:opacity-50 text-[var(--tm-phosphor)] font-mono',
         className
       )}
       {...props}
@@ -396,7 +396,7 @@ const SidebarGroupLabel = React.forwardRef<
       ref={ref}
       data-sidebar='group-label'
       className={cn(terminalWindowEffectsClass(effects), 
-        'duration-200 flex h-8 shrink-0 items-center rounded-none px-2 text-xs font-medium text-[var(--tm-phosphor-dim)] outline-none ring-[var(--tm-phosphor)]/50 transition-[margin,opa] ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0 font-mono uppercase',
+        'duration-200 flex h-8 shrink-0 items-center rounded-none px-2 text-xs font-medium text-[var(--tm-phosphor-dim)] outline-none ring-[var(--tm-phosphor)]/50 transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0 font-mono uppercase',
         'group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
         className
       )}
@@ -417,7 +417,7 @@ const SidebarGroupAction = React.forwardRef<
       ref={ref}
       data-sidebar='group-action'
       className={cn(terminalWindowEffectsClass(effects), 
-        'absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-none p-0 text-[var(--tm-phosphor)] outline-none ring-[var(--tm-phosphor)]/50 transition-transform hover:bg-[var(--tm-phosphor)]/10 hover:text-[var(--tm-phosphor)] focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
+        'absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-none p-0 text-[var(--tm-phosphor)] outline-none ring-[var(--tm-phosphor)]/50 transition-transform hover:bg-[var(--tm-phosphor)]/10 hover:text-[var(--tm-phosphor)] arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
         // Increases the hit area of the button on mobile.
         'after:absolute after:-inset-2 after:md:hidden',
         'group-data-[collapsible=icon]:hidden',
@@ -508,7 +508,7 @@ const SidebarMenuButton = React.forwardRef<
         data-size={size}
         data-active={isActive}
         className={cn(terminalWindowEffectsClass(effects), 
-          'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-none text-left text-sm outline-none ring-[var(--tm-phosphor)]/50 transition-[width,height,padding] hover:bg-[var(--tm-phosphor)]/10 hover:text-[var(--tm-phosphor)] focus-visible:ring-2 active:bg-[var(--tm-phosphor)]/20 active:text-[var(--tm-phosphor)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--tm-phosphor)]/20 data-[active=true]:font-medium data-[active=true]:text-[var(--tm-phosphor)] data-[state=open]:hover:bg-[var(--tm-phosphor)]/10 data-[state=open]:hover:text-[var(--tm-phosphor)] group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 font-mono',
+          'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-none text-left text-sm outline-none ring-[var(--tm-phosphor)]/50 transition-[width,height,padding] hover:bg-[var(--tm-phosphor)]/10 hover:text-[var(--tm-phosphor)] arise-forced-focus focus-visible:ring-2 active:bg-[var(--tm-phosphor)]/20 active:text-[var(--tm-phosphor)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--tm-phosphor)]/20 data-[active=true]:font-medium data-[active=true]:text-[var(--tm-phosphor)] data-[state=open]:hover:bg-[var(--tm-phosphor)]/10 data-[state=open]:hover:text-[var(--tm-phosphor)] group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 font-mono',
           size === 'default' && 'h-8 text-sm',
           size === 'sm' && 'h-7 text-xs',
           size === 'lg' && 'h-12 text-sm group-data-[collapsible=icon]:!p-0',

@@ -314,7 +314,7 @@ const SidebarInput = React.forwardRef<
       ref={ref}
       data-sidebar="input"
       className={cn(
-        "flex h-10 w-full rounded-[8px] bg-[rgba(255,255,255,0.05)] px-4 py-2 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--pd-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-10 w-full rounded-[8px] bg-[rgba(255,255,255,0.05)] px-4 py-2 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--pd-muted)] focus-visible:outline-none arise-forced-focus focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -412,7 +412,7 @@ const SidebarGroupLabel = React.forwardRef<
       ref={ref}
       data-sidebar="group-label"
       className={cn(
-        "duration-200 flex h-10 shrink-0 items-center rounded-[8px] px-4 text-xs font-medium text-[var(--pd-muted)] outline-none ring-[var(--pd-accent)] transition-[margin,opa] ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0 uppercase tracking-widest",
+        "duration-200 flex h-10 shrink-0 items-center rounded-[8px] px-4 text-xs font-medium text-[var(--pd-muted)] outline-none ring-[var(--pd-accent)] transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0 uppercase tracking-widest",
         "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
         className
       )}
@@ -433,7 +433,7 @@ const SidebarGroupAction = React.forwardRef<
       ref={ref}
       data-sidebar="group-action"
       className={cn(
-        "absolute right-3 top-4 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-3 top-4 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "group-data-[collapsible=icon]:hidden",
@@ -491,7 +491,7 @@ const SidebarMenuItem = React.forwardRef<
 SidebarMenuItem.displayName = "SidebarMenuItem"
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-3 overflow-hidden rounded-[8px] text-left text-sm font-medium outline-none ring-[var(--pd-accent)] transition-[width,height,padding] hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground focus-visible:ring-2 active:bg-[rgba(255,255,255,0.1)] active:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:font-medium data-[active=true]:text-accent-foreground data-[state=open]:hover:bg-[rgba(255,255,255,0.05)] data-[state=open]:hover:text-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button flex w-full items-center gap-3 overflow-hidden rounded-[8px] text-left text-sm font-medium outline-none ring-[var(--pd-accent)] transition-[width,height,padding] hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground arise-forced-focus focus-visible:ring-2 active:bg-[rgba(255,255,255,0.1)] active:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:font-medium data-[active=true]:text-accent-foreground data-[state=open]:hover:bg-[rgba(255,255,255,0.05)] data-[state=open]:hover:text-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -576,7 +576,7 @@ const SidebarMenuAction = React.forwardRef<
       ref={ref}
       data-sidebar="menu-action"
       className={cn(
-        "absolute right-1 top-2.5 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-1 top-2.5 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "peer-data-[size=sm]/menu-button:top-2",
@@ -693,7 +693,7 @@ const SidebarMenuSubButton = React.forwardRef<
       data-size={size}
       data-active={isActive}
       className={cn(
-        "flex h-8 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-[6px] px-2 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--pd-accent)] focus-visible:ring-2 active:bg-[rgba(255,255,255,0.05)] active:text-[var(--pd-accent)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--pd-accent)]",
+        "flex h-8 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-[6px] px-2 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--pd-accent)] arise-forced-focus focus-visible:ring-2 active:bg-[rgba(255,255,255,0.05)] active:text-[var(--pd-accent)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--pd-accent)]",
         "data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:text-[var(--pd-accent)]",
         size === "sm" && "text-xs",
         size === "md" && "text-sm",

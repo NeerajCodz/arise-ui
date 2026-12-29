@@ -310,7 +310,7 @@ export const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.Componen
         ref={ref}
         data-sidebar="group-label"
         className={cn(
-          "duration-200 flex h-8 shrink-0 items-center rounded-none px-2 text-xs font-mono font-medium text-[var(--text-muted)] uppercase tracking-wider outline-none ring-[var(--dp-accent)] transition-[margin,opa] ease-linear focus-visible:ring-1 [&>svg]:size-4 [&>svg]:shrink-0",
+          "duration-200 flex h-8 shrink-0 items-center rounded-none px-2 text-xs font-mono font-medium text-[var(--text-muted)] uppercase tracking-wider outline-none ring-[var(--dp-accent)] transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-1 [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className
         )}
@@ -394,7 +394,7 @@ export const SidebarMenuButton = React.forwardRef<
         data-size={size}
         data-active={isActive}
         className={cn(
-          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-none p-2 text-left text-sm outline-none ring-[var(--dp-accent)] transition-[width,height,padding] hover:bg-[var(--dp-surface)] hover:text-[var(--text-primary)] focus-visible:ring-1 active:bg-[var(--dp-surface)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--dp-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--dp-bg)]",
+          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-none p-2 text-left text-sm outline-none ring-[var(--dp-accent)] transition-[width,height,padding] hover:bg-[var(--dp-surface)] hover:text-[var(--text-primary)] arise-forced-focus focus-visible:ring-1 active:bg-[var(--dp-surface)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--dp-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--dp-bg)]",
           "data-[state=open]:hover:bg-[var(--dp-surface)] data-[state=open]:hover:text-[var(--text-primary)]",
           "font-mono",
           size === "sm" && "text-xs h-7",

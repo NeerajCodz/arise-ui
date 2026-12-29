@@ -329,7 +329,7 @@ const SidebarInput = React.forwardRef<
       ref={ref}
       data-sidebar="input"
       className={cn(
-        "flex h-8 w-full rounded-md px-3 py-2 text-sm bg-[var(--gl-glass-bg)]/30 border border-[var(--gl-glass-border)]/30 text-[var(--df-text)] placeholder:text-[var(--df-muted-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--df-ring)] disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-8 w-full rounded-md px-3 py-2 text-sm bg-[var(--gl-glass-bg)]/30 border border-[var(--gl-glass-border)]/30 text-[var(--df-text)] placeholder:text-[var(--df-muted-text)] focus-visible:outline-none arise-forced-focus focus-visible:ring-2 focus-visible:ring-[var(--df-ring)] disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -427,7 +427,7 @@ const SidebarGroupLabel = React.forwardRef<
       ref={ref}
       data-sidebar="group-label"
       className={cn(
-        "duration-200 flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-[var(--df-muted-text)] outline-none ring-[var(--df-ring)] transition-[margin,opa] ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "duration-200 flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-[var(--df-muted-text)] outline-none ring-[var(--df-ring)] transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
         className
       )}
@@ -448,7 +448,7 @@ const SidebarGroupAction = React.forwardRef<
       ref={ref}
       data-sidebar="group-action"
       className={cn(
-        "absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-[var(--df-muted-text)] outline-none ring-[var(--df-ring)] transition-transform hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-3 top-3.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-[var(--df-muted-text)] outline-none ring-[var(--df-ring)] transition-transform hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "group-data-[collapsible=icon]:hidden",
@@ -532,7 +532,7 @@ const SidebarMenuButton = React.forwardRef<
         data-sidebar="menu-button"
         data-active={isActive}
         className={cn(
-          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-[var(--df-ring)] transition-[width,height,padding] hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] focus-visible:ring-2 active:bg-[var(--gl-glass-bg)]/50 active:text-[var(--df-text)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--gl-glass-bg)]/50 data-[active=true]:font-medium data-[active=true]:text-[var(--df-text)] data-[active=true]:shadow-sm data-[active=true]:backdrop-blur-sm",
+          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-[var(--df-ring)] transition-[width,height,padding] hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] arise-forced-focus focus-visible:ring-2 active:bg-[var(--gl-glass-bg)]/50 active:text-[var(--df-text)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--gl-glass-bg)]/50 data-[active=true]:font-medium data-[active=true]:text-[var(--df-text)] data-[active=true]:shadow-sm data-[active=true]:backdrop-blur-sm",
           "group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2",
           className
         )}
@@ -576,7 +576,7 @@ const SidebarMenuAction = React.forwardRef<
       ref={ref}
       data-sidebar="menu-action"
       className={cn(
-        "absolute right-1 top-1.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-[var(--df-muted-text)] outline-none ring-[var(--df-ring)] transition-transform hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-1 top-1.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-[var(--df-muted-text)] outline-none ring-[var(--df-ring)] transition-transform hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "peer-data-[size=sm]/menu-button:top-1",
@@ -658,7 +658,7 @@ const SidebarMenuSubButton = React.forwardRef<
       data-size={size}
       data-active={isActive}
       className={cn(
-        "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sm outline-none ring-[var(--df-ring)] hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] focus-visible:ring-2 active:bg-[var(--gl-glass-bg)]/50 active:text-[var(--df-text)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--df-muted-text)]",
+        "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sm outline-none ring-[var(--df-ring)] hover:bg-[var(--gl-glass-bg)]/30 hover:text-[var(--df-text)] arise-forced-focus focus-visible:ring-2 active:bg-[var(--gl-glass-bg)]/50 active:text-[var(--df-text)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--df-muted-text)]",
         "data-[active=true]:bg-[var(--gl-glass-bg)]/50 data-[active=true]:text-[var(--df-text)] data-[active=true]:backdrop-blur-sm",
         size === "sm" && "text-xs",
         size === "md" && "text-sm",
