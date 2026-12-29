@@ -1,0 +1,9 @@
+{
+  "name": "@arise-ui/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Private source entry for the Arise UI component system.",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" }
+}
