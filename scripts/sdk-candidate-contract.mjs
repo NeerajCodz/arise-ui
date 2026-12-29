@@ -1,7 +1,8 @@
 import path from 'node:path';
 
 // These belong to the app server or build tooling, not the UI runtime.
-const excluded = new Set(['@google/genai', 'dotenv', 'express', '@tailwindcss/vite', '@vitejs/plugin-react', 'vite']);
+export const excludedSdkPackages = Object.freeze(['@google/genai', 'dotenv', 'express', '@tailwindcss/vite', '@vitejs/plugin-react', 'vite']);
+const excluded = new Set(excludedSdkPackages);
 const fontImport = "@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');\n";
 
 export function filterCandidateCss(source) {
