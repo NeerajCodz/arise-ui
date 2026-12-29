@@ -70,6 +70,12 @@ jobs:
       - name: Pagination Router and routerless rendering
         run: node --import tsx --test src/ui/components/_shared/__tests__/pagination-ssr.test.tsx
 
+      - name: Native Button type contract
+        run: node --test src/ui/core/__tests__/button-native-type.test.mjs
+
+      - name: Native Button type rendering
+        run: node --import tsx --test src/ui/core/__tests__/button-native-rendering.test.tsx
+
       - name: UI color rendering
         run: npm run test:ui-colors
 

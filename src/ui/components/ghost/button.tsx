@@ -2,6 +2,8 @@ import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { Slot } from '../_base/button';
+import type { NativeButtonType } from '../_base/button-native-type';
+import { resolveButtonTarget } from '../_base/button-target';
 import { ghostEffectsClass, type GhostEffects } from "./_effects";
 
 const buttonVariants = cva(
@@ -36,19 +38,24 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
+  htmlType?: NativeButtonType;
   asChild?: boolean
   effects?: GhostEffects
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, effects = "on", ...props }, ref) => {
+  ({ className, variant, size, asChild = false, type: nativeType, htmlType, effects = "on", children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button"
+    const target = resolveButtonTarget(asChild, children, htmlType, nativeType);
     return (
       <Comp
         className={cn(ghostEffectsClass(effects), buttonVariants({ variant, size, className }))}
         ref={ref}
         {...props}
-      />
+        type={target.type}
+      >
+        {target.children}
+      </Comp>
     )
   }
 )

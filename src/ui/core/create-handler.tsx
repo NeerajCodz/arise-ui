@@ -12,6 +12,7 @@ import React, { lazy, Suspense, useMemo, ComponentType, forwardRef } from 'react
 import type { Version, Variant, Size, VariantColors } from '../types/common';
 import { useVersion } from './version-context';
 import { normalizeVariantColors } from './color-token-resolver';
+import { resolveHandlerTypeProps } from './handler-type-props';
 
 // ============================================================================
 // TYPES
@@ -32,6 +33,8 @@ export interface HandlerConfig {
   defaultVersion?: Version;
   defaultVariant?: Variant;
   defaultType?: string;
+  /** Optional classification for handlers that separate visual and native types. */
+  nativeTypeMatcher?: (value: unknown) => boolean;
   defaultSize?: Size;
   fallbackComponent?: ComponentType<any>;
   loadingComponent?: ComponentType<any>;
@@ -204,6 +207,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
     defaultVersion = 'default',
     defaultVariant = 'default',
     defaultType = 'default',
+    nativeTypeMatcher,
     defaultSize = 'md',
     loadingComponent: LoadingComponent = DefaultLoading,
   } = config;
@@ -226,7 +230,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
       } = props as HandlerPublicProps;
 
       const explicitVisualType = (restProps as { visualType?: string }).visualType;
-      const resolvedVisualType = explicitVisualType ?? uiType ?? type ?? defaultType;
+      const { rawType, visualType: resolvedVisualType } = resolveHandlerTypeProps(type, uiType, explicitVisualType, defaultType, nativeTypeMatcher);
 
       // Get lazy component
       const LazyComponent = useMemo(
@@ -244,7 +248,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
             variant={variant}
             size={size}
             effects={effects}
-            {...(type !== undefined ? { type } : {})}
+            {...(rawType !== undefined ? { type: rawType } : {})}
             {...(resolvedVisualType ? { uiType: resolvedVisualType, visualType: resolvedVisualType } : {})}
             style={style}
             {...restProps}
