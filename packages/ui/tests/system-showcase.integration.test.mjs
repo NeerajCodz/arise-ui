@@ -40,3 +40,34 @@ test('readiness progress stays inside a definition description and occupies a fu
   assert.match(page, /<dt>Readiness<\/dt><dd>72%<\/dd>\s*<dd className="arise-system-preview__readiness-meter">[\s\S]*?<Progress\b[\s\S]*?aria-label="Readiness"[\s\S]*?\/>\s*<\/dd>/);
   assert.match(stylesheet, /\.arise-system-preview__readiness-meter\s*\{\s*grid-column:\s*1 \/ -1;\s*min-width:\s*0;\s*\}/);
 });
+
+test('primary navigation has a bounded four-column narrow layout and retains its desktop row', () => {
+  const router = read('src/router.tsx');
+  const navigation = router.slice(router.indexOf('const Navigation ='), router.indexOf('const AppContent ='));
+  // Source contract only. The Chrome smoke separately checks actual rendered
+  // navigation bounds at 320, 768, and 1440px.
+  const panel = navigation.match(/<div className="([^"]*clip-path-panel[^"]*)">/)?.[1].split(/\s+/);
+  const item = navigation.match(/<motion.div\s+className=\{\x60([^$]+)\$\{/)?.[1].trim().split(/\s+/);
+  assert.ok(panel, 'missing navigation panel');
+  assert.ok(item, 'missing navigation link content');
+  for (const token of ['grid', 'grid-cols-4', 'w-full', 'min-w-0', 'sm:flex', 'sm:w-auto', 'sm:gap-2']) {
+    assert.ok(panel.includes(token), 'navigation panel must include ' + token);
+  }
+  for (const token of ['flex-col', 'min-h-11', 'min-w-0', 'px-1', 'gap-1', 'tracking-normal', 'text-center',
+    'sm:flex-row', 'sm:min-h-0', 'sm:px-4', 'sm:py-2', 'sm:gap-2', 'sm:tracking-widest', 'sm:text-start']) {
+    assert.ok(item.includes(token), 'navigation item must include ' + token);
+  }
+  assert.match(router, /className="min-h-screen pt-32 sm:pt-24 pb-12/);
+});
+
+test('compact primary navigation keeps the existing visible link labels and accessible names', () => {
+  const router = read('src/router.tsx');
+  const navigation = router.slice(router.indexOf('const Navigation ='), router.indexOf('const AppContent ='));
+  assert.match(navigation, /<nav aria-label="Primary"/);
+  assert.match(navigation, /<Link key=\{to\} to=\{to\} aria-label=\{label\} className="min-w-0">/);
+  assert.match(navigation, /<Icon size=\{14\} aria-hidden="true" className="shrink-0"\s*\/>/);
+  assert.match(navigation, /<span className="min-w-0 \[overflow-wrap:anywhere\]">\{label\}<\/span>/);
+  assert.deepEqual([...navigation.matchAll(/to: '([^']+)', label: '([^']+)'/g)].map(([, path, name]) => [path, name]), [
+    ['/', 'DASHBOARD'], ['/panels', 'PANELS'], ['/elements', 'ELEMENTS'], ['/ui', 'SHOWCASES'],
+  ]);
+});

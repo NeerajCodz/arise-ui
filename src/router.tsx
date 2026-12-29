@@ -77,20 +77,20 @@ const Navigation = () => {
   ];
 
   return (
-    <nav className="fixed top-0 left-0 right-0 z-50 flex justify-center p-4">
-      <div className="bg-cyber-panel/90 border border-cyber-blue/30 px-2 py-2 flex gap-2 clip-path-panel backdrop-blur-md">
+    <nav aria-label="Primary" className="fixed top-0 left-0 right-0 z-50 flex justify-center p-4">
+      <div className="bg-cyber-panel/90 border border-cyber-blue/30 px-2 py-2 grid grid-cols-4 w-full min-w-0 gap-1 sm:flex sm:w-auto sm:gap-2 clip-path-panel backdrop-blur-md">
         {links.map(({ to, label, icon: Icon }) => {
           const isActive = location.pathname === to || (to === '/ui' && location.pathname.startsWith('/ui'));
           return (
-            <Link key={to} to={to}>
+            <Link key={to} to={to} aria-label={label} className="min-w-0">
               <motion.div
-                className={`flex items-center gap-2 px-4 py-2 text-[10px] font-black tracking-widest transition-colors ${
+                className={`flex min-w-0 min-h-11 flex-col items-center justify-center gap-1 px-1 py-1 text-center text-[10px] font-black tracking-normal sm:flex-row sm:min-h-0 sm:gap-2 sm:px-4 sm:py-2 sm:text-start sm:tracking-widest transition-colors ${
                   isActive ? 'bg-cyber-blue text-cyber-dark' : 'text-cyber-blue hover:bg-cyber-blue/10'
                 }`}
                 whileHover={{ y: -2 }}
               >
-                <Icon size={14} />
-                {label}
+                <Icon size={14} aria-hidden="true" className="shrink-0" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
               </motion.div>
             </Link>
           );
@@ -102,7 +102,7 @@ const Navigation = () => {
 
 const AppContent = () => {
   return (
-    <div className="min-h-screen pt-24 pb-12 px-8 flex flex-col items-center bg-[radial-gradient(circle_at_center,var(--tw-gradient-from)_0%,transparent_70%)] from-cyber-blue/5">
+    <div className="min-h-screen pt-32 sm:pt-24 pb-12 px-8 flex flex-col items-center bg-[radial-gradient(circle_at_center,var(--tw-gradient-from)_0%,transparent_70%)] from-cyber-blue/5">
       <div
         className="fixed inset-0 pointer-events-none opacity-10"
         style={{
