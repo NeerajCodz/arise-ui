@@ -6,13 +6,13 @@ import { cn } from "@/lib/utils";
 import { hexGridPattern } from "./_effects";
 
 const alertVariants = cva(
-  "relative w-full border p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground font-body bg-[var(--hc-bg)]",
+  "cyber-shape-frame-after [--cyber-cut-tl:10px] [--cyber-cut-tr:0px] [--cyber-cut-br:10px] [--cyber-cut-bl:0px] [--cyber-border-width:1px] relative w-full p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-foreground font-body bg-[var(--hc-bg)]",
   {
     variants: {
       variant: {
-        default: "text-[var(--hc-text-primary)] border-[var(--hc-border)]",
+        default: "text-[var(--hc-text-primary)] [--cyber-border-color:var(--hc-border)]",
         destructive:
-          "border-destructive/50 text-destructive dark:border-destructive [&>svg]:text-destructive",
+          "[--cyber-border-color:color-mix(in_oklab,var(--color-destructive)_50%,transparent)] text-destructive dark:[--cyber-border-color:var(--color-destructive)] [&>svg]:text-destructive",
       },
     },
     defaultVariants: {
@@ -30,7 +30,6 @@ const Alert = React.forwardRef<
     role="alert"
     className={cn(alertVariants({ variant }), className)}
     style={{
-        clipPath: "polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)",
         backgroundImage: hexGridPattern,
         backgroundSize: "60px 104px",
         backgroundPosition: "0 0, 30px 52px",
