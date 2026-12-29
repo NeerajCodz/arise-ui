@@ -9,6 +9,7 @@ export { default as Alert,AlertDescription,AlertTitle } from './handlers/alert';
 export { default as AlertDialog } from './handlers/alert-dialog';
 export { default as AnalogClock } from './handlers/analog-clock';
 export { default as AspectRatio } from './handlers/aspect-ratio';
+export { ASPECT_RATIO_SOURCE_VERSIONS } from './handlers/aspect-ratio-version';
 export { default as Avatar,AvatarFallback,AvatarImage } from './handlers/avatar';
 export { default as Badge } from './handlers/badge';
 export { default as Breadcrumb } from './handlers/breadcrumb';

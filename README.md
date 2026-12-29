@@ -70,6 +70,16 @@ VersionProvider. This is named-source availability only, not proof that all
 families render, keep time, or share identical props; arbitrary custom version
 strings retain the generic loader's missing-component behavior.
 
+### Aspect ratio family selection
+
+AspectRatio uses the shared Version API and exposes ASPECT_RATIO_SOURCE_VERSIONS
+for its canonical named-source families. The former five selector names are
+already canonical, so no aliases or fallback mappings are needed. The old
+five-family descriptive config is not a complete availability list. Custom
+version strings retain the generic loader's existing missing-component behavior.
+This source inventory does not certify rendering or consistent geometry in all
+families.
+
 ## Verification
 
 ```sh

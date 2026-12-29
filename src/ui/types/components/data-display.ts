@@ -498,18 +498,11 @@ export interface CarouselProps {
   className?: string;
 }
 
-/**
- * All AspectRatio Versions - Cyber HUD/FUI Designs
- * Each version represents a unique futuristic aspect ratio container style
- * 
- * Versions:
- * - angular-corner: Beveled corners with glowing borders
- * - holo-frame: Holographic iridescent borders
- * - data-panel: Side technical panel with status indicators
- * - circuit-board: Circuit trace patterns with pulses
- * - neon: High-contrast neon glow
- */
-export type AspectRatioVersion = 'angular-corner' | 'holo-frame' | 'data-panel' | 'circuit-board' | 'neon';
+/** Public selector uses the canonical family Version, including open custom strings. */
+export type AspectRatioVersion = Version;
+
+/** Only the five canonical families with historical descriptive config below. */
+export type AspectRatioConfiguredVersion = 'angular-corner' | 'holo-frame' | 'data-panel' | 'circuit-board' | 'neon';
 
 /**
  * AspectRatio Type - Border and fill style (default, outline, solid)
@@ -524,12 +517,11 @@ export type AspectRatioType = 'default' | 'outline' | 'solid';
 export type AspectRatioVariant = 'neutral' | 'success' | 'warning' | 'info' | 'destructive' | 'primary';
 
 /**
- * Metadata for each aspect ratio version
- * This describes how each version should be rendered
+ * Historical descriptive metadata for the configured subset of aspect ratio families.
  */
 export interface AspectRatioVersionConfig {
   /** Unique version ID */
-  version: AspectRatioVersion;
+  version: AspectRatioConfiguredVersion;
   
   /** Human-readable name */
   name: string;
@@ -545,10 +537,9 @@ export interface AspectRatioVersionConfig {
 }
 
 /**
- * All aspect ratio versions and their configurations
- * Cyber HUD/FUI aspect ratio system with 5 futuristic designs
+ * Historical five-family descriptions, not a source availability or runtime verification list.
  */
-export const ASPECT_RATIO_VERSION_CONFIGS: Record<AspectRatioVersion, AspectRatioVersionConfig> = {
+export const ASPECT_RATIO_VERSION_CONFIGS: Record<AspectRatioConfiguredVersion, AspectRatioVersionConfig> = {
   'angular-corner': {
     version: 'angular-corner',
     name: 'Angular Corner',
@@ -594,7 +585,7 @@ export const ASPECT_RATIO_VERSION_CONFIGS: Record<AspectRatioVersion, AspectRati
  * Aspect Ratio Props
  */
 export interface AspectRatioProps {
-  /** AspectRatio version to render */
+  /** Canonical visual family to render. */
   version?: AspectRatioVersion;
   
   /** Visual variant for color messaging */
