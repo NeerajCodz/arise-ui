@@ -221,3 +221,12 @@ test('direct combobox delegates its painted perimeter to the inner Command, not 
     if(family==='pill')assert.equal((s.match(/rounded-full border/g)??[]).length,2);
   }
 });
+
+test('Angular Menubar owns three real frame shells and Pill retains distinct curves',()=>{
+ const a=read('components/angular-corner/menubar.tsx'),p=read('components/pill/menubar.tsx');
+ assert.equal((a.match(/angularFrame\(props, className\)/g)??[]).length,3);assert.equal((a.match(/shouldUseShapeFrame\(props.style, props.asChild\) && rowContour/g)??[]).length,5);assert.doesNotMatch(a,/border border-\[var\(--ac-border\)\]|clipPath:/);assert.doesNotMatch(p,/clipPath:|clip-path:|--corner:/);
+ assert.equal((p.match(/rounded-full/g)??[]).length,3);assert.equal((p.match(/rounded-xl/g)??[]).length,2);assert.equal((p.match(/rounded-lg/g)??[]).length,3);
+});
+test('Menubar retains keyboard focus, mixed indicators, single Slot child and reduced motion',()=>{
+ for(const family of ['angular-corner','pill']){const s=read('components/'+family+'/menubar.tsx');assert.equal((s.match(/forced-colors:focus:\[outline:2px_solid_Highlight\]/g)??[]).length,5);assert.equal((s.match(/props.asChild \? children : <>/g)??[]).length,3);assert.match(s,/group-data-\[state=indeterminate\]\/choice-indicator:block/);assert.equal((s.match(/motion-reduce:animate-none/g)??[]).length,2);assert.doesNotMatch(s,/focus:text-\[var\(--ac-bg\)\]/);}
+});
