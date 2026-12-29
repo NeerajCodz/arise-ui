@@ -28,3 +28,10 @@ export function resolveNativeButtonType(
   if (isNativeButtonType(nativeType)) return nativeType;
   return 'button';
 }
+
+/** Only the Button's internal visual controls are excluded at native/Slot sinks. */
+export function stripButtonVisualAliases<P extends object>(props: P): Omit<P, 'uiType' | 'visualType'> {
+  const { uiType: _uiType, visualType: _visualType, ...forwarded } =
+    props as P & { uiType?: unknown; visualType?: unknown };
+  return forwarded;
+}

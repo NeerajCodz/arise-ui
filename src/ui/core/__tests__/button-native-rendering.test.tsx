@@ -23,6 +23,7 @@ function tagFor(markup: string, element: 'button' | 'a', name: string): string {
 function assertNativeType(tag: string, expected?: string) {
   assert.equal(tag.match(/\stype="([^"]*)"/)?.[1], expected, tag);
   assert.doesNotMatch(tag, /\shtmlType=/i, 'htmlType must not reach the DOM');
+  assert.doesNotMatch(tag, /\s(?:uiType|visualType)\s*=/i, 'visual aliases must not reach the DOM');
 }
 
 test('public Button selects a native type separately from visual type in all 21 families', async () => {
@@ -31,16 +32,32 @@ test('public Button selects a native type separately from visual type in all 21 
     <Button version={version} type="outline" data-case={`${version}-visual`}>Visual</Button>
     <Button version={version} type="solid" htmlType="submit" data-case={`${version}-submit`}>Submit</Button>
     <Button version={version} visualType="ghost" htmlType="reset" data-case={`${version}-reset`}>Reset</Button>
+    <Button version={version} uiType="outline" data-case={`${version}-ui-alias`}>UI alias</Button>
+    <Button version={version} type="solid" uiType="outline" visualType="ghost" data-case={`${version}-precedence`}>Precedence</Button>
   </div>)}</form>);
   for (const version of VERSIONS) {
     assertNativeType(tagFor(markup, 'button', `${version}-default`), 'button');
     assertNativeType(tagFor(markup, 'button', `${version}-visual`), 'button');
     assertNativeType(tagFor(markup, 'button', `${version}-submit`), 'submit');
     assertNativeType(tagFor(markup, 'button', `${version}-reset`), 'reset');
+    assertNativeType(tagFor(markup, 'button', `${version}-ui-alias`), 'button');
+    assertNativeType(tagFor(markup, 'button', `${version}-precedence`), 'button');
   }
-  for (const version of ['default', 'angular-corner']) {
+  const direct = new Set(['ghost', 'glass-morphism', 'honey-comb', 'matrix-grid', 'neon', 'padding']);
+  for (const version of VERSIONS) {
+    if (direct.has(version)) {
+      // These existing direct families use CVA variant, not visualType.
+      // Filtering a UI-only alias must not reinterpret it as their variant.
+      const classAttr = (suffix: string) => tagFor(markup, 'button', `${version}-${suffix}`).match(/\sclass="([^"]*)"/)?.[1];
+      assert.ok(classAttr('default'), version);
+      for (const suffix of ['visual', 'submit', 'reset', 'ui-alias', 'precedence']) assert.equal(classAttr(suffix), classAttr('default'), version);
+      continue;
+    }
     assert.match(tagFor(markup, 'button', `${version}-visual`), /\sdata-type="outline"/);
     assert.match(tagFor(markup, 'button', `${version}-submit`), /\sdata-type="solid"/);
+    assert.match(tagFor(markup, 'button', `${version}-reset`), /\sdata-type="ghost"/);
+    assert.match(tagFor(markup, 'button', `${version}-ui-alias`), /\sdata-type="outline"/);
+    assert.match(tagFor(markup, 'button', `${version}-precedence`), /\sdata-type="ghost"/);
   }
 });
 
@@ -118,8 +135,12 @@ test('custom Slot components preserve only explicitly valid native type and chil
   for (const name of ['custom-no-default', 'custom-invalid-raw', 'custom-no-guessed-html-type']) assertNativeType(tagFor(markup, 'button', name), undefined);
   assertNativeType(tagFor(markup, 'a', 'anchor-no-native'), undefined);
 
-  const publicMarkup = await renderLazy(<Button asChild version="default" type="outline"><ForwardedButton data-case="public-visual-not-native">Custom</ForwardedButton></Button>);
-  assertNativeType(tagFor(publicMarkup, 'button', 'public-visual-not-native'), undefined);
+  const publicMarkup = await renderLazy(<div>{['default', 'ghost'].map(version =>
+    <Button key={version} asChild version={version} uiType="outline" visualType="ghost">
+      <ForwardedButton data-case={`public-visual-not-native-${version}`}>Custom</ForwardedButton>
+    </Button>
+  )}</div>);
+  for (const version of ['default', 'ghost']) assertNativeType(tagFor(publicMarkup, 'button', `public-visual-not-native-${version}`), undefined);
 });
 
 test('Radix Dialog Trigger injects a native button type through the public Button and custom Slot', async () => {

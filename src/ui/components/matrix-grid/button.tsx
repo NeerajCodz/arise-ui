@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Slot } from '../_base/button';
-import { resolveNativeButtonType, type NativeButtonType } from '../_base/button-native-type';
+import { resolveNativeButtonType, stripButtonVisualAliases, type NativeButtonType } from '../_base/button-native-type';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
@@ -51,7 +51,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        {...props}
+        {...stripButtonVisualAliases(props)}
         type={resolveNativeButtonType(asChild ? 'slot-other' : 'button', htmlType, nativeType)}
       >
         <span className="relative z-10">{props.children}</span>
