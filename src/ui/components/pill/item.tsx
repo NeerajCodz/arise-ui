@@ -3,9 +3,6 @@ import { ItemBase, ItemActionBase, ItemBadgeBase, ItemContentBase, ItemDescripti
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 
-// Angular Corner Clip Path
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const itemVariants = cva(
   "group flex w-full items-center gap-3 relative overflow-hidden transition-all duration-300",
   {
@@ -19,11 +16,11 @@ const itemVariants = cva(
         unstyled: "",
       },
       size: {
-        xs: "py-1 px-2 text-[10px] [--corner:2px]",
-        sm: "py-2 px-3 text-xs [--corner:4px]",
-        md: "py-3 px-4 text-sm [--corner:6px]",
-        lg: "py-4 px-5 text-base [--corner:8px]",
-        xl: "py-5 px-6 text-lg [--corner:10px]",
+        xs: "py-1 px-2 text-[10px]",
+        sm: "py-2 px-3 text-xs",
+        md: "py-3 px-4 text-sm",
+        lg: "py-4 px-5 text-base",
+        xl: "py-5 px-6 text-lg",
       },
       interactive: {
         true: "cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ac-accent)]",
@@ -52,11 +49,6 @@ export interface ItemProps extends Omit<ItemBaseProps, 'disabled'>, VariantProps
 
 const Item = React.forwardRef<HTMLDivElement, ItemProps>(
   ({ className, type, size, interactive, selected, disabled, style, ...props }, ref) => {
-    // Apply clip-path unless unstyled
-    const componentStyle = (type !== 'unstyled')
-      ? { ...style, clipPath: AC_CLIP_PATH }
-      : style;
-
     return (
       <ItemBase
         ref={ref}
@@ -66,10 +58,11 @@ const Item = React.forwardRef<HTMLDivElement, ItemProps>(
         selected={selected}
         disabled={disabled}
         className={cn(
-            'font-mono', 
+            'font-mono',
+            type !== 'unstyled' && 'rounded-full',
             itemVariants({ type, size, interactive, selected, disabled, className })
         )}
-        style={componentStyle}
+        style={style}
         {...props}
       />
     );
@@ -137,11 +130,10 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
     <ItemBadgeBase
       ref={ref}
       className={cn(
-          "ml-auto flex h-5 min-w-5 items-center justify-center border border-[var(--ac-border)] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
+          "rounded-full ml-auto flex h-5 min-w-5 items-center justify-center border border-[var(--ac-border)] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
           "group-hover:border-[var(--ac-accent)] group-hover:text-[var(--ac-accent)] transition-colors",
           className
       )}
-      style={{ clipPath: AC_CLIP_PATH, '--corner': '2px' } as React.CSSProperties}
       {...props}
     />
   )
@@ -153,10 +145,9 @@ const ItemAction = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttribute
     <ItemActionBase
       ref={ref}
       className={cn(
-        "ml-auto flex h-7 w-7 items-center justify-center border border-transparent text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:border-[var(--ac-accent)] hover:text-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 focus:outline-none transition-all",
+        "rounded-full ml-auto flex h-7 w-7 items-center justify-center border border-transparent text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:border-[var(--ac-accent)] hover:text-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 focus:outline-none transition-all",
         className
       )}
-      style={{ clipPath: AC_CLIP_PATH, '--corner': '3px' } as React.CSSProperties}
       {...props}
     />
   )
