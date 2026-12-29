@@ -120,3 +120,14 @@ test('Slot anchor and routerless Pagination have distinct actual fragment target
 test('real packed Card composition has distinct root, title and content witnesses around the fixture form', () => {
   assert.match(read('main.tsx'), /<Card id="consumer-card" version="default">\s*<CardHeader><CardTitle id="consumer-card-title">Card from packed SDK<\/CardTitle><\/CardHeader>\s*<CardContent id="consumer-card-body">\s*<form id="fixture-form"/);
 });
+
+
+test('packed Dialog canary nests real title and description in Header for coordinated first-open semantics', () => {
+  const app=readFileSync(new URL('../fixtures/sdk-consumer/main.tsx.template',import.meta.url),'utf8');
+  const browser=readFileSync(new URL('../sdk-consumer-browser-smoke.mjs',import.meta.url),'utf8');
+  assert.match(app,/<Dialog.Content>\s*<Dialog.Header>\s*<Dialog.Title>Consumer dialog<\/Dialog.Title>\s*<Dialog.Description>Check Escape and focus return.<\/Dialog.Description>\s*<\/Dialog.Header>/);
+  assert.match(browser,/first real opening snapshot/);
+  assert.match(browser,/aria-labelledby/);
+  assert.match(browser,/aria-describedby/);
+  assert.match(browser,/assert.deepEqual\(opened,/);
+});

@@ -18,29 +18,37 @@ export interface DialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
   effects?: string;
 }
 
+// The content boundary must wait for its lazy accessible title/description.
+const DialogContentBoundaryContext = React.createContext(false);
+
 const DialogContentHandler = createHandler<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogContent"
+  exportName: "DialogContent",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogHeaderHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogHeader"
+  exportName: "DialogHeader",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogFooterHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogFooter"
+  exportName: "DialogFooter",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogTitleHandler = createHandler<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogTitle"
+  exportName: "DialogTitle",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogDescriptionHandler = createHandler<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogDescription"
+  exportName: "DialogDescription",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogContext = React.createContext<{
@@ -82,16 +90,20 @@ const DialogContent = React.forwardRef<
   const context = React.useContext(DialogContext);
   
   return (
-    <DialogContentHandler
-      ref={ref}
-      className={className}
-      version={context.version}
-      variant={context.variant}
-      effects={context.effects}
-      {...props}
-    >
-      {children}
-    </DialogContentHandler>
+    <React.Suspense fallback={null}>
+      <DialogContentBoundaryContext.Provider value={true}>
+        <DialogContentHandler
+          ref={ref}
+          className={className}
+          version={context.version}
+          variant={context.variant}
+          effects={context.effects}
+          {...props}
+        >
+          {children}
+        </DialogContentHandler>
+      </DialogContentBoundaryContext.Provider>
+    </React.Suspense>
   );
 });
 DialogContent.displayName = DialogPrimitive.Content.displayName;

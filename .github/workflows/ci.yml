@@ -112,7 +112,7 @@ jobs:
         run: node --import tsx --test src/ui/components/_shared/__tests__/pagination-ssr.test.tsx
 
       - name: Select and Dialog composition ownership
-        run: node --test src/ui/handlers/__tests__/overlay-composition.test.mjs
+        run: node --test src/ui/handlers/__tests__/overlay-composition.test.mjs src/ui/handlers/__tests__/dialog-suspense.test.mjs
 
       - name: Native Button type contract
         run: node --test src/ui/core/__tests__/button-native-type.test.mjs

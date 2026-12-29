@@ -38,6 +38,8 @@ export interface HandlerConfig {
   defaultSize?: Size;
   fallbackComponent?: ComponentType<any>;
   loadingComponent?: ComponentType<any>;
+  /** Opt into a coordinated parent boundary only inside its private context. */
+  parentSuspenseContext?: React.Context<boolean>;
   subComponents?: string[];
 }
 
@@ -179,6 +181,8 @@ function toCamelCase(str: string): string {
 // DEFAULT LOADING COMPONENT
 // ============================================================================
 
+const UncoordinatedSuspense = React.createContext(false);
+
 const DefaultLoading: React.FC<{ className?: string }> = ({ className }) => (
   <div className={`animate-pulse bg-muted/20 rounded ${className || 'h-10 w-24'}`} />
 );
@@ -210,6 +214,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
     nativeTypeMatcher,
     defaultSize = 'md',
     loadingComponent: LoadingComponent = DefaultLoading,
+    parentSuspenseContext = UncoordinatedSuspense,
   } = config;
 
   type HandlerPublicProps = P & HandlerParams & { className?: string; style?: React.CSSProperties; children?: React.ReactNode };
@@ -217,6 +222,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
     (props, ref) => {
       // Get global version from context
       const { version: globalVersion } = useVersion();
+      const coordinated = React.useContext(parentSuspenseContext);
       
       const {
         version = globalVersion || defaultVersion,
@@ -240,8 +246,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
       const ResolvedComponent = LazyComponent as React.ComponentType<any>;
 
       // Load config and variant in parallel (handled by the component internally)
-      return (
-        <Suspense fallback={<LoadingComponent />}>
+      const component = (
           <ResolvedComponent
             ref={ref}
             version={version}
@@ -253,8 +258,8 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
             style={style}
             {...restProps}
           />
-        </Suspense>
       );
+      return coordinated ? component : <Suspense fallback={<LoadingComponent />}>{component}</Suspense>;
     }
   );
 

@@ -238,7 +238,10 @@ async function main() {
     },health);
     await click('#submit-button');await waitText('submits','1');
     await click('#reset-button');await waitText('resets','1');await waitText('input-value','initial');
-    await click('#custom-dialog-trigger');await poll('real open dialog',()=>evaluate('!!document.querySelector("[role=dialog]")'),health);
+    await click('#custom-dialog-trigger');
+    const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
+    // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
+    assert.deepEqual(opened,{title:'Consumer dialog',description:'Check Escape and focus return.',contained:true},'dialog accessible name and description must commit with content');
     assert.equal(await text('submits'),'1','dialog trigger must not submit the form');
     await key('Escape','Escape',27);
     await poll('dialog dismissed and focus restored',()=>evaluate('!document.querySelector("[role=dialog]")&&document.activeElement?.id==="custom-dialog-trigger"'),health);

@@ -77,8 +77,10 @@ function Consumer() {
                 </Button>
               </Dialog.Trigger>
               <Dialog.Content>
-                <Dialog.Title>Consumer dialog</Dialog.Title>
-                <Dialog.Description>Check Escape and focus return.</Dialog.Description>
+                <Dialog.Header>
+                  <Dialog.Title>Consumer dialog</Dialog.Title>
+                  <Dialog.Description>Check Escape and focus return.</Dialog.Description>
+                </Dialog.Header>
               </Dialog.Content>
             </Dialog>
           </div>
