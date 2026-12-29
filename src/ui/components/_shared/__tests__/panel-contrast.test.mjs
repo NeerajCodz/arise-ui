@@ -45,7 +45,7 @@ test('neutral perimeter tokens remain theme-local and reach 3:1 on their actual 
   const rows = [
     ['angular-corner', 'ac', 'surface', 'edge-light', .60, ['angular-corner/card.tsx','angular-corner/badge.tsx','angular-corner/item.tsx','pill/card.tsx','pill/badge.tsx','pill/item.tsx']],
     ['quantum-gate', 'qg', 'surface', 'iris-2', .50, ['quantum-gate/card.tsx','quantum-gate/badge.tsx']],
-    ['honey-comb', 'hc', 'bg', 'accent-bright', .60, ['honey-comb/card.tsx','honey-comb/badge.tsx','honey-comb/alert.tsx']],
+    ['honey-comb', 'hc', 'bg', 'accent-bright', .60, ['honey-comb/_panel-paint.ts','honey-comb/badge.tsx','honey-comb/alert.tsx']],
   ];
   for (const [family, key, surface, accent, fraction, paths] of rows) {
     const tokens = config(family);
@@ -143,7 +143,7 @@ test('provider palette defaults and neutral retain readable panel edges', () => 
     const quantum = mix(p.border,rgba(q['--qg-iris-2']),.50);
     assert.ok(contrast(quantum,p.surface) >= 3,`${variant} QG`);
     assert.ok(contrast(p.ink,p.surface) >= 4.5,`${variant} text`);
-    assert.ok(contrast(rgba('#000000'),mix(p.accent,p.ink,.5))>=4.5,`${variant} Honey filled badge`);
+    assert.ok(contrast(rgba('#000000'),over(mix(p.accent,rgba(config('honey-comb')['--hc-accent-bright']),.60),rgba('#0a0e14')))>=4.5,`${variant} Honey filled badge`);
   }
 });
 
@@ -155,10 +155,30 @@ test('fixed saturated semantic fills have readable ink under actual provider pal
   for (const fill of [danger.accent,info.accent,rgba(ac['--ac-edge-light']),rgba(q['--qg-iris-2']),rgba(q['--qg-iris-3']),rgba('#44ff44'),rgba('#ffaa00')]) assert.ok(contrast(black,fill)>=4.5);
   assert.ok(contrast(mix(danger.accent,rgba(ac['--ac-edge-light']),.70),danger.surface)>=4.5);
   assert.ok(contrast(mix(rgba(q['--qg-iris-3']),rgba(q['--qg-fold-light']),.60),danger.surface)>=4.5);
-  for (const v of ['primary','secondary','accent','inverse','destructive','success','warning','info']) {
+  for (const v of ['primary','secondary','accent','inverse','destructive','success','warning','info','danger-soft','warning-soft','success-soft']) {
     const p=livePalette(v);
-    assert.ok(contrast(black,mix(p.accent,p.ink,.5))>=4.5,`${v} Honey filled badge`);
+    assert.ok(contrast(black,over(mix(p.accent,rgba(config('honey-comb')['--hc-accent-bright']),.60),rgba('#0a0e14')))>=4.5,`${v} Honey filled badge`);
   }
-  assert.match(component('honey-comb/badge.tsx'), /bg-\[color-mix\(in_srgb,var\(--hc-accent\)_50%,var\(--hc-text,var\(--hc-accent-bright\)\)\)\] text-black/);
+  assert.match(component('honey-comb/badge.tsx'), /bg-\[color-mix\(in_srgb,var\(--hc-accent\)_40%,var\(--hc-accent-bright\)\)\] text-black/);
   assert.match(component('_shared/alert-paint.ts'), /solid \? 'text-black'/);
+});
+
+test('Honey card and alert ink remains readable through worst covered dark tint and attenuated grid', () => {
+  const hc=config('honey-comb');
+  const base=rgba('#030608'), upper=rgba('#ffffff');
+  const grid=rgba('rgba(255,209,102,0.07)'), stroke=rgba('rgba(255,209,102,0.045)');
+  const layered=bg=>over(stroke,over(stroke,over(grid,bg)));
+  const ink=rgba(hc['--hc-text-primary']);
+  const alert=layered(mix(base,upper,.15));
+  assert.ok(contrast(ink,alert)>=4.5);
+  assert.ok(contrast(ink,layered(mix(base,upper,.20)))>=4.5);
+  for(const color of ['#00d9ff','#44ff44','#ffaa00']) assert.ok(contrast(rgba(color),alert)>=4.5,color);
+  assert.ok(contrast(mix(rgba('#ff4444'),rgba('#ffffff'),.45),alert)>=4.5);
+  const card=component('honey-comb/card.tsx'), notification=component('honey-comb/alert.tsx'), helper=component('honey-comb/_panel-paint.ts');
+  assert.match(card,/honeyCardPaint\(resolvedType\)/);
+  assert.match(card,/honeyCardHasGrid\(resolvedType\) \? honeyPanelGrid\(hexGridPattern\)/);
+  assert.match(notification,/alertVariants\(\{ variant: honeyAlertVariant\(variant\) \}\)/);
+  assert.match(notification,/backgroundImage: honeyPanelGrid\(hexGridPattern\)/);
+  assert.match(helper,/rgba\(255,209,102,0\.07\)/);
+  assert.match(helper,/rgba\(255,209,102,0\.045\)/);
 });

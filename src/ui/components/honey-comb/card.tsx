@@ -1,4 +1,6 @@
 import { shapeFrameClass } from "../_shared/shape-frame";
+import { honeyCardType, honeyCardPaint, honeyCardHasGrid, honeyPanelGrid } from "./_panel-paint";
+import type { CardType } from "../../types/components/card";
 
 import * as React from "react";
 
@@ -7,24 +9,29 @@ import { hexGridPattern } from "./_effects";
 
 const Card = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, style, ...props }, ref) => (
+  React.HTMLAttributes<HTMLDivElement> & { type?: CardType; uiType?: string; visualType?: string }
+>(({ className, style, type, uiType, visualType, ...props }, ref) => {
+  const resolvedType = honeyCardType(visualType ?? uiType ?? type);
+  return (
   <div
     ref={ref}
+    data-type={resolvedType}
     className={cn(
       shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:20px] [--cyber-cut-tr:0px] [--cyber-cut-br:20px] [--cyber-cut-bl:0px]"),
-      "rounded-none [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
+      "rounded-none shadow-sm relative overflow-hidden",
+      honeyCardPaint(resolvedType),
       className
     )}
     style={{
-      backgroundImage: hexGridPattern,
+      backgroundImage: honeyCardHasGrid(resolvedType) ? honeyPanelGrid(hexGridPattern) : undefined,
       backgroundSize: "60px 104px",
       backgroundPosition: "0 0, 30px 52px",
       ...style,
     }}
     {...props}
   />
-))
+)
+})
 Card.displayName = "Card"
 
 const CardHeader = React.forwardRef<
@@ -33,7 +40,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col space-y-1.5 p-6 border-b border-[var(--hc-border)] bg-[var(--hc-surface)]/50", className)}
+    className={cn("flex flex-col space-y-1.5 p-6 border-b border-[color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))] bg-transparent", className)}
     {...props}
   />
 ))
@@ -45,7 +52,7 @@ const CardTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={cn("text-2xl font-semibold leading-none tracking-tight font-display text-[var(--hc-accent)] uppercase", className)}
+    className={cn("text-2xl font-semibold leading-none tracking-tight font-display text-current uppercase", className)}
     {...props}
   />
 ))
@@ -57,7 +64,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm text-[var(--hc-text-secondary)] font-body", className)}
+    className={cn("text-sm text-current font-body", className)}
     {...props}
   />
 ))

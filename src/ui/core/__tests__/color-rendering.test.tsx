@@ -231,7 +231,11 @@ test('actual provider default and neutral aliases support readable panel edge an
       const surface=rgb(vars[`--${prefix}-surface`]), border=rgb(vars[`--${prefix}-border`]), ink=rgb(vars[`--${prefix}-text`]);
       assert.ok(contrast(mix(border,ink,.60),surface)>=3,`${version}/${variant} edge`);
       assert.ok(contrast(ink,surface)>=4.5,`${version}/${variant} ink`);
-      if(version==='honey-comb') assert.ok(contrast(rgb('#000000'),mix(rgb(vars['--hc-accent']),ink,.50))>=4.5,`${version}/${variant} filled badge`);
+      if(version==='honey-comb') {
+        const bright=getVersionCssVariables('honey-comb')['--hc-accent-bright'];
+        assert.equal(bright,'#ffd040'); assert.equal(vars['--hc-accent-bright'],bright);
+        assert.ok(contrast(rgb('#000000'),mix(rgb(vars['--hc-accent']),rgb(bright),.60))>=4.5,`${version}/${variant} filled badge`);
+      }
     }
   }
   const danger=createVariantCssVariables('destructive','angular-corner');

@@ -64,3 +64,37 @@ test('public Card dispatch keeps explicit clip and border style opt-outs', { tim
     assert.doesNotMatch(custom, /Failed to load card/);
   }
 });
+
+test('Honey card actual public default/solid/outline types differ and style still wins', { timeout: 30_000 }, async () => {
+  const rows=[['default',/bg-\[color-mix\(in_srgb,var\(--hc-bg\)_15%,#030608\)\]/],['solid',/bg-\[color-mix\(in_srgb,var\(--hc-accent\)_20%,#030608\)\]/],['outline',/bg-transparent/]] as const;
+  for(const [type,paint] of rows) {
+    const direct=renderToStaticMarkup(<HoneyCard type={type}>Panel</HoneyCard>);
+    const publicMarkup=await renderPipeableToString(<PublicCard version="honey-comb" type={type}>Panel</PublicCard>,renderToPipeableStream);
+    for(const html of [direct,publicMarkup]) {
+      assert.match(html,new RegExp(`data-type="${type}"`));
+      assert.match(html,paint);
+      assert.match(html,frame);
+      assert.doesNotMatch(html,/Failed to load card/);
+      if(type==='outline') assert.doesNotMatch(html,/background-image:/);
+      else assert.match(html,/background-image:/);
+    }
+  }
+  const custom=renderToStaticMarkup(<HoneyCard type="outline" style={{clipPath:'none',borderWidth:4,backgroundImage:'none'}}>Panel</HoneyCard>);
+  assert.doesNotMatch(custom,frame);
+  assert.match(custom,native);
+  assert.match(custom,/clip-path:none/);
+  assert.match(custom,/border-width:4px/);
+  assert.match(custom,/background-image:none/);
+});
+test('Honey alerts and badges retain native roles and recognized semantic paint',()=>{
+  for(const [tone,color] of [['info','accent'],['success','success'],['warning','warning']] as const) {
+    const html=renderToStaticMarkup(<HoneyAlert variant={tone}>Notice</HoneyAlert>);
+    assert.match(html,/role="alert"/);
+    assert.ok(html.includes(`--color-${color}`));
+    assert.match(html,frame);
+  }
+  const danger=renderToStaticMarkup(<HoneyAlert variant="destructive">Notice</HoneyAlert>);
+  assert.match(danger,/--color-destructive\)_55%,white/);
+  assert.match(renderToStaticMarkup(<HoneyBadge variant="default">Badge</HoneyBadge>),/--hc-accent\)_40%,var\(--hc-accent-bright\)/);
+  assert.match(renderToStaticMarkup(<HoneyBadge variant="destructive">Badge</HoneyBadge>),/text-black/);
+});
