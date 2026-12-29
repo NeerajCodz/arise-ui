@@ -27,9 +27,9 @@ function tarEntry(name, content) {
   return Buffer.concat([header, data, Buffer.alloc((512 - data.length % 512) % 512)]);
 }
 
-function synthetic() {
+function synthetic(declarationImports = ['react']) {
   const manifest = createPrivateSdkPreviewManifest({
-    runtimeImports: ['react', 'clsx'], declarationImports: ['react'],
+    runtimeImports: ['react', 'clsx'], declarationImports,
     packageJson: rootPackage, lock: rootLock,
   });
   const contents = {
@@ -45,7 +45,7 @@ function synthetic() {
     ...Object.entries(contents).map(([name, text]) => tarEntry(name, text)), Buffer.alloc(1024),
   ]));
   const receipt = {
-    version: 1, manifest, rootLockSha256: sha(rootLockBytes),
+    version: 2, manifest, rootLockSha256: sha(rootLockBytes), runtimeImports: ['react','clsx'], declarationImports,
     files: Object.entries(contents).map(([name, text]) => ({ path: name, size: Buffer.byteLength(text), sha256: sha(text) })),
     tarball: { filename: 'arise-ui-sdk-preview-0.0.0.tgz', sha256: sha(bytes),
       integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64') },
@@ -94,4 +94,13 @@ test('post-install input recheck detects changed manifest, lock or canary/templa
     assert.throws(() => assertConsumerInputsUnchanged(fixture,templates,lock), /Consumer fixture input changed/);
     writeFileSync(path.join(fixture,name),original);
   }
+});
+
+
+test('pack receipt preserves declaration-only dependency provenance', () => {
+  const context = '@radix-ui/react-context';
+  const { receipt, bytes } = synthetic(['react',context]);
+  assert.equal(verifyPackReceipt(receipt, bytes, rootPackage, rootLockBytes).manifest.dependencies[context], '1.1.2');
+  assert.throws(() => verifyPackReceipt({...receipt, declarationImports: undefined},bytes,rootPackage,rootLockBytes), /Invalid pack receipt import groups/);
+  assert.throws(() => verifyPackReceipt({...receipt, runtimeImports:[...receipt.runtimeImports,context],declarationImports:['react']},bytes,rootPackage,rootLockBytes), /Unapproved or invalid SDK import/);
 });

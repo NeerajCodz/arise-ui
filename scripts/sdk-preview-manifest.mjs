@@ -5,6 +5,8 @@ const blocked = new Set(['@google/genai', 'dotenv', 'express',
   '@tailwindcss/vite', '@vitejs/plugin-react', 'vite', '@types/express', '@types/express-serve-static-core']);
 const peers = new Set(['react', 'react-dom']);
 const initialAdditional = ['@radix-ui/react-direction'];
+// Exact declaration-only pin, observed in the real 70-head emitted dependency gate.
+const declarationOnlyPins = new Map([['@radix-ui/react-context', '1.1.2']]);
 
 function packageName(specifier) {
   if (typeof specifier !== 'string' || !/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*(?:\/[a-zA-Z0-9._-]+)*$/.test(specifier)
@@ -35,14 +37,23 @@ export function createPrivateSdkPreviewManifest({
   runtimeImports, declarationImports, packageJson, lock,
   approvedAdditionalDependencies = [],
 }) {
-  const approved = new Set([...Object.keys(packageJson.dependencies), ...initialAdditional, ...approvedAdditionalDependencies]);
+  const direct = new Set([...Object.keys(packageJson.dependencies), ...initialAdditional]);
+  const declarationApprovals = new Set(approvedAdditionalDependencies);
   const dependencies = new Map();
-  for (const id of [...runtimeImports, ...declarationImports]) {
-    const name = packageName(id);
-    if (!name || blocked.has(name) || !approved.has(name)) throw new Error('Unapproved or invalid SDK import ' + id);
-    const version = lockedVersion(lock, name);
-    if (!peers.has(name)) dependencies.set(name, version);
+  const refused = [];
+  for (const [group, imports] of [['runtime', runtimeImports], ['declaration', declarationImports]]) {
+    for (const id of imports) {
+      const name = packageName(id);
+      const declarationPin = declarationOnlyPins.get(name);
+      const approved = name && (declarationPin ? group === 'declaration' :
+        direct.has(name) || (group === 'declaration' && declarationApprovals.has(name)));
+      if (!name || blocked.has(name) || !approved) { refused.push(`${group}: ${String(id).slice(0, 160)}`); continue; }
+      const version = lockedVersion(lock, name);
+      if (declarationPin && version !== declarationPin) throw new Error('Unexpected SDK declaration-only pin for ' + name);
+      if (!peers.has(name)) dependencies.set(name, version);
+    }
   }
+  if (refused.length) throw new Error('Unapproved or invalid SDK imports: ' + [...new Set(refused)].sort().join('; '));
   for (const name of peers) {
     const version = lockedVersion(lock, name);
     if (!version.startsWith('19.') || packageJson.dependencies[name] !== '^19.0.0') {

@@ -48,6 +48,7 @@ test('compiler emits real declarations, copies input declarations, rewrites alia
   assert.match(result.files.get('src/ui/thing.d.ts'), /from ["']\.\/types\/colors\.js["']/);
   assert.match(result.files.get('src/ui/types/colors.d.ts'), /interface Color/);
   assert.deepEqual(result.externalImports, ['sample-peer']);
+  assert.deepEqual(result.externalOrigins, { 'sample-peer': ['packages/ui/src/index.d.ts'] });
   assert.deepEqual([...result.files.keys()].sort(), [
     'packages/ui/src/index.d.ts', 'src/ui/thing.d.ts', 'src/ui/types/colors.d.ts',
   ]);
@@ -132,6 +133,7 @@ test('declaration emit handles imported JSON without skipping or manufacturing d
   assert.equal(result.files.has('src/ui/config/unused.json'), false);
   assert.deepEqual([...result.files.keys()].sort(), ['packages/ui/src/index.d.ts', 'src/ui/config/colors.json']);
   assert.deepEqual(result.externalImports, []);
+  assert.deepEqual(result.externalOrigins, {});
 });
 
 test('actual Sonner style merge emits a nameable public option return type', () => {

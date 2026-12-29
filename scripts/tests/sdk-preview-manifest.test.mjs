@@ -85,3 +85,18 @@ test('explicit additional approvals cannot admit app-only Express declarations',
     approvedAdditionalDependencies: ['@types/express'],
   }), /Unapproved or invalid SDK import/);
 });
+
+test('emitted Radix context is approved only as the exact declaration-only locked package', () => {
+  const specifier = '@radix-ui/react-context';
+  const args = { runtimeImports: [], declarationImports: [specifier], packageJson, lock };
+  assert.equal(createPrivateSdkPreviewManifest(args).dependencies[specifier], '1.1.2');
+  for (const runtimeImports of [[specifier], [specifier + '/dist/index']]) {
+    assert.throws(() => createPrivateSdkPreviewManifest({ ...args, runtimeImports, approvedAdditionalDependencies: [specifier] }), /Unapproved or invalid SDK import/);
+  }
+  const different = structuredClone(lock);
+  const record = different.packages['node_modules/' + specifier];
+  record.version = '1.1.3';
+  record.resolved = 'https://registry.npmjs.org/@radix-ui/react-context/-/react-context-1.1.3.tgz';
+  assert.throws(() => createPrivateSdkPreviewManifest({ ...args, lock: different }), /declaration-only pin/);
+  assert.throws(() => createPrivateSdkPreviewManifest({ ...args, declarationImports: ['@radix-ui/react-collection'] }), /Unapproved or invalid SDK import/);
+});

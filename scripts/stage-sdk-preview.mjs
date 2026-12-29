@@ -144,6 +144,8 @@ export function assembleSdkPreview(stage, packageJson, lock) {
 
   return {
     manifest,
+    runtimeImports: [...new Set(runtime.imports)].sort(),
+    declarationImports: [...new Set(declarations.imports)].sort(),
     files: expectedFiles(stage, [
       'package.json', 'README.md',
       ...runtime.files.map(name => 'dist/' + name),
@@ -275,7 +277,8 @@ function main() {
       if (result[0].integrity !== integrity) throw new Error('Packed tarball integrity mismatch');
       validateSdkTarball(bytes, info.files);
       writeFileSync(path.join(work, 'sdk-pack-receipt.json'), JSON.stringify({
-        version: 1, manifest: info.manifest, files: info.files, rootLockSha256: sha(lockBytes),
+        version: 2, manifest: info.manifest, files: info.files, rootLockSha256: sha(lockBytes),
+        runtimeImports: info.runtimeImports, declarationImports: info.declarationImports,
         tarball: { filename, sha256: sha(bytes), integrity },
       }, null, 2) + '\n', { flag: 'wx' });
       for (const name of ['cache', 'user.npmrc', 'global.npmrc']) rmSync(path.join(work, name), { recursive: true, force: true });

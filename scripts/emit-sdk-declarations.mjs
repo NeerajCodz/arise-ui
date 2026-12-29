@@ -123,6 +123,12 @@ export function collectSdkDeclarations(ts, sourceRoot) {
   const resolutionCache = ts.createModuleResolutionCache(root,
     name => ts.sys.useCaseSensitiveFileNames ? name : name.toLowerCase(), options);
   const external = new Set();
+  const externalOrigins = new Map();
+  function noteExternal(id, file) {
+    external.add(id);
+    if (!externalOrigins.has(id)) externalOrigins.set(id, new Set());
+    externalOrigins.get(id).add(file);
+  }
 
   function resolveInternal(file, original) {
     const target = declarationPathForSource(root, original);
@@ -153,7 +159,7 @@ export function collectSdkDeclarations(ts, sourceRoot) {
         if (!isBarePackageSpecifier(id) || !resolved.isExternalLibraryImport) {
           throw new Error('Unsafe external declaration specifier ' + id + ' in ' + file);
         }
-        external.add(id);
+        noteExternal(id, file);
       }
     }
     if (parsedDeclaration.referencedFiles.length) {
@@ -167,7 +173,7 @@ export function collectSdkDeclarations(ts, sourceRoot) {
       if (!isBarePackageSpecifier(id) || !resolved?.resolvedFileName || !resolved.isExternalLibraryImport) {
         throw new Error('Unsafe external declaration type reference ' + id + ' in ' + file);
       }
-      external.add(id);
+      noteExternal(id, file);
     }
     record.text = replaceDeclarationSpecifiers(record.text, edits);
   }
@@ -175,6 +181,7 @@ export function collectSdkDeclarations(ts, sourceRoot) {
   return {
     files: new Map([...records].map(([filename, record]) => [filename, record.text]).sort(([a], [b]) => a.localeCompare(b))),
     externalImports: [...external].sort(),
+    externalOrigins: Object.fromEntries([...externalOrigins].sort(([a], [b]) => a.localeCompare(b)).map(([id, origins]) => [id, [...origins].sort()])),
   };
 }
 
@@ -200,7 +207,7 @@ async function main() {
   const ts = (await import('typescript')).default;
   if (ts.version !== expectedVersion) throw new Error('TypeScript compiler does not match the locked version');
 
-  const { files, externalImports } = collectSdkDeclarations(ts, root);
+  const { files, externalImports, externalOrigins } = collectSdkDeclarations(ts, root);
   // Build directories are generated state. Never follow a pre-existing symlink.
   for (const directory of [path.join(root, 'build'), stage]) {
     if (!pathEntryExists(directory)) mkdirSync(directory);
@@ -224,6 +231,10 @@ async function main() {
       })),
     }, null, 2) + '\n', { flag: 'wx' });
     console.log('SDK declarations emitted:', files.size, 'files;', externalImports.length, 'external specifiers.');
+    // Relative emitted paths only, bounded provenance to review any undeclared external.
+    for (const [specifier, origins] of Object.entries(externalOrigins)) {
+      console.log('SDK declaration external:', specifier, 'origins:', JSON.stringify(origins.slice(0, 5)), 'total:', origins.length);
+    }
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }

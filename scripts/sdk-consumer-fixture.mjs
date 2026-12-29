@@ -35,7 +35,7 @@ function safePackPath(name) {
 // lock from the trusted stage operation. It is not cryptographic provenance of
 // the receipt producer; only pass a real receipt from verified stage/pack.
 export function verifyPackReceipt(receipt, bytes, rootPackage, rootLockBytes) {
-  if (receipt?.version !== 1 || receipt.rootLockSha256 !== sha(rootLockBytes)) {
+  if (receipt?.version !== 2 || receipt.rootLockSha256 !== sha(rootLockBytes)) {
     throw new Error('Pack receipt root lock mismatch');
   }
   if (receipt.tarball?.filename !== 'arise-ui-sdk-preview-0.0.0.tgz'
@@ -43,9 +43,12 @@ export function verifyPackReceipt(receipt, bytes, rootPackage, rootLockBytes) {
     throw new Error('Pack receipt tarball digest mismatch');
   }
   const lock = json(rootLockBytes);
+  for (const imports of [receipt.runtimeImports, receipt.declarationImports]) {
+    if (!Array.isArray(imports) || imports.some(id => typeof id !== 'string')
+        || new Set(imports).size !== imports.length) throw new Error('Invalid pack receipt import groups');
+  }
   const expectedManifest = createPrivateSdkPreviewManifest({
-    runtimeImports: Object.keys(receipt.manifest?.dependencies ?? {}),
-    declarationImports: [], packageJson: rootPackage, lock,
+    runtimeImports: receipt.runtimeImports, declarationImports: receipt.declarationImports, packageJson: rootPackage, lock,
   });
   if (jsonText(receipt.manifest) !== jsonText(expectedManifest)) throw new Error('Pack receipt private manifest mismatch');
   if (!Array.isArray(receipt.files) || receipt.files.some(file => !file || !safePackPath(file.path)
