@@ -133,8 +133,10 @@ const AlertDialogContent = React.forwardRef<
   const hasTitle = hasAlertDialogNode(children, "title");
   const hasDescription = hasAlertDialogNode(children, "description");
 
-  const ariaLabelledBy = props["aria-labelledby"];
-  const ariaDescribedBy = props["aria-describedby"];
+  const slotProps = props.asChild && React.isValidElement<React.AriaAttributes>(children) ? children.props : undefined;
+  const ariaLabelledBy = slotProps?.["aria-labelledby"] ?? props["aria-labelledby"];
+  const ariaDescribedBy = slotProps?.["aria-describedby"] ?? props["aria-describedby"];
+  const ariaLabel = slotProps?.["aria-label"] ?? props["aria-label"];
   const needsFallbackTitle = !hasTitle && ariaLabelledBy == null;
   const needsFallbackDescription = !hasDescription && ariaDescribedBy == null;
 
@@ -143,7 +145,7 @@ const AlertDialogContent = React.forwardRef<
   let content = children;
   if (needsFallbackTitle || needsFallbackDescription) {
     const fallback = <>
-      {needsFallbackTitle && <AlertDialogPrimitive.Title className="sr-only">Confirmation</AlertDialogPrimitive.Title>}
+      {needsFallbackTitle && <AlertDialogPrimitive.Title className="sr-only">{ariaLabel?.trim() || "Confirmation"}</AlertDialogPrimitive.Title>}
       {needsFallbackDescription && <AlertDialogPrimitive.Description className="sr-only">Confirm or cancel this action.</AlertDialogPrimitive.Description>}
     </>;
 

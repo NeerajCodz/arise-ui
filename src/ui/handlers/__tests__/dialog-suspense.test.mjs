@@ -32,6 +32,6 @@ test('alert, drawer and both Sheet public Content paths coordinate lazy modal de
 test('AlertDialog asChild retains one caller host and fallback labels use Radix ids',()=>{
  const s=read('../alert-dialog.tsx'),b=s.slice(s.indexOf('const AlertDialogContent ='),s.indexOf('AlertDialogContent.displayName'));
  assert.match(b,/let content = children/);assert.match(b,/if \(props.asChild\)/);assert.match(b,/React.cloneElement\(children, undefined, <>\{children.props.children\}\{fallback\}<\/>\)/);
- assert.match(b,/<AlertDialogPrimitive.Title className="sr-only">Confirmation<\/AlertDialogPrimitive.Title>/);assert.match(b,/<AlertDialogPrimitive.Description className="sr-only">Confirm or cancel this action.<\/AlertDialogPrimitive.Description>/);
+ assert.match(b,/<AlertDialogPrimitive.Title className="sr-only">\{ariaLabel\?\.trim\(\) \|\| "Confirmation"\}<\/AlertDialogPrimitive.Title>/); assert.match(b,/slotProps\?\.\["aria-label"\] \?\? props\["aria-label"\]/);assert.match(b,/<AlertDialogPrimitive.Description className="sr-only">Confirm or cancel this action.<\/AlertDialogPrimitive.Description>/);
  assert.match(b,/<AlertDialogContentHandler[\s\S]*?\{\.\.\.props\}\s*>\s*\{content\}\s*<\/AlertDialogContentHandler>/);assert.doesNotMatch(b,/aria-labelledby=\{|aria-describedby=\{|React.useId\(|fallbackTitleId|fallbackDescriptionId/);
 });
