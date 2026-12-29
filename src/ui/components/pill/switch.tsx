@@ -30,8 +30,8 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
         ref={ref}
         size={size}
         className={cn(
-          'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-accent,var(--color-accent))]',
-          'rounded-full border-2 border-[var(--ac-border,var(--color-border))] peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
+          'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--ac-edge-light,var(--color-foreground)))] forced-colors:focus-visible:[outline-color:Highlight]',
+          'rounded-full border-2 border-[color:color-mix(in_srgb,var(--ac-border,var(--color-border))_40%,var(--ac-text,var(--ac-edge-light,var(--color-foreground))))] peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
           'data-[state=checked]:bg-[var(--ac-accent)] data-[state=unchecked]:bg-[var(--ac-bg)]',
           getSizeStyles(size),
           className
@@ -40,7 +40,7 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
       >
         {props.asChild ? props.children : <SwitchThumbBase
           className={cn(
-            'pointer-events-none block rounded-full bg-[var(--ac-text)] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--ac-bg)] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
+            'pointer-events-none block rounded-full bg-[var(--ac-text,var(--ac-edge-light,var(--color-foreground)))] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
             getThumbSizeStyles(size)
           )}
         />}

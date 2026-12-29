@@ -203,3 +203,11 @@ test('focus guards let framed focus grow and retain native clipped-host outline'
   const qg=read('components/quantum-gate/select.tsx').split('const SelectScrollUpButton')[0];assert.equal((qg.match(/overlayFocus\(/g)??[]).length,1);assert.doesNotMatch(qg,/focus-visible:outline-none|--cyber-focus-width/);
   assert.match(read('components/quantum-gate/switch.tsx'),/data-\[state=checked\]:\[--cyber-focus-color:var\(--qg-fold-light,/);
 });
+
+test('checked Angular and Pill switch thumbs use selected provider ink',()=>{
+  for(const family of ['angular-corner','pill']){
+    const s=read('components/'+family+'/switch.tsx');
+    assert.match(s,/data-\[state=checked\]:bg-\[var\(--df-accent-foreground,var\(--color-accent-foreground\)\)\]/);
+  }
+  assert.match(read('components/pill/switch.tsx'),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
+});

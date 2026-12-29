@@ -43,7 +43,7 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
       >
         {props.asChild ? props.children : <SwitchThumbBase
           className={cn(
-            'pointer-events-none block bg-[var(--ac-text)] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--ac-bg)] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
+            'pointer-events-none block bg-[var(--ac-text,var(--ac-edge-light,var(--color-foreground)))] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
             getThumbSizeStyles(size),
             '[clip-path:polygon(30%_0%,70%_0%,100%_30%,100%_70%,70%_100%,30%_100%,0%_70%,0%_30%)]' // Octagonal thumb
           )}
