@@ -180,3 +180,25 @@ test('concave Honey drawer maintains a continuous recessed contour with an inert
     assert.ok(Math.abs(normal(xB,rise+s)-s)<1e-10);
   }
 });
+
+test('all octagonal switch sizes declare local corners and preserve focus clearance',()=>{
+  const expected={compact:[3,4,6],'data-panel':[3,5,7],'energy-shield':[5,7,9],'holo-frame':[4,6,8],'quantum-gate':[4,6,8],'angular-corner':[4,6,8]};
+  for(const [family,cuts] of Object.entries(expected)){
+    const s=read('components/'+family+'/switch.tsx'); const b=s.slice(s.indexOf('const getSizeStyles'),s.indexOf('const getThumbSizeStyles'));
+    assert.deepEqual([...b.matchAll(/--corner:(\d+)px/g)].map(x=>+x[1]),[...cuts,cuts[1]],family);
+    assert.match(s,/h-2\.5 w-2\.5 translate-x-\[5px\] data-\[state=checked\]:translate-x-\[17px\] rtl:-translate-x-\[5px\] rtl:data-\[state=checked\]:-translate-x-\[17px\]/,family);
+    for(const [i,[W,H,D,x]] of [[32,16,10,5],[44,24,16,6],[56,32,24,6]].entries()){
+      const focus=3,y=(H-D)/2,cut=cuts[i];assert.ok(y>=focus&&x>=focus,family);assert.ok(x+.3*D+y-cut>=focus*Math.SQRT2,family);assert.ok(W-D-x>x);
+    }
+  }
+  assert.match(read('components/honey-comb/switch.tsx'),/h-4 w-4 ring-0 transition-transform motion-reduce:transition-none translate-x-\[6px\] data-\[state=checked\]:translate-x-\[22px\] rtl:-translate-x-\[6px\] rtl:data-\[state=checked\]:-translate-x-\[22px\]/);
+});
+test('focus guards let framed focus grow and retain native clipped-host outline',async()=>{
+  const {overlayFocus}=await import('../../components/_shared/overlay-frame.ts'); const {angularFocus}=await import('../../components/_shared/angular-frame.ts');
+  for(const fn of [p=>overlayFocus(p,'[--cyber-focus-color:white]'),angularFocus]){
+    assert.doesNotMatch(fn({}),/--cyber-focus-width/);
+    for(const props of [{style:{clipPath:'inset(1px)'}},{style:{border:0}},{asChild:true}]) { const cls=fn(props);assert.match(cls,/focus-visible:outline-offset-\[-2px\]/);assert.doesNotMatch(cls,/focus-visible:outline-none/);assert.match(cls,/forced-colors:focus-visible:\[outline-color:Highlight\]/); }
+  }
+  const qg=read('components/quantum-gate/select.tsx').split('const SelectScrollUpButton')[0];assert.equal((qg.match(/overlayFocus\(/g)??[]).length,1);assert.doesNotMatch(qg,/focus-visible:outline-none|--cyber-focus-width/);
+  assert.match(read('components/quantum-gate/switch.tsx'),/data-\[state=checked\]:\[--cyber-focus-color:var\(--qg-fold-light,/);
+});
