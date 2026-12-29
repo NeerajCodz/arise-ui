@@ -27,7 +27,11 @@ CardTitle
 export { default as Carousel } from './handlers/carousel';
 export { default as Checkbox } from './handlers/checkbox';
 export { default as Collapsible } from './handlers/collapsible';
-export { default as DataTable } from './handlers/data-table';
+export { default as DataTable, type DataTableProps, type LegacyDataTableProps } from './handlers/data-table';
+export {
+  DATA_TABLE_SOURCE_VERSIONS, getDataTableColumnSchema,
+  type DataTableDisplayColumn, type DataTableSimpleColumn, type DataTableTanStackColumn,
+} from './handlers/data-table-columns';
 export { default as Dialog } from './handlers/dialog';
 export { default as DigitalClock } from './handlers/digital-clock';
 export { CLOCK_SOURCE_VERSIONS } from './handlers/clock-version';

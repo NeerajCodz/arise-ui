@@ -80,6 +80,33 @@ version strings retain the generic loader's existing missing-component behavior.
 This source inventory does not certify rendering or consistent geometry in all
 families.
 
+### DataTable columns and families
+
+DataTable accepts canonical Version names. DATA_TABLE_SOURCE_VERSIONS lists
+the named-source families; getDataTableColumnSchema identifies their current
+native column contract. Default, border and circuit-board consume simple
+DataTableSimpleColumn definitions; the other 18 families consume TanStack
+DataTableTanStackColumn definitions. For basic display-only columns across the
+families, use DataTableDisplayColumn (id, accessorKey and string header).
+
+Existing native column arrays are passed through without changing their cell
+callbacks. The legacy key/header/render(value, row) array remains accepted and
+an unambiguous legacy-only array is adapted to the selected known family's
+schema. Only plain own key/header/render/width/align data properties with
+nonblank unique keys are adapted; unknown, inherited, getter, symbol or mixed
+definitions preserve their original native array. Legacy width and align are
+retained only in the simple-family column shape; no TanStack equivalent is
+invented or promised.
+The nine old version names (data-grid, holo-display, circuit-matrix,
+tactical-readout, terminal-log, quantum-table, energy-panel, matrix-feed and
+neon-grid) have no source folder and select default. Unknown custom names retain
+the generic loader's behavior.
+
+Simple and TanStack custom cells have different argument shapes; callers must
+choose the native column schema for advanced use, not assume interchangeable
+callbacks, ref behavior or feature parity. This is an additive source contract,
+not proof of rendering all families.
+
 ## Verification
 
 ```sh
