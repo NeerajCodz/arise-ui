@@ -54,7 +54,7 @@ test('catalog maps twenty public SDK entries to actual barrel exports and conser
   // separate alias; both are public, but only Item has a family handler.
   assert.match(barrel, /import RadioGroup from '\.\/handlers\/radio-group'/);
   assert.match(barrel, /export \{ RadioGroup \};/);
-  assert.match(barrel, /export const RadioGroupItem = \(RadioGroup as any\)\.Item;/);
+  assert.match(barrel, /export const RadioGroupItem = RadioGroup\.Item;/);
   const radioHandler = readSource('src/ui/handlers/radio-group.tsx');
   assert.match(radioHandler, /const RadioGroupExport = Object\.assign\(RadioGroup, \{\s*Item: RadioGroupItem,\s*\}\);/);
   assert.match(radioHandler, /export default RadioGroupExport;/);

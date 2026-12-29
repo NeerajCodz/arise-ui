@@ -87,7 +87,7 @@ export { default as ScrollArea,ScrollBar } from './handlers/scroll-area';
 
 export { Toast,ToastAction,ToastClose,ToastDescription,ToastProvider,ToastTitle,ToastViewport } from './components/default/toast';
 
-export const RadioGroupItem = (RadioGroup as any).Item;
+export const RadioGroupItem = RadioGroup.Item;
 
 export const NavigationMenu = Object.assign(NavigationMenuRoot, {
   List: NavigationMenuList,
