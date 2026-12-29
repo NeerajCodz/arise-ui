@@ -66,3 +66,34 @@ test('Angular and Pill choices retain mixed states, directional motion, and dist
   assert.doesNotMatch(read('components/angular-corner/checkbox.tsx'), /\[--cyber-focus-color:[^\n]*?\]\/20/);
   assert.match(read('components/pill/sonner.tsx'), /'--border-radius': '1rem', \.\.\.style/);
 });
+
+test('each family owns the backdrop, while the outer portal still gates lazy modal content', () => {
+  for (const [file, part] of [['alert-dialog', 'AlertDialog'], ['drawer', 'Drawer'], ['sheet', 'Sheet']]) {
+    for (const version of VERSIONS) {
+      const code = read('components/' + version + '/' + file + '.tsx');
+      const portals = code.match(new RegExp('<' + part + 'Portal(?:Base)?[^>]*>[\\s\\S]*?<\\/' + part + 'Portal(?:Base)?>', 'g')) ?? [];
+      assert.equal(portals.length, 1, version + '/' + file + ' portal');
+      const overlays = portals[0].match(new RegExp('<' + part + 'Overlay(?:Base)?(?=\\s|[>/])','g')) ?? [];
+      assert.equal(overlays.length, 1, version + '/' + file + ' overlay');
+    }
+    const b = block(read('handlers/' + file + '.tsx'), file === 'sheet' ? 'const Sheet = ' : 'const ' + part + 'Content =', file === 'sheet' ? 'Sheet.displayName' : part + 'Content.displayName');
+    assert.equal((b.match(new RegExp('<' + part + 'ContentHandler\\b', 'g')) ?? []).length, 1, file);
+    assert.doesNotMatch(b, new RegExp('<' + part + 'Overlay(?:Handler)?\\b'), file);
+    if (file !== 'sheet') assert.match(b, new RegExp('<' + part + 'Portal>\\s*<' + part + 'ContentHandler'));
+    if (file === 'drawer') assert.doesNotMatch(b, /w-\[100px\]/);
+  }
+});
+test('overlay gallery gives selected theme to each compound root', () => {
+  const gallery = name => readFileSync(new URL('../../../../src/pages/showcases/overlays/' + name + 'Showcase.tsx', import.meta.url), 'utf8');
+  for (const name of ['AlertDialog','ContextMenu','Dialog','Drawer','DropdownMenu','HoverCard','Popover','Tooltip']) {
+    const code = gallery(name);
+    assert.ok(code.includes('<' + name + " version={version} variant={variant} effects={effects ?? 'off'}"), name);
+    assert.doesNotMatch(code, new RegExp('<' + name + 'Content version='));
+  }
+  const sheet = gallery('Sheet');
+  assert.match(sheet, /<SheetBase>\s*<SheetTrigger asChild>/);
+  assert.equal((sheet.match(/<SheetContent\b/g) ?? []).length, 1);
+  for (const part of ['Content','Header','Title','Description']) {
+    assert.match(sheet, new RegExp('<Sheet' + part + ' version=\\{version\\} variant=\\{variant\\}'));
+  }
+});
