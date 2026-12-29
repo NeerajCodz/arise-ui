@@ -11,7 +11,7 @@ const ToggleGroup = React.forwardRef<
 >(({ className, variant, size, children, ...props }, ref) => (
   <ToggleGroupPrimitive.Root
     ref={ref}
-    className={cn('flex items-center justify-center gap-2', className)}
+    className={cn('flex data-[orientation=vertical]:flex-col items-center justify-center gap-2', className)}
     {...props}
   >
     {children}

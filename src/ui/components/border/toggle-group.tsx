@@ -8,7 +8,7 @@ const ToggleGroup = React.forwardRef<React.ComponentRef<typeof ToggleGroupBase>,
   ({ className, ...props }, ref) => (
     <ToggleGroupBase
       ref={ref}
-      className={cn('flex items-center justify-center gap-1', className)}
+      className={cn('flex data-[orientation=vertical]:flex-col items-center justify-center gap-1', className)}
       {...props}
     />
   )

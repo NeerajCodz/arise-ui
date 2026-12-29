@@ -19,7 +19,7 @@ const ToggleGroup = React.forwardRef<
 >(({ className, variant, size, children, effects = "on", ...props }, ref) => (
   <ToggleGroupPrimitive.Root
     ref={ref}
-    className={cn(ghostEffectsClass(effects), "flex items-center justify-center gap-1", className)}
+    className={cn(ghostEffectsClass(effects), "flex data-[orientation=vertical]:flex-col items-center justify-center gap-1", className)}
     {...props}
   >
     <ToggleGroupContext.Provider value={{ variant, size }}>

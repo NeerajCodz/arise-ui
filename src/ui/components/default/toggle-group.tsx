@@ -17,7 +17,8 @@ export const ToggleGroup = React.forwardRef<React.ComponentRef<typeof ToggleGrou
       variant={variant}
       appearance={appearance}
       className={cn(
-        'inline-flex h-10 items-center justify-center rounded-md bg-[var(--df-muted)] p-1 text-[var(--df-muted-text)]',
+        'inline-flex min-h-10 data-[orientation=vertical]:flex-col items-center justify-center rounded-md bg-[var(--df-muted)] p-1 text-[var(--df-muted-text)] [&>*:focus-visible]:z-10',
+        appearance === 'separated' ? 'gap-2' : 'gap-0',
         className
       )}
       {...props}
