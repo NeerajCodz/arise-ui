@@ -8,7 +8,7 @@ import { Bold, Italic, Underline } from 'lucide-react';
 import { ShowcaseTemplate } from '../_components';
 
 // Toggle Group types
-const TOGGLE_GROUP_TYPES = ['default', 'outline', 'solid'];
+const TOGGLE_GROUP_TYPES = ['default', 'outline'];
 
 export function ToggleGroupShowcase() {
   return (
