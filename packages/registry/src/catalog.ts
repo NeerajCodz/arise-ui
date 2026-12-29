@@ -12,12 +12,13 @@ interface Source {
   sourceParts?: CatalogSourceParts;
 }
 
-function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string, source: Source = {}): CatalogEntry {
+export function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string | undefined, source: Source = {}): CatalogEntry {
+  if (showcasePath === undefined && source.showcaseSource !== undefined) throw new Error('Showcase source requires a showcase path');
   return Object.freeze({
     slug, title, category, description,
     sourcePath: source.sourcePath ?? `src/ui/handlers/${slug}.tsx`,
     sourceKind: source.sourceKind ?? 'versioned-handler',
-    showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }),
+    ...(showcasePath === undefined ? {} : { showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }) }),
     exportNames: Object.freeze([...exportNames]),
     sourceVersions: source.sourceVersions === undefined ? SOURCE_VERSIONS : Object.freeze([...source.sourceVersions]),
     ...(source.sourceParts ? { sourceParts: source.sourceParts } : {}),
@@ -71,6 +72,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('calendar', 'Calendar', 'Data Display', 'Date-selection calendar with a versioned source component.', ['Calendar'], '/ui/calendar'),
   entry('card', 'Card', 'Navigation & Layout', 'Framed content with header, title, description, body and footer.', ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'], '/ui/card'),
   entry('carousel', 'Carousel', 'Data Display', 'Compound carousel with Content, Item, Previous and Next on the public root.', ['Carousel'], '/ui/carousel'),
+  entry('chart', 'Chart', 'Data Display', 'Default public chart namespace with container, tooltip, legend and style members; not a callable root and no routed showcase.', ['Chart'], undefined, { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/chart.tsx', sourceVersions: ['default'] }),
   entry('checkbox', 'Checkbox', 'Inputs & Actions', 'Checkbox control with a state indicator.', ['Checkbox'], '/ui/checkbox'),
   entry('collapsible', 'Collapsible', 'Navigation & Layout', 'Expandable content with Trigger and Content on the compound root.', ['Collapsible'], '/ui/collapsible'),
   entry('command', 'Command', 'Navigation & Layout', 'Default public command palette with named input, list, empty, group, item, separator and shortcut components.', ['Command', 'CommandEmpty', 'CommandGroup', 'CommandInput', 'CommandItem', 'CommandList', 'CommandSeparator', 'CommandShortcut'], '/ui/command', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/command.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
@@ -84,12 +86,14 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input'], '/ui/input'),
   entry('label', 'Label', 'Inputs & Actions', 'Control label with a selectable visual version.', ['Label'], '/ui/label'),
   entry('menubar', 'Menubar', 'Navigation & Layout', 'Default public compound menu with assembled root members.', ['Menubar'], '/ui/menubar', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/menubar.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('native-select', 'Native Select', 'Inputs & Actions', 'Default public native select wrapper accepting native option and optgroup children; no routed showcase.', ['NativeSelect'], undefined, { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/native-select.tsx', sourceVersions: ['default'] }),
   entry('navigation-menu', 'Navigation Menu', 'Navigation & Layout', 'Default public compound navigation with List, Item, Content, Trigger and other attached parts. Alternate handler coverage is incomplete.', ['NavigationMenu'], '/ui/navigation-menu', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/navigation-menu.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('pagination', 'Pagination', 'Navigation & Layout', 'Compound page navigation with Content, Item, Link, Previous, Next and Ellipsis on the public root; ordinary hrefs with native or Router-aware navigation by family.', ['Pagination'], '/ui/pagination'),
   entry('popover', 'Popover', 'Overlays & Feedback', 'Compound anchored overlay with Trigger, Content and Anchor on the root.', ['Popover'], '/ui/popover'),
   entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress'], '/ui/progress'),
   // The public compound root and Item alias both reach the handler's versioned option.
   entry('radio-group', 'Radio Group', 'Inputs & Actions', 'Single-choice group with versioned radio items.', ['RadioGroup', 'RadioGroupItem'], '/ui/radio-group'),
+  entry('resizable', 'Resizable', 'Navigation & Layout', 'Default public resizable panel group, panel and handle composition; no routed showcase.', ['ResizableHandle', 'ResizablePanel', 'ResizablePanelGroup'], undefined, { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/resizable.tsx', sourceVersions: ['default'] }),
   entry('scroll-area', 'Scroll Area', 'Navigation & Layout', 'Versioned scrollable viewport; the public ScrollBar is a primitive alias, not separately version-dispatched.', ['ScrollArea', 'ScrollBar'], '/ui/scroll-area'),
   entry('select', 'Select', 'Inputs & Actions', 'Compound option selector with Trigger, Content, Item and Value on the root.', ['Select'], '/ui/select'),
   entry('separator', 'Separator', 'Navigation & Layout', 'Divider with selectable orientation and visual version.', ['Separator'], '/ui/separator'),
@@ -99,6 +103,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('sonner', 'Sonner', 'Overlays & Feedback', 'Versioned toast notification host; historical descriptive names without family sources are not source versions.', ['Sonner'], '/ui/sonner'),
   entry('spinner', 'Spinner', 'Data Display', 'Loading indicator with selectable visual versions.', ['Spinner'], '/ui/spinner'),
   entry('switch', 'Switch', 'Inputs & Actions', 'Binary switch from the default public source.', ['Switch'], '/ui/switch', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/switch.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('system-inventory', 'System Inventory', 'Data Display', 'Controlled item inspection with native radio selection and caller-supplied details and optional quantities.', ['SystemInventory'], '/ui/system', systemSource),
   entry('system-metric-list', 'System Metric List', 'Data Display', 'Labeled field metrics with explicit text, ratio and percentage progress.', ['SystemMetricList'], '/ui/system', systemSource),
   entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
   entry('system-objective-list', 'System Objective List', 'Data Display', 'Read-only objective task list with explicit completion states.', ['SystemObjectiveList'], '/ui/system', systemSource),
@@ -107,6 +112,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('table', 'Table', 'Data Display', 'Compound table with header, row, cell and caption parts.', ['Table'], '/ui/table'),
   entry('tabs', 'Tabs', 'Navigation & Layout', 'Compound tab navigation with List, Trigger and Content parts.', ['Tabs'], '/ui/tabs'),
   entry('textarea', 'Textarea', 'Inputs & Actions', 'Multiline input from the default public source.', ['Textarea'], '/ui/textarea', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/textarea.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('toast', 'Toast', 'Overlays & Feedback', 'Default public standalone toast root, title, description, action, close, provider and viewport; separate from Sonner and without a routed showcase.', ['Toast', 'ToastAction', 'ToastClose', 'ToastDescription', 'ToastProvider', 'ToastTitle', 'ToastViewport'], undefined, { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toast.tsx', sourceVersions: ['default'] }),
   entry('toggle', 'Toggle', 'Inputs & Actions', 'Pressed-state control from the default public source.', ['Toggle'], '/ui/toggle', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toggle.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('toggle-group', 'Toggle Group', 'Inputs & Actions', 'Default public compound toggle selection with Item attached to the root.', ['ToggleGroup'], '/ui/toggle-group', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toggle-group.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   // The public barrel directly exports the default Tooltip source, not its version handler.

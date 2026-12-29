@@ -91,3 +91,14 @@ Next type fixes should take separate test-first slices: align public version
 types to actual canonical dispatch, remove outdated showcase maps, compare
 public SDK imports with family prop requirements, and exercise rendering and
 interaction before changing verification status. No new native claims.
+
+
+## Public default sources without routed showcases
+
+Chart (public namespace of six member exports), NativeSelect (public native
+select root, native children), Resizable (panel group/panel/handle), and Toast
+(root/action/close/description/provider/title/viewport, distinct from Sonner)
+are fixed default source entries. They intentionally omit showcase metadata:
+there is no corresponding route in the gallery. The private source inventory
+does not claim copy-in readiness, alternate family availability, rendered
+behavior or native-platform verification.
