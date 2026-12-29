@@ -1,0 +1,41 @@
+/* Shared loading animation semantics. Theme families still own their visual
+ * surfaces; a dedicated non-interactive wave layer avoids their pseudo-elements. */
+@layer components {
+  .arise-skeleton[data-type='wave'] {
+    position: relative;
+    overflow: hidden;
+  }
+}
+
+.arise-skeleton[data-type='none'],
+.arise-skeleton[data-type='unstyled'],
+.arise-skeleton[data-type='wave'] {
+  animation: none;
+}
+
+.arise-skeleton__wave {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, currentColor 16%, transparent), transparent);
+  animation: arise-skeleton-wave 1.8s ease-in-out infinite;
+}
+
+@keyframes arise-skeleton-wave {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arise-skeleton,
+  .arise-skeleton__wave {
+    animation: none !important;
+  }
+  .arise-skeleton__wave {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-skeleton__wave { display: none; }
+}
