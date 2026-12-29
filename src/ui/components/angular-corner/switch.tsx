@@ -16,7 +16,7 @@ const getSizeStyles = (size: string = 'md') => {
 
 const getThumbSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-3 w-3 translate-x-1 data-[state=checked]:translate-x-4 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-4';
+    case 'sm': return 'h-2.5 w-2.5 translate-x-[5px] data-[state=checked]:translate-x-[17px] rtl:-translate-x-[5px] rtl:data-[state=checked]:-translate-x-[17px]';
     case 'md': return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
     case 'lg': return 'h-6 w-6 translate-x-1.5 data-[state=checked]:translate-x-[26px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[26px]';
     default: return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
@@ -33,6 +33,7 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
           angularFrame(props, className, 2),
           angularCorners,
           angularFocus(props),
+          '[--cyber-focus-width:3px]',
           'peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))]',
           'data-[state=checked]:bg-[var(--ac-accent)] data-[state=unchecked]:bg-[var(--ac-bg)]',
           getSizeStyles(size),

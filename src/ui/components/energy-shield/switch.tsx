@@ -10,16 +10,16 @@ export interface SwitchProps extends SwitchBaseProps {
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-4 w-8 ';
-    case 'md': return 'h-6 w-11 ';
-    case 'lg': return 'h-8 w-14 ';
-    default: return 'h-6 w-11 ';
+    case 'sm': return 'h-4 w-8 [--corner:5px]';
+    case 'md': return 'h-6 w-11 [--corner:7px]';
+    case 'lg': return 'h-8 w-14 [--corner:9px]';
+    default: return 'h-6 w-11 [--corner:7px]';
   }
 };
 
 const getThumbSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-3 w-3 translate-x-1 data-[state=checked]:translate-x-4 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-4';
+    case 'sm': return 'h-2.5 w-2.5 translate-x-[5px] data-[state=checked]:translate-x-[17px] rtl:-translate-x-[5px] rtl:data-[state=checked]:-translate-x-[17px]';
     case 'md': return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
     case 'lg': return 'h-6 w-6 translate-x-1.5 data-[state=checked]:translate-x-[26px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[26px]';
     default: return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
@@ -34,8 +34,8 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
         size={size}
         className={cn(energyShieldEffectsClass(effects), 
           overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--es-hex-line,var(--color-border))_40%,var(--es-text,var(--color-foreground)))]', 1, 'cyber-shape-frame'),
-          overlayFocus(props, '[--cyber-focus-color:var(--text-primary,var(--color-foreground))]'),
-          '[--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)] peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))]',
+          overlayFocus(props, '[--cyber-focus-color:var(--es-text,var(--df-text,var(--color-foreground)))]'),
+          '[--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)] peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--es-bg,var(--color-foreground))]',
           'data-[state=checked]:bg-[var(--es-plasma-1)] data-[state=unchecked]:bg-[var(--es-bg)]',
           getSizeStyles(size),
           className

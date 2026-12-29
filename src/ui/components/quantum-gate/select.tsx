@@ -20,8 +20,8 @@ const SelectTrigger = React.forwardRef<
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
       overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--qg-border,var(--color-border))_40%,var(--qg-text,var(--color-foreground)))]', 1, 'cyber-shape-frame'),
-      overlayFocus(props, '[--cyber-focus-color:var(--text-primary,var(--color-foreground))]'),
-      '[--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px] [--fold:8px] flex h-10 w-full items-center justify-between bg-(--qg-surface) px-3 py-2 text-sm placeholder:text-(--text-muted) disabled:cursor-not-allowed disabled:opacity-50 font-sans text-(--text-primary) transition-colors hover:bg-(--qg-iris-1)/10 [&>span]:line-clamp-1 motion-reduce:transition-none focus-visible:outline-none [--cyber-focus-width:2px] [--cyber-focus-color:var(--text-primary,var(--color-foreground))]',
+      overlayFocus(props, '[--cyber-focus-color:var(--qg-text,var(--df-text,var(--color-foreground)))]'),
+      '[--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px] [--fold:8px] flex h-10 w-full items-center justify-between bg-(--qg-surface) px-3 py-2 text-sm placeholder:text-(--text-muted) disabled:cursor-not-allowed disabled:opacity-50 font-sans text-(--text-primary) transition-colors hover:bg-(--qg-iris-1)/10 [&>span]:line-clamp-1 motion-reduce:transition-none',
       className
     )}
     {...props}

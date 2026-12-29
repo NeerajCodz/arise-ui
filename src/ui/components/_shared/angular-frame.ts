@@ -19,9 +19,9 @@ export function angularFrame(props: FrameProps, className?: string, width: 0 | 1
 }
 
 export const angularCorners = '[--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]';
-export const angularNativeFocus = 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight]';
+export const angularNativeFocus = 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight]';
 export function angularFocus(props: FrameProps) {
   return shouldUseShapeFrame(props.style, props.asChild)
-    ? 'focus-visible:outline-none [--cyber-focus-width:2px] [--cyber-focus-color:var(--ac-text,var(--color-foreground))]'
+    ? 'focus-visible:outline-none [--cyber-focus-color:var(--ac-text,var(--color-foreground))]'
     : angularNativeFocus;
 }

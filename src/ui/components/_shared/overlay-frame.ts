@@ -10,6 +10,6 @@ export function overlayFrame(props: Props, className: string | undefined, color:
 
 export function overlayFocus(props: Props, innerColorClass: string) {
   return shouldUseShapeFrame(props.style, props.asChild)
-    ? 'focus-visible:outline-none [--cyber-focus-width:2px] ' + innerColorClass
-    : 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-foreground)] forced-colors:focus-visible:[outline-color:Highlight]';
+    ? 'focus-visible:outline-none ' + innerColorClass
+    : 'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-foreground)] forced-colors:focus-visible:[outline-color:Highlight]';
 }

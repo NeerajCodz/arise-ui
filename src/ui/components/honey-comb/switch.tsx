@@ -21,7 +21,7 @@ const Switch = React.forwardRef<
   >
     {props.asChild ? props.children : <SwitchPrimitives.Thumb
       className={cn(
-        "pointer-events-none block h-5 w-5 ring-0 transition-transform motion-reduce:transition-none translate-x-1 data-[state=checked]:translate-x-5 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-5 forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none] bg-[var(--hc-text-primary)] data-[state=checked]:bg-[var(--df-accent-foreground,var(--color-accent-foreground))]"
+        "pointer-events-none block h-4 w-4 ring-0 transition-transform motion-reduce:transition-none translate-x-[6px] data-[state=checked]:translate-x-[22px] rtl:-translate-x-[6px] rtl:data-[state=checked]:-translate-x-[22px] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none] bg-[var(--hc-text-primary)] data-[state=checked]:bg-[var(--df-accent-foreground,var(--color-accent-foreground))]"
       )}
       style={{
          clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
