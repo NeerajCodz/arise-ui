@@ -111,3 +111,43 @@ test('quest panel is reusable with wrapping, reduced motion and forced-color sta
   assert.match(css,/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.arise-system-quest__progress > \*\s*\{\s*transition:\s*none;/);
   assert.match(css,/@media \(forced-colors: active\)\s*\{\s*\.arise-system-quest__state\[data-state\]\s*\{[^}]*border-color:\s*CanvasText;/);
 });
+
+const inventory = await import('../system-inventory.ts').catch(error => {
+  if (error.code === 'ERR_MODULE_NOT_FOUND' && error.url?.endsWith('/system-inventory.ts')) return {};
+  throw error;
+});
+
+test('inventory selection derives from supplied entries without invented quantity', () => {
+  const {selectSystemInventoryItem:s,systemInventoryItemText:t} = inventory;
+  assert.equal(typeof s, 'function');
+  const merit = {id:'merit',name:'merit points',quantity:25,description:'Preview only'};
+  const token = {id:'token',name:'Archive access token',description:'Not issued'};
+  assert.equal(s('Grant',[merit,token],'merit'),merit);
+  assert.equal(s('Grant',[merit,token],null),undefined);
+  assert.equal(s('Grant',[],null),undefined);
+  assert.equal(t(merit),'25 merit points');
+  assert.equal(t(token),'Archive access token');
+  assert.equal(t({...merit,quantity:0}),'0 merit points');
+  for(const [label,items,id] of [
+    [' ',[merit],null],['Grant',[merit,merit],null],['Grant',[{...merit,id:' '}],null],
+    ['Grant',[{...merit,name:' '}],null],['Grant',[{...merit,description:' '}],null],
+    ['Grant',[{...merit,quantity:-1}],null],['Grant',[{...merit,quantity:1.2}],null],
+    ['Grant',[{...merit,quantity:Infinity}],null],['Grant',[{...merit,quantity:Number.MAX_SAFE_INTEGER+1}],null],
+    ['Grant',[{...merit,quantity:null}],null],['Grant',[merit],'token'],['Grant',[],'merit'],
+    ['Grant',[merit],undefined],['Grant',[,],null],
+  ]) assert.throws(()=>s(label,items,id),RangeError);
+});
+
+test('inventory is an accessible controlled System composition, not an invented game engine', () => {
+  const barrel=source('../../../index.ts');
+  const component=source('../system-surfaces.tsx');
+  const gallery=source('../../../../pages/showcases/compositions/SystemShowcase.tsx');
+  const css=source('../system-surfaces.css');
+  assert.match(barrel,/export \{ SystemInventory \} from '\.\/compositions\/system\/system-surfaces';/);
+  assert.match(gallery,/<SystemInventory\b[^>]*items=\{rewards\}[^>]*selectedId=\{selectedReward\}/);
+  assert.match(component,/<RadioGroupBase\b[^>]*aria-labelledby=\{labelId\}[^>]*value=\{selectedId\?\?''\}/);
+  assert.match(component,/<RadioGroupItemBase\b[^>]*type="button"[^>]*aria-controls=\{detailId\}/);
+  assert.match(css,/\.arise-system-inventory__grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*9rem\),\s*1fr\)\)/);
+  assert.match(css,/\.arise-system-inventory__tile\s*\{[^}]*min-block-size:\s*44px/);
+  assert.match(css,/\.arise-system-inventory__tile:focus-visible\s*\{[^}]*outline:/);
+});
