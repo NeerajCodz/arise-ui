@@ -36,3 +36,12 @@ test('unknown version names, including inherited object keys, use default tokens
     assert.deepEqual(getVersionCssVariables(version), getVersionCssVariables('default'));
   }
 });
+
+test('canonical version inventory cannot be modified before registry consumption', () => {
+  const before = [...VERSIONS];
+  assert.equal(Reflect.set(VERSIONS, 0, 'test-mutated-family'), false);
+  assert.throws(() => VERSIONS.push('test-injected-family'), TypeError);
+  assert.deepEqual(VERSIONS, before);
+  assert.equal(resolveKnownVersion(before[0]), before[0]);
+  assert.equal(resolveKnownVersion('test-injected-family'), 'default');
+});
