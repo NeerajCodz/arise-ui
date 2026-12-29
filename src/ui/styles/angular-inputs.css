@@ -25,6 +25,13 @@
     --arise-field-theme-danger: var(--hc-queen, #ff6600);
   }
 
+  .arise-angular-field--quantum {
+    --arise-field-cut: max(0px, var(--fold, 10px));
+    --arise-field-theme-accent: var(--qg-iris-2, #00d9ff);
+    --arise-field-theme-border: var(--qg-border, #6600ff);
+    --arise-field-theme-danger: var(--qg-iris-3, #ff0099);
+  }
+
   .arise-angular-field--accent {
     --arise-field-rest-edge: var(--arise-field-accent);
   }

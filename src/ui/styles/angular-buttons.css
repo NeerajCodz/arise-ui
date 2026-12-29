@@ -59,7 +59,9 @@
 
   .arise-honey-button {
     --cyber-cut-tl: 10px;
+    --cyber-cut-tr: 0px;
     --cyber-cut-br: 10px;
+    --cyber-cut-bl: 0px;
     --cyber-border-color: color-mix(in srgb, var(--hc-accent, #ffaa00) 55%, var(--hc-accent-dim, #3d2800));
     --cyber-focus-color: var(--hc-accent-bright, #ffd040);
     --cyber-focus-width: 3px;
@@ -75,5 +77,35 @@
 
   .arise-honey-button:hover:not(:disabled, [aria-disabled='true']) {
     --cyber-border-color: var(--hc-accent-bright, #ffd040);
+  }
+
+  .arise-quantum-button {
+    --cyber-cut-tl: var(--fold, 16px);
+    --cyber-cut-tr: 0px;
+    --cyber-cut-br: var(--fold, 16px);
+    --cyber-cut-bl: 0px;
+    --cyber-border-color: var(--qg-border, #6600ff);
+    --cyber-focus-color: var(--qg-iris-2, #00d9ff);
+    --cyber-focus-width: 3px;
+  }
+
+  .arise-quantum-button--primary {
+    --cyber-border-color: var(--qg-iris-1, #6600ff);
+  }
+
+  .arise-quantum-button--accent {
+    --cyber-border-color: var(--qg-iris-2, #00d9ff);
+  }
+
+  .arise-quantum-button--quiet {
+    --cyber-border-color: transparent;
+  }
+
+  .arise-quantum-button--danger {
+    --cyber-border-color: var(--qg-iris-3, #ff0099);
+  }
+
+  .arise-quantum-button--soft {
+    --cyber-border-color: color-mix(in srgb, var(--qg-border, #6600ff) 55%, transparent);
   }
 }
