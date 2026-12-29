@@ -28,20 +28,25 @@ test('actual native fields retain caller paint, border, clip and native semantic
     { style: { clipPath: 'inset(2px)' }, css: 'clip-path:inset(2px)', clipped: true },
   ];
   for (const [tag, name, render] of fields) {
+    // TextareaBase intentionally retains its native vertical resize style
+    // before merging the caller's declaration. Assert the entire actual style.
+    const baseStyle = tag === 'textarea' ? 'resize:vertical;' : '';
     for (const { style, css, clipped } of cases) {
       const markup = renderToStaticMarkup(render(style));
       const field = markup.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0];
       assert.ok(field, name);
       assert.match(field, /\barise-angular-field--native\b/, name);
       assert.equal(field.includes('arise-angular-field--native-clipped'), Boolean(clipped), name);
-      assert.ok(field.includes(`style="${css}"`), name);
+      assert.equal(field.match(/\bstyle="([^"]*)"/)?.[1], baseStyle + css, `${name}: ${css}`);
       assert.match(field, /\bname="field"/, name);
       assert.match(field, /\brequired=""/, name);
     }
     const defaultMarkup = renderToStaticMarkup(render({ backgroundColor: '#121212' }));
     assert.match(defaultMarkup, /\barise-angular-field\b/, name);
     assert.doesNotMatch(defaultMarkup, /arise-angular-field--native/, name);
-    assert.match(defaultMarkup, /style="background-color:#121212"/, name);
+    const defaultField = defaultMarkup.match(new RegExp(`<${tag}\\b[^>]*>`))?.[0];
+    assert.ok(defaultField, name);
+    assert.equal(defaultField.match(/\bstyle="([^"]*)"/)?.[1], baseStyle + 'background-color:#121212', name);
   }
 });
 
