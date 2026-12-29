@@ -128,6 +128,30 @@ async function pixelDeltas(pngs, viewport, samples) {
   });
 }
 
+
+// A failed strict perimeter witness gets small, real layout/paint evidence.
+// No threshold, paint geometry or pass/fail condition is changed.
+function outlineFailureLayout(selector,pseudo,point) {
+  const target=document.querySelector(selector),[x,y]=point;
+  if(!target)return {missingTarget:true};
+  const inspect=el=>{
+    const r=el.getBoundingClientRect(),s=getComputedStyle(el);
+    return {tag:el.tagName,id:el.id,className:String(el.className?.baseVal??el.className??'').slice(0,250),
+      box:[r.left,r.top,r.right,r.bottom],position:s.position,zIndex:s.zIndex,opacity:s.opacity,
+      background:s.backgroundColor,overflow:s.overflow,clip:s.clipPath,transform:s.transform,pointer:s.pointerEvents};
+  };
+  const s=getComputedStyle(target,pseudo);
+  const ancestors=[];for(let el=target;el&&ancestors.length<7;el=el.parentElement)ancestors.push(inspect(el));
+  const cell=target.closest('[data-showcase-family]')||target.parentElement;
+  const overlap=[...cell.querySelectorAll('*')].filter(el=>{
+    const r=el.getBoundingClientRect(),c=getComputedStyle(el);
+    return c.display!=='none'&&c.visibility==='visible'&&r.left<=x&&x<=r.right&&r.top<=y&&y<=r.bottom;
+  }).slice(0,18).map(inspect);
+  return {point,scroll:[scrollX,scrollY],visualViewport:{x:visualViewport?.pageLeft,y:visualViewport?.pageTop,w:visualViewport?.width,h:visualViewport?.height},
+    pseudo:{color:s.backgroundColor,width:s.width,height:s.height,top:s.top,left:s.left,position:s.position,zIndex:s.zIndex,clip:s.clipPath,opacity:s.opacity},
+    hitStack:document.elementsFromPoint(x,y).slice(0,10).map(inspect),ancestors,overlap};
+}
+
 // Inspect visible paint on an existing element. Override only the two color
 // inputs used by its existing pseudo (never display, width, cuts, clip, or position).
 export async function assertBrowserOutline(send, evaluate, { selector,
@@ -177,7 +201,23 @@ export async function assertBrowserOutline(send, evaluate, { selector,
       assert.ok(data, label + ' did not return a Chrome screenshot');
       pngs.push(data);
     }
-    assertOutlinePixels(probes, await call(pixelDeltas, pngs, before.viewport, samples), label);
+    const deltas=await call(pixelDeltas,pngs,before.viewport,samples);
+    try {
+      assertOutlinePixels(probes,deltas,label);
+    } catch(error) {
+      const index=probes.findIndex((probe,i)=>{
+        try {assertOutlinePixels([probe],[deltas[i]],label);return false;} catch {return true;}
+      });
+      if(index>=0){
+        try {
+          const probe=probes[index];
+          const layout=await call(outlineFailureLayout,selector,pseudo,probe.at);
+          const rgb=await call(actualPeerPairs,pngs,before.viewport,[outlinePoints(probe)]);
+          error.message+='\nPerimeter failure witness: '+JSON.stringify({probe,delta:deltas[index],colors:rgb,layout});
+        } catch(traceError) {error.message+='\nPerimeter trace unavailable: '+String(traceError);}
+      }
+      throw error;
+    }
   } finally {
     await call(marker => {
       document.getElementById(marker)?.remove();
