@@ -27,7 +27,7 @@ function fixture(t) {
   const bundle = {
     'index.js': makeChunk('import React from "react"; export { helper } from "./helper.js";', ['react', 'helper.js'], true),
     'helper.js': makeChunk('import clsx from "clsx"; export const helper = clsx;', ['clsx'], false),
-    'styles.css': { type: 'asset', source: '.arise-system-shell{color:cyan}' },
+    'styles.css': { type: 'asset', source: '.arise-system-shell{--arise-system-ink:cyan;color:var(--arise-system-ink)}.arise-system-frame{position:absolute}' },
   };
   for (const [name, output] of Object.entries(bundle)) write('dist/' + name, output.code ?? output.source);
   write('dist/' + inventoryName, JSON.stringify(createArtifactInventory(bundle)));
