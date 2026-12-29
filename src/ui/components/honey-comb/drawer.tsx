@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { DrawerPrimitive } from '../_base/drawer';
 import { cn } from "@/lib/utils";
+import { overlayFrame } from "../_shared/overlay-frame";
+import { shouldUseShapeFrame } from "../_shared/shape-frame";
+import './drawer-frame.css';
 
 const Drawer = ({
   shouldScaleBackground = true,
@@ -25,7 +28,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-black/80", className)}
+    className={cn("fixed inset-0 z-50 bg-black/80 motion-reduce:animate-none! motion-reduce:transition-none!", className)}
     {...props}
   />
 ))
@@ -40,13 +43,17 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col border border-[var(--hc-border)] bg-[var(--hc-surface)] [clip-path:polygon(0%_0%,3%_0%,5%_3%,95%_3%,97%_0%,100%_0%,100%_100%,0%_100%)]",
+        overlayFrame(props, className, "[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]", 1, "arise-honey-drawer"),
+        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col bg-[var(--hc-surface)] motion-reduce:animate-none! motion-reduce:transition-none!",
         className
       )}
       {...props}
     >
+      {props.asChild ? children : <>
+      {shouldUseShapeFrame(props.style, props.asChild) && <span aria-hidden="true" className="arise-honey-drawer__frame" />}
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-[var(--hc-border)]" />
       {children}
+      </>}
     </DrawerPrimitive.Content>
   </DrawerPortal>
 ))
