@@ -45,8 +45,11 @@ jobs:
         id: root_typecheck
         run: npm run lint
 
-      - name: Cut-corner geometry and angular controls
-        run: node --test scripts/cyber-frame-geometry.test.mjs packages/ui/tests/angular-button-contours.test.mjs packages/ui/tests/angular-field-contours.test.mjs
+      - name: Cut and curved perimeter source contracts
+        run: node --test scripts/cyber-frame-geometry.test.mjs packages/ui/tests/angular-button-contours.test.mjs packages/ui/tests/angular-field-contours.test.mjs packages/ui/tests/pill-control-shape.test.mjs packages/ui/tests/honey-control-contours.test.mjs packages/ui/tests/quantum-control-contours.test.mjs packages/ui/tests/energy-shield-button-contour.test.mjs packages/ui/tests/native-select-indicators.test.mjs packages/ui/tests/native-field-keyboard-focus.test.mjs src/ui/components/_shared/__tests__/avatar-clock-contours.test.mjs
+
+      - name: Avatar and clock contour rendering
+        run: node --import tsx --test src/ui/components/_shared/__tests__/avatar-clock-contours-ssr.test.tsx
       - name: SDK boundary
         run: npm run test:sdk-boundary
 
