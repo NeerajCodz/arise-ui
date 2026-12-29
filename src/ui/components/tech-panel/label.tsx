@@ -5,7 +5,7 @@ import { techPanelEffectsClass, type TechPanelEffects } from './_effects';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 export const labelVariants = cva(
-  'text-[9px] font-bold uppercase tracking-[0.2em] leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+  'text-[9px] font-bold uppercase tracking-[0.2em] leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed',
   {
     variants: {
       visualType: {
