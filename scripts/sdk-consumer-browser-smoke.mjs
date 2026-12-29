@@ -14,6 +14,8 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
   assertRouterNavigation, verifyConsumerFixture, verifyWrapperConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus, assertPackedSystemCompositions,
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
+import { assertBrowserOutline, assertBrowserFont } from './outline-pixel-contract.mjs';
+
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
   const child = spawn(command,args,{ cwd,env,stdio:['ignore','pipe','pipe'] });
@@ -86,16 +88,17 @@ async function connect(url,onEvent) {
 }
 
 // Runs inside actual Chromium; no synthetic React DOM or arbitrary page evaluation from caller.
-export function initialSnapshot(document=globalThis.document,location=globalThis.location,getComputedStyle=(element)=>globalThis.getComputedStyle(element)) {
+export function initialSnapshot(document=globalThis.document,location=globalThis.location,getComputedStyle=(element,pseudo)=>globalThis.getComputedStyle(element,pseudo)) {
   const get=id=>document.getElementById(id);
   const text=id=>get(id)?.textContent;
   const attr=(id,name)=>get(id)?.getAttribute(name);
   const button=id=>{
     const el=get(id);if(!el)return null;
-    const style=getComputedStyle(el);
+    const style=getComputedStyle(el), frame=getComputedStyle(el,'::before');
     return {tag:el.tagName,type:el.getAttribute('type'),classes:[...el.classList],clipPath:style.clipPath,
       background:style.backgroundColor,border:parseFloat(style.borderTopWidth),
-      borderStyle:style.borderTopStyle,borderColor:style.borderTopColor};
+      borderStyle:style.borderTopStyle,borderColor:style.borderTopColor,
+      frame:{content:frame.content,clipPath:frame.clipPath,background:frame.backgroundColor}};
   };
   const panel=get('system-panel'),title=panel?.querySelector('h2'), notice=get('notice'), spinner=get('spinner')?.querySelector('[role=status]');
   const live='[aria-live="polite" i],[aria-live="assertive" i]';
@@ -291,7 +294,9 @@ async function main() {
     const nav=await send('Page.navigate',{url:origin+'/'});
     assert.ok(!nav.errorText,nav.errorText);
     await poll('actual packed SDK initial canaries',async()=>{assertInitialConsumer(await evaluate('('+initialSnapshot.toString()+')()'));return true;},health);
-    console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence');
+    await assertBrowserFont(evaluate,'#angular-button','mono');
+    await assertBrowserFont(evaluate,'#fallback-typography','body');
+    console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence and offline font stack');
 
     const checkPackedSystem=(selected,changes)=>poll('actual packed System compositions '+selected,async()=>{
       assertPackedSystemCompositions(await evaluate('('+packedSystemSnapshot.toString()+')()'),selected,changes);
@@ -318,6 +323,9 @@ async function main() {
       const state=await evaluate('(()=>{const e=document.getElementById("default-button"),s=getComputedStyle(e);return {active:document.activeElement===e,visible:e.matches(":focus-visible"),outlineStyle:s.outlineStyle,outlineWidth:s.outlineWidth,outlineColor:s.outlineColor,boxShadow:s.boxShadow}})()');
       assertVisibleKeyboardFocus({...state,beforeShadow});return true;
     },health);
+    await key('Tab','Tab',9);
+    await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:3,focused:true});
+    console.log('PASS: actual packed Angular keyboard focus perimeter');
     await click('#submit-button');await waitText('submits','1');
     await click('#reset-button');await waitText('resets','1');await waitText('input-value','initial');
     await click('#custom-dialog-trigger');
@@ -421,10 +429,15 @@ async function main() {
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
+      await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
+      if(width!==768) {
+        await assertBrowserOutline(send,evaluate,{selector:'#consumer-angular-frame',cuts:[12,12,12,12],stroke:2,pseudo:'::after'});
+        await assertBrowserOutline(send,evaluate,{selector:'#consumer-quantum-frame',cuts:[20,0,20,0],stroke:1,pseudo:'::after'});
+      }
       console.log('PASS: actual consumer width '+width);
     }
     await checkPackedSystem('markers','1');

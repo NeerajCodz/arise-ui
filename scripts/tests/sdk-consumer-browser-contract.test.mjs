@@ -61,6 +61,7 @@ test('dist additions, modified bytes and links do not pass a previously verified
 const button = (kind, clipPath) => ({
   tag: 'BUTTON', type: 'button', classes: kind === 'default' ? ['rounded-md','bg-[var(--df-surface)]'] : ['font-mono','bg-[var(--ac-bg)]'],
   clipPath, background: 'rgb(12, 25, 36)', border: 1, borderStyle:'solid', borderColor:'rgb(5, 7, 9)',
+  ...(kind==='angular'?{border:0,frame:{content:'""',clipPath,background:'rgb(5, 7, 9)'}}:{}),
 });
 function initial() {
   return {
@@ -81,6 +82,10 @@ test('consumer canary requires actual styled family nodes and complete accessibl
   for (const bad of [
     {...good,colorData:'missing'}, {...good,accent:''}, {...good,panelLabelMatches:false},
     {...good,angularButton:{...good.angularButton,clipPath:'none'}},
+    {...good,angularButton:{...good.angularButton,frame:undefined}},
+    {...good,angularButton:{...good.angularButton,border:2}},
+    {...good,angularButton:{...good.angularButton,frame:{...good.angularButton.frame,background:'rgba(0, 0, 0, 0)'}}},
+    {...good,angularButton:{...good.angularButton,frame:{...good.angularButton.frame,content:'none'}}},
     {...good,defaultButton:{...good.defaultButton,classes:[]}},
     {...good,defaultButton:{...good.defaultButton,background:'rgba(0, 0, 0, 0)'}},
     {...good,customType:null}, {...good,slotAnchorType:'submit'}, {...good,noticeLive:true}, {...good,selectLabel:''}, {...good,routerHref:'#target'},
