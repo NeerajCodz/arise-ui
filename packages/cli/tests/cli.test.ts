@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { CATALOG } from '../../registry/src/index.ts';
-import { inspectCatalog, runCli } from '../src/index.ts';
+import * as cliApi from '../src/index.ts';
+const { inspectCatalog, runCli } = cliApi;
 
 const text = (lines: readonly string[]) => lines.join('\n');
 const rows = (lines: readonly string[]) => lines.filter((line) => line.includes('\tweb='));
@@ -87,4 +91,154 @@ test('actual private executable returns stdout and process status', () => {
   assert.equal(bad.status, 1);
   assert.equal(bad.stdout, '');
   assert.match(bad.stderr, /unknown or unsupported command/i);
+});
+
+
+test('plan is advertised as a read-only source inspection command, not an installer', () => {
+  const result = runCli(['help']);
+  assert.match(text(result.stdout), /plan <slug> --target <relative-file\.tsx>/);
+  assert.match(text(result.stdout), /inspection.only/i);
+  assert.match(text(result.stdout), /no install/i);
+});
+
+test('a pure source plan identifies only existing catalog metadata and an exact hypothetical target', () => {
+  assert.equal(typeof cliApi.planSourceInspection, 'function');
+  const result = cliApi.planSourceInspection({ slug: 'button', targetPath: 'src/components/Button.tsx', version: 'angular-corner' });
+  assert.equal(result.ok, true);
+  if (result.ok === false) return;
+  const plan = result.plan;
+  assert.equal(plan.slug, 'button');
+  assert.equal(plan.sourcePath, 'src/ui/handlers/button.tsx');
+  assert.deepEqual(plan.exportNames, ['Button']);
+  assert.equal(plan.requestedVersion, 'angular-corner');
+  assert.equal(plan.sourceKind, 'versioned-handler');
+  assert.equal(plan.targetPath, 'src/components/Button.tsx');
+  assert.equal(plan.platform, 'web');
+  assert.equal(plan.mode, 'source-inspection-only');
+  assert.equal(plan.webStatus, 'source-present');
+  assert.deepEqual(plan.verifiedVersions, []);
+  assert.equal(plan.templateStatus, 'not-established');
+  assert.equal(plan.targetAssessment, 'lexical-only');
+  assert.deepEqual(plan.writes, []);
+  assert.ok(Object.isFrozen(plan));
+  assert.ok(Object.isFrozen(plan.writes));
+});
+
+test('plan CLI output is deterministic, honest and carries no implied default version or copy actions', () => {
+  const args = ['plan', 'button', '--target', 'src/components/button.tsx'];
+  const result = runCli(args);
+  assert.equal(result.exitCode, 0, text(result.stderr));
+  assert.deepEqual(result, runCli(args));
+  assert.deepEqual(result, runCli([...args, '--dry-run']));
+  assert.deepEqual(result, runCli([...args, '--platform', 'web']));
+  assert.deepEqual(result.stderr, []);
+  assert.match(text(result.stdout), /^Arise UI source inspection plan — button/m);
+  assert.match(text(result.stdout), /^catalog-source=src\/ui\/handlers\/button\.tsx$/m);
+  assert.match(text(result.stdout), /^hypothetical-target=src\/components\/button\.tsx$/m);
+  assert.match(text(result.stdout), /^requested-version=none$/m);
+  assert.match(text(result.stdout), /^template-status=not-established$/m);
+  assert.match(text(result.stdout), /^writes=0$/m);
+  assert.match(text(result.stdout), /symlinks and collisions not checked/i);
+  assert.match(text(result.stdout), /not a copy-in template/i);
+  assert.match(text(result.stdout), /not.*dependency closure/i);
+});
+
+test('plan handles default-only and composition sources without inventing family availability', () => {
+  const target = ['--target', 'components/example.tsx'];
+  const tooltip = runCli(['plan', 'tooltip', ...target, '--version', 'default']);
+  assert.equal(tooltip.exitCode, 0, text(tooltip.stderr));
+  assert.match(text(tooltip.stdout), /^source-kind=default-only$/m);
+  assert.match(text(tooltip.stdout), /^catalog-source=src\/ui\/components\/default\/tooltip\.tsx$/m);
+  assert.match(text(tooltip.stdout), /^requested-version=default$/m);
+  const system = runCli(['plan', 'system-panel', ...target]);
+  assert.equal(system.exitCode, 0, text(system.stderr));
+  assert.match(text(system.stdout), /^source-kind=composition$/m);
+  assert.match(text(system.stdout), /^catalog-source=src\/ui\/compositions\/system\/system-surfaces\.tsx$/m);
+  assert.match(text(system.stdout), /^source-versions=none$/m);
+});
+
+test('unknown slugs, unavailable source families and unsupported platforms refuse planning', () => {
+  const target = ['--target', 'components/example.tsx'];
+  const cases = [
+    { args: ['plan', 'Button', ...target], error: /unknown component slug/i },
+    { args: ['plan', 'button ', ...target], error: /unknown component slug/i },
+    { args: ['plan', 'pagination', ...target], error: /unknown component slug/i },
+    { args: ['plan', '../button', ...target], error: /unknown component slug/i },
+    { args: ['plan', 'button', ...target, '--version', 'unknown'], error: /not listed.*source versions/i },
+    { args: ['plan', 'alert-dialog', ...target, '--version', 'padding'], error: /not listed.*source versions/i },
+    { args: ['plan', 'tooltip', ...target, '--version', 'neon'], error: /not listed.*source versions/i },
+    { args: ['plan', 'system-panel', ...target, '--version', 'default'], error: /no family version dispatch/i },
+    { args: ['plan', 'button', ...target, '--platform', 'native'], error: /unsupported platform/i },
+  ];
+  for (const { args, error } of cases) {
+    const result = runCli(args);
+    assert.equal(result.exitCode, 1, JSON.stringify(args));
+    assert.deepEqual(result.stdout, []);
+    assert.match(text(result.stderr), error, JSON.stringify(args));
+  }
+});
+
+test('planner rejects unsafe, ambiguous and non-portable target files without normalizing them', () => {
+  const backslash = String.fromCharCode(92);
+  for (const target of [
+    '', '/x.tsx', '../x.tsx', './x.tsx', 'src/../x.tsx', 'src/./x.tsx', 'src//x.tsx', 'src/x.tsx/',
+    backslash + backslash + 'server' + backslash + 'share' + backslash + 'x.tsx', 'src' + backslash + 'x.tsx', 'C:' + backslash + 'src' + backslash + 'x.tsx', 'C:/src/x.tsx', 'C:x.tsx',
+    'src/%2e%2e/x.tsx', 'src' + String.fromCharCode(10) + '/x.tsx', 'src/x.tsx' + String.fromCharCode(10), 'src/x.tsx' + String.fromCharCode(0), 'src/x.tsx ', ' src/x.tsx', 'src/x y.tsx',
+    'src/$x.tsx', 'src/x;foo.tsx', 'src/x.ts', 'src/.hidden.tsx', '.git/x.tsx',
+    'src/CON.tsx', 'src/com1/x.tsx', 'LPT9.tsx', 'src/AUX/x.tsx', 'src/x..tsx', 'src/x.TSX',
+  ]) {
+    const path = target;
+    const result = runCli(['plan', 'button', '--target', path]);
+    assert.equal(result.exitCode, 1, JSON.stringify(path));
+    assert.deepEqual(result.stdout, [], JSON.stringify(path));
+    assert.match(text(result.stderr), path ? /unsafe target/i : /missing value/i, JSON.stringify(path));
+  }
+});
+
+test('planner options fail closed: target required; no writes, installs or overwrite options', () => {
+  for (const args of [
+    ['plan'], ['plan', 'button'], ['plan', 'button', '--target'],
+    ['plan', 'button', '--target', '--version'], ['plan', 'button', '--target', 'ok.tsx', 'stray'],
+    ['plan', 'button', '--target', 'ok.tsx', '--target', 'again.tsx'],
+    ['plan', 'button', '--target', 'ok.tsx', '--version'],
+    ['plan', 'button', '--target', 'ok.tsx', '--version', 'default', '--version', 'default'],
+    ['plan', 'button', '--target', 'ok.tsx', '--dry-run', '--dry-run'],
+    ['plan', 'button', '--target', 'ok.tsx', '--dry-run', 'true'],
+    ['plan', 'button', '--target', 'ok.tsx', '--overwrite'],
+    ['plan', 'button', '--target', 'ok.tsx', '--install'],
+    ['add', 'button', '--dry-run'], ['init'],
+  ]) {
+    const result = runCli(args);
+    assert.equal(result.exitCode, 1, JSON.stringify(args));
+    assert.deepEqual(result.stdout, []);
+  }
+});
+
+test('actual CLI planning does not modify existing files, symlink destinations or create proposed files', () => {
+  const fixture = mkdtempSync(path.join(tmpdir(), 'arise-plan-'));
+  try {
+    const root = path.join(fixture, 'project');
+    const outside = path.join(fixture, 'outside');
+    mkdirSync(path.join(root, 'components'), { recursive: true });
+    mkdirSync(outside);
+    const existing = path.join(root, 'components', 'button.tsx');
+    const outsideFile = path.join(outside, 'button.tsx');
+    writeFileSync(existing, 'keep existing\n');
+    writeFileSync(outsideFile, 'keep outside\n');
+    symlinkSync(outside, path.join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir');
+    const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+    for (const target of ['components/button.tsx', 'components/new.tsx', 'linked/button.tsx']) {
+      const result = spawnSync(process.execPath, [cli, 'plan', 'button', '--target', target], { cwd: root, encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /^writes=0$/m);
+      assert.match(result.stdout, /symlinks and collisions not checked/i);
+    }
+    assert.deepEqual(readdirSync(path.join(root, 'components')), ['button.tsx']);
+    assert.deepEqual(readdirSync(root).sort(), ['components', 'linked']);
+    assert.deepEqual(readdirSync(outside), ['button.tsx']);
+    assert.equal(readFileSync(existing, 'utf8'), 'keep existing\n');
+    assert.equal(readFileSync(outsideFile, 'utf8'), 'keep outside\n');
+  } finally {
+    rmSync(fixture, { recursive: true, force: true });
+  }
 });

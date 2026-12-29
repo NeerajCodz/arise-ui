@@ -28,9 +28,19 @@ Inspect the starter registry from the repository root with Node.js 24, without s
 ```sh
 node packages/cli/src/cli.ts list
 node packages/cli/src/cli.ts doctor
+node packages/cli/src/cli.ts plan button --target src/components/button.tsx --version angular-corner
 ```
 
 `doctor` checks registry metadata, not a consumer install or production build.
+
+`plan` is always dry-run. It reports the cataloged source, optional exact source
+family, public exports and hypothetical relative `.tsx` destination. It neither
+copies components nor establishes a buildable template or runtime dependency
+closure. Target validation is lexical only; there is no filesystem resolution,
+existing-file or symlink assessment, and zero writes even if the destination
+exists. Use exact catalog slugs and portable slash-separated names. Only web
+source inspection is supported; compositions have no version dispatch. There
+is no implemented `init`, `add` or overwrite command.
 
 ### Pagination links
 
