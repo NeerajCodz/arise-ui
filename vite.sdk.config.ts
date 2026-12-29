@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import { createCandidateOptions, filterCandidateCss } from './scripts/sdk-candidate-contract.mjs';
-import { createArtifactInventory, inventoryName } from './scripts/sdk-artifact-inspection.mjs';
+import { assertSdkSystemStyles, createArtifactInventory, inventoryName } from './scripts/sdk-artifact-inspection.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const packageJson = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -35,6 +35,12 @@ export default defineConfig({
       generateBundle: {
         order: 'post',
         handler(_options, bundle) {
+          const css = bundle['styles.css'];
+          if (!css || css.type !== 'asset') throw new Error('Missing SDK stylesheet styles.css');
+          // Observe the actual final CSS before creating the inventory. Log
+          // only marker counts and byte length, not the stylesheet contents.
+          const styles = typeof css.source === 'string' ? css.source : Buffer.from(css.source).toString('utf8');
+          console.log('SDK System stylesheet markers:', assertSdkSystemStyles(styles));
           this.emitFile({
             type: 'asset',
             fileName: inventoryName,

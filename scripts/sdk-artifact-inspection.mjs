@@ -68,20 +68,125 @@ function walk(directory, prefix = '') {
   return files;
 }
 
-// Preserve strings (including escaped characters) while replacing actual
-// comments with a separator; deleting comments could merge CSS tokens.
+// Escapes are also valid outside quoted strings (notably in generated Tailwind
+// class selectors). Do not mistake an escaped quote for a string opening, or
+// an escaped slash for a comment delimiter.
+const cssEscape = String.raw`\\(?:[0-9A-Fa-f]{1,6}(?:\r\n|[ \t\r\n\f])?|[\s\S])`;
 const cssString = String.raw`(?:"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')`;
 function withoutCssComments(source) {
-  return source.replace(new RegExp(`(${cssString})|/\\*[\\s\\S]*?\\*/`, 'g'),
-    (_match, quoted) => quoted ?? ' ');
+  return source.replace(new RegExp(`(${cssEscape})|(${cssString})|/\\*[\\s\\S]*?(?:\\*/|$)`, 'g'),
+    (_match, escaped, quoted) => escaped ?? quoted ?? ' ');
+}
+
+const cssUrlBody = `(?:${cssString}|[^)]*)`;
+const cssUrl = String.raw`(?<![\w\-\u0080-\uFFFF])url\(\s*${cssUrlBody}\s*\)`;
+function maskCssValues(uncommented) {
+  // Mask whole ordinary URL tokens too; valid unquoted data URIs may contain
+  // bracket/brace punctuation that is not a CSS rule delimiter.
+  const masked = uncommented.replace(new RegExp(`${cssEscape}|${cssUrl}|${cssString}`, 'gi'), '~');
+  if (/["']/.test(masked)) throw new Error('Unclosed SDK stylesheet string');
+  return masked;
+}
+function maskCssStringsAndEscapes(source) {
+  return maskCssValues(withoutCssComments(source));
+}
+
+const systemMarkers = {
+  shell: /\.arise-system-shell\s*(?:,|\{)/g,
+  frame: /\.arise-system-frame\s*(?:,|\{)/g,
+  ink: /--arise-system-ink\s*:/g,
+};
+
+function countSystemMarkers(text) {
+  return Object.fromEntries(Object.entries(systemMarkers).map(([name, marker]) => [name, [...text.matchAll(marker)].length]));
+}
+
+const closer = { '(': ')', '[': ']', '{': '}' };
+
+// Scan already-masked ordinary generated CSS, balancing groups before treating
+// punctuation as a rule/list/declaration boundary. We deliberately do not
+// interpret nested style rules or custom-property values as qualified rules.
+function findCssBoundary(text, start, end, delimiters) {
+  const stack = [];
+  for (let i = start; i < end; i++) {
+    const character = text[i];
+    if (!stack.length && delimiters.includes(character)) return i;
+    if (Object.hasOwn(closer, character)) stack.push(closer[character]);
+    else if (')]}'.includes(character) && stack.pop() !== character) {
+      throw new Error('Unbalanced generated SDK stylesheet delimiters');
+    }
+  }
+  if (stack.length) throw new Error('Unbalanced generated SDK stylesheet delimiters');
+  return end;
+}
+
+function splitCssList(text, separator) {
+  const parts = [];
+  for (let start = 0; start < text.length;) {
+    const boundary = findCssBoundary(text, start, text.length, separator);
+    parts.push(text.slice(start, boundary).trim());
+    start = boundary + 1;
+  }
+  return parts;
+}
+
+function countLiteralSystemRules(text) {
+  const counts = { shell: 0, frame: 0, ink: 0 };
+  // These at-rules admit qualified rules in their block at stylesheet level.
+  // Never descend into unknown/descriptor at-rules or any ordinary rule body.
+  const grouping = /^@(layer|media|supports|container|scope|document|starting-style)(?![\w-])/i;
+  function visit(start, end) {
+    for (let offset = start; offset < end;) {
+      const open = findCssBoundary(text, offset, end, ';{');
+      if (open === end) return;
+      if (text[open] === ';') {
+        offset = open + 1;
+        continue;
+      }
+      const close = findCssBoundary(text, open + 1, end, '}');
+      if (close === end) throw new Error('Unbalanced generated SDK stylesheet block');
+      const prelude = text.slice(offset, open).trim();
+      if (grouping.test(prelude)) {
+        visit(open + 1, close);
+      } else if (!prelude.startsWith('@')) {
+        const selectors = splitCssList(prelude, ',');
+        if (selectors.includes('.arise-system-shell')) {
+          counts.shell++;
+          // The declaration must be on the actual shell rule, not elsewhere
+          // in an arbitrary value, nested block, or another selector.
+          const declarations = splitCssList(text.slice(open + 1, close), ';');
+          counts.ink += declarations.filter(declaration => /^--arise-system-ink\s*:\s*\S/.test(declaration)).length;
+        }
+        if (selectors.includes('.arise-system-frame')) counts.frame++;
+      }
+      offset = close + 1;
+    }
+  }
+  visit(0, text.length);
+  return counts;
+}
+
+/** Bounded structural witness, not a browser rendering assertion. */
+export function assertSdkSystemStyles(source) {
+  const evidence = {
+    bytes: Buffer.byteLength(source),
+    raw: countSystemMarkers(source),
+    parsed: countLiteralSystemRules(maskCssStringsAndEscapes(source)),
+  };
+  if (Object.values(evidence.parsed).some(count => count === 0)) {
+    throw new Error('Missing System styles in styles.css: ' + JSON.stringify(evidence));
+  }
+  return evidence;
 }
 
 function cssReferences(source) {
   // Ordinary generated CSS @import and url(...) tokens, not a full CSS parser.
   // Match strings last so text inside unrelated quoted values is skipped.
   const css = withoutCssComments(source);
-  const urlBody = `(?:${cssString}|[^)]*)`;
-  const tokens = new RegExp(String.raw`@import(?![\w\-\u0080-\uFFFF])\s*(?:(?<importString>${cssString})|url\(\s*(?<importUrl>${urlBody})\s*\))|(?<![\w\-\u0080-\uFFFF])url\(\s*(?<url>${urlBody})\s*\)|${cssString}`, 'gis');
+  // Reject unterminated strings rather than treating their text as rule tokens.
+  maskCssValues(css);
+  const urlBody = cssUrlBody;
+  const tokens = new RegExp(String.raw`${cssEscape}|@import(?![\w\-\u0080-\uFFFF])\s*(?:(?<importString>${cssString})|url\(\s*(?<importUrl>${urlBody})\s*\))|(?<![\w\-\u0080-\uFFFF])url\(\s*(?<url>${urlBody})\s*\)|${cssString}`, 'gis');
   const refs = [];
   for (const { groups: { importString, importUrl, url } } of css.matchAll(tokens)) {
     const reference = importString ?? importUrl ?? url;
@@ -184,9 +289,7 @@ export function inspectSdkCandidate(dist, packageJson) {
         }
       }
       if (googleFonts.test(source)) throw new Error('Remote stylesheet resource ' + name);
-      if (name === 'styles.css' && !/\.arise-system-shell\s*(?:,|\{)/.test(withoutCssComments(source).replace(new RegExp(cssString, 'g'), '""'))) {
-        throw new Error('Missing System styles in styles.css');
-      }
+      if (name === 'styles.css') assertSdkSystemStyles(source);
     }
   }
   return { entry: 'index.js', chunks, stylesheets, files: records.size };

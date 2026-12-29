@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createArtifactInventory, inspectSdkCandidate } from '../sdk-artifact-inspection.mjs';
+import { assertSdkSystemStyles, createArtifactInventory, inspectSdkCandidate } from '../sdk-artifact-inspection.mjs';
 
 const packageJson = { dependencies: { react: '^19.0.0', express: '^4.0.0' } };
 const chunk = (code, imports = [], dynamicImports = [], isEntry = false) => ({
@@ -16,7 +16,7 @@ function bundle() {
   return {
     'index.js': chunk('import React from "react"; export const lazy = () => import("./family.js");', ['react'], ['family.js'], true),
     'family.js': chunk('export const family = "angular-corner";'),
-    'styles.css': asset('@import "./nested/tokens.css"; .banner{background:url("./nested/pattern.svg")}.icon{fill:url(#clip)}.arise-system-shell{color:blue}'),
+    'styles.css': asset('@import "./nested/tokens.css"; .banner{background:url("./nested/pattern.svg")}.icon{fill:url(#clip)}.arise-system-shell{--arise-system-ink:blue;color:var(--arise-system-ink)}.arise-system-frame{position:absolute}'),
     'nested/tokens.css': asset('.token { color: red; background-image: url(data:image/svg+xml,%3Csvg%3E); }'),
     'nested/pattern.svg': asset('<svg xmlns="http://www.w3.org/2000/svg" />'),
   };
@@ -235,7 +235,7 @@ test('keeps quoted CSS strings intact and observes import/url token boundaries',
   contents['styles.css'].source = '@import/**/"./nested/tokens.css";'
     + '/* @import "https://example.com/ignored.css"; */'
     + '.arise-system-shell{content:\'@import"https://example.com/not-an-import.css"; /* literal */\';'
-    + 'background:url("./nested/pattern.svg");--custom:myurl("./missing.css")}';
+    + 'background:url("./nested/pattern.svg");--custom:myurl("./missing.css");--arise-system-ink:blue}.arise-system-frame{position:absolute}';
   withDist(t, contents, dist => assert.doesNotThrow(() => inspectSdkCandidate(dist, packageJson)));
 });
 
@@ -244,4 +244,78 @@ test('comment-looking quoted strings cannot hide an actual missing CSS URL', t =
   const contents = bundle();
   contents['styles.css'].source = '.arise-system-shell{--start:"/*";background:url("./missing.svg");--end:"*/"}';
   withDist(t, contents, dist => assert.throws(() => inspectSdkCandidate(dist, packageJson), /Unresolved CSS reference/));
+});
+
+const escapedSelectors = [
+  String.raw`.arbitrary-\[foo\"\]{color:red}`,
+  String.raw`.data-\[selected\=\'true\'\]\:bg-accent[data-selected=true]{color:red}`,
+  String.raw`.\[\&\>li\]\:before\:content-\[\"-\"\]>li:before{content:"-"}`,
+];
+const actualSystemStyles = readFileSync(new URL('../../src/ui/compositions/system/system-surfaces.css', import.meta.url), 'utf8');
+
+test('real System source is not hidden by escaped CSS selector quotes', async t => {
+  for (const [i, selector] of escapedSelectors.entries()) await t.test(String(i), sub => {
+    const contents = bundle();
+    contents['styles.css'].source = selector + actualSystemStyles + (i === 1 ? ".tail{content:'x'}" : '.tail{content:"x"}');
+    withDist(sub, contents, dist => assert.doesNotThrow(() => inspectSdkCandidate(dist, packageJson)));
+  });
+});
+
+test('escaped selector quotes cannot hide real remote or missing local CSS references', async t => {
+  for (const [i, selector] of escapedSelectors.entries()) {
+    for (const [url, expected] of [
+      ['https://example.com/remote.svg', /Remote or unsafe CSS reference/],
+      ['./missing.svg', /Unresolved CSS reference/],
+    ]) await t.test(i + ' ' + url, sub => {
+      const contents = bundle();
+      contents['styles.css'].source = selector + '.probe{background:url("' + url + '")}'
+        + (i === 1 ? ".tail{content:'x'}" : '.tail{content:"x"}') + actualSystemStyles;
+      withDist(sub, contents, dist => assert.throws(() => inspectSdkCandidate(dist, packageJson), expected));
+    });
+  }
+});
+
+test('a literal escaped dot in a different class cannot impersonate the System root rule', t => {
+  const contents = bundle();
+  contents['styles.css'].source = String.raw`.\.arise-system-shell{color:red}`;
+  withDist(t, contents, dist => assert.throws(() => inspectSdkCandidate(dist, packageJson), /Missing System styles/));
+});
+
+test('System marker witness requires a real root, frame, and ink declaration and reports bounded counts', () => {
+  const system = readFileSync(new URL('../../src/ui/compositions/system/system-surfaces.css', import.meta.url), 'utf8');
+  const evidence = assertSdkSystemStyles(system);
+  assert.ok(evidence.bytes > 0);
+  for (const name of ['shell', 'frame', 'ink']) assert.ok(evidence.parsed[name] > 0, name);
+  assert.throws(() => assertSdkSystemStyles('.arise-system-shell{color:blue}'), /Missing System styles.*"parsed":\{"shell":1,"frame":0,"ink":0\}/);
+});
+
+test('System structural witness rejects marker lookalikes in other selectors and declaration values', async t => {
+  const cases = [
+    '.foo{--fake:.arise-system-shell{--arise-system-ink:blue}.arise-system-frame{position:absolute};color:red}',
+    '.arise-system-shell{--other:--arise-system-ink:blue;color:red}.arise-system-frame{position:absolute}',
+    '.arise-system-shell{--fake--arise-system-ink:blue}.arise-system-frame{position:absolute}',
+    '.arise-system-shell{color:red}.arise-system-frame{position:absolute}.fake{--arise-system-ink:blue}',
+    '@supports (--arise-system-ink:blue){.arise-system-shell{color:red}.arise-system-frame{position:absolute}}',
+    '.fake.arise-system-shell{--arise-system-ink:blue}.fake.arise-system-frame{position:absolute}',
+    ':is(.fake,.arise-system-shell){--arise-system-ink:blue}.arise-system-frame{position:absolute}',
+    String.raw`.\.arise-system-shell{--arise-system-ink:blue}.arise-system-frame{position:absolute}`,
+  ];
+  for (const [i, css] of cases.entries()) await t.test(String(i), () => {
+    assert.throws(() => assertSdkSystemStyles(css), /Missing System styles/);
+  });
+});
+
+test('System literal selectors and root declarations survive ordinary grouping and minification', () => {
+  const css = '@layer base,components;@layer components{@media(min-width:320px){@supports(display:grid){'
+    + ':is(.other,.else),.arise-system-shell{--other:{color:red;};--arise-system-ink:var(--ink,blue)}'
+    + '.arise-system-frame,.extra{position:absolute}'
+    + '}}}';
+  assert.deepEqual(assertSdkSystemStyles(css).parsed, { shell: 1, frame: 1, ink: 1 });
+});
+
+test('unclosed strings or comments cannot fabricate System rules', () => {
+  const marker = '.arise-system-shell{--arise-system-ink:blue}.arise-system-frame{position:absolute}';
+  for (const css of ['/* unclosed; ' + marker, '.other{content:"unclosed};' + marker]) {
+    assert.throws(() => assertSdkSystemStyles(css), /Missing System styles|Unclosed SDK stylesheet string/);
+  }
 });
