@@ -52,7 +52,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         size={size}
         className={cn(
           'font-medium transition-all duration-150 ease-in-out rounded-md inline-flex items-center justify-center whitespace-nowrap',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--df-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--df-bg)]',
+          'arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--df-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--df-bg)]',
           'disabled:opacity-50 disabled:pointer-events-none',
           getVisualTypeStyles(visualType),
           getSizeStyles(size),

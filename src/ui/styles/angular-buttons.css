@@ -144,3 +144,13 @@
     --cyber-border-color: var(--es-plasma-3, #8c00ff);
   }
 }
+
+/* High-contrast mode can suppress box shadows, including Tailwind rings.
+ * Keep native keyboard focus independent of those decorative effects. Cut
+ * surfaces instead use the shape-specific inside stroke from clip-paths.css. */
+@media (forced-colors: active) {
+  .arise-forced-focus:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

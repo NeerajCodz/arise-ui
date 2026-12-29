@@ -5,7 +5,7 @@ import { techPanelEffectsClass, type TechPanelEffects } from './_effects';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 export const buttonVariants = cva(
-  'font-display font-bold uppercase tracking-wider transition-all duration-200 ease-out inline-flex items-center justify-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]',
+  'font-display font-bold uppercase tracking-wider transition-all duration-200 ease-out inline-flex items-center justify-center whitespace-nowrap arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]',
   {
     variants: {
       visualType: {
