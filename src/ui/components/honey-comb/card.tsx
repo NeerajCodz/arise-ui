@@ -18,7 +18,8 @@ const Card = React.forwardRef<
     data-type={resolvedType}
     className={cn(
       shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:20px] [--cyber-cut-tr:0px] [--cyber-cut-br:20px] [--cyber-cut-bl:0px]"),
-      "rounded-none shadow-sm relative overflow-hidden",
+      "rounded-none relative overflow-hidden",
+      resolvedType !== 'elevated' && resolvedType !== 'ghost' && resolvedType !== 'flat' && resolvedType !== 'outline' && "shadow-sm",
       honeyCardPaint(resolvedType),
       className
     )}

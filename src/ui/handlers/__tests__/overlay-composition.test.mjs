@@ -155,3 +155,25 @@ test('residual overlay frame honors native style, Slot, and border-none', async(
   }
   assert.match(overlayFocus({asChild:true},''),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
 });
+
+test('concave Honey drawer maintains a continuous recessed contour with an inert paint layer', () => {
+  const s=read('components/honey-comb/drawer.tsx');
+  const css=read('components/honey-comb/drawer-frame.css');
+  assert.match(s,/overlayFrame\(props, className/);
+  assert.match(s,/shouldUseShapeFrame\(props.style, props.asChild\) && <span aria-hidden="true"/);
+  assert.match(s,/props\.asChild \? children : <>/);
+  assert.match(css,/clip-path: polygon\(evenodd/);
+  assert.match(css,/container-type: size/);
+  assert.match(css,/pointer-events: none/);
+  assert.match(css,/tan\(calc\(atan2\(3cqh, 2cqw\) \/ 2\)\)/);
+  assert.match(css,/CanvasText/);
+  for(const [W,H] of [[1,1],[320,40],[360,600],[1536,180],[1920,1000],[256,4096]]) for(const requested of [0,1,2,12]) {
+    const s=Math.min(requested,W*.01,H*.2),run=.02*W,rise=.03*H,shift=s*Math.tan(Math.atan2(rise,run)/2);
+    const xA=.03*W-shift,xB=.05*W-shift;
+    assert.ok(s<xA&&xA<xB&&xB<W/2);
+    assert.ok(rise+s<H-s);
+    const normal=(x,y)=>(-rise*(x-.03*W)+run*y)/Math.hypot(run,rise);
+    assert.ok(Math.abs(normal(xA,s)-s)<1e-10);
+    assert.ok(Math.abs(normal(xB,rise+s)-s)<1e-10);
+  }
+});

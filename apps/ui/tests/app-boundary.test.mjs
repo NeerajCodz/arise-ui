@@ -140,6 +140,10 @@ test('gallery catalog and family demos use inert continuous backing frames', () 
   assert.match(grid,/renderComponent\(version\)/);
   assert.match(grid,/overflow-hidden/);
   assert.doesNotMatch(grid,/Corner Accents/);
+  const css=read('apps/ui/src/gallery-chrome.css');
+  assert.match(grid,/className="arise-docs-version-tag cyber-shape-tag inline-block mb-2 ml-4"/);
+  assert.match(grid,/<div className="relative">\s*<span aria-hidden="true" className="arise-docs-version-backdrop cyber-shape-frame" \/>\s*<div className="relative z-10 [^"]*overflow-hidden">/);
+  assert.match(css,/\.arise-docs-version-tag\s*\{[^}]*max-inline-size:\s*calc\(100% - 1rem\);[^}]*overflow-wrap:\s*anywhere;/);
 });
 
 test('gallery effects toggle explicitly turns effects off in each theme', () => {
