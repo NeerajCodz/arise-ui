@@ -155,10 +155,38 @@ const MenubarShortcut = ({
 };
 MenubarShortcut.displayName = "MenubarShortcut";
 
-const MenubarSub = MenubarSubHandler;
-const MenubarRadioGroup = MenubarRadioGroupHandler;
-const MenubarSubContent = MenubarSubContentHandler;
-const MenubarSubTrigger = MenubarSubTriggerHandler;
+const MenubarSub = React.forwardRef<
+  React.ComponentRef<typeof MenubarSubHandler>,
+  React.ComponentPropsWithoutRef<typeof MenubarSubHandler>
+>(({ version, variant, effects, ...props }, ref) => {
+  const context = React.useContext(MenubarContext);
+  return <MenubarSubHandler ref={ref} version={version ?? context.version} variant={variant ?? context.variant} effects={effects ?? context.effects} {...props} />;
+});
+MenubarSub.displayName = MenubarPrimitive.Sub.displayName;
+const MenubarRadioGroup = React.forwardRef<
+  React.ComponentRef<typeof MenubarRadioGroupHandler>,
+  React.ComponentPropsWithoutRef<typeof MenubarRadioGroupHandler>
+>(({ version, variant, effects, ...props }, ref) => {
+  const context = React.useContext(MenubarContext);
+  return <MenubarRadioGroupHandler ref={ref} version={version ?? context.version} variant={variant ?? context.variant} effects={effects ?? context.effects} {...props} />;
+});
+MenubarRadioGroup.displayName = MenubarPrimitive.RadioGroup.displayName;
+const MenubarSubContent = React.forwardRef<
+  React.ComponentRef<typeof MenubarSubContentHandler>,
+  React.ComponentPropsWithoutRef<typeof MenubarSubContentHandler>
+>(({ version, variant, effects, ...props }, ref) => {
+  const context = React.useContext(MenubarContext);
+  return <MenubarSubContentHandler ref={ref} version={version ?? context.version} variant={variant ?? context.variant} effects={effects ?? context.effects} {...props} />;
+});
+MenubarSubContent.displayName = MenubarPrimitive.SubContent.displayName;
+const MenubarSubTrigger = React.forwardRef<
+  React.ComponentRef<typeof MenubarSubTriggerHandler>,
+  React.ComponentPropsWithoutRef<typeof MenubarSubTriggerHandler>
+>(({ version, variant, effects, ...props }, ref) => {
+  const context = React.useContext(MenubarContext);
+  return <MenubarSubTriggerHandler ref={ref} version={version ?? context.version} variant={variant ?? context.variant} effects={effects ?? context.effects} {...props} />;
+});
+MenubarSubTrigger.displayName = MenubarPrimitive.SubTrigger.displayName;
 
 export {
   Menubar,

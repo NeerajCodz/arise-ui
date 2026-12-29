@@ -2,6 +2,13 @@ import * as React from "react";
 import { MenubarPrimitive } from '../_base/menubar';
 import { Check, ChevronRight, Circle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { overlayFrame } from '../_shared/overlay-frame';
+
+// The compact bar keeps visibly deeper cuts than its popup shells.
+const menubarEdge = '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]';
+const menubarItemFocus = 'focus:[outline:2px_solid_var(--hc-text,var(--hc-text-primary,var(--color-foreground)))] focus:[outline-offset:-2px] forced-colors:focus:[outline-color:Highlight]';
+const menubarOpen = '[&[data-state=open]:not(:focus)]:[outline:1px_solid_var(--hc-text,var(--hc-text-primary,var(--color-foreground)))] [&[data-state=open]:not(:focus)]:[outline-offset:-1px] forced-colors:[&[data-state=open]:not(:focus)]:[outline-color:Highlight]';
+
 
 const Menubar = React.forwardRef<
   React.ComponentRef<typeof MenubarPrimitive.Root>,
@@ -10,7 +17,8 @@ const Menubar = React.forwardRef<
   <MenubarPrimitive.Root
     ref={ref}
     className={cn(
-      "flex h-10 items-center space-x-1 border border-[var(--hc-border)] bg-[var(--hc-surface)] p-1 [clip-path:polygon(3%_0%,97%_0%,100%_25%,100%_75%,97%_100%,3%_100%,0%_75%,0%_25%)]",
+      overlayFrame(props, className, menubarEdge),
+      "[--cyber-cut-tl:10px] [--cyber-cut-tr:10px] [--cyber-cut-br:10px] [--cyber-cut-bl:10px] flex h-10 items-center space-x-1 bg-[var(--hc-surface)] p-1",
       className
     )}
     {...props}
@@ -31,6 +39,8 @@ const MenubarTrigger = React.forwardRef<
   <MenubarPrimitive.Trigger
     ref={ref}
     className={cn(
+      menubarItemFocus,
+      menubarOpen,
       "flex cursor-default select-none items-center px-3 py-1.5 text-sm font-medium outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[state=open]:bg-[var(--hc-hex-hover)] data-[state=open]:text-[var(--hc-accent-bright)] font-display uppercase tracking-wider [clip-path:polygon(10%_0,100%_0,100%_100%,0_100%,0_10%)]",
       className
     )}
@@ -50,7 +60,8 @@ const MenubarContent = React.forwardRef<
       alignOffset={alignOffset}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 min-w-[12rem] overflow-hidden border border-[var(--hc-border)] bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-md data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [clip-path:polygon(3%_0%,97%_0%,100%_3%,100%_97%,97%_100%,3%_100%,0%_97%,0%_3%)]",
+        overlayFrame(props, className, menubarEdge),
+        "[--cyber-cut-tl:6px] [--cyber-cut-tr:6px] [--cyber-cut-br:6px] [--cyber-cut-bl:6px] z-50 min-w-[12rem] overflow-hidden bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-md data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none",
         className
       )}
       {...props}
@@ -68,6 +79,7 @@ const MenubarItem = React.forwardRef<
   <MenubarPrimitive.Item
     ref={ref}
     className={cn(
+      menubarItemFocus,
       "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
       inset && "pl-8",
       className
@@ -84,18 +96,21 @@ const MenubarCheckboxItem = React.forwardRef<
   <MenubarPrimitive.CheckboxItem
     ref={ref}
     className={cn(
+      menubarItemFocus,
       "relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
       className
     )}
     checked={checked}
     {...props}
   >
+    {props.asChild ? children : <>
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <MenubarPrimitive.ItemIndicator>
         <Check className="h-4 w-4" />
       </MenubarPrimitive.ItemIndicator>
     </span>
     {children}
+    </>}
   </MenubarPrimitive.CheckboxItem>
 ))
 MenubarCheckboxItem.displayName = MenubarPrimitive.CheckboxItem.displayName
@@ -107,17 +122,20 @@ const MenubarRadioItem = React.forwardRef<
   <MenubarPrimitive.RadioItem
     ref={ref}
     className={cn(
+      menubarItemFocus,
       "relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
       className
     )}
     {...props}
   >
+    {props.asChild ? children : <>
     <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
       <MenubarPrimitive.ItemIndicator>
         <Circle className="h-2 w-2 fill-current" />
       </MenubarPrimitive.ItemIndicator>
     </span>
     {children}
+    </>}
   </MenubarPrimitive.RadioItem>
 ))
 MenubarRadioItem.displayName = MenubarPrimitive.RadioItem.displayName
@@ -175,14 +193,18 @@ const MenubarSubTrigger = React.forwardRef<
   <MenubarPrimitive.SubTrigger
     ref={ref}
     className={cn(
+      menubarItemFocus,
+      menubarOpen,
       "flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[state=open]:bg-[var(--hc-hex-hover)] data-[state=open]:text-[var(--hc-accent-bright)] [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
       inset && "pl-8",
       className
     )}
     {...props}
   >
+    {props.asChild ? children : <>
     {children}
     <ChevronRight className="ml-auto h-4 w-4" />
+    </>}
   </MenubarPrimitive.SubTrigger>
 ))
 MenubarSubTrigger.displayName = MenubarPrimitive.SubTrigger.displayName
@@ -194,7 +216,8 @@ const MenubarSubContent = React.forwardRef<
   <MenubarPrimitive.SubContent
     ref={ref}
     className={cn(
-      "z-50 min-w-[8rem] overflow-hidden border border-[var(--hc-border)] bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [clip-path:polygon(3%_0%,97%_0%,100%_3%,100%_97%,97%_100%,3%_100%,0%_97%,0%_3%)]",
+      overlayFrame(props, className, menubarEdge),
+      "[--cyber-cut-tl:6px] [--cyber-cut-tr:6px] [--cyber-cut-br:6px] [--cyber-cut-bl:6px] z-50 min-w-[8rem] overflow-hidden bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none",
       className
     )}
     {...props}
