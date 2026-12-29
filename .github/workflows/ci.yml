@@ -86,13 +86,19 @@ jobs:
         run: npm run build
 
       - name: Private SDK candidate contracts
-        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs
+        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs
 
       - name: Build private ESM SDK candidate
         run: node node_modules/vite/bin/vite.js build --config vite.sdk.config.ts
 
       - name: Inspect emitted SDK artifacts
         run: node scripts/sdk-artifact-inspection.mjs
+
+      - name: Declaration compiler fixture
+        run: node --test scripts/tests/sdk-declaration-compiler.test.mjs
+
+      - name: Emit private SDK declarations
+        run: node scripts/emit-sdk-declarations.mjs
 
       - name: Built System UI browser acceptance
         shell: bash
