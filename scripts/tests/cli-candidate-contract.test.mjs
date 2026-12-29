@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createCliCandidateManifest, stageCliCandidate } from '../cli-candidate-contract.mjs';
+import * as contract from '../cli-candidate-contract.mjs';
+const { createCliCandidateManifest, stageCliCandidate } = contract;
 
 const root = new URL('../../', import.meta.url);
 const compiled = [
@@ -128,4 +130,21 @@ test('source-only metadata CLI runs with just its internal package source closur
   assert.match(plan.stdout, /mode=source-inspection-only/);
   assert.match(plan.stdout, /writes=0/);
   assert.equal(existsSync(path.join(fixtureRoot, 'components')), false);
+});
+
+test('staged inventory binds exactly ten JS modules and manifest, requiring executable archive bin', t => {
+  const stage = fixture(t);
+  stageCliCandidate(stage);
+  assert.equal(typeof contract.inspectStagedCliCandidate, 'function');
+  const info = contract.inspectStagedCliCandidate(stage);
+  assert.deepEqual(info.manifest, createCliCandidateManifest());
+  assert.deepEqual(info.files.map(file => file.path), [...compiled.map(name => 'dist/' + name), 'package.json'].sort());
+  for (const file of info.files) {
+    const bytes = readFileSync(path.join(stage, file.path));
+    assert.equal(file.size, bytes.length);
+    assert.equal(file.sha256, createHash('sha256').update(bytes).digest('hex'));
+    assert.equal(file.mode, file.path === 'dist/cli/src/cli.js' ? 0o755 : 0o644);
+  }
+  writeFileSync(path.join(stage, 'package.json'), '{"private":true}');
+  assert.throws(() => contract.inspectStagedCliCandidate(stage), /manifest/);
 });
