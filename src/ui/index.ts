@@ -1,4 +1,6 @@
 export { CyberBorder } from './components/CyberBorder';
+export { SystemPanel, SystemNotification } from './compositions/system/system-surfaces';
+export type { SystemPanelProps, SystemNotificationProps, SystemTone, SystemEffects, SystemAnnouncement } from './compositions/system/system-surfaces';
 export { useColors,useColorValue,useCSSVariable,useTheme } from './hooks/useColorTheme';
 export * from './providers';
 

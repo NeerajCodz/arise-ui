@@ -6,8 +6,11 @@ import { ElementsGallery, PanelsGallery } from './pages/legacy';
 // Import new showcase components
 import { AccordionShowcase, AlertDialogShowcase, AlertShowcase, AnalogClockShowcase, AspectRatioShowcase, AvatarShowcase, BadgeShowcase, BreadcrumbShowcase, ButtonGroupShowcase, ButtonShowcase, CalendarShowcase, CardShowcase, CarouselShowcase, CheckboxShowcase, CollapsibleShowcase, CommandShowcase, ContextMenuShowcase, DataTableShowcase, DialogShowcase, DigitalClockShowcase, DrawerShowcase, DropdownMenuShowcase, HoverCardShowcase, InputShowcase, LabelShowcase, MenubarShowcase, NavigationMenuShowcase, PaginationShowcase, PopoverShowcase, ProgressShowcase, RadioGroupShowcase, ScrollAreaShowcase, SelectShowcase, SeparatorShowcase, SheetShowcase, SkeletonShowcase, SliderShowcase, SonnerShowcase, SpinnerShowcase, SwitchShowcase, TableShowcase, TabsShowcase, TextareaShowcase, ToggleGroupShowcase, ToggleShowcase, TooltipShowcase, TypographyShowcase } from './pages/showcases';
 import { ShowcaseIndex } from './pages/showcases/ShowcaseIndex';
+import { SystemShowcase } from './pages/showcases/compositions/SystemShowcase';
 
 const showcaseRoutes = [
+  // Compositions
+  { slug: 'system', element: <SystemShowcase /> },
   // Buttons & Actions
   { slug: 'button', element: <ButtonShowcase /> },
   { slug: 'button-group', element: <ButtonGroupShowcase /> },
