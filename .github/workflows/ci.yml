@@ -270,6 +270,7 @@ jobs:
           node --test scripts/system-ui-smoke.test.mjs
 
       - name: Compile and smoke private offline CLI
+        id: compiled_cli
         if: ${{ !cancelled() && steps.locked_install.outcome == 'success' }}
         shell: bash
         run: |
@@ -277,7 +278,7 @@ jobs:
           export NODE_OPTIONS= NODE_PATH=
           repo=$(pwd -P)
           [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
-          node --test scripts/tests/cli-candidate-contract.test.mjs
+          node --test scripts/tests/cli-candidate-contract.test.mjs scripts/tests/cli-pack-smoke.test.mjs
           node --input-type=module -e "import { readFileSync } from 'node:fs'; const lock=JSON.parse(readFileSync('package-lock.json','utf8')); const installed=JSON.parse(readFileSync('node_modules/typescript/package.json','utf8')); if (installed.version!==lock.packages['node_modules/typescript'].version) process.exit(1)"
           if [[ -e build || -L build ]]; then
             [[ -d build && ! -L build ]]
@@ -319,3 +320,7 @@ jobs:
           grep -F 'Unknown or unsupported command: init' "$scratch/negative.err"
           [[ -z "$(find . -mindepth 1 -print -quit)" ]]
           echo 'Private compiled CLI copy smoke passed (not installed-bin acceptance).'
+
+      - name: Verify private packed installed CLI bin
+        if: ${{ !cancelled() && steps.compiled_cli.outcome == 'success' }}
+        run: node scripts/cli-pack-smoke.mjs
