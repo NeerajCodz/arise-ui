@@ -5,7 +5,7 @@
  */
 
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import type { ColorsConfigFile, ColorVariables, ThemeColors } from '../types/colors.d.js';
+import type { ColorContextValue, ColorsConfigFile, ColorVariables, ThemeColors } from '../types/colors.d.js';
 import colorsConfig from '../config/colors.json';
 import { generateSemanticCssVariables, toHslColor } from '../../../packages/tokens/src/index.ts';
 import { getVersionCssVariables } from '../core/version-token-loader';
@@ -13,13 +13,7 @@ import { getVersionCssVariables } from '../core/version-token-loader';
 /**
  * Color Context - Provides color data and setters to entire app
  */
-export const ColorContext = createContext<{
-  colors: ThemeColors | null;
-  variables: ColorVariables;
-  currentTheme: string;
-  setTheme: (themeId: string) => void;
-  config: ColorsConfigFile;
-} | null>(null);
+export const ColorContext = createContext<ColorContextValue | null>(null);
 
 interface ColorProviderProps {
   children: React.ReactNode;

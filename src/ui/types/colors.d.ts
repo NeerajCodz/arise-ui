@@ -161,8 +161,9 @@ export type ColorVariables = Record<CSSColorVariable, HSLValue>;
  * Exported Color Context Value Type
  */
 export interface ColorContextValue {
-  colors: ColorContextValue;
+  colors: ThemeColors | null;
   variables: ColorVariables;
   currentTheme: string;
   setTheme: (themeId: string) => void;
+  config: ColorsConfigFile;
 }
