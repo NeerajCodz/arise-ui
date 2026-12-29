@@ -198,3 +198,156 @@ export async function assertBrowserFont(evaluate, selector, kind) {
     assert.equal(normalize(state.family), normalize(state.body), selector);
   }
 }
+
+// Natural-palette evidence: actual paint versus the same shape and layout
+// with only that indicator's paint removed. No bright diagnostic dye.
+export function relativePixelContrast(a, b) {
+  const lum = rgb => rgb.reduce((sum, x, i) => {
+    const v = x / 255;
+    return sum + [.2126, .7152, .0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+  }, 0);
+  for (const rgb of [a, b]) assert.ok(Array.isArray(rgb) && rgb.length === 3 && rgb.every(v => Number.isInteger(v) && v >= 0 && v <= 255), 'invalid RGB evidence');
+  const x = lum(a), y = lum(b);
+  return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+}
+
+export function assertNaturalEdgeContrast(edges, label) {
+  assert.equal(edges.length, 4, label + ' missing edge samples');
+  return edges.map((pairs, i) => {
+    assert.ok(Array.isArray(pairs) && pairs.length >= 3, label + ' missing edge ' + i + ' samples');
+    const ratio = Math.max(...pairs.map(pair => relativePixelContrast(pair[0], pair[1])));
+    assert.ok(ratio >= 3, label + ' edge ' + i + ' actual paint/peer contrast ' + ratio.toFixed(2) + ':1 is below 3:1');
+    return ratio;
+  });
+}
+
+function actualPaintSnapshot(selector, pseudo, paint, scroll, expectedSystem) {
+  const el = document.querySelector(selector);
+  if (!el) throw Error('Missing actual paint witness: ' + selector);
+  if (scroll) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  const { left, top, width, height } = el.getBoundingClientRect();
+  const style = getComputedStyle(el, pseudo || null);
+  const color = style.getPropertyValue(paint === 'border-color' ? 'border-top-color' : paint);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 1, 1);
+  const [r,g,b,alpha] = ctx.getImageData(0,0,1,1).data;
+  const length = paint === 'outline-color' ? style.outlineWidth : paint === 'border-color' ? style.borderTopWidth : style.getPropertyValue('--_cyber-render-width').trim();
+  const probe = document.createElement('span');
+  probe.style.cssText='position:absolute;visibility:hidden;pointer-events:none;forced-color-adjust:none';
+  probe.style.width = length;
+  probe.style.color = expectedSystem || 'CanvasText';
+  document.body.append(probe);
+  let stroke = NaN, systemColor;
+  try {
+    const resolved = getComputedStyle(probe);
+    if (probe.style.width) stroke = parseFloat(resolved.width);
+    systemColor = resolved.color;
+  } finally { probe.remove(); }
+  return {box:{left,top,width,height}, viewport:[innerWidth,innerHeight], dpr:devicePixelRatio,
+    forced:matchMedia('(forced-colors: active)').matches, focus:el===document.activeElement&&el.matches(':focus-visible'),
+    color, rgba:[r,g,b,alpha], stroke, systemColor, clip:style.clipPath, content:style.content,
+    outlineStyle:style.outlineStyle, outlineOffset:parseFloat(style.outlineOffset)};
+}
+
+async function actualPeerPairs(pngs, viewport, edges) {
+  const decode = async png => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), c=>c.charCodeAt(0))], {type:'image/png'}));
+    try {
+      if(image.width!==viewport[0]||image.height!==viewport[1]) throw Error('Unexpected screenshot dimensions');
+      const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.drawImage(image,0,0);
+      return ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    } finally { image.close(); }
+  };
+  const [actual,peer]=await Promise.all(pngs.map(decode));
+  return edges.map(points=>points.map(([x,y])=>{
+    const i=4*(y*viewport[0]+x);
+    return [Array.from(actual.slice(i,i+3)),Array.from(peer.slice(i,i+3))];
+  }));
+}
+
+function actualContrastPoints({left,top,width,height}, outside=0) {
+  const cx=Math.floor(left+width/2),cy=Math.floor(top+height/2);
+  const x1=Math.floor(left-outside), x2=Math.floor(left+width+outside);
+  const y1=Math.floor(top-outside), y2=Math.floor(top+height+outside);
+  return [
+    [-1,0,1,2,3].map(n=>[cx,y1+n]),
+    [-3,-2,-1,0,1].map(n=>[x2+n,cy]),
+    [-3,-2,-1,0,1].map(n=>[cx,y2+n]),
+    [-1,0,1,2,3].map(n=>[x1+n,cy]),
+  ];
+}
+
+export async function assertActualNormalPaint(send,evaluate,{selector,pseudo='::before',paint='background-color',focused=false,scroll=true,minWidth=1}) {
+  assert.ok(['','::before','::after'].includes(pseudo));
+  assert.ok(['background-color','outline-color','border-color'].includes(paint));
+  assert.equal(paint==='background-color',pseudo!=='','target color must identify a single indicator');
+  const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(a=>JSON.stringify(a)).join(',')+')');
+  const settle=()=>evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+  const snapshot=(scroll=false)=>call(actualPaintSnapshot,selector,pseudo,paint,scroll,null);
+  await snapshot(scroll);await settle();
+  const before=await snapshot();
+  const label=selector+' '+paint+(focused?' focus':' rest');
+  assert.equal(before.dpr,1,label);
+  assert.equal(before.forced,false,label+' must use natural palette');
+  assert.equal(before.focus,focused,label+' keyboard focus state');
+  assert.ok(before.rgba[3]>0&&before.stroke>=minWidth,label+' missing original paint or width');
+  if(paint==='outline-color') assert.ok(before.outlineStyle==='solid'&&before.outlineOffset>=0,label+' missing native outline');
+  const outside=paint==='outline-color'?before.outlineOffset+before.stroke:0;
+  const edges=actualContrastPoints(before.box,outside);
+  assert.ok(edges.flat().every(([x,y])=>x>=0&&y>=0&&x<before.viewport[0]&&y<before.viewport[1]),label+' offscreen edge sample');
+  const capture=async()=>{
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    assert.ok(data,label+' missing actual Chrome PNG');return data;
+  };
+  const marker='data-arise-normal-paint-probe';
+  const actual=await capture();
+  try {
+    await call((selector,pseudo,paint,marker)=>{
+      const el=document.querySelector(selector);
+      if(!el||document.getElementById(marker)||document.querySelector('['+marker+']')) throw Error('paint probe collision');
+      el.setAttribute(marker,'');
+      const style=document.createElement('style');style.id=marker;
+      style.textContent='['+marker+']'+pseudo+'{'+paint+':transparent !important}';
+      document.head.append(style);
+    },selector,pseudo,paint,marker);
+    let peer;
+    for(let i=0;i<30;i++){
+      await settle();peer=await snapshot();
+      if(peer.rgba[3]===0)break;
+    }
+    assert.equal(peer.rgba[3],0,label+' peer did not remove the intended paint');
+    assert.deepEqual(peer.box,before.box,label+' peer changed geometry');
+    assert.deepEqual(peer.viewport,before.viewport,label+' peer changed viewport');
+    assert.equal(peer.stroke,before.stroke,label+' peer changed indicator width');
+    assert.equal(peer.focus,before.focus,label+' peer changed focus state');
+    assert.equal(peer.forced,false,label+' peer changed palette mode');
+    const without=await capture();
+    return assertNaturalEdgeContrast(await call(actualPeerPairs,[actual,without],before.viewport,edges),label);
+  } finally {
+    await call(marker=>{
+      document.getElementById(marker)?.remove();
+      document.querySelector('['+marker+']')?.removeAttribute(marker);
+    },marker);
+    await settle();
+  }
+}
+
+// Forced-colors mode intentionally remaps CSS paint instead of accepting the
+// normal-palette probe. Validate real keyboard target, resolved system color,
+// painted contour/native outline and sufficient width without changing it.
+export async function assertForcedFocus(evaluate,{selector,pseudo='',minWidth=2,focused=true}) {
+  assert.ok(['','::before','::after'].includes(pseudo));
+  const paint=pseudo?'background-color':'outline-color';
+  const state=await evaluate('('+actualPaintSnapshot.toString()+')('+[selector,pseudo,paint,false,focused?'Highlight':'CanvasText'].map(x=>JSON.stringify(x)).join(',')+')');
+  assert.equal(state.forced,true,selector+' forced-colors mode');
+  assert.equal(state.focus,focused,selector+' actual keyboard-focus state');
+  assert.equal(state.color,state.systemColor,selector+' forced system-color paint');
+  assert.ok(state.rgba[3]>0&&state.stroke>=minWidth,selector+' missing or thin forced focus');
+  if(pseudo) assert.ok(state.content==='""'&&state.clip.startsWith('polygon('),selector+' forced focus perimeter is missing');
+  else assert.ok(state.outlineStyle==='solid'&&state.outlineOffset>=0,selector+' forced native outline is missing');
+}

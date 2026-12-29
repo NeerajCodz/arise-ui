@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
-import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels } from './outline-pixel-contract.mjs';
+import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 
 const origin = 'http://127.0.0.1:4173';
@@ -249,6 +249,27 @@ test('outline classifier rejects the historical clipped rectangle, detached join
   assert.throws(() => assertOutlinePixels(focused, measured(box, cuts, 3, focused, 'thin'), 'thin focus'), /has a gap|thickness/);
   assert.throws(() => assertOutlinePixels(probes, probes.map(() => 0), 'no paint'), /has a gap|thickness/);
   assert.throws(() => assertOutlinePixels(probes, [], 'missing image'), /witness count/);
+});
+
+
+test('normal palette witness rejects absent, insufficient or incomplete real-paint contrast',()=>{
+  const pair=[[0,0,0],[255,255,255]];
+  const good=Array.from({length:4},()=>[pair,pair,pair]);
+  assert.deepEqual(assertNaturalEdgeContrast(good,'high contrast'),[21,21,21,21]);
+  const flat=good.map((edge,i)=>i===2?[[[71,85,105],[100,116,139]],[[71,85,105],[100,116,139]],[[71,85,105],[100,116,139]]]:edge);
+  assert.throws(()=>assertNaturalEdgeContrast(flat,'muted'),/below 3:1/);
+  assert.throws(()=>assertNaturalEdgeContrast(good.slice(0,3),'missing side'),/missing edge/);
+  assert.throws(()=>assertNaturalEdgeContrast(good.map((edge,i)=>i===2?[]:edge),'missing samples'),/missing edge/);
+  assert.throws(()=>assertNaturalEdgeContrast(good.map((edge,i)=>i===1?[...edge,[[NaN,0,0],[0,0,0]]]:edge),'bad RGB'),/invalid RGB/);
+});
+
+test('forced keyboard focus witness rejects wrong system paint and invisible outline',async()=>{
+  const config={selector:'#real'};
+  const state={forced:true,focus:true,color:'rgb(0, 0, 128)',systemColor:'rgb(0, 0, 128)',rgba:[0,0,128,255],stroke:2,outlineStyle:'solid',outlineOffset:1};
+  const fake=value=>async()=>value;
+  await assert.doesNotReject(assertForcedFocus(fake(state),config));
+  for(const bad of [{...state,forced:false},{...state,focus:false},{...state,color:'rgb(0, 0, 0)'},{...state,rgba:[0,0,128,0]},{...state,stroke:1},{...state,outlineStyle:'none'}])
+    await assert.rejects(assertForcedFocus(fake(bad),config));
 });
 
 function validSnapshot() {
@@ -741,6 +762,40 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
     console.log('PASS: input showcase header perimeter');
+
+    // Native keyboard navigation across actual header controls. The normal
+    // contrast witness compares unchanged pixels with a paint-only peer,
+    // not the diagnostic ring colors used by geometric acceptance.
+    const navAnchor='nav[aria-label="Primary"] a[aria-current="page"]';
+    const navFace=navAnchor+' > .arise-docs-nav-face';
+    const typeField='.arise-docs-showcase-controls select';
+    const effectsButton='.arise-docs-showcase-controls button[aria-label="Effects"]';
+    await assertActualNormalPaint(send,evaluate,{selector:navFace,scroll:false});
+    await assertActualNormalPaint(send,evaluate,{selector:typeField,pseudo:'',paint:'border-color'});
+    async function headerKeyboard(forced) {
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[href="/elements"]')+').focus()');
+      await tab();
+      if(forced) await assertForcedFocus(evaluate,{selector:navAnchor});
+      else await assertActualNormalPaint(send,evaluate,{selector:navAnchor,pseudo:'',paint:'outline-color',focused:true,minWidth:2,scroll:false});
+      await tab(); // Type
+      if(forced) await assertForcedFocus(evaluate,{selector:typeField});
+      else await assertActualNormalPaint(send,evaluate,{selector:typeField,pseudo:'',paint:'outline-color',focused:true,minWidth:2});
+      // Variant, Animation In, Animation Out, Effects. Genuine Tab events.
+      for(let i=0;i<4;i++) await tab();
+      assert.equal(await evaluate('document.querySelector('+JSON.stringify(effectsButton)+')?.getAttribute("aria-pressed")'),'false','focus must not toggle Effects');
+      if(forced) await assertForcedFocus(evaluate,{selector:effectsButton,pseudo:'::before',minWidth:3});
+      else {
+        await assertBrowserOutline(send,evaluate,{selector:effectsButton,cuts:[6,0,6,0],stroke:3,focused:true});
+        await assertActualNormalPaint(send,evaluate,{selector:effectsButton,focused:true,minWidth:3});
+      }
+    }
+    await headerKeyboard(false);
+    await setMedia(true,false);
+    await assertForcedFocus(evaluate,{selector:navFace,pseudo:'::before',minWidth:2,focused:false});
+    await headerKeyboard(true);
+    await setMedia(false,false);
+    console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
+
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
     for(const [family,cuts,stroke] of [
