@@ -145,7 +145,7 @@ test('Honeycomb shells retain menu accent cuts, hex choices and Sonner-owned nat
     const s=h(part);assert.equal((s.match(/cyber-shape-frame\b/g)??[]).length,n,part);assert.doesNotMatch(s,/clipPath:|polygon\(3%_0%,97%_0%/);if(part.endsWith('menu'))assert.match(s,/polygon\(2%_0,100%_0,100%_100%,0_100%,0_20%\)/);
   }
   for(const part of ['checkbox','radio-group','switch'])assert.match(h(part),/cyber-shape-frame cyber-shape-hex-flat/);
-  assert.match(h('switch'),/--cyber-hex-flat-shoulder:0\.1/);assert.match(h('switch'),/rtl:data-\[state=checked\]:-translate-x-5/);
+  assert.match(h('switch'),/--cyber-hex-flat-shoulder:0\.1/);assert.match(h('switch'),/rtl:data-\[state=checked\]:-translate-x-\[22px\]/);
   assert.doesNotMatch(h('sonner'),/clip-path|cyber-shape-frame/);assert.match(h('sonner'),/'--normal-border': 'var\(--hc-border,/);
 });
 test('residual overlay frame honors native style, Slot, and border-none', async()=>{
@@ -167,6 +167,9 @@ test('concave Honey drawer maintains a continuous recessed contour with an inert
   assert.match(css,/pointer-events: none/);
   assert.match(css,/tan\(calc\(atan2\(3cqh, 2cqw\) \/ 2\)\)/);
   assert.match(css,/CanvasText/);
+  assert.doesNotMatch(s,/import ['"]\.\/drawer-frame\.css['"]/);
+  const index=readFileSync(new URL('../../../../src/index.css',import.meta.url),'utf8');
+  assert.equal(index.split('@import "./ui/components/honey-comb/drawer-frame.css";').length,2);
   for(const [W,H] of [[1,1],[320,40],[360,600],[1536,180],[1920,1000],[256,4096]]) for(const requested of [0,1,2,12]) {
     const s=Math.min(requested,W*.01,H*.2),run=.02*W,rise=.03*H,shift=s*Math.tan(Math.atan2(rise,run)/2);
     const xA=.03*W-shift,xB=.05*W-shift;

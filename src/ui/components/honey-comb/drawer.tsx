@@ -3,7 +3,6 @@ import { DrawerPrimitive } from '../_base/drawer';
 import { cn } from "@/lib/utils";
 import { overlayFrame } from "../_shared/overlay-frame";
 import { shouldUseShapeFrame } from "../_shared/shape-frame";
-import './drawer-frame.css';
 
 const Drawer = ({
   shouldScaleBackground = true,
