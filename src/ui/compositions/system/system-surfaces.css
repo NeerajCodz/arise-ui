@@ -215,3 +215,47 @@
     outline-color: Highlight;
   }
 }
+
+/* The objective list can live inside SystemPanel or stand independently.
+ * Explicit state words remain visible regardless of icon or palette. */
+.arise-system-objective-list {
+  color: var(--arise-system-ink, var(--color-foreground, #e0e6ff));
+  display: grid;
+  min-inline-size: 0;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  gap: 0.65rem;
+}
+.arise-system-objective-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.45rem 0.7rem;
+  align-items: center;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  border-block-end: 1px solid var(--arise-system-edge, var(--color-border, #1a3a52));
+  padding-block-end: 0.65rem;
+}
+.arise-system-objective-list__title {
+  min-inline-size: 0;
+}
+.arise-system-objective-list__state {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.arise-system-objective-list > li[data-state='complete'] > .arise-system-objective-list__icon {
+  color: var(--color-success, #44ff44);
+}
+.arise-system-objective-list > li[data-state='active'] > .arise-system-objective-list__icon {
+  color: var(--color-warning, #ffaa00);
+}
+@media (max-width: 480px) {
+  .arise-system-objective-list > li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .arise-system-objective-list__state { grid-column: 2; }
+}
+@media (forced-colors: active) {
+  .arise-system-objective-list > li[data-state] > .arise-system-objective-list__icon { color: CanvasText; }
+}

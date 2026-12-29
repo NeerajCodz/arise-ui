@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertOctagon, AlertTriangle, CheckCircle, Info, Terminal, X } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, CheckCircle, CheckCircle2, Circle, CircleDot, Info, Terminal, X } from 'lucide-react';
 import {
   CardContentBase,
   CardFooterBase,
@@ -15,6 +15,7 @@ import {
   AlertTitleBase,
 } from '../../components/_base/alert';
 import { getClipPath } from '../../utils/clip-paths';
+import { getSystemObjectiveLabel, validateSystemObjectiveItems, type SystemObjectiveItem, type SystemObjectiveState } from './system-objectives';
 
 /** Compositions deliberately reuse the existing angular-corner geometry.
  * Consumers should import ./system-surfaces.css alongside these exports.
@@ -207,3 +208,43 @@ export const SystemNotification = React.forwardRef<HTMLDivElement, SystemNotific
   },
 );
 SystemNotification.displayName = 'SystemNotification';
+
+
+const objectiveIcons = {
+  complete: CheckCircle2,
+  active: CircleDot,
+  pending: Circle,
+} satisfies Record<SystemObjectiveState, typeof Info>;
+
+export interface SystemObjectiveListProps extends Omit<React.ComponentPropsWithoutRef<'ul'>, 'children' | 'role'> {
+  /** Declarative objective entries, displayed in source order. */
+  items: readonly SystemObjectiveItem[];
+}
+
+/** A read-only objective list for a SystemPanel or an independent surface. */
+export const SystemObjectiveList = React.forwardRef<HTMLUListElement, SystemObjectiveListProps>(
+  function SystemObjectiveList({ items, className, ...props }, ref) {
+    validateSystemObjectiveItems(items);
+    return (
+      <ul
+        {...props}
+        ref={ref}
+        role="list"
+        className={joinClasses('arise-system-objective-list', className)}
+      >
+        {items.map(({ id, title, state }) => {
+          const label = getSystemObjectiveLabel(state);
+          const Icon = objectiveIcons[state];
+          return (
+            <li key={id} data-state={state}>
+              <Icon size={19} aria-hidden="true" focusable="false" className="arise-system-objective-list__icon" />
+              <span className="arise-system-objective-list__title">{title}</span>
+              <strong className="arise-system-objective-list__state">{label}</strong>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  },
+);
+SystemObjectiveList.displayName = 'SystemObjectiveList';

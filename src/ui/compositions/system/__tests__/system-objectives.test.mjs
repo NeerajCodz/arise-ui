@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const source = relative => readFileSync(new URL(relative, import.meta.url), 'utf8');
+const objectives = await import('../system-objectives.ts').catch(error => {
+  if (error.code === 'ERR_MODULE_NOT_FOUND' && error.url?.endsWith('/system-objectives.ts')) return undefined;
+  throw error;
+});
+
+test('objective summaries count exactly the supplied completed items, with no fabricated progress', () => {
+  assert.ok(objectives, 'missing reusable objective data contract');
+  const tasks = Object.freeze([
+    Object.freeze({ id: 'one', title: 'Check supply', state: 'complete' }),
+    Object.freeze({ id: 'two', title: 'Review notes', state: 'active' }),
+    Object.freeze({ id: 'three', title: 'Submit report', state: 'pending' }),
+    Object.freeze({ id: 'four', title: 'Confirm route', state: 'complete' }),
+  ]);
+  const { summarizeSystemObjectives } = objectives;
+  assert.deepEqual(summarizeSystemObjectives(tasks), { total: 4, completed: 2, remaining: 2, percent: 50 });
+  assert.deepEqual(summarizeSystemObjectives([]), { total: 0, completed: 0, remaining: 0, percent: 0 });
+  assert.deepEqual(summarizeSystemObjectives([{ state: 'complete' }]), { total: 1, completed: 1, remaining: 0, percent: 100 });
+  assert.deepEqual(summarizeSystemObjectives([{ state: 'pending' }]), { total: 1, completed: 0, remaining: 1, percent: 0 });
+  assert.equal(summarizeSystemObjectives(tasks.slice(0, 3)).percent, 1 / 3 * 100);
+  assert.equal(tasks[1].state, 'active');
+});
+
+test('each objective status has an explicit human-readable label and unknown states are rejected', () => {
+  assert.ok(objectives, 'missing reusable objective data contract');
+  const { getSystemObjectiveLabel, summarizeSystemObjectives } = objectives;
+  assert.deepEqual(['complete', 'active', 'pending'].map(getSystemObjectiveLabel), ['Complete', 'In progress', 'Pending']);
+  for (const state of ['unknown', 'constructor', '__proto__']) {
+    assert.throws(() => getSystemObjectiveLabel(state), /Unknown objective state/);
+    assert.throws(() => summarizeSystemObjectives([{ state }]), /Unknown objective state/);
+  }
+});
+
+test('the System objective list is public, rendered by the existing gallery, and styled by the SDK stylesheet', () => {
+  const component = source('../system-surfaces.tsx');
+  assert.match(component, /validateSystemObjectiveItems\(items\)/);
+  const barrel = source('../../../index.ts');
+  const gallery = source('../../../../pages/showcases/compositions/SystemShowcase.tsx');
+  const galleryCss = source('../../../../pages/showcases/compositions/system-showcase.css');
+  const css = source('../system-surfaces.css');
+  assert.match(barrel, /export \{ SystemObjectiveList \} from '\.\/compositions\/system\/system-surfaces';/);
+  assert.match(barrel, /export \{ summarizeSystemObjectives \} from '\.\/compositions\/system\/system-objectives';/);
+  assert.match(gallery, /<SystemObjectiveList\b[^>]*items=\{tasks\}/);
+  assert.match(gallery, /summarizeSystemObjectives\(tasks\)/);
+  assert.doesNotMatch(galleryCss, /arise-system-preview__tasks/);
+  assert.match(css, /\.arise-system-objective-list\s*\{[^}]*list-style:\s*none;/);
+  assert.match(css, /\.arise-system-objective-list > li\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\) auto;/);
+  assert.match(css, /@media \(max-width: 480px\)\s*\{\s*\.arise-system-objective-list > li\s*\{\s*grid-template-columns:\s*auto minmax\(0, 1fr\);/);
+});
+
+test('forced-colors objective icon override matches the state selector specificity', () => {
+  const css = source('../system-surfaces.css');
+  assert.match(css, /@media \(forced-colors: active\)\s*\{\s*\.arise-system-objective-list > li\[data-state\] > \.arise-system-objective-list__icon\s*\{\s*color:\s*CanvasText;/);
+});
+
+test('objective state must be a primitive string and never coerces an object', () => {
+  const { getSystemObjectiveLabel, summarizeSystemObjectives } = objectives;
+  let coerced = false;
+  const coercible = { toString() { coerced = true; return 'complete'; } };
+  for (const state of [new String('complete'), coercible, null, undefined, 1]) {
+    assert.throws(() => getSystemObjectiveLabel(state), /Unknown objective state/);
+    assert.throws(() => summarizeSystemObjectives([{ state }]), /Unknown objective state/);
+  }
+  assert.equal(coerced, false);
+});
+
+test('objective items require unique nonblank IDs and visible nonblank titles', () => {
+  const { validateSystemObjectiveItems } = objectives;
+  const valid = Object.freeze({ id: 'one', title: 'Task one', state: 'complete' });
+  assert.doesNotThrow(() => validateSystemObjectiveItems([valid, { id: 'two', title: 'Task two', state: 'active' }]));
+  assert.doesNotThrow(() => validateSystemObjectiveItems([]));
+  assert.throws(() => validateSystemObjectiveItems([valid, valid]), /unique/);
+  for (const id of ['', '   ', null, new String('one')]) {
+    assert.throws(() => validateSystemObjectiveItems([{ ...valid, id }]), /nonblank.*ID/);
+  }
+  for (const title of ['', '   ', null, new String('Task')]) {
+    assert.throws(() => validateSystemObjectiveItems([{ ...valid, title }]), /nonblank.*title/);
+  }
+  assert.throws(() => validateSystemObjectiveItems([{ ...valid, state: 'unknown' }]), /Unknown objective state/);
+});

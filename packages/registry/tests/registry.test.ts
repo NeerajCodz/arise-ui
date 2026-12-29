@@ -32,6 +32,7 @@ const expected = {
   skeleton: ['Skeleton'],
   spinner: ['Spinner'],
   'system-notification': ['SystemNotification'],
+  'system-objective-list': ['SystemObjectiveList'],
   'system-panel': ['SystemPanel'],
   table: ['Table'],
   tabs: ['Tabs'],
@@ -56,11 +57,16 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps thirty-two public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps thirty-three public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
-    publicExports.set(`src/ui/${match[2]}.tsx`, new Set(match[1].split(',').map((member) => member.trim().split(/\s+as\s+/).at(-1)!)));
+    const sourcePath = `src/ui/${match[2]}.tsx`;
+    const members = publicExports.get(sourcePath) ?? new Set<string>();
+    for (const member of match[1].split(',')) {
+      members.add(member.trim().split(/\s+as\s+/).at(-1)!);
+    }
+    publicExports.set(sourcePath, members);
   }
   // RadioGroup is an imported compound root, with its Item exposed as a
   // separate alias; both are public, but only Item has a family handler.
@@ -111,9 +117,9 @@ test('catalog maps thirty-two public SDK entries to actual barrel exports and co
 test('search combines case-insensitive query and category without changing catalog', () => {
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
-  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 32);
-  assert.equal(CATALOG.length, 32);
+  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-objective-list', 'system-panel']);
+  assert.equal(filterCatalog('  ').length, 33);
+  assert.equal(CATALOG.length, 33);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -186,7 +192,7 @@ test('catalog entries and nested arrays cannot be modified by JS consumers', () 
     assert.ok(Object.isFrozen(array));
     assert.equal(Reflect.set(array, 0, 'corrupted'), false);
   }
-  for (const slug of ['alert-dialog', 'tooltip', 'system-panel', 'radio-group', 'select', 'spinner']) {
+  for (const slug of ['alert-dialog', 'tooltip', 'system-panel', 'system-objective-list', 'radio-group', 'select', 'spinner']) {
     const entry = getCatalogEntry(slug)!;
     assert.ok(Object.isFrozen(entry));
     assert.ok(Object.isFrozen(entry.sourceVersions));
@@ -233,6 +239,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     skeleton: ['/ui/skeleton', 'data-display/SkeletonShowcase'],
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
+    'system-objective-list': ['/ui/system', 'compositions/SystemShowcase'],
     'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
     table: ['/ui/table', 'data-display/TableShowcase'],
     tabs: ['/ui/tabs', 'navigation/TabsShowcase'],
@@ -253,11 +260,13 @@ test('catalog links explicitly to existing local showcase routes without implyin
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
     }
   }
-  // The same System showcase uses both exported compositions; it is not two routes.
+  // The same System showcase uses all three exported compositions, not three routes.
   const system = readSource('src/pages/showcases/compositions/SystemShowcase.tsx');
   assert.match(system, /import \{[^}]*\bSystemPanel\b[^}]*\} from '@arise-ui\/ui'/);
   assert.match(system, /<SystemPanel\b/);
   assert.match(system, /<SystemNotification\b/);
+  assert.match(system, /import \{[^}]*\bSystemObjectiveList\b[^}]*\} from '@arise-ui\/ui'/);
+  assert.match(system, /<SystemObjectiveList\b/);
   // The existing web demo deliberately imports a different Tooltip implementation.
   const tooltip = readSource('src/pages/showcases/overlays/TooltipShowcase.tsx');
   assert.match(tooltip, /import \{[^}]*\bTooltip\b[^}]*\} from '@\/ui\/handlers\/tooltip'/);

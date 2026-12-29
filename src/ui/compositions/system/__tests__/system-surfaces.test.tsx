@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SystemNotification, SystemPanel } from '../system-surfaces';
+import { SystemNotification, SystemObjectiveList, SystemPanel } from '../system-surfaces';
 import { getClipPath } from '../../../utils/clip-paths';
 
 test('SystemPanel is a named section with unclipped content and optional slots', () => {
@@ -70,4 +70,44 @@ test('SystemPanel description supports a block without invalid paragraph nesting
   assert.ok(markup.includes('<div id="' + descriptionId + '"'));
   assert.match(markup, /<div><p>Current state<\/p><ul><li>Ready<\/li><\/ul><\/div>/);
   assert.doesNotMatch(markup, /<p[^>]*><div>/);
+});
+
+
+test('SystemObjectiveList renders ordered semantic list items with explicit state text', () => {
+  const markup = renderToStaticMarkup(
+    <SystemObjectiveList aria-label="Quest tasks" className="custom-list" items={[
+      { id: 'one', title: 'Check supply', state: 'complete' },
+      { id: 'two', title: 'Review notes', state: 'active' },
+      { id: 'three', title: 'Submit report', state: 'pending' },
+    ]} />
+  );
+  const list = markup.match(/^<ul\b[^>]*>/)?.[0];
+  assert.ok(list);
+  assert.match(list, /\saria-label="Quest tasks"/);
+  assert.match(list, /\srole="list"/);
+  assert.match(list, /\sclass="arise-system-objective-list custom-list"/);
+  const items = [...markup.matchAll(/<li[^>]*data-state="([^"]+)"[^>]*>(.*?)<\/li>/g)];
+  assert.deepEqual(items.map(([, state]) => state), ['complete', 'active', 'pending']);
+  for (const [index, title, label] of [[0, 'Check supply', 'Complete'], [1, 'Review notes', 'In progress'], [2, 'Submit report', 'Pending']] as const) {
+    const icon = items[index][2].match(/<svg\b[^>]*>/)?.[0];
+    assert.ok(icon);
+    assert.match(icon, /\saria-hidden="true"/);
+    assert.match(icon, /\sfocusable="false"/);
+    assert.ok(items[index][2].includes('<span class="arise-system-objective-list__title">' + title + '</span>'));
+    assert.ok(items[index][2].includes('<strong class="arise-system-objective-list__state">' + label + '</strong>'));
+  }
+  assert.doesNotMatch(markup, /aria-live=|role="alert"|role="status"|tabindex=/i);
+});
+
+test('SystemObjectiveList does not invent placeholder objectives for an empty list', () => {
+  const markup = renderToStaticMarkup(<SystemObjectiveList aria-label="Quest tasks" items={[]} />);
+  assert.match(markup, /^<ul[^>]*role="list"[^>]*><\/ul>$/);
+  assert.doesNotMatch(markup, /<li\b/);
+});
+
+
+test('SystemObjectiveList refuses duplicate IDs or blank visible titles before rendering', () => {
+  const item = { id: 'one', title: 'Objective one', state: 'pending' } as const;
+  assert.throws(() => renderToStaticMarkup(<SystemObjectiveList items={[item, item]} />), /unique/);
+  assert.throws(() => renderToStaticMarkup(<SystemObjectiveList items={[{ ...item, title: ' ' }]} />), /nonblank.*title/);
 });

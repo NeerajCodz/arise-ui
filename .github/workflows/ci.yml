@@ -64,7 +64,7 @@ jobs:
         run: node --test packages/cli/tests/cli.test.ts
 
       - name: System surface styles
-        run: node --test src/ui/compositions/system/__tests__/system-surfaces-css.test.mjs
+        run: node --test src/ui/compositions/system/__tests__/system-surfaces-css.test.mjs src/ui/compositions/system/__tests__/system-objectives.test.mjs
 
       - name: Private docs app source boundary
         run: node --test apps/ui/tests/app-boundary.test.mjs

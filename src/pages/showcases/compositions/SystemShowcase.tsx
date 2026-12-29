@@ -1,17 +1,17 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Circle, CircleDot, Gift } from 'lucide-react';
+import { ArrowLeft, Gift } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Progress, SystemNotification, SystemPanel, type SystemEffects } from '@arise-ui/ui';
+import { Progress, SystemNotification, SystemObjectiveList, SystemPanel, summarizeSystemObjectives, type SystemEffects, type SystemObjectiveItem } from '@arise-ui/ui';
 import './system-showcase.css';
 
-const tasks = [
-  { title: 'Review route notes', state: 'Complete' },
-  { title: 'Verify equipment manifest', state: 'Complete' },
-  { title: 'Collect three sample readings', state: 'In progress' },
-  { title: 'Submit the field report', state: 'Pending' },
-] as const;
+const tasks: readonly SystemObjectiveItem[] = [
+  { id: 'route', title: 'Review route notes', state: 'complete' },
+  { id: 'equipment', title: 'Verify equipment manifest', state: 'complete' },
+  { id: 'readings', title: 'Collect three sample readings', state: 'active' },
+  { id: 'report', title: 'Submit the field report', state: 'pending' },
+];
 
-const completed = tasks.filter((task) => task.state === 'Complete').length;
+const { total, completed, remaining, percent } = summarizeSystemObjectives(tasks);
 
 export function SystemShowcase() {
   const [effects, setEffects] = useState<SystemEffects>('on');
@@ -94,32 +94,21 @@ export function SystemShowcase() {
           description="Prepare a short sample report from the relay inspection."
           effects={effects}
           status={<span className="arise-system-preview__tag" data-state="active">In progress</span>}
-          footer={<span>{tasks.length - completed} tasks remaining</span>}
+          footer={<span>{remaining} tasks remaining</span>}
         >
           <div className="arise-system-preview__summary">
             <span>Objective progress</span>
-            <strong>{completed} / {tasks.length} tasks complete</strong>
+            <strong>{completed} / {total} tasks complete</strong>
           </div>
           <Progress
             version="terminal-window"
             effects="off"
-            value={completed / tasks.length * 100}
+            value={percent}
             aria-label="Objective completion"
-            getValueLabel={() => `${completed} of ${tasks.length} tasks complete`}
+            getValueLabel={() => `${completed} of ${total} tasks complete`}
             className="arise-system-preview__progress"
           />
-          <ul className="arise-system-preview__tasks">
-            {tasks.map(({ title, state }) => {
-              const Icon = state === 'Complete' ? CheckCircle2 : state === 'In progress' ? CircleDot : Circle;
-              return (
-                <li key={title} data-state={state === 'Complete' ? 'complete' : state === 'In progress' ? 'active' : 'pending'}>
-                  <Icon size={19} aria-hidden="true" />
-                  <span>{title}</span>
-                  <strong>{state}</strong>
-                </li>
-              );
-            })}
-          </ul>
+          <SystemObjectiveList aria-label="Objective tasks" items={tasks} />
         </SystemPanel>
 
         <SystemPanel
