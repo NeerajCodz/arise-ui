@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 import { Search } from 'lucide-react';
 import * as React from 'react';
 import { CommandPrimitive } from '../_base/command';
-import { observeCommandActiveDescendant } from '../_shared/command-active-descendant';
+import { forwardCommandInputRef, observeCommandActiveDescendant } from '../_shared/command-active-descendant';
 import { Dialog, DialogContent } from './dialog';
 
 const Command = React.forwardRef<React.ComponentRef<typeof CommandPrimitive>, React.ComponentPropsWithoutRef<typeof CommandPrimitive>>(
@@ -38,14 +38,7 @@ const CommandInput = React.forwardRef<React.ComponentRef<typeof CommandPrimitive
     const [input, setInput] = React.useState<HTMLInputElement | null>(null);
     const attachInput = React.useCallback((node: HTMLInputElement | null) => {
       setInput(node);
-      if (typeof ref === 'function') {
-        const cleanup = ref(node);
-        // Preserve React 19 callback refs that provide their own cleanup.
-        if (typeof cleanup === 'function') return () => {
-          setInput(current => current === node ? null : current);
-          cleanup();
-        };
-      } else if (ref) ref.current = node;
+      return forwardCommandInputRef(ref, node, () => setInput(current => current === node ? null : current));
     }, [ref]);
     React.useEffect(() => input ? observeCommandActiveDescendant(input) : undefined, [input]);
 

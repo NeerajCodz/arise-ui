@@ -172,9 +172,12 @@ test('default wrapper attaches a real input ref and effect cleanup, rather than 
   assert.match(source,/const \[input, setInput\] = React\.useState<HTMLInputElement \| null>\(null\)/);
   assert.match(source,/ref=\{attachInput\}/);
   assert.match(source,/React\.useEffect\(\(\) => input \? observeCommandActiveDescendant\(input\) : undefined, \[input\]\)/);
-  assert.match(source,/const cleanup = ref\(node\)/);
-  assert.match(source,/cleanup\(\)/);
-  assert.match(source,/ref\.current = node/);
+  assert.match(source,/return forwardCommandInputRef\(ref, node, \(\) => setInput\(current => current === node \? null : current\)\)/);
+  const refSource = readFileSync(new URL('../../../src/ui/components/_shared/command-active-descendant.ts',import.meta.url),'utf8');
+  assert.match(refSource,/const cleanup: unknown = ref\(node\)/);
+  assert.match(refSource,/typeof cleanup === 'function'/);
+  assert.match(refSource,/cleanup\(\)/);
+  assert.match(refSource,/ref\.current = node/);
 });
 
 test('same-root ordinary listbox and option cannot impersonate actual cmdk list/item markers', () => {
@@ -193,4 +196,31 @@ test('same-root ordinary listbox and option cannot impersonate actual cmdk list/
   ordinaryOption.setAttribute('cmdk-item','');
   module.syncCommandActiveDescendant(f.input);
   assert.equal(link(f.input), 'ordinary-option');
+});
+
+test('forwarded callback refs preserve React 19 cleanup and older void/null semantics', () => {
+  assert.equal(typeof module.forwardCommandInputRef, 'function');
+  const forward = module.forwardCommandInputRef;
+  const node = { tag: 'input' };
+  const events = [];
+  const clear = () => events.push('clear');
+  const callback = value => { events.push(value); return () => events.push('user-cleanup'); };
+  const cleanup = forward(callback, node, clear);
+  assert.equal(typeof cleanup, 'function');
+  assert.deepEqual(events, [node]);
+  cleanup();
+  assert.deepEqual(events, [node, 'clear', 'user-cleanup'], 'callback cleanup replaces synthetic null call');
+  events.length = 0;
+  const voidCallback = value => { events.push(value); };
+  assert.equal(forward(voidCallback, node, clear), undefined);
+  assert.equal(forward(voidCallback, null, clear), undefined);
+  assert.deepEqual(events, [node, null], 'void callbacks receive the actual detach null');
+  const objectRef = { current: null };
+  assert.equal(forward(objectRef, node, clear), undefined);
+  assert.equal(objectRef.current, node);
+  assert.equal(forward(objectRef, null, clear), undefined);
+  assert.equal(objectRef.current, null);
+  assert.equal(forward(null, node, clear), undefined);
+  assert.equal(forward(() => 42, node, clear), undefined, 'ordinary non-cleanup return not invoked');
+  assert.deepEqual(events, [node, null], 'absence of cleanup never invokes clear directly');
 });

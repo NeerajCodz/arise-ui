@@ -67,3 +67,20 @@ export function observeCommandActiveDescendant(input: HTMLInputElement): () => v
   sync();
   return () => observer.disconnect();
 }
+
+/** React's ForwardedRef callback type may return void even when the runtime
+ * supports a cleanup callback (React 19). Inspect the return value, without
+ * asserting that a void-typed callback is callable on teardown. */
+export function forwardCommandInputRef<T>(
+  ref: ((node: T | null) => unknown) | { current: T | null } | null,
+  node: T | null,
+  onCallbackCleanup: () => void,
+): (() => void) | undefined {
+  if (typeof ref === 'function') {
+    const cleanup: unknown = ref(node);
+    if (typeof cleanup === 'function') return () => {
+      onCallbackCleanup();
+      cleanup();
+    };
+  } else if (ref) ref.current = node;
+}
