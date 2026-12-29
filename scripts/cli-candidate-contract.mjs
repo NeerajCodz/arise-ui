@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Changing the source dependency graph must update this allowlist and its tests.
 const requiredOutputs = [
   'cli/src/cli.js', 'cli/src/index.js', 'cli/src/runner.js', 'cli/src/plan.js',
+  'cli/src/generate-wrapper.js', 'cli/src/generate-wrapper-executor.js',
   'registry/src/index.js', 'registry/src/catalog.js', 'registry/src/types.js', 'registry/src/validate.js',
   'core/src/index.js', 'core/src/versions.js',
 ];

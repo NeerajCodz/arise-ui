@@ -14,9 +14,9 @@ test ! -e build/arise-cli-preview && \
   node scripts/cli-candidate-contract.mjs
 ```
 
-The staging command requires the exact ten nonempty compiled `.js` modules in the current CLI/registry/core source closure (including `cli/src/plan.js`), allows only their ancestor directories, and checks the bin shebang. Missing modules, any extra files/directories, and symlinks are rejected before creating a private manifest without overwriting an existing one. Future changes to the source dependency graph must update this reviewed allowlist. This is a structural check, not a compiler substitute. The source-only fixture proves `doctor` and the inspection-only `plan` can run with just the three source packages on Node.js 24; it does not prove installed TypeScript inside `node_modules` works.
+The staging command requires the exact twelve nonempty compiled `.js` modules in the current CLI/registry/core source closure (including `cli/src/plan.js` and the two wrapper parser/executor modules), allows only their ancestor directories, and checks the bin shebang. Missing modules, any extra files/directories, and symlinks are rejected before creating a private manifest without overwriting an existing one. Future changes to the source dependency graph must update this reviewed allowlist. This is a structural check, not a compiler substitute. The source-only fixture proves `doctor` and the inspection-only `plan` can run with just the three source packages on Node.js 24; it does not prove installed TypeScript inside `node_modules` works.
 
-For actual compiled acceptance, copy the staged candidate directory into a newly created temporary directory outside the checkout, with no project `node_modules` or package links. Run `node <copied-stage>/dist/cli/src/cli.js doctor`, `list --query System`, `plan button --target components/button.tsx --dry-run` (which must report `writes=0`), `help` and an unsupported command (which must exit nonzero), using the temporary directory as the working directory. Verify there are no app-source imports, dependency installations, or writes other than explicitly planned command output, and confirm actual catalog results and honest metadata-only wording. The source CLI help still describes its repository invocation; revise help with the CLI command owner before claiming a usable installed bin. Any new command has its own acceptance, including dry-run/path safety for copy-in planning.
+For actual compiled acceptance, copy the staged candidate directory into a newly created temporary directory outside the checkout, with no project `node_modules` or package links. Run `node <copied-stage>/dist/cli/src/cli.js doctor`, `list --query System`, `plan button --target components/button.tsx --dry-run` (which must report `writes=0`), `help` and refusal checks for init/add and unavailable wrapper generation (which must exit nonzero), using the temporary directory as the working directory. Verify there are no app-source imports, dependency installations, or writes other than explicitly planned command output, and confirm actual catalog results and honest metadata-only wording. Help distinguishes source and installed invocations, metadata commands and the acknowledged narrow wrapper write. Any new command has its own acceptance, including dry-run/path safety for copy-in planning.
 
 ## Separate installed-bin gate (not yet executed)
 
@@ -27,10 +27,10 @@ node --test scripts/tests/cli-pack-smoke.test.mjs
 node scripts/cli-pack-smoke.mjs
 ```
 
-The gate accepts only the ten compiled JS files and exact private manifest.
+The gate accepts only the twelve compiled JS files and exact private manifest.
 It copies their bytes into a fresh disposable directory outside the checkout,
 uses isolated npm configuration/cache, and validates a local offline ignored-scripts
-pack dry-run and actual archive against the exact 11-file byte inventory,
+pack dry-run and actual archive against the exact 13-file byte inventory,
 including the executable archive bin. It then generates a lock with
 `npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund --workspaces=false --package-lock=true --lockfile-version=3`
 for a fixture containing the verified local tarball only. Before
@@ -41,12 +41,12 @@ package with no registry entries, links, lifecycle scripts or dependencies.
 Check every installed package file against the archive inventory, the installed
 bin's mode and symlink to the fixture package, and invoke that absolute linked
 binary directly from a separate empty cwd. The same doctor/list/plan/help and
-unsupported-init controls must pass without cwd writes. The gate logs tarball
+init/add and unavailable-wrapper refusal controls must pass without cwd writes. The no-dependency CLI fixture has no SDK project: it must never create a wrapper there. The gate logs tarball
 and fixture-lock SHA-256, exact file and command counts, then removes only its
 own fresh scratch directory. It does not publish, globally install, invoke
 npm exec/npx, or fall back online. The fixture tests use synthetic bytes and
 never pack or install. Until actual execution, installed-bin behavior remains
-unverified; the repository-path help usage remains a separate UX limitation.
+unverified for this twelve-module candidate. Actual wrapper generation is a separate gate on a fresh independently verified SDK fixture before a new strict compile/build/browser receipt.
 
 Public package name, licensing, publication, actual `init/add` writes, native
 and web SDK acceptance remain separate gates. Enable this gate independently

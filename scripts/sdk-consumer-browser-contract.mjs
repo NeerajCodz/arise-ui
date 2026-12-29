@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readGeneratedWrapper, wrapperPath } from './sdk-wrapper-consumer-contract.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const hash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
@@ -82,6 +83,41 @@ export function verifyConsumerFixture(root, receiptSha256) {
     'Consumer dist inventory or bytes changed');
   for(const name of names) contentType(name);
   return { root, assets:actual.assets, receiptSha256, tarballSha256:r.sdk.tarballSha256 };
+}
+
+/** Link the actual generated file and trusted CLI receipt to the newly built
+ * wrapper consumer. Does not authenticate an arbitrary receipt producer. */
+export function verifyWrapperConsumerFixture(root, buildReceiptSha256, wrapperReceiptSha256) {
+  const fixture=verifyConsumerFixture(root,buildReceiptSha256);
+  assert.ok(hash(wrapperReceiptSha256),'Expected caller-verified wrapper receipt SHA256');
+  const bytes=readRegular(path.join(root,'wrapper-build-receipt.json'));
+  assert.equal(sha(bytes),wrapperReceiptSha256,'Wrapper receipt digest mismatch');
+  const r=JSON.parse(bytes.toString('utf8'));
+  const build=JSON.parse(readRegular(path.join(root,'consumer-build-receipt.json')).toString('utf8'));
+  assert.equal(r.version,1);
+  assert.equal(r.variant,'generated-system-panel');
+  assert.equal(r.consumerBuildReceiptSha256,buildReceiptSha256);
+  assert.equal(r.typecheck,'pass');
+  assert.equal(r.build,'pass');
+  assert.equal(r.rootLockSha256,build.rootLockSha256);
+  assert.equal(r.fixtureLockSha256,build.fixtureLockSha256);
+  assert.equal(r.fixtureManifestSha256,build.fixtureManifestSha256);
+  assert.equal(r.sdkTarballSha256,fixture.tarballSha256);
+  assert.equal(r.sdkPackReceiptSha256,sha(readRegular(path.join(root,'sdk-pack-receipt.json'))));
+  assert.equal(r.sdkTarballSha256,sha(readRegular(path.join(root,'arise-ui-sdk-preview-0.0.0.tgz'))));
+  assert.deepEqual([r.cli?.package,r.cli?.files,r.cli?.executable,r.cli?.commands],
+    ['@arise-ui/cli-preview',13,'dist/cli/src/cli.js',8]);
+  assert.ok(hash(r.cli.tarballSha256)&&hash(r.cli.fixtureLockSha256),'Missing verified private CLI identity');
+  const wrapper=readGeneratedWrapper(root);
+  assert.equal(wrapper.path,wrapperPath);
+  assert.deepEqual(r.wrapper,{path:wrapper.path,size:wrapper.size,sha256:wrapper.sha256});
+  const main=readRegular(path.join(root,'main.tsx')),types=readRegular(path.join(root,'type-contract.tsx'));
+  assert.equal(r.mainSha256,sha(main));
+  assert.equal(r.typeContractSha256,sha(types));
+  assert.ok(main.toString('utf8').includes("import { SystemPanel } from './generated/SystemPanel';"));
+  assert.ok(types.toString('utf8').includes("import { SystemPanel, type SystemPanelProps } from './generated/SystemPanel';"));
+  assert.deepEqual(r.execution,['dry-run-pass','write-pass','repeat-refused']);
+  return {...fixture,wrapperReceiptSha256};
 }
 
 const mime=new Map([

@@ -77,3 +77,26 @@ This plan observes the current full-document boundary. It does not establish
 safe embedding in another host, independently themed subtrees, shadow DOM
 compatibility, global cleanup, or accessibility isolation. Those require a
 separate scoped theme/CSS and portal design with its own acceptance tests.
+
+## Separate generated-wrapper fixture
+
+The wrapper lane is a **fresh** outside-checkout SDK consumer; it does not modify
+the prior accepted direct consumer. It reuses the exact verified local SDK pack,
+root-approved projected lock, and a new disposable offline cache copy. In the
+wrapper variant, only SystemPanel's runtime and type imports are redirected to
+a local generated file. All previous public controls, provider/lease and
+browser failure/readback checks remain.
+
+After verified SDK installation and peer/member checks, the actual verified
+installed private CLI (while its own synchronous fixture remains alive) runs
+the explicit stable-project acknowledged local command with its default dry-run,
+then explicit write to the already existing empty generated parent, then repeat
+write refusal. Exact independent expected wrapper bytes and file identity,
+root entries, SDK package, manifest, lock, original fixture sources and copied
+pack receipt/tarball remain checked. The generated file precedes the **new**
+strict TypeScript compiler and Vite production build. A separate wrapper
+receipt links the new consumer build receipt, package and lock identities,
+generated source digest and the CLI's actual installed-bin receipt. The browser
+verifies both receipt digests and readback before reporting generated import
+acceptance. No source-copy, public distribution, general project installer,
+automatic package/config/CSS edits, or hostile-concurrency claim.

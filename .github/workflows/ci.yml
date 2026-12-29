@@ -91,7 +91,7 @@ jobs:
         run: node --test packages/registry/tests/registry.test.ts
 
       - name: Offline CLI
-        run: node --test packages/cli/tests/cli.test.ts
+        run: node --test packages/cli/tests/cli.test.ts packages/cli/tests/generate-wrapper.test.ts packages/cli/tests/generate-wrapper-executor.test.ts
 
       - name: System surface styles
         run: node --test src/ui/compositions/system/__tests__/system-surfaces-css.test.mjs src/ui/compositions/system/__tests__/system-objectives.test.mjs src/ui/compositions/system/__tests__/system-metrics.test.mjs
@@ -143,7 +143,7 @@ jobs:
       - name: Private SDK candidate contracts
         id: sdk_contracts
         if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
-        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs scripts/tests/sdk-consumer-fixture.test.mjs scripts/tests/sdk-consumer-lock.test.mjs scripts/tests/sdk-consumer-receipt.test.mjs scripts/tests/sdk-consumer-browser-contract.test.mjs
+        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs scripts/tests/sdk-consumer-fixture.test.mjs scripts/tests/sdk-consumer-lock.test.mjs scripts/tests/sdk-consumer-receipt.test.mjs scripts/tests/sdk-consumer-browser-contract.test.mjs scripts/tests/sdk-wrapper-consumer.test.mjs
 
       - name: Build private ESM SDK candidate
         id: sdk_build
@@ -315,18 +315,106 @@ jobs:
           grep -Fx 'mode=source-inspection-only' "$scratch/plan.txt"
           grep -Fx 'writes=0' "$scratch/plan.txt"
           node "$bin" help > "$scratch/help.txt"
-          grep -F 'No install, consumer writes, or publishing' "$scratch/help.txt"
-          if node "$bin" init > "$scratch/negative.out" 2> "$scratch/negative.err"; then
-            echo 'Unsupported init unexpectedly succeeded' >&2
-            exit 1
-          else
-            [[ $? -eq 1 ]]
-          fi
-          [[ ! -s "$scratch/negative.out" ]]
-          grep -F 'Unknown or unsupported command: init' "$scratch/negative.err"
-          [[ -z "$(find . -mindepth 1 -print -quit)" ]]
+          grep -F 'No install, source copying, or publishing' "$scratch/help.txt"
+          grep -F -- '--acknowledge-stable-project' "$scratch/help.txt"
+          grep -F 'not safe against hostile concurrent ancestor changes' "$scratch/help.txt"
+          expect_refusal() {
+            local marker=$1
+            shift
+            if node "$bin" "$@" > "$scratch/negative.out" 2> "$scratch/negative.err"; then
+              echo "Unexpected CLI success: $1" >&2
+              exit 1
+            else
+              [[ $? -eq 1 ]]
+            fi
+            [[ ! -s "$scratch/negative.out" ]]
+            grep -F "$marker" "$scratch/negative.err"
+            [[ -z "$(find . -mindepth 1 -print -quit)" ]]
+          }
+          expect_refusal 'Unknown or unsupported command: init' init
+          expect_refusal 'Unknown or unsupported command: add' add system-panel
+          expect_refusal 'Explicit --acknowledge-stable-project is required' generate-wrapper system-panel --project . --target Panel.tsx --write
+          expect_refusal 'Wrapper generation refused:' generate-wrapper system-panel --project . --target Panel.tsx --write --acknowledge-stable-project
           echo 'Private compiled CLI copy smoke passed (not installed-bin acceptance).'
 
       - name: Verify private packed installed CLI bin
+        id: installed_cli
         if: ${{ !cancelled() && steps.compiled_cli.outcome == 'success' }}
         run: node scripts/cli-pack-smoke.mjs
+
+      - name: Build fresh installed-wrapper SDK consumer offline
+        id: sdk_wrapper_build
+        if: ${{ !cancelled() && steps.locked_install.outcome == 'success' && steps.sdk_pack.outcome == 'success' && steps.compiled_cli.outcome == 'success' && steps.installed_cli.outcome == 'success' }}
+        shell: bash
+        env:
+          ARISE_PACK_DIR: ${{ steps.sdk_pack.outputs.pack_dir }}
+          ARISE_ROOT_CACHE: ${{ steps.locked_install.outputs.root_cache }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          export NODE_OPTIONS= NODE_PATH=
+          repo=$(pwd -P)
+          [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$runner_tmp" != "$repo" && "$runner_tmp" != "$repo/"* && "$repo" != "$runner_tmp/"* ]]
+          [[ -d "$ARISE_PACK_DIR" && ! -L "$ARISE_PACK_DIR" && "$(realpath -e "$ARISE_PACK_DIR")" == "$ARISE_PACK_DIR" ]]
+          [[ "$ARISE_PACK_DIR" == "$repo/build/arise-sdk-pack-"* && "$(dirname "$ARISE_PACK_DIR")" == "$repo/build" ]]
+          [[ -d "$ARISE_ROOT_CACHE" && ! -L "$ARISE_ROOT_CACHE" && "$(realpath -e "$ARISE_ROOT_CACHE")" == "$ARISE_ROOT_CACHE" ]]
+          [[ "$ARISE_ROOT_CACHE" == "$runner_tmp/"arise-root-npm-cache.* && "$(dirname "$ARISE_ROOT_CACHE")" == "$runner_tmp" ]]
+          [[ -d "$ARISE_ROOT_CACHE/_cacache" && ! -L "$ARISE_ROOT_CACHE/_cacache" ]]
+          [[ "$(realpath -e "$ARISE_ROOT_CACHE/_cacache")" == "$ARISE_ROOT_CACHE/_cacache" ]]
+          # Copy only the locked install's npm content/index cache, never
+          # user configuration or npm logs. Reject aliased/special entries.
+          unsafe=$(find -P "$ARISE_ROOT_CACHE/_cacache" -mindepth 1 \( ! -type d ! -type f -o -type f -links +1 \) -print -quit)
+          [[ -z "$unsafe" ]]
+          scratch=$(mktemp -d "$runner_tmp/arise-sdk-wrapper-consumer-ci.XXXXXX")
+          [[ "$(realpath -e "$scratch")" == "$runner_tmp/"arise-sdk-wrapper-consumer-ci.* ]]
+          mkdir -- "$scratch/cache" "$scratch/fixture-root" "$scratch/tmp"
+          cp -R -- "$ARISE_ROOT_CACHE/_cacache" "$scratch/cache/"
+          cache="$scratch/cache"
+          # Wrapper variant is a new outside-checkout fixture; never reuse direct receipt or dist.
+          # Select its one new canonical fixture, never parse arbitrary stdout.
+          TMPDIR="$scratch/fixture-root" node scripts/sdk-consumer-fixture.mjs --prepare-wrapper "$ARISE_PACK_DIR"
+          fixtures=("$scratch/fixture-root"/arise-sdk-consumer-*)
+          [[ ${#fixtures[@]} -eq 1 && -d "${fixtures[0]}" && ! -L "${fixtures[0]}" ]]
+          fixture=$(realpath -e "${fixtures[0]}")
+          [[ "$fixture" == "$scratch/fixture-root/arise-sdk-consumer-"* ]]
+          [[ "$fixture" == "${fixtures[0]}" && "$(dirname "$fixture")" == "$scratch/fixture-root" ]]
+          export TMPDIR="$scratch/tmp"
+          node scripts/sdk-consumer-fixture.mjs --project-wrapper-lock "$fixture"
+          node scripts/sdk-consumer-fixture.mjs --verify-wrapper "$fixture" "$cache"
+          # --run-wrapper installs the fresh SDK fixture offline; invoked verified CLI
+          # generates the one wrapper before strict typecheck and production build.
+          # Any missing metadata/bytes or build failure fails this step.
+          node scripts/sdk-consumer-fixture.mjs --run-wrapper "$fixture" "$cache"
+          receipt="$fixture/consumer-build-receipt.json"
+          [[ -f "$receipt" && ! -L "$receipt" && "$(realpath -e "$receipt")" == "$receipt" ]]
+          receipt_sha=$(sha256sum -- "$receipt")
+          receipt_sha=${receipt_sha%% *}
+          [[ "$receipt_sha" =~ ^[0-9a-f]{64}$ ]]
+          wrapper_receipt="$fixture/wrapper-build-receipt.json"
+          [[ -f "$wrapper_receipt" && ! -L "$wrapper_receipt" && "$(realpath -e "$wrapper_receipt")" == "$wrapper_receipt" ]]
+          wrapper_sha=$(sha256sum -- "$wrapper_receipt")
+          wrapper_sha=${wrapper_sha%% *}
+          [[ "$wrapper_sha" =~ ^[0-9a-f]{64}$ ]]
+          printf 'fixture=%s\nreceipt_sha=%s\nwrapper_sha=%s\n' "$fixture" "$receipt_sha" "$wrapper_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Built generated wrapper SDK browser acceptance
+        if: ${{ !cancelled() && steps.sdk_wrapper_build.outcome == 'success' }}
+        shell: bash
+        env:
+          ARISE_CONSUMER_FIXTURE: ${{ steps.sdk_wrapper_build.outputs.fixture }}
+          ARISE_CONSUMER_RECEIPT_SHA: ${{ steps.sdk_wrapper_build.outputs.receipt_sha }}
+          ARISE_WRAPPER_RECEIPT_SHA: ${{ steps.sdk_wrapper_build.outputs.wrapper_sha }}
+        run: |
+          set -euo pipefail
+          export NODE_OPTIONS= NODE_PATH=
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$ARISE_CONSUMER_FIXTURE" == "$runner_tmp/"arise-sdk-wrapper-consumer-ci.*/fixture-root/arise-sdk-consumer-* ]]
+          [[ -d "$ARISE_CONSUMER_FIXTURE" && ! -L "$ARISE_CONSUMER_FIXTURE" ]]
+          [[ "$(realpath -e "$ARISE_CONSUMER_FIXTURE")" == "$ARISE_CONSUMER_FIXTURE" ]]
+          [[ "$ARISE_CONSUMER_RECEIPT_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$ARISE_WRAPPER_RECEIPT_SHA" =~ ^[0-9a-f]{64}$ ]]
+          # The receipt-bound loopback static server and preinstalled browser
+          # reverify the build bytes; no fixture Vite config or network fallback.
+          node scripts/sdk-consumer-browser-smoke.mjs "$ARISE_CONSUMER_FIXTURE" "$ARISE_CONSUMER_RECEIPT_SHA" "$ARISE_WRAPPER_RECEIPT_SHA"

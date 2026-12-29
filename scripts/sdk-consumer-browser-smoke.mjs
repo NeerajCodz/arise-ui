@@ -11,7 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertInitialConsumer,
-  assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus, assertPackedSystemCompositions,
+  assertRouterNavigation, verifyConsumerFixture, verifyWrapperConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus, assertPackedSystemCompositions,
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
@@ -202,8 +202,10 @@ function widthSnapshot(ids) {
 }
 
 async function main() {
-  if(process.argv.length!==4) throw Error('Usage: node scripts/sdk-consumer-browser-smoke.mjs /absolute/fixture <verified-receipt-sha256>');
-  const fixture=verifyConsumerFixture(process.argv[2],process.argv[3]);
+  if(process.argv.length!==4&&process.argv.length!==5) throw Error('Usage: node scripts/sdk-consumer-browser-smoke.mjs /absolute/fixture <verified-receipt-sha256> [verified-wrapper-receipt-sha256]');
+  const fixture=process.argv.length===5
+    ? verifyWrapperConsumerFixture(process.argv[2],process.argv[3],process.argv[4])
+    : verifyConsumerFixture(process.argv[2],process.argv[3]);
   const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
   assert.ok(chrome,'No preinstalled Chrome/Chromium (no download fallback)');
   const scratch=await mkdtemp(path.join(tmpdir(),'arise-consumer-browser-'));
@@ -429,7 +431,9 @@ async function main() {
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
     assert.deepEqual(errors,[],'consumer browser errors');
-    verifyConsumerFixture(fixture.root,fixture.receiptSha256); // Readback, never rebuild.
+    if(fixture.wrapperReceiptSha256) verifyWrapperConsumerFixture(fixture.root,fixture.receiptSha256,fixture.wrapperReceiptSha256);
+    else verifyConsumerFixture(fixture.root,fixture.receiptSha256); // Readback, never rebuild.
+    if(fixture.wrapperReceiptSha256) console.log('PASS: actual generated SystemPanel wrapper browser acceptance; wrapper receipt SHA256='+fixture.wrapperReceiptSha256);
     console.log('PASS: isolated consumer browser acceptance; receipt SHA256='+fixture.receiptSha256+' tarball SHA256='+fixture.tarballSha256);
   } finally {
     if(cdp){try{await cdp.send('Browser.close');}catch{} finally{cdp.close();}}

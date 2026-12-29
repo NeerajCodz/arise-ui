@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { pathEntryExists } from './sdk-declaration-contract.mjs';
 import { createPrivateSdkPreviewManifest } from './sdk-preview-manifest.mjs';
 import { validateSdkTarball } from './stage-sdk-preview.mjs';
+import { withVerifiedInstalledCli } from './cli-pack-smoke.mjs';
+import { createWrapperTemplates, wrapperPath, assertEmptyGeneratedDirectory, readGeneratedWrapper, assertGeneratedWrapperUnchanged, verifyExactInstalledSdk } from './sdk-wrapper-consumer-contract.mjs';
 import {
   assertIsolatedConsumerDir, assertApprovedCacheScope, createConsumerManifest, projectConsumerLock, validateConsumerLock,
   verifyApprovedCache, verifyInstalledPeers,
@@ -70,10 +72,13 @@ export function verifyPackReceipt(receipt, bytes, rootPackage, rootLockBytes) {
 }
 
 // Shared browser/type consumer canaries; copy bytes, not repository aliases.
-export function fixtureTemplateFiles() {
+export function fixtureTemplateFiles(variant = 'direct') {
   const names = ['main.tsx', 'type-contract.tsx', 'tsconfig.json', 'index.html', 'verify-resolution.mjs'];
-  return new Map(names.map(name => [name, regularBytes(fileURLToPath(
+  const direct = new Map(names.map(name => [name, regularBytes(fileURLToPath(
     new URL('./fixtures/sdk-consumer/' + name + '.template', import.meta.url))).toString('utf8')]));
+  if (variant === 'wrapper') return createWrapperTemplates(direct);
+  if (variant !== 'direct') throw new Error('Unknown consumer fixture variant');
+  return direct;
 }
 
 function loadPack(directory, rootPackage, rootLockBytes) {
@@ -86,10 +91,10 @@ function loadPack(directory, rootPackage, rootLockBytes) {
   return { receipt, receiptBytes, bytes };
 }
 
-function prepare(packDirectory, root, rootPackage, rootLockBytes) {
+function prepare(packDirectory, root, rootPackage, rootLockBytes, variant = 'direct') {
   const pack = loadPack(packDirectory, rootPackage, rootLockBytes);
   const manifest = createConsumerManifest(pack.receipt.manifest, pack.receipt.tarball.filename, json(rootLockBytes));
-  const templates = fixtureTemplateFiles();
+  const templates = fixtureTemplateFiles(variant);
   const fixture = mkdtempSync(path.join(tmpdir(), 'arise-sdk-consumer-'));
   try {
     assertIsolatedConsumerDir(fixture, root);
@@ -97,6 +102,7 @@ function prepare(packDirectory, root, rootPackage, rootLockBytes) {
     writeFileSync(path.join(fixture, receiptName), pack.receiptBytes, { flag: 'wx' });
     writeFileSync(path.join(fixture, 'package.json'), jsonText(manifest), { flag: 'wx' });
     for (const [name, text] of templates) writeFileSync(path.join(fixture, name), text, { flag: 'wx' });
+    if (variant === 'wrapper') mkdirSync(path.join(fixture,'generated'),{mode:0o700});
   } catch (error) {
     rmSync(fixture, { recursive: true, force: true });
     throw error;
@@ -123,13 +129,17 @@ export function assertConsumerInputsUnchanged(fixture, templates, lockBytes) {
   }
 }
 
-function inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes) {
+function inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes, variant = 'direct') {
   assertIsolatedConsumerDir(fixture, root);
   const pack = loadPack(fixture, rootPackage, rootLockBytes);
   const fixtureManifest = createConsumerManifest(pack.receipt.manifest, pack.receipt.tarball.filename, json(rootLockBytes));
-  const templates = fixtureTemplateFiles();
+  const templates = fixtureTemplateFiles(variant);
   templates.set('package.json', jsonText(fixtureManifest));
   const allowed = new Set([...templates.keys(), 'package-lock.json', receiptName, pack.receipt.tarball.filename]);
+  if (variant === 'wrapper') {
+    allowed.add('generated');
+    assertEmptyGeneratedDirectory(fixture);
+  }
   for (const name of readdirSync(fixture)) {
     if (!allowed.has(name)) throw new Error('Unexpected consumer fixture entry ' + name);
   }
@@ -141,8 +151,8 @@ function inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes) {
   return { pack, fixtureManifest, templates };
 }
 
-function projectPreparedLock(fixture, root, rootPackage, rootLockBytes) {
-  const { pack, fixtureManifest } = inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes);
+function projectPreparedLock(fixture, root, rootPackage, rootLockBytes, variant = 'direct') {
+  const { pack, fixtureManifest } = inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes, variant);
   const file = path.join(fixture, 'package-lock.json');
   if (pathEntryExists(file)) throw new Error('Fixture lock already exists; refusing overwrite');
   const fixtureLock = projectConsumerLock({
@@ -154,8 +164,8 @@ function projectPreparedLock(fixture, root, rootPackage, rootLockBytes) {
   console.log('No npm metadata lookup or installation performed; offline npm ci still must verify the fixture.');
 }
 
-function verifyInputs(fixture, cache, root, rootPackage, rootLockBytes) {
-  const { pack, fixtureManifest, templates } = inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes);
+function verifyInputs(fixture, cache, root, rootPackage, rootLockBytes, variant = 'direct') {
+  const { pack, fixtureManifest, templates } = inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes, variant);
   const fixtureLockBytes = regularBytes(path.join(fixture, 'package-lock.json'));
   assertConsumerInputsUnchanged(fixture, templates, fixtureLockBytes);
   const { cacheRecords } = validateConsumerLock({
@@ -213,7 +223,58 @@ function toolEntry(fixture, name, relative, version) {
   return file;
 }
 
-function runConsumer(fixture, cache, verified, rootLockBytes) {
+function assertPackInputsUnchanged(fixture, pack) {
+  if (!regularBytes(path.join(fixture, receiptName)).equals(pack.receiptBytes)
+      || !regularBytes(path.join(fixture, pack.receipt.tarball.filename)).equals(pack.bytes)) {
+    throw new Error('Consumer pack inputs changed');
+  }
+}
+
+function runVerifiedWrapper(fixture, environment, verified) {
+  const {pack,fixtureManifest,fixtureLockBytes,templates}=verified;
+  const entries = readdirSync(fixture).sort().join('\0');
+  const unchanged=()=>{
+    assertConsumerInputsUnchanged(fixture,templates,fixtureLockBytes);
+    assertPackInputsUnchanged(fixture,pack);
+    verifyInstalledPeers(fixture,pack.receipt.manifest.name,fixtureManifest);
+    verifyExactInstalledSdk(fixture,pack.receipt);
+    if (readdirSync(fixture).sort().join('\0')!==entries) throw new Error('Unexpected wrapper project entry');
+  };
+  return withVerifiedInstalledCli(({bin,receipt})=>{
+    assertEmptyGeneratedDirectory(fixture);
+    const args=['generate-wrapper','system-panel','--project','.','--target',wrapperPath,'--acknowledge-stable-project'];
+    const run = extra => {
+      const result=spawnSync(bin,[...args,...extra],{cwd:fixture,env:{...environment,NODE_PATH:'',
+        PATH:path.dirname(process.execPath)+path.delimiter+(environment.PATH||'')},encoding:'utf8',timeout:15_000,maxBuffer:64*1024});
+      if(result.error)throw result.error;
+      if(result.signal!==null)throw new Error('Installed wrapper CLI terminated');
+      return result;
+    };
+    const success=(result,mode,writes)=>{
+      const lines=result.stdout.split('\n').map(line=>line.trimEnd());
+      if(result.status!==0||result.stderr.trim()||!lines.includes('mode='+mode)
+        ||!lines.includes('writes='+writes)||!lines.includes('package-assessment=local-identity-only')) {
+        throw new Error('Installed CLI wrapper '+mode+' did not pass: '+result.stderr.trim());
+      }
+    };
+    unchanged();
+    success(run([]),'dry-run',0);
+    assertEmptyGeneratedDirectory(fixture);
+    unchanged();
+    success(run(['--write']),'created',1);
+    const wrapper=readGeneratedWrapper(fixture);
+    unchanged();
+    const repeat=run(['--write']);
+    if(repeat.status!==1||repeat.stdout.trim()||!repeat.stderr.includes('Target already exists; refusing overwrite.')) {
+      throw new Error('Installed CLI wrapper overwrite refusal failed');
+    }
+    assertGeneratedWrapperUnchanged(fixture,wrapper);
+    unchanged();
+    return {wrapper,cli:receipt};
+  }).result;
+}
+
+function runConsumer(fixture, cache, verified, rootLockBytes, variant = 'direct') {
   // --run is an explicit offline installation of verified package bytes into
   // this fresh fixture only. npm may update the explicitly approved disposable
   // cache metadata/logs. Never retry online or infer missing cache metadata.
@@ -242,11 +303,19 @@ function runConsumer(fixture, cache, verified, rootLockBytes) {
     verifyInstalledSdk(fixture, pack.receipt);
     run(process.execPath, ['--experimental-import-meta-resolve', 'verify-resolution.mjs'], 'Fixture ESM/require peer resolution failed');
     assertConsumerInputsUnchanged(fixture, templates, fixtureLockBytes);
+    const generated=variant==='wrapper'?runVerifiedWrapper(fixture,environment,verified):undefined;
+    if(generated) assertGeneratedWrapperUnchanged(fixture,generated.wrapper);
     const tsc = toolEntry(fixture, 'typescript', 'bin/tsc', fixtureManifest.devDependencies.typescript);
     const vite = toolEntry(fixture, 'vite', 'bin/vite.js', fixtureManifest.devDependencies.vite);
     run(process.execPath, [tsc, '--noEmit', '-p', 'tsconfig.json'], 'Strict isolated SDK consumer typecheck failed');
     run(process.execPath, [vite, 'build'], 'Isolated SDK consumer build failed');
     assertConsumerInputsUnchanged(fixture, templates, fixtureLockBytes);
+    if(generated) {
+      assertGeneratedWrapperUnchanged(fixture,generated.wrapper);
+      assertPackInputsUnchanged(fixture,pack);
+      verifyExactInstalledSdk(fixture,pack.receipt);
+      verifyInstalledPeers(fixture,pack.receipt.manifest.name,fixtureManifest);
+    }
     const distFiles = builtFiles(path.join(fixture, 'dist'));
     if (!distFiles.some(file => file.path === 'index.html') || !distFiles.some(file => file.path.endsWith('.js'))
         || !distFiles.some(file => file.path.endsWith('.css'))) throw new Error('Consumer build lacks HTML, JS or CSS');
@@ -259,6 +328,22 @@ function runConsumer(fixture, cache, verified, rootLockBytes) {
       peers: { react: fixtureManifest.dependencies.react, 'react-dom': fixtureManifest.dependencies['react-dom'] },
       distFiles,
     }), { flag: 'wx' });
+    if(generated) {
+      const {path:relative,sha256,size}=generated.wrapper;
+      const receipt={
+        version:1,variant:'generated-system-panel',
+        consumerBuildReceiptSha256:sha(regularBytes(path.join(fixture,'consumer-build-receipt.json'))),
+        sdkPackReceiptSha256:sha(pack.receiptBytes),sdkTarballSha256:pack.receipt.tarball.sha256,
+        rootLockSha256:sha(rootLockBytes),fixtureLockSha256:sha(fixtureLockBytes),
+        fixtureManifestSha256:sha(regularBytes(path.join(fixture,'package.json'))),
+        cli:generated.cli,wrapper:{path:relative,sha256,size},
+        mainSha256:sha(regularBytes(path.join(fixture,'main.tsx'))),
+        typeContractSha256:sha(regularBytes(path.join(fixture,'type-contract.tsx'))),
+        execution:['dry-run-pass','write-pass','repeat-refused'],typecheck:'pass',build:'pass',
+      };
+      writeFileSync(path.join(fixture,'wrapper-build-receipt.json'),jsonText(receipt),{flag:'wx'});
+      console.log('Actual installed-bin generated wrapper, strict isolated consumer typecheck and build passed; browser remains separate:', fixture);
+    }
     console.log('Isolated consumer typecheck and production build passed; browser acceptance remains separate:', fixture);
   } finally {
     rmSync(controls, { recursive: true, force: true });
@@ -266,24 +351,27 @@ function runConsumer(fixture, cache, verified, rootLockBytes) {
 }
 
 function main() {
-  const [mode, directory, cache] = process.argv.slice(2);
+  const [requestedMode, directory, cache] = process.argv.slice(2);
+  const wrappers={'--prepare-wrapper':'--prepare','--project-wrapper-lock':'--project-lock','--verify-wrapper':'--verify','--run-wrapper':'--run'};
+  const variant=Object.hasOwn(wrappers,requestedMode)?'wrapper':'direct';
+  const mode=variant==='wrapper'?wrappers[requestedMode]:requestedMode;
   if (!directory || !['--prepare', '--project-lock', '--verify', '--run'].includes(mode)
       || (['--prepare','--project-lock'].includes(mode) ? process.argv.length !== 4 : (!cache || process.argv.length !== 5))) {
-    throw new Error('Usage: node scripts/sdk-consumer-fixture.mjs --prepare <verified-pack-dir> | --project-lock <fixture> | --verify <fixture> <approved-disposable-npm-cache> | --run <fixture> <approved-disposable-npm-cache>');
+    throw new Error('Usage: node scripts/sdk-consumer-fixture.mjs --prepare[-wrapper] <verified-pack-dir> | --project[-wrapper]-lock <fixture> | --verify[-wrapper] <fixture> <approved-disposable-npm-cache> | --run[-wrapper] <fixture> <approved-disposable-npm-cache>');
   }
   const root = fileURLToPath(new URL('../', import.meta.url));
   const rootPackage = json(regularBytes(path.join(root, 'package.json')));
   const rootLockBytes = regularBytes(path.join(root, 'package-lock.json'));
   if (mode === '--prepare') {
-    prepare(path.resolve(directory), root, rootPackage, rootLockBytes);
+    prepare(path.resolve(directory), root, rootPackage, rootLockBytes, variant);
   } else if (mode === '--project-lock') {
-    projectPreparedLock(path.resolve(directory), root, rootPackage, rootLockBytes);
+    projectPreparedLock(path.resolve(directory), root, rootPackage, rootLockBytes, variant);
   } else {
     const fixture = path.resolve(directory);
     const cacheDirectory = path.resolve(cache);
-    const verified = verifyInputs(fixture, cacheDirectory, root, rootPackage, rootLockBytes);
+    const verified = verifyInputs(fixture, cacheDirectory, root, rootPackage, rootLockBytes, variant);
     console.log('Verified fixture lock and approved cache tarball bytes:', verified.verifiedCacheFiles, 'registry packages.');
-    if (mode === '--run') runConsumer(fixture, verified.approvedCache, verified, rootLockBytes);
+    if (mode === '--run') runConsumer(fixture, verified.approvedCache, verified, rootLockBytes, variant);
     else console.log('Read-only preflight only; npm metadata and actual installation remain unverified.');
   }
 }

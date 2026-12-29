@@ -55,6 +55,7 @@ function installed(t) {
   const files = {
     'package.json': JSON.stringify(pkg, null, 2) + '\n',
     ...Object.fromEntries(['cli/src/cli.js','cli/src/index.js','cli/src/runner.js','cli/src/plan.js',
+      'cli/src/generate-wrapper.js','cli/src/generate-wrapper-executor.js',
       'registry/src/index.js','registry/src/catalog.js','registry/src/types.js','registry/src/validate.js',
       'core/src/index.js','core/src/versions.js'].map(name => ['dist/' + name, name === 'cli/src/cli.js' ? '#!/usr/bin/env node\nexport {};\n' : 'export {};\n'])),
   };
@@ -151,4 +152,39 @@ test('pack preparation refuses unexpected permissions, aliasing and changed inpu
   linkSync(f.sourceBin, f.copyBin);
   assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected), /Non-regular CLI output/);
   assert.equal(f.mode(f.sourceBin), 0o644);
+});
+
+test('inspected installed-bin lifetime runs a synchronous visitor between unchanged/tree checks', t => {
+  const f = installed(t);
+  const expected = helper.inspectStagedCliCandidate(f.installed);
+  assert.equal(typeof helper.withInspectedCliBin, 'function');
+  const events = [];
+  const result = helper.withInspectedCliBin(f.root, expected, () => events.push('inputs'), bin => {
+    events.push('visit');
+    assert.equal(bin, f.bin);
+    assert.equal(lstatSync(bin).isSymbolicLink(), true);
+    // Synthetic bin, never execute it.
+    return 'synthetic visit receipt';
+  });
+  assert.equal(result, 'synthetic visit receipt');
+  assert.deepEqual(events, ['inputs','visit','inputs']);
+});
+
+test('inspected installed-bin lifetime refuses failure or mutation without silently accepting visitor result', t => {
+  assert.equal(typeof helper.withInspectedCliBin, 'function');
+  const f = installed(t);
+  const expected = helper.inspectStagedCliCandidate(f.installed);
+  let calls = 0;
+  assert.throws(() => helper.withInspectedCliBin(f.root, expected, () => { throw new Error('changed inputs'); }, () => calls++), /changed inputs/);
+  assert.equal(calls, 0);
+  let checks = 0;
+  assert.throws(() => helper.withInspectedCliBin(f.root, expected, () => checks++, () => { throw new Error('visitor failed'); }), /visitor failed/);
+  assert.equal(checks, 2);
+  assert.throws(() => helper.withInspectedCliBin(f.root, expected, () => {}, async () => calls++), /synchronous/);
+  assert.equal(calls, 0);
+  assert.throws(() => helper.withInspectedCliBin(f.root, expected, () => {}, () => Promise.resolve()), /synchronous/);
+  assert.throws(() => helper.withInspectedCliBin(f.root, expected, () => {}, () => {
+    writeFileSync(path.join(f.installed, 'dist/cli/src/index.js'), 'changed');
+    return 'cannot accept changed CLI';
+  }), /installed CLI bytes/);
 });

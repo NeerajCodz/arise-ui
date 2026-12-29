@@ -11,6 +11,7 @@ const { createCliCandidateManifest, stageCliCandidate } = contract;
 const root = new URL('../../', import.meta.url);
 const compiled = [
   'cli/src/cli.js', 'cli/src/index.js', 'cli/src/runner.js', 'cli/src/plan.js',
+  'cli/src/generate-wrapper.js', 'cli/src/generate-wrapper-executor.js',
   'registry/src/index.js', 'registry/src/catalog.js', 'registry/src/types.js', 'registry/src/validate.js',
   'core/src/index.js', 'core/src/versions.js',
 ];
@@ -132,7 +133,7 @@ test('source-only metadata CLI runs with just its internal package source closur
   assert.equal(existsSync(path.join(fixtureRoot, 'components')), false);
 });
 
-test('staged inventory binds exactly ten JS modules and manifest, requiring executable archive bin', t => {
+test('staged inventory binds exactly twelve JS modules and manifest, requiring executable archive bin', t => {
   const stage = fixture(t);
   stageCliCandidate(stage);
   assert.equal(typeof contract.inspectStagedCliCandidate, 'function');
@@ -147,4 +148,13 @@ test('staged inventory binds exactly ten JS modules and manifest, requiring exec
   }
   writeFileSync(path.join(stage, 'package.json'), '{"private":true}');
   assert.throws(() => contract.inspectStagedCliCandidate(stage), /manifest/);
+});
+
+
+test('candidate refuses either missing wrapper dispatch module', t => {
+  for (const module of ['generate-wrapper.js','generate-wrapper-executor.js']) {
+    const stage = fixture(t);
+    rmSync(path.join(stage, 'dist/cli/src', module));
+    assert.throws(() => stageCliCandidate(stage), /Missing CLI compiler output cli\/src\/generate-wrapper/);
+  }
 });
