@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, lstatSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
@@ -66,4 +68,22 @@ test('rewrite only AST-selected spans, preserving unrelated text and handling mu
 test('bare external specifiers cannot disguise an app alias or checkout traversal', () => {
   for (const valid of ['react', 'react/jsx-runtime', '@radix-ui/react-slot']) assert.equal(isBarePackageSpecifier(valid), true, valid);
   for (const invalid of ['@/lib/utils', '../node_modules/react', './react', 'react/../express', '/checkout/react', 'https://somewhere', 'node:fs']) assert.equal(isBarePackageSpecifier(invalid), false, invalid);
+});
+
+test('emitter refuses dangling receipt entry before compiler or type output writes', t => {
+  const fixture = mkdtempSync(path.join(tmpdir(), 'arise-dangling-dts-'));
+  t.after(() => rmSync(fixture, { recursive: true, force: true }));
+  mkdirSync(path.join(fixture, 'scripts'));
+  for (const name of ['emit-sdk-declarations.mjs', 'sdk-declaration-contract.mjs']) {
+    copyFileSync(new URL('../' + name, import.meta.url), path.join(fixture, 'scripts', name));
+  }
+  const stage = path.join(fixture, 'build/arise-sdk-preview');
+  mkdirSync(stage, { recursive: true });
+  const receipt = path.join(stage, 'declaration-imports.json');
+  symlinkSync(path.join(stage, 'missing-target'), receipt);
+  const result = spawnSync(process.execPath, [path.join(fixture, 'scripts/emit-sdk-declarations.mjs')], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /SDK declaration output already exists/);
+  assert.throws(() => lstatSync(path.join(stage, 'types')), { code: 'ENOENT' });
+  assert.equal(lstatSync(receipt).isSymbolicLink(), true);
 });

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { lstatSync } from 'node:fs';
 
 export function isInternalSource(root, file) {
   const relative = path.relative(root, file);
@@ -42,4 +43,15 @@ export function isBarePackageSpecifier(id) {
   return typeof id === 'string'
     && /^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*(?:\/[a-zA-Z0-9._-]+)*$/.test(id)
     && !id.split('/').some(part => part === '.' || part === '..');
+}
+
+// Unlike existsSync, detect dangling symlink entries without following them.
+export function pathEntryExists(file) {
+  try {
+    lstatSync(file);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
 }

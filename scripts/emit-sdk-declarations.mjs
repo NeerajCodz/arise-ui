@@ -2,11 +2,12 @@ import {
   existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
   renameSync, rmSync, writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   declarationPathForSource, declarationRelativeSpecifier, isBarePackageSpecifier,
-  isInternalSource, replaceDeclarationSpecifiers,
+  isInternalSource, pathEntryExists, replaceDeclarationSpecifiers,
 } from './sdk-declaration-contract.mjs';
 
 const stageRelative = 'build/arise-sdk-preview';
@@ -167,7 +168,7 @@ async function main() {
   const stage = path.join(root, stageRelative);
   const outDir = path.join(stage, 'types');
   const importsFile = path.join(stage, 'declaration-imports.json');
-  if (existsSync(outDir) || existsSync(importsFile)) throw new Error('SDK declaration output already exists; start from a fresh generated stage');
+  if (pathEntryExists(outDir) || pathEntryExists(importsFile)) throw new Error('SDK declaration output already exists; start from a fresh generated stage');
   // Only invoke the project's locally installed compiler; do not auto-install
   // or resolve another toolchain after a failed integrity-checked setup.
   const compilerPath = path.join(root, 'node_modules/typescript/package.json');
@@ -187,7 +188,7 @@ async function main() {
   const { files, externalImports } = collectSdkDeclarations(ts, root);
   // Build directories are generated state. Never follow a pre-existing symlink.
   for (const directory of [path.join(root, 'build'), stage]) {
-    if (!existsSync(directory)) mkdirSync(directory);
+    if (!pathEntryExists(directory)) mkdirSync(directory);
     if (!lstatSync(directory).isDirectory()) throw new Error('Unsafe SDK declaration stage: ' + directory);
   }
   const temporary = mkdtempSync(path.join(stage, '.sdk-types-'));
@@ -199,9 +200,14 @@ async function main() {
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, text, { flag: 'wx' });
     }
-    if (existsSync(outDir) || existsSync(importsFile)) throw new Error('SDK declaration stage changed while building');
+    if (pathEntryExists(outDir) || pathEntryExists(importsFile)) throw new Error('SDK declaration stage changed while building');
     renameSync(temporaryTypes, outDir);
-    writeFileSync(importsFile, JSON.stringify({ compiler: ts.version, externalImports, files: [...files.keys()] }, null, 2) + '\n', { flag: 'wx' });
+    writeFileSync(importsFile, JSON.stringify({
+      version: 1, compiler: ts.version, externalImports,
+      files: [...files].map(([name, text]) => ({
+        path: name, sha256: createHash('sha256').update(text).digest('hex'),
+      })),
+    }, null, 2) + '\n', { flag: 'wx' });
     console.log('SDK declarations emitted:', files.size, 'files;', externalImports.length, 'external specifiers.');
   } finally {
     rmSync(temporary, { recursive: true, force: true });
