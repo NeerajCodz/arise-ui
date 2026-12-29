@@ -65,6 +65,9 @@ jobs:
       - name: System surface styles
         run: node --test src/ui/compositions/system/__tests__/system-surfaces-css.test.mjs
 
+      - name: Private docs app source boundary
+        run: node --test apps/ui/tests/app-boundary.test.mjs
+
       - name: System showcase integration
         run: node --test packages/ui/tests/system-showcase.integration.test.mjs
 

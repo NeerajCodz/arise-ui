@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@arise-ui/ui': path.resolve(__dirname, './packages/ui/src/index.ts'),
+      '@apps/ui': path.resolve(__dirname, './apps/ui/src'),
       '@': path.resolve(__dirname, './src'),
     },
   },

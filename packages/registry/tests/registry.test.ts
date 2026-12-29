@@ -198,7 +198,7 @@ test('catalog entries and nested arrays cannot be modified by JS consumers', () 
 });
 
 test('catalog links explicitly to existing local showcase routes without implying public API parity', () => {
-  const router = readSource('src/router.tsx');
+  const router = readSource('apps/ui/src/router.tsx');
   const nav = readSource('src/pages/showcases/ShowcaseIndex.tsx');
   const routeElements = new Map([...router.matchAll(/\{ slug: '([^']+)', element: <(\w+) \/> \}/g)].map(match => [match[1], match[2]]));
   const navSlugs = new Set([...nav.matchAll(/\{ name: '[^']+', slug: '([^']+)' \}/g)].map(match => match[1]));

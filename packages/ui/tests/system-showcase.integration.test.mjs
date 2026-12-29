@@ -7,7 +7,7 @@ import test from 'node:test';
 const read = (path) => readFileSync(path, 'utf8');
 
 test('System composition is discoverable via both existing showcase route aliases', () => {
-  const router = read('src/router.tsx');
+  const router = read('apps/ui/src/router.tsx');
   const gallery = read('src/pages/showcases/ShowcaseIndex.tsx');
   const registry = read('src/pages/showcases/index.ts');
 
@@ -42,7 +42,7 @@ test('readiness progress stays inside a definition description and occupies a fu
 });
 
 test('primary navigation has a bounded four-column narrow layout and retains its desktop row', () => {
-  const router = read('src/router.tsx');
+  const router = read('apps/ui/src/router.tsx');
   const navigation = router.slice(router.indexOf('const Navigation ='), router.indexOf('const AppContent ='));
   // Source contract only. The Chrome smoke separately checks actual rendered
   // navigation bounds at 320, 768, and 1440px.
@@ -61,7 +61,7 @@ test('primary navigation has a bounded four-column narrow layout and retains its
 });
 
 test('compact primary navigation keeps the existing visible link labels and accessible names', () => {
-  const router = read('src/router.tsx');
+  const router = read('apps/ui/src/router.tsx');
   const navigation = router.slice(router.indexOf('const Navigation ='), router.indexOf('const AppContent ='));
   assert.match(navigation, /<nav aria-label="Primary"/);
   assert.match(navigation, /<Link key=\{to\} to=\{to\} aria-label=\{label\} className="min-w-0">/);
