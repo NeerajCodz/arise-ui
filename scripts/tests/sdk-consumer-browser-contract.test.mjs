@@ -219,16 +219,17 @@ test('browser snapshot reads live role on the actual notice root and Card contai
 
 test('Command and ContextMenu acceptance rejects false focus, selection and hidden results', () => {
   const command = { value:'rename', query:'rename', role:'combobox', focused:true, listLinked:true,
-    visibleOptions:['rename'], activeOption:'rename', activeLinked:true, emptyVisible:false, count:'0' };
+    visibleOptions:['rename'], activeDescendant:'actual-rename', activeOption:'rename', activeLinked:true, emptyVisible:false, count:'0' };
   assert.doesNotThrow(() => contract.assertCommandCanary(command, 'rename', 'rename', '0'));
   for (const bad of [{...command,focused:false},{...command,listLinked:false},{...command,activeLinked:false},
-    {...command,visibleOptions:['rename','archive']},{...command,count:'1'},{...command,activeOption:'archive'}]) {
+    {...command,visibleOptions:['rename','archive']},{...command,count:'1'},{...command,activeOption:'archive'},{...command,activeDescendant:null}]) {
     assert.throws(() => contract.assertCommandCanary(bad,'rename','rename','0'));
   }
-  const empty = {...command, value:'zzzzzzzz', query:'zzzzzzzz', visibleOptions:[], activeOption:null,
+  const empty = {...command, value:'zzzzzzzz', query:'zzzzzzzz', visibleOptions:[], activeDescendant:null, activeOption:null,
     activeLinked:false, emptyVisible:true, count:'1'};
   assert.doesNotThrow(() => contract.assertCommandCanary(empty,'zzzzzzzz',null,'1'));
   assert.throws(() => contract.assertCommandCanary({...empty,emptyVisible:false},'zzzzzzzz',null,'1'));
+  assert.throws(() => contract.assertCommandCanary({...empty,activeDescendant:'stale-id'},'zzzzzzzz',null,'1'), /stale active descendant/);
 
   const menu = { role:'menu', open:true, labels:['First action','Blocked action','Last action'],
     disabled:true, hasDisabledMarker:true, focus:'context-last', count:'0' };

@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import { Search } from 'lucide-react';
 import * as React from 'react';
 import { CommandPrimitive } from '../_base/command';
+import { observeCommandActiveDescendant } from '../_shared/command-active-descendant';
 import { Dialog, DialogContent } from './dialog';
 
 const Command = React.forwardRef<React.ComponentRef<typeof CommandPrimitive>, React.ComponentPropsWithoutRef<typeof CommandPrimitive>>(
@@ -33,19 +34,33 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
 }
 
 const CommandInput = React.forwardRef<React.ComponentRef<typeof CommandPrimitive.Input>, React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>>(
-  ({ className, ...props }, ref) => (
-    <div className='flex items-center border-b border-[var(--df-border)] px-3' cmdk-input-wrapper=''>
+  ({ className, ...props }, ref) => {
+    const [input, setInput] = React.useState<HTMLInputElement | null>(null);
+    const attachInput = React.useCallback((node: HTMLInputElement | null) => {
+      setInput(node);
+      if (typeof ref === 'function') {
+        const cleanup = ref(node);
+        // Preserve React 19 callback refs that provide their own cleanup.
+        if (typeof cleanup === 'function') return () => {
+          setInput(current => current === node ? null : current);
+          cleanup();
+        };
+      } else if (ref) ref.current = node;
+    }, [ref]);
+    React.useEffect(() => input ? observeCommandActiveDescendant(input) : undefined, [input]);
+
+    return <div className='flex items-center border-b border-[var(--df-border)] px-3' cmdk-input-wrapper=''>
       <Search className='mr-2 h-4 w-4 shrink-0 opacity-50' />
       <CommandPrimitive.Input
-        ref={ref}
+        ref={attachInput}
         className={cn(
           'flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[var(--df-muted)] disabled:cursor-not-allowed disabled:opacity-50',
           className
         )}
         {...props}
       />
-    </div>
-  )
+    </div>;
+  }
 );
 CommandInput.displayName = CommandPrimitive.Input.displayName;
 

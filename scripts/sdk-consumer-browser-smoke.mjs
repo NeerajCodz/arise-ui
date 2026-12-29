@@ -132,11 +132,12 @@ function commandSnapshot() {
   if(!input||!list)return null;
   const visible=element=>!!element&&!element.closest('[hidden]')&&element.getBoundingClientRect().width>0&&
     element.getBoundingClientRect().height>0&&getComputedStyle(element).visibility==='visible';
-  const active=document.getElementById(input.getAttribute('aria-activedescendant')||'');
+  const activeDescendant=input.getAttribute('aria-activedescendant');
+  const active=document.getElementById(activeDescendant||'');
   return {value:input.value,query:document.getElementById('command-query')?.textContent,role:input.getAttribute('role'),
-    focused:document.activeElement===input,listLinked:document.getElementById(input.getAttribute('aria-controls')||'')===list&&list.getAttribute('role')==='listbox',
+    focused:document.activeElement===input,listLinked:document.getElementById(input.getAttribute('aria-controls')||'')===list&&list.getAttribute('role')==='listbox'&&list.hasAttribute('cmdk-list'),
     visibleOptions:[...list.querySelectorAll('[role=option]')].filter(visible).map(item=>item.textContent.trim()),
-    activeOption:active?.textContent.trim()??null,activeLinked:!!(active&&list.contains(active)&&active.getAttribute('role')==='option'&&visible(active)&&active.getAttribute('aria-selected')==='true'),
+    activeDescendant,activeOption:active?.textContent.trim()??null,activeLinked:!!(active&&list.contains(active)&&active.getAttribute('role')==='option'&&active.hasAttribute('cmdk-item')&&visible(active)&&active.getAttribute('aria-selected')==='true'&&active.getAttribute('aria-disabled')!=='true'),
     emptyVisible:visible(document.querySelector('[data-canary="command-empty"]')),count:document.getElementById('command-count')?.textContent};
 }
 

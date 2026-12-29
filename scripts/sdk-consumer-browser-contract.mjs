@@ -230,8 +230,12 @@ export function assertCommandCanary(state, query, match, count) {
   assert.deepEqual(state.visibleOptions,match===null?[]:[match]);
   if (match===null) {
     assert.equal(state.emptyVisible,true,'missing visible empty state');
+    assert.equal(state.activeDescendant,null,'empty command result must not keep a stale active descendant ID');
+    assert.equal(state.activeOption,null);
+    assert.equal(state.activeLinked,false);
   } else {
-    assert.equal(state.activeOption,match);
+    assert.ok(typeof state.activeDescendant==='string'&&state.activeDescendant.trim(),'selected command must expose an actual nonblank active-descendant ID');
+    assert.equal(state.activeOption,match,'active-descendant must identify the visible matching option');
     assert.equal(state.activeLinked,true,'active option must be linked and selected in the actual list');
     assert.equal(state.emptyVisible,false);
   }
