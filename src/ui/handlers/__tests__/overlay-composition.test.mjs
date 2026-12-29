@@ -126,3 +126,32 @@ test('overlay keyboard selection draws actual forced-color stroke and slots rece
     for(const part of ['dialog','sheet','toast']) assert.match(read('components/'+family+'/'+part+'.tsx'),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
   }
 });
+
+test('Folded overlays reserve decoration and paint actual hosts', () => {
+  for(const part of ['dialog','sheet']) {
+    const s=read('components/quantum-gate/'+part+'.tsx');
+    assert.match(s,/cyber-shape-frame-after/);assert.match(s,/before:absolute before:inset-0/);assert.doesNotMatch(s,/relative before:absolute|clipPath:|\[clip-path:/);
+  }
+  for(const [part,count] of [['popover',1],['tooltip',1],['dropdown-menu',2],['select',2]]) {
+    const s=read('components/quantum-gate/'+part+'.tsx');assert.equal((s.match(/cyber-shape-frame\b/g)??[]).length,count);assert.doesNotMatch(s,/clipPath:|\[clip-path:/);
+  }
+  for(const family of ['compact','data-panel','energy-shield','holo-frame','quantum-gate']) {
+    const s=read('components/'+family+'/switch.tsx');assert.match(s,/overlayFrame\(/);assert.match(s,/--cyber-focus-color/);assert.match(s,/rtl:data-\[state=checked\]/);assert.doesNotMatch(s,/TRACK_CLIP|clipPath:/);
+  }
+});
+test('Honeycomb shells retain menu accent cuts, hex choices and Sonner-owned native paint', () => {
+  const h=part=>read('components/honey-comb/'+part+'.tsx');
+  for(const [part,n] of [['dialog',1],['popover',1],['tooltip',1],['hover-card',1],['toast',1],['select',2],['command',1],['dropdown-menu',2],['context-menu',2]]) {
+    const s=h(part);assert.equal((s.match(/cyber-shape-frame\b/g)??[]).length,n,part);assert.doesNotMatch(s,/clipPath:|polygon\(3%_0%,97%_0%/);if(part.endsWith('menu'))assert.match(s,/polygon\(2%_0,100%_0,100%_100%,0_100%,0_20%\)/);
+  }
+  for(const part of ['checkbox','radio-group','switch'])assert.match(h(part),/cyber-shape-frame cyber-shape-hex-flat/);
+  assert.match(h('switch'),/--cyber-hex-flat-shoulder:0\.1/);assert.match(h('switch'),/rtl:data-\[state=checked\]:-translate-x-5/);
+  assert.doesNotMatch(h('sonner'),/clip-path|cyber-shape-frame/);assert.match(h('sonner'),/'--normal-border': 'var\(--hc-border,/);
+});
+test('residual overlay frame honors native style, Slot, and border-none', async()=>{
+  const {overlayFrame,overlayFocus}=await import('../../components/_shared/overlay-frame.ts');const edge='[--cyber-border-color:var(--hc-border)]';
+  for(const [props,cls,native,width] of [[{},'border-none',false,0],[{style:{clipPath:'none'}},'border-0',true,0],[{asChild:true},'',true,2],[{style:{borderWidth:'3px'}},'',true,2],[{},'',false,2]]) {
+    const result=overlayFrame(props,cls,edge,2,'cyber-shape-frame cyber-shape-hex-flat');assert.equal(result.includes('cyber-shape-frame'),!native);assert.equal((result.match(/\[--cyber-border-width:/g)??[]).length,1);assert.ok(result.includes('[--cyber-border-width:'+width+'px]'));
+  }
+  assert.match(overlayFocus({asChild:true},''),/forced-colors:focus-visible:\[outline-color:Highlight\]/);
+});
