@@ -24,18 +24,18 @@ test('help gives local commands and honest source-only scope', () => {
   }
 });
 
-test('list reports thirty-eight entries and separates source from verified versions', () => {
+test('list reports forty-three entries and separates source from verified versions', () => {
   const result = runCli(['list']);
   assert.equal(result.exitCode, 0);
   const entries = rows(result.stdout);
-  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'input', 'label', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'sonner', 'spinner', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'tooltip']);
+  assert.deepEqual(entries.map((line) => line.split('\t')[0]), ['accordion', 'alert', 'alert-dialog', 'analog-clock', 'aspect-ratio', 'avatar', 'badge', 'breadcrumb', 'button', 'button-group', 'calendar', 'card', 'carousel', 'checkbox', 'collapsible', 'data-table', 'dialog', 'digital-clock', 'drawer', 'dropdown-menu', 'hover-card', 'input', 'label', 'popover', 'progress', 'radio-group', 'scroll-area', 'select', 'separator', 'sheet', 'skeleton', 'slider', 'sonner', 'spinner', 'switch', 'system-notification', 'system-objective-list', 'system-panel', 'table', 'tabs', 'textarea', 'toggle', 'tooltip']);
   for (const line of entries) {
     const slug = line.split('\t')[0];
-    const kind = slug.startsWith('system-') ? 'composition' : slug === 'tooltip' ? 'default-only' : 'versioned-handler';
+    const kind = slug.startsWith('system-') ? 'composition' : ['hover-card','slider','switch','textarea','toggle','tooltip'].includes(slug) ? 'default-only' : 'versioned-handler';
     const count = kind === 'composition' ? 0 : kind === 'default-only' ? 1 : slug === 'alert-dialog' ? 20 : 21;
     assert.ok(line.endsWith(`\tsource-kind=${kind}\tweb=source-present\tnative=unimplemented\tsource-versions=${count}\tverified-versions=0`));
   }
-  assert.match(text(result.stdout), /38 components/);
+  assert.match(text(result.stdout), /43 components/);
   assert.equal(result.stderr.length, 0);
 });
 
@@ -53,7 +53,7 @@ test('doctor checks actual registry metadata and does not certify SDK readiness'
   const result = runCli(['doctor']);
   assert.equal(result.exitCode, 0);
   assert.match(text(result.stdout), /registry metadata valid/i);
-  assert.match(text(result.stdout), /38 components/);
+  assert.match(text(result.stdout), /43 components/);
   assert.match(text(result.stdout), /not SDK readiness/i);
   assert.equal(result.stderr.length, 0);
 });
@@ -250,3 +250,26 @@ test('actual CLI planning does not modify existing files, symlink destinations o
     rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+// The versioned gallery handlers for these entries are not the public SDK default exports.
+test('default-only public entries refuse every alternate canonical source version', () => {
+  const defaultOnly = ['hover-card', 'slider', 'switch', 'textarea', 'toggle', 'tooltip'];
+  const canonical = getCatalogEntryForPlanTest();
+  for (const slug of defaultOnly) {
+    const args = ['plan', slug, '--target', 'components/control.tsx'];
+    const result = runCli([...args, '--version', 'default']);
+    assert.equal(result.exitCode, 0, text(result.stderr));
+    assert.ok(result.stdout.includes(`catalog-source=src/ui/components/default/${slug}.tsx`));
+    assert.ok(result.stdout.includes('source-versions=default'));
+    assert.ok(result.stdout.includes('verified-versions=none'));
+    assert.ok(result.stdout.includes('writes=0'));
+    for (const version of canonical) {
+      if (version === 'default') continue;
+      const refused = runCli([...args, '--version', version]);
+      assert.equal(refused.exitCode, 1, `${slug}:${version}`);
+      assert.deepEqual(refused.stdout, []);
+      assert.match(text(refused.stderr), /not listed.*source versions/i);
+    }
+  }
+});
+function getCatalogEntryForPlanTest() { return CATALOG.find(item => item.slug === 'button')!.sourceVersions; }

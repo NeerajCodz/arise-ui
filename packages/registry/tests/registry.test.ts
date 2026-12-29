@@ -24,6 +24,7 @@ const expected = {
   'digital-clock': ['DigitalClock'],
   drawer: ['Drawer'],
   'dropdown-menu': ['DropdownMenu'],
+  'hover-card': ['HoverCard', 'HoverCardContent', 'HoverCardTrigger'],
   input: ['Input'],
   label: ['Label'],
   popover: ['Popover'],
@@ -34,15 +35,20 @@ const expected = {
   separator: ['Separator'],
   sheet: ['Sheet'],
   skeleton: ['Skeleton'],
+  slider: ['Slider'],
   sonner: ['Sonner'],
   spinner: ['Spinner'],
+  switch: ['Switch'],
   'system-notification': ['SystemNotification'],
   'system-objective-list': ['SystemObjectiveList'],
   'system-panel': ['SystemPanel'],
   table: ['Table'],
   tabs: ['Tabs'],
+  textarea: ['Textarea'],
+  toggle: ['Toggle'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
 };
+const defaultOnlySlugs = new Set(['hover-card', 'slider', 'switch', 'textarea', 'toggle', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -62,7 +68,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps thirty-eight public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps forty-three public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -87,10 +93,10 @@ test('catalog maps thirty-eight public SDK entries to actual barrel exports and 
     const entry = getCatalogEntry(slug);
     assert.ok(entry);
     assert.deepEqual(entry.exportNames, exports);
-    const kind = slug.startsWith('system-') ? 'composition' : slug === 'tooltip' ? 'default-only' : 'versioned-handler';
+    const kind = slug.startsWith('system-') ? 'composition' : defaultOnlySlugs.has(slug) ? 'default-only' : 'versioned-handler';
     assert.equal(entry.sourceKind, kind);
     const path = kind === 'composition' ? 'src/ui/compositions/system/system-surfaces.tsx'
-      : kind === 'default-only' ? 'src/ui/components/default/tooltip.tsx' : `src/ui/handlers/${slug}.tsx`;
+      : kind === 'default-only' ? `src/ui/components/default/${slug}.tsx` : `src/ui/handlers/${slug}.tsx`;
     assert.equal(entry.sourcePath, path);
     assert.ok(existsSync(new URL(`../../../${path}`, import.meta.url)));
     for (const name of exports) assert.ok(publicExports.get(path)?.has(name), `${path}: missing public export ${name}`);
@@ -123,8 +129,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 38);
-  assert.equal(CATALOG.length, 38);
+  assert.equal(filterCatalog('  ').length, 43);
+  assert.equal(CATALOG.length, 43);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -236,6 +242,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     'digital-clock': ['/ui/digital-clock', 'data-display/DigitalClockShowcase'],
     drawer: ['/ui/drawer', 'overlays/DrawerShowcase'],
     'dropdown-menu': ['/ui/dropdown-menu', 'overlays/DropdownMenuShowcase'],
+    'hover-card': ['/ui/hover-card', 'overlays/HoverCardShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
     label: ['/ui/label', 'inputs/LabelShowcase'],
     popover: ['/ui/popover', 'overlays/PopoverShowcase'],
@@ -246,19 +253,23 @@ test('catalog links explicitly to existing local showcase routes without implyin
     separator: ['/ui/separator', 'layout/SeparatorShowcase'],
     sheet: ['/ui/sheet', 'overlays/SheetShowcase'],
     skeleton: ['/ui/skeleton', 'data-display/SkeletonShowcase'],
+    slider: ['/ui/slider', 'inputs/SliderShowcase'],
     sonner: ['/ui/sonner', 'feedback/SonnerShowcase'],
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
+    switch: ['/ui/switch', 'inputs/SwitchShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-objective-list': ['/ui/system', 'compositions/SystemShowcase'],
     'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
     table: ['/ui/table', 'data-display/TableShowcase'],
     tabs: ['/ui/tabs', 'navigation/TabsShowcase'],
+    textarea: ['/ui/textarea', 'inputs/TextareaShowcase'],
+    toggle: ['/ui/toggle', 'buttons/ToggleShowcase'],
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
   };
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
     assert.deepEqual(item.showcase, {
-      path, source: slug === 'tooltip' ? 'alternate-handler' : 'catalog-source',
+      path, source: defaultOnlySlugs.has(slug) ? 'alternate-handler' : 'catalog-source',
     });
     const routeSlug = path.slice('/ui/'.length);
     const element = example.split('/').at(-1);
@@ -268,6 +279,9 @@ test('catalog links explicitly to existing local showcase routes without implyin
     if (item.sourceKind === 'versioned-handler') {
       const module = item.sourcePath.replace(/^src\//, '@/').replace(/\.tsx$/, '');
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
+    } else if (defaultOnlySlugs.has(slug)) {
+      const module = `@/ui/handlers/${slug}`;
+      assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: alternate showcase path changed`);
     }
   }
   // The same System showcase uses all three exported compositions, not three routes.
