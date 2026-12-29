@@ -7,8 +7,39 @@ const SOURCE_PATH = /^src\/ui\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.tsx$/;
 const SHOWCASE_PATH = /^\/ui\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EXPORT_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
+/** Require dense own string slots; Array.every skips holes, and Set's
+ * iterator can read inherited slots. Neither is valid source evidence. */
 function unique(items: readonly string[]): boolean {
-  return new Set(items).size === items.length;
+  if (!Array.isArray(items)) return false;
+  const seen = new Set<string>();
+  for (let index = 0; index < items.length; index++) {
+    if (!Object.hasOwn(items, index)) return false;
+    const value = items[index];
+    if (typeof value !== 'string' || seen.has(value)) return false;
+    seen.add(value);
+  }
+  return true;
+}
+
+function validPartialFamily(item: CatalogEntry): boolean {
+  const parts = item.sourceParts;
+  if (!unique(item.sourceVersions) || !parts || typeof parts !== 'object' || Array.isArray(parts)
+      || !Array.isArray(parts.names) || !parts.names.length || !unique(parts.names)
+      || !parts.names.every(name => typeof name === 'string' && EXPORT_NAME.test(name))
+      || !parts.byVersion || typeof parts.byVersion !== 'object' || Array.isArray(parts.byVersion)
+      || Object.keys(parts.byVersion).length !== SOURCE_VERSIONS.length
+      || !SOURCE_VERSIONS.every(version => Object.hasOwn(parts.byVersion, version))) return false;
+  const complete: string[] = [];
+  let hasPartial = false;
+  for (const version of SOURCE_VERSIONS) {
+    const names = parts.byVersion[version];
+    if (!Array.isArray(names) || !unique(names)
+        || !names.every(name => typeof name === 'string' && parts.names.includes(name))) return false;
+    if (names.length === parts.names.length) complete.push(version);
+    else if (names.length > 0) hasPartial = true;
+  }
+  return hasPartial && complete.length === item.sourceVersions.length
+    && complete.every(version => item.sourceVersions.includes(version));
 }
 
 export function validateCatalogConsistency(entries: readonly CatalogEntry[]): CatalogValidation {
@@ -39,7 +70,7 @@ export function validateCatalogConsistency(entries: readonly CatalogEntry[]): Ca
     if (!SOURCE_KINDS.includes(sourceKind)) errors.push(`${slug}: invalid source kind`);
     // Preserve acceptance of the original generic path format for legacy entries.
     if (item.sourceKind !== undefined &&
-        ((sourceKind === 'versioned-handler' && !item.sourcePath.startsWith('src/ui/handlers/')) ||
+        (((sourceKind === 'versioned-handler' || sourceKind === 'partial-family-handler') && !item.sourcePath.startsWith('src/ui/handlers/')) ||
           (sourceKind === 'default-only' && !item.sourcePath.startsWith('src/ui/components/default/')) ||
           (sourceKind === 'composition' && !item.sourcePath.startsWith('src/ui/compositions/')))) {
       errors.push(`${slug}: source path does not match source kind`);
@@ -49,6 +80,9 @@ export function validateCatalogConsistency(entries: readonly CatalogEntry[]): Ca
         (sourceKind === 'default-only' && (item.sourceVersions.length !== 1 || item.sourceVersions[0] !== 'default')) ||
         (sourceKind === 'composition' && item.sourceVersions.length !== 0)) {
       errors.push(`${slug}: invalid source versions`);
+    }
+    if (sourceKind === 'partial-family-handler' ? !validPartialFamily(item) : item.sourceParts !== undefined) {
+      errors.push(`${slug}: invalid named-part source metadata`);
     }
     if (!unique(item.verifiedVersions) || !item.verifiedVersions.every((version) => item.sourceVersions.includes(version))) {
       errors.push(`${slug}: ungrounded verified versions`);

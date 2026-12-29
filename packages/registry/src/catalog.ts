@@ -1,4 +1,4 @@
-import type { CatalogEntry, RegistryCategory, ShowcaseSource, SourceKind } from './types.ts';
+import type { CatalogEntry, CatalogSourceParts, RegistryCategory, ShowcaseSource, SourceKind } from './types.ts';
 import { VERSIONS } from '../../core/src/index.ts';
 
 // Canonical named visual families, not a runtime certification list.
@@ -9,6 +9,7 @@ interface Source {
   sourcePath?: string;
   sourceVersions?: readonly string[];
   showcaseSource?: ShowcaseSource;
+  sourceParts?: CatalogSourceParts;
 }
 
 function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string, source: Source = {}): CatalogEntry {
@@ -19,6 +20,7 @@ function entry(slug: string, title: string, category: RegistryCategory, descript
     showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }),
     exportNames: Object.freeze([...exportNames]),
     sourceVersions: source.sourceVersions === undefined ? SOURCE_VERSIONS : Object.freeze([...source.sourceVersions]),
+    ...(source.sourceParts ? { sourceParts: source.sourceParts } : {}),
     verifiedVersions: Object.freeze([]),
     webStatus: 'source-present', nativeStatus: 'unimplemented', registryDependencies: Object.freeze([]),
   } satisfies CatalogEntry);
@@ -29,6 +31,27 @@ const systemSource = {
   sourcePath: 'src/ui/compositions/system/system-surfaces.tsx',
   sourceVersions: [],
 } satisfies Source;
+
+// Source inventory only. Registry tests compare these records against the
+// public part dispatcher and actual named exports in all 21 family modules.
+// Keep the offline registry/CLI independent of UI implementation imports.
+const typographyNames = Object.freeze([
+  'H1', 'H2', 'H3', 'H4', 'P', 'Blockquote', 'List', 'Code', 'Lead', 'Large',
+  'Small', 'Muted', 'Callout', 'CodeBlock',
+]);
+const typographyPrefixed = Object.freeze(typographyNames.slice(0, 12));
+const typographyPartial: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  border: typographyPrefixed,
+  'circuit-board': typographyPrefixed,
+  default: typographyPrefixed,
+  'honey-comb': Object.freeze(['H1', 'H2', 'H3', 'H4', 'P', 'Blockquote']),
+  padding: Object.freeze(['H1', 'H2', 'H3', 'H4', 'P', 'Blockquote', 'Code', 'Lead', 'Large', 'Small', 'Muted']),
+});
+const typographySourceParts: CatalogSourceParts = Object.freeze({
+  names: typographyNames,
+  byVersion: Object.freeze(Object.fromEntries(SOURCE_VERSIONS.map(version =>
+    [version, typographyPartial[version] ?? Object.freeze([])]))),
+});
 
 export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('accordion', 'Accordion', 'Navigation & Layout', 'Expandable sections with Item, Trigger and Content on the compound root.', ['Accordion'], '/ui/accordion'),
@@ -90,6 +113,9 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
     showcaseSource: 'alternate-handler',
     sourcePath: 'src/ui/components/default/tooltip.tsx',
     sourceVersions: ['default'],
+  }),
+  entry('typography', 'Typography', 'Data Display', 'Named typography parts in five partial families; other parts may use fallback, but fallback does not count as named source. No complete named-part source family.', ['Typography'], '/ui/typography', {
+    sourceKind: 'partial-family-handler', sourceVersions: [], sourceParts: typographySourceParts,
   }),
 ]);
 

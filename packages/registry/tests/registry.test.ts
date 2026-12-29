@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CATALOG, filterCatalog, getCatalogEntry, validateCatalogConsistency, type CatalogEntry } from '../src/index.ts';
+import { TYPOGRAPHY_PARTS, getTypographySourceParts } from '../../../src/ui/handlers/typography-parts.ts';
 
 const expected = {
   accordion: ['Accordion'],
@@ -53,6 +54,7 @@ const expected = {
   toggle: ['Toggle'],
   'toggle-group': ['ToggleGroup'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
+  typography: ['Typography'],
 };
 const defaultOnlySlugs = new Set(['command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
@@ -74,7 +76,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps forty-nine public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps fifty public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -127,14 +129,14 @@ test('catalog maps forty-nine public SDK entries to actual barrel exports and co
     const entry = getCatalogEntry(slug);
     assert.ok(entry);
     assert.deepEqual(entry.exportNames, exports);
-    const kind = slug.startsWith('system-') ? 'composition' : defaultOnlySlugs.has(slug) ? 'default-only' : 'versioned-handler';
+    const kind = slug === 'typography' ? 'partial-family-handler' : slug.startsWith('system-') ? 'composition' : defaultOnlySlugs.has(slug) ? 'default-only' : 'versioned-handler';
     assert.equal(entry.sourceKind, kind);
     const path = kind === 'composition' ? 'src/ui/compositions/system/system-surfaces.tsx'
       : kind === 'default-only' ? `src/ui/components/default/${slug}.tsx` : `src/ui/handlers/${slug}.tsx`;
     assert.equal(entry.sourcePath, path);
     assert.ok(existsSync(new URL(`../../../${path}`, import.meta.url)));
     for (const name of exports) assert.ok(publicExports.get(path)?.has(name), `${path}: missing public export ${name}`);
-    const expectedVersions = kind === 'composition' ? [] : kind === 'default-only' ? ['default']
+    const expectedVersions = kind === 'composition' || kind === 'partial-family-handler' ? [] : kind === 'default-only' ? ['default']
       : slug === 'alert-dialog' ? versions.filter((version) => version !== 'padding') : versions;
     assert.deepEqual(entry.sourceVersions, expectedVersions);
     if (kind === 'versioned-handler') {
@@ -163,8 +165,10 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 49);
-  assert.equal(CATALOG.length, 49);
+  assert.equal(filterCatalog('  ').length, 50);
+  assert.equal(CATALOG.length, 50);
+  assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, 11);
+  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 15);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -305,6 +309,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     toggle: ['/ui/toggle', 'buttons/ToggleShowcase'],
     'toggle-group': ['/ui/toggle-group', 'buttons/ToggleGroupShowcase'],
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
+    typography: ['/ui/typography', 'data-display/TypographyShowcase'],
   };
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
@@ -316,7 +321,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     assert.equal(routeElements.get(routeSlug), element, `${slug}: unexpected router element`);
     assert.ok(navSlugs.has(routeSlug), `${slug}: showcase not linked in the index`);
     const source = readSource(`src/pages/showcases/${example}.tsx`);
-    if (item.sourceKind === 'versioned-handler') {
+    if (item.sourceKind === 'versioned-handler' || item.sourceKind === 'partial-family-handler') {
       const module = item.sourcePath.replace(/^src\//, '@/').replace(/\.tsx$/, '');
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
     } else if (defaultOnlySlugs.has(slug)) {
@@ -411,12 +416,6 @@ test('compound source descriptions match named root parts, and ScrollBar is not 
   assert.doesNotMatch(readSource(scrollArea.sourcePath), /exportName:\s*['"]ScrollBar['"]/);
 });
 
-test('stale or partial family contracts are deliberately not cataloged as full public controls', () => {
-  for (const slug of ['typography']) {
-    assert.equal(getCatalogEntry(slug), undefined, `${slug}: source modules alone do not establish the typed public family contract`);
-  }
-});
-
 test('clock and AspectRatio entries describe canonical public family sources, not legacy aliases or runtime verification', () => {
   const dataTypes = readSource('src/ui/types/components/data-display.ts');
   const barrel = readSource('src/ui/index.ts');
@@ -469,4 +468,80 @@ test('canonical DataTable and Sonner catalog roots remain source-only', () => {
   const gallery = readSource('src/pages/showcases/feedback/SonnerShowcase.tsx');
   assert.match(gallery, /versions=\{\[\.\.\.SONNER_SOURCE_VERSIONS\]\}/);
   assert.match(gallery, /<Sonner key=\{previewVersion\} version=\{previewVersion\}/);
+});
+
+
+test('Typography records exactly 14 named parts, five partial families and sixteen with no named parts', () => {
+  const entry = getCatalogEntry('typography');
+  assert.ok(entry, 'missing Typography partial source record');
+  assert.equal(entry.sourceKind, 'partial-family-handler');
+  assert.match(entry.description, /may use fallback/);
+  assert.match(entry.description, /fallback does not count as named source/);
+  assert.deepEqual(entry.sourceVersions, []);
+  assert.deepEqual(entry.verifiedVersions, []);
+  assert.ok(entry.sourceParts);
+  assert.deepEqual(entry.sourceParts.names, TYPOGRAPHY_PARTS);
+  assert.deepEqual(Object.keys(entry.sourceParts.byVersion).sort(), versions);
+  const handler = readSource(entry.sourcePath);
+  assert.deepEqual([...handler.matchAll(/(\w+): createTypographyPart\('(\w+)'\)/g)].map(m => [m[1], m[2]]), TYPOGRAPHY_PARTS.map(part => [part, part]));
+  for (const version of versions) {
+    const exports = namedSourceExports(readSource(`src/ui/components/${version}/typography.tsx`));
+    const supported = TYPOGRAPHY_PARTS.filter(part => [part, 'Typography' + part, part.toLowerCase()].some(name => exports.has(name)));
+    assert.deepEqual(entry.sourceParts.byVersion[version], supported, version);
+    assert.deepEqual(entry.sourceParts.byVersion[version], getTypographySourceParts(version), version);
+    assert.ok(Object.isFrozen(entry.sourceParts.byVersion[version]));
+  }
+  assert.ok(Object.isFrozen(entry.sourceParts) && Object.isFrozen(entry.sourceParts.names) && Object.isFrozen(entry.sourceParts.byVersion));
+  const partial = Object.values(entry.sourceParts.byVersion).filter(parts => parts.length > 0);
+  assert.equal(partial.length, 5);
+  assert.equal(versions.length - partial.length, 16);
+  assert.ok(partial.every(parts => parts.length < entry.sourceParts.names.length));
+});
+
+test('partial named-part schema rejects missing/extra families, duplicate/unknown parts and false complete-family claims', () => {
+  const partData = { names: ['A','B'], byVersion: Object.fromEntries(versions.map(v => [v, v === 'border' ? ['A'] : []])) };
+  const partial = fixture('sample', { sourceKind: 'partial-family-handler', sourceVersions: [], sourceParts: partData });
+  assert.equal(validateCatalogConsistency([partial]).valid, true);
+  const invalid = [
+    { ...partial, sourceParts: undefined },
+    { ...partial, sourceParts: { ...partData, names: ['A','A'] } },
+    { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, imaginary: ['A'] } } },
+    { ...partial, sourceParts: { ...partData, byVersion: Object.fromEntries(Object.entries(partData.byVersion).slice(1)) } },
+    { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, border: ['A','A'] } } },
+    { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, border: ['Z'] } } },
+    { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, border: 'A' } } },
+    { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, border: [] } } },
+    { ...partial, sourceVersions: ['border'] },
+    { ...partial, verifiedVersions: ['border'], webStatus: 'verified' },
+    { ...partial, sourcePath: 'src/ui/components/default/sample.tsx' },
+    { ...partial, sourceKind: 'versioned-handler', sourceVersions: ['default'] },
+  ];
+  for (const item of invalid) assert.equal(validateCatalogConsistency([item as CatalogEntry]).valid, false, JSON.stringify(item));
+  const withComplete = { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, default: ['A','B'] } } };
+  assert.equal(validateCatalogConsistency([withComplete]).valid, false);
+  assert.equal(validateCatalogConsistency([{ ...withComplete, sourceVersions: ['default'] }]).valid, true);
+});
+
+
+test('partial named-part schema rejects sparse arrays without counting missing slots as names or complete sources', async t => {
+  const partData = { names: ['A', 'B'], byVersion: Object.fromEntries(versions.map(v => [v, v === 'border' ? ['A'] : []])) };
+  const partial = fixture('sample', { sourceKind: 'partial-family-handler', sourceVersions: [], sourceParts: partData });
+  const sparse = Array<string>(2);
+  sparse[0] = 'A';
+  const inherited = Array<string>(2);
+  inherited[0] = 'A';
+  const inheritedPrototype = Object.create(Array.prototype);
+  Object.defineProperty(inheritedPrototype, '1', { value: 'B' });
+  Object.setPrototypeOf(inherited, inheritedPrototype);
+  const cases: [string, CatalogEntry][] = [
+    ['sparse contract names', { ...partial, sourceParts: { ...partData, names: sparse } }],
+    ['sparse family names', { ...partial, sourceParts: { ...partData, byVersion: { ...partData.byVersion, border: Array<string>(1) } } }],
+    ['false complete family from a sparse slot', { ...partial, sourceVersions: ['default'], sourceParts: { ...partData, byVersion: { ...partData.byVersion, default: sparse } } }],
+    ['false complete family from an inherited slot', { ...partial, sourceVersions: ['default'], sourceParts: { ...partData, byVersion: { ...partData.byVersion, default: inherited } } }],
+    ['sparse complete source versions', { ...partial, sourceVersions: Array<string>(1) }],
+    ['sparse verified versions', { ...partial, webStatus: 'verified', verifiedVersions: Array<string>(1) }],
+  ];
+  for (const [label, item] of cases) await t.test(label, () => {
+    assert.equal(validateCatalogConsistency([item]).valid, false, label);
+  });
 });

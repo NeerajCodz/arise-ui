@@ -1,6 +1,6 @@
 import {
   CATALOG, getCatalogEntry, validateCatalogConsistency,
-  type SourceKind, type WebStatus,
+  type CatalogSourceParts, type SourceKind, type WebStatus,
 } from '../../registry/src/index.ts';
 
 export interface SourcePlanRequest {
@@ -18,6 +18,7 @@ export interface SourceInspectionPlan {
   readonly sourceKind: SourceKind;
   readonly exportNames: readonly string[];
   readonly sourceVersions: readonly string[];
+  readonly sourceParts?: CatalogSourceParts;
   readonly requestedVersion: string | null;
   readonly webStatus: WebStatus;
   readonly verifiedVersions: readonly string[];
@@ -67,6 +68,9 @@ export function planSourceInspection(request: SourcePlanRequest): SourcePlanResu
   const sourceKind = entry.sourceKind ?? 'versioned-handler';
   if (request.version !== undefined) {
     if (sourceKind === 'composition') return { ok: false, error: 'This composition has no family version dispatch.' };
+    if (sourceKind === 'partial-family-handler' && !entry.sourceVersions.includes(request.version)) {
+      return { ok: false, error: 'Requested family is not a complete named-part source family; inspect part metadata without --version.' };
+    }
     if (!entry.sourceVersions.includes(request.version)) {
       return { ok: false, error: 'Requested family is not listed in this component’s source versions.' };
     }
@@ -80,6 +84,7 @@ export function planSourceInspection(request: SourcePlanRequest): SourcePlanResu
     sourceKind,
     exportNames: entry.exportNames,
     sourceVersions: entry.sourceVersions,
+    ...(entry.sourceParts ? { sourceParts: entry.sourceParts } : {}),
     requestedVersion: request.version ?? null,
     webStatus: entry.webStatus,
     verifiedVersions: entry.verifiedVersions,

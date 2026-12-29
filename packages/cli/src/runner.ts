@@ -70,8 +70,13 @@ function list(args: readonly string[]): CliResult {
     `Arise UI registry — ${found.length} components (metadata only)`,
     ...found.map((entry) => [entry.slug, entry.title, entry.category,
       `source-kind=${entry.sourceKind ?? 'versioned-handler'}`, `web=${entry.webStatus}`, `native=${entry.nativeStatus}`,
-      `source-versions=${entry.sourceVersions.length}`, `verified-versions=${entry.verifiedVersions.length}`].join('\t')),
-    'Source presence is not runtime verification; compositions have no family version dispatch.',
+      `source-versions=${entry.sourceVersions.length}`, `verified-versions=${entry.verifiedVersions.length}`,
+      ...(entry.sourceParts ? [
+        `named-part-families=${Object.values(entry.sourceParts.byVersion).filter(parts => parts.length > 0).length}`,
+        `no-named-part-families=${Object.values(entry.sourceParts.byVersion).filter(parts => parts.length === 0).length}`,
+        `named-part-contract=${entry.sourceParts.names.length}`,
+      ] : [])].join('\t')),
+    'Source versions count complete named families or a fixed default source; named-part inventories are separate. Source presence is not runtime verification; compositions have no family version dispatch.',
   ]);
 }
 
@@ -111,6 +116,11 @@ function plan(args: readonly string[]): CliResult {
     `source-kind=${item.sourceKind}`,
     `public-exports=${names(item.exportNames)}`,
     `source-versions=${names(item.sourceVersions)}`,
+    ...(item.sourceParts ? [
+      `named-parts=${names(item.sourceParts.names)}`,
+      ...Object.entries(item.sourceParts.byVersion).map(([version, parts]) => `source-parts.${version}=${names(parts)}`),
+      'Named-part source inventory only; partial families are not complete dispatch targets and fallbacks do not count.',
+    ] : []),
     `requested-version=${item.requestedVersion ?? 'none'}`,
     `web-status=${item.webStatus}`,
     `verified-versions=${names(item.verifiedVersions)}`,

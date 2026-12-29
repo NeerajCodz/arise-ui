@@ -31,11 +31,27 @@ ref-forwarding or interaction parity, or any verified web/native status.
 
 DataTable and Sonner now have canonical named-source selectors and explicit galleries. DataTable uses simple column contracts in default, border and circuit-board and TanStack column contracts in the other 18 families; native callback and ref parity are not implied. Sonner exposes a selected host with source-preserved family options; historical names without a folder are not source versions. Neither entry certifies rendered behavior or native support.
 
-## Deferred: incompatible or incomplete typed family contracts
+## Typography: partial named-family contract
 
-| Control | Source evidence and blocker |
-| --- | --- |
-| Typography | Custom named-part dispatch is intentionally partial, not a normal complete named-handler family inventory. The public getTypographySourceParts reports source-supported parts only. No family has all 14 named parts. |
+The public `Typography` root exposes 14 named parts. Border, circuit-board and
+default contain 12 named parts each, padding contains 11 and honey-comb 6.
+The other 16 canonical families have no matching named source exports under
+the exact part-dispatch conventions. No family implements all 14; no family
+has named Callout or CodeBlock. A generic Typography source or intrinsic
+fallback is not a named-part source witness.
+
+The catalog records this as `partial-family-handler`, with all 21 families
+explicitly represented under `sourceParts.byVersion` (including empty lists)
+and complete `sourceVersions: []`, not a full versioned control. Tests compare
+the frozen part metadata to the public pure inventory and actual family
+named exports. The offline registry/CLI do not import the UI handler.
+The linked `/ui/typography` gallery imports the same public root, but is not a
+runtime receipt. CLI list reports 5 named-part families, 16 without and 14
+named contract parts; `plan typography --target components/typography.tsx`
+lists each family's exact source parts and reports zero writes.
+All explicit `--version` plans refuse because there are no complete named
+families. Verified versions remain empty, native unimplemented; semantic
+fallback rendering, styling and ref parity are not claimed by this metadata.
 
 Observed paths: src/ui/types/components/data-display.ts (TableVersion,
 TableColumn, TableProps); corresponding src/ui/handlers/*.tsx and

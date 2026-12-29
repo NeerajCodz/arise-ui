@@ -5,7 +5,7 @@ export type WebStatus = (typeof WEB_STATUSES)[number];
 export const NATIVE_STATUSES = Object.freeze(['unimplemented'] as const);
 export type NativeStatus = (typeof NATIVE_STATUSES)[number];
 
-export const SOURCE_KINDS = Object.freeze(['versioned-handler', 'default-only', 'composition'] as const);
+export const SOURCE_KINDS = Object.freeze(['versioned-handler', 'partial-family-handler', 'default-only', 'composition'] as const);
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export const SHOWCASE_SOURCES = Object.freeze(['catalog-source', 'alternate-handler'] as const);
@@ -16,6 +16,13 @@ export interface CatalogShowcase {
   readonly path: string;
   /** 'alternate-handler' indicates that the example imports a different handler than the SDK exposes. */
   readonly source: ShowcaseSource;
+}
+
+/** Named parts, recorded for every canonical family (including empty inventories).
+ * Partial parts and generic/semantic fallbacks are not complete family targets. */
+export interface CatalogSourceParts {
+  readonly names: readonly string[];
+  readonly byVersion: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Source inventory is not runtime certification. Verified versions require separate evidence. */
@@ -32,6 +39,8 @@ export interface CatalogEntry {
   readonly showcase?: CatalogShowcase;
   /** Complete named handler targets, a fixed default export, or no family dispatch for a composition. */
   readonly sourceVersions: readonly string[];
+  /** Required only for partial-family handlers; never substitutes for complete sourceVersions. */
+  readonly sourceParts?: CatalogSourceParts;
   readonly verifiedVersions: readonly string[];
   readonly webStatus: WebStatus;
   readonly nativeStatus: NativeStatus;
