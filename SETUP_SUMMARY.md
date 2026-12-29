@@ -1,5 +1,7 @@
 # ✅ Cyberpunk UI System - Complete Setup Summary
 
+> **Historical snapshot:** This file preserves the earlier prototype notes. Its Bun setup, file paths, variant counts and verification claims are not current. Use the [Arise UI README](README.md) for current setup and checks.
+
 **Status:** All TypeScript errors fixed ✓ | Bun configured ✓ | Card components created ✓
 
 ---

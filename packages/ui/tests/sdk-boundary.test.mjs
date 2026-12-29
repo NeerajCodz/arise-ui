@@ -44,3 +44,9 @@ test('TypeScript and Vite point to the same private source entry', () => {
   assert.match(read('vite.config.ts'), /'@arise-ui\/ui': path\.resolve\(__dirname, '\.\/packages\/ui\/src\/index\.ts'\)/);
   assert.equal(json('package.json').scripts.build, 'vite build');
 });
+
+test('Vite does not define a Gemini key in browser code or load unscoped environment variables', () => {
+  const config = read('vite.config.ts');
+  assert.doesNotMatch(config, /\bGEMINI_API_KEY\b/);
+  assert.doesNotMatch(config, /\bloadEnv\s*\([^)]*,\s*(['"])\1\s*\)/);
+});
