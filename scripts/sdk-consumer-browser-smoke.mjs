@@ -343,9 +343,9 @@ async function main() {
     // Actual public SDK AlertDialog Content Slot must retain the caller's
     // single DOM node/ref with either explicit nested labels or hidden defaults.
     for(const [kind,title,description,shape] of [
-      ['explicit','Explicit confirmation','Cancel this example.','angular'],
+      ['explicit','Explicit confirmation','Cancel this example.','angular-native'],
       ['fallback','Confirmation','Confirm or cancel this action.','pill'],
-      ['labeled','Custom confirmation','Confirm or cancel this action.','angular'],
+      ['labeled','Custom confirmation','Confirm or cancel this action.','angular-native'],
     ]) {
       const trigger='#alert-'+kind+'-trigger',host='#alert-'+kind+'-host',cancel='#alert-'+kind+'-cancel';
       const read=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify(trigger)+')');

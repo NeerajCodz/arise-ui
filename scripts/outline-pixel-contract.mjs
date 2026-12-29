@@ -391,3 +391,75 @@ export async function assertForcedFocus(evaluate,{selector,pseudo='',minWidth=2,
   if(pseudo) assert.ok(state.content==='""'&&state.clip.startsWith('polygon('),selector+' forced focus perimeter is missing');
   else assert.ok(state.outlineStyle==='solid'&&state.outlineOffset>=0,selector+' forced native outline is missing');
 }
+
+// Legacy source geometry supplies the expected CENTER of the one-pixel SVG
+// stroke. Unlike an inset CSS ring, this supports genuine concave notches and
+// asymmetric, non-45-degree segments without changing the SVG's geometry.
+export function svgStrokeWitnesses(points) {
+  assert.ok(Array.isArray(points)&&points.length>=3&&points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)));
+  return points.flatMap((a,i)=>{
+    const b=points[(i+1)%points.length],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+    assert.ok(length>0,'duplicate legacy SVG vertex');
+    const direction=[dx/length,dy/length],normal=[-direction[1],direction[0]];
+    const at=(t,d=0)=>a.map((v,k)=>v+t*direction[k]+d*normal[k]);
+    const diagonal=dx!==0&&dy!==0,label='SVG '+(diagonal?'diagonal':'straight')+' edge '+i;
+    const count=Math.ceil(length/(diagonal?1:14)),offset=Math.min(.75,length/3);
+    const on=Array.from({length:count+1},(_,j)=>({at:at(offset+(length-2*offset)*j/count),label,painted:true}));
+    // The closed path must join at each actual expected vertex, including a
+    // concave notch. Clear probes rule out a stroke covering its neighbors.
+    return [...on,{at:a,label:'SVG join '+i,painted:true},...[-2.25,2.25].map(d=>({at:at(length/2,d),label:label+' adjacent',painted:false}))];
+  });
+}
+
+function svgStrokeSnapshot(selector,scroll) {
+  const frame=document.querySelector(selector),polygon=frame?.querySelector('svg > polygon');
+  if(!polygon) throw Error('Missing actual legacy polygon '+selector);
+  if(scroll) frame.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  const {left,top,width,height}=frame.getBoundingClientRect(),style=getComputedStyle(polygon);
+  const c=document.createElement('canvas');c.width=c.height=1;const ctx=c.getContext('2d');
+  ctx.fillStyle=style.stroke;ctx.fillRect(0,0,1,1);
+  return {box:{left,top,width,height},viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
+    stroke:style.stroke,alpha:ctx.getImageData(0,0,1,1).data[3],width:parseFloat(style.strokeWidth),
+    points:polygon.getAttribute('points'),forced:matchMedia('(forced-colors: active)').matches};
+}
+
+export async function assertBrowserSvgStroke(send,evaluate,{selector,expectedPoints}) {
+  const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(a=>JSON.stringify(a)).join(',')+')');
+  const settle=()=>evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+  await call(svgStrokeSnapshot,selector,true);await settle();
+  const before=await call(svgStrokeSnapshot,selector,false);
+  const label=selector+' actual SVG stroke @ '+before.viewport[0]+'px';
+  assert.equal(before.dpr,1,label);assert.equal(before.forced,false,label);
+  assert.ok(before.alpha>0&&before.width===1,label+' missing original SVG stroke');
+  const parse=value=>String(value??'').trim().split(/\s+/).map(pair=>pair.split(',').map(Number));
+  const expected=parse(expectedPoints(before.box.width,before.box.height)),actual=parse(before.points);
+  assert.equal(actual.length,expected.length,label+' wrong vertex count');
+  expected.forEach((p,i)=>assert.ok(actual[i]?.length===2&&actual[i].every((x,j)=>Number.isFinite(x)&&Math.abs(x-p[j])<.02),label+' stale geometry'));
+  const {left,top}=before.box;
+  const probes=svgStrokeWitnesses(expected.map(([x,y])=>[x+left,y+top]));
+  const samples=probes.map(probe=>({points:outlinePoints(probe),thickness:false}));
+  assert.ok(samples.every(s=>s.points.length&&s.points.every(([x,y])=>x>=0&&y>=0&&x<before.viewport[0]&&y<before.viewport[1])),label+' clipped samples');
+  const id='data-arise-svg-stroke-probe',pngs=[];
+  try {
+    for(const color of ringColors) {
+      await call((selector,id,color)=>{
+        const polygon=document.querySelector(selector)?.querySelector('svg > polygon');
+        if(!polygon) throw Error('SVG disappeared before capture');
+        polygon.setAttribute(id,'');let style=document.getElementById(id);
+        if(!style){style=document.createElement('style');style.id=id;document.head.append(style);}
+        style.textContent='['+id+']{stroke:'+color+' !important}';
+      },selector,id,color);
+      await settle();
+      const state=await call(svgStrokeSnapshot,selector,false);
+      assert.equal(state.stroke,color,label+' dye did not reach existing stroke');
+      assert.equal(state.width,before.width,label+' stroke width changed');
+      assert.equal(state.points,before.points,label+' SVG geometry changed');
+      assert.deepEqual(state.box,before.box,label+' viewport geometry changed');
+      const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+      assert.ok(data,label+' missing Chrome PNG');pngs.push(data);
+    }
+    assertOutlinePixels(probes,await call(pixelDeltas,pngs,before.viewport,samples),label);
+  } finally {
+    await call(id=>{document.getElementById(id)?.remove();document.querySelector('['+id+']')?.removeAttribute(id);},id);
+  }
+}

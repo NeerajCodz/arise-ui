@@ -37,6 +37,7 @@ export function overlaySnapshot(triggerSelector) {
     portal:document.body.contains(modal)&&!document.querySelector('main')?.contains(modal),
     focused:modal.contains(document.activeElement),display:style.display,visibility:style.visibility,opacity:Number(style.opacity),
     clipPath:style.clipPath,radius:parseFloat(style.borderTopLeftRadius),border:parseFloat(style.borderTopWidth),
+    borderStyle:style.borderTopStyle,borderColor:style.borderTopColor,
     backdropHit:!!(hit&&allBackdrops.some(el=>el===hit||el.contains(hit))),
     handles:[...modal.querySelectorAll('div')].filter(el=>{
       const s=getComputedStyle(el),r=bounds(el);
@@ -71,6 +72,7 @@ export function assertOverlaySnapshot(state,{role='dialog',title,description,pai
   assert.notEqual(backdrop.pointer,'none','backdrop cannot intercept underlying input');
   assert.equal(modal.backdropHit,true,'actual outside point does not hit the single backdrop');
   if(shape==='angular') assert.match(modal.clipPath,/^polygon\(/,'expected actual clipped angular modal');
+  if(shape==='angular-native') assert.ok(modal.clipPath==='none'&&modal.border>=2&&modal.borderStyle==='solid'&&opaqueColor(modal.borderColor),'expected actual native two-pixel border on caller-owned Angular Slot');
   if(shape==='pill') assert.ok(modal.radius>0&&modal.clipPath==='none'&&modal.border>0,'expected actual rounded Pill modal');
   if(handles!==undefined)assert.equal(modal.handles,handles,'unexpected Drawer handle count');
 }

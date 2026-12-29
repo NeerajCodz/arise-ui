@@ -8,7 +8,7 @@ import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
-import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus } from './outline-pixel-contract.mjs';
+import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus, svgStrokeWitnesses, assertBrowserSvgStroke } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 
@@ -277,6 +277,34 @@ test('forced keyboard focus witness rejects wrong system paint and invisible out
 
 const legacyPanelShapes = ['v1','v2','v3','v4','v5','v6','v7'];
 
+// Ideal centered stroke coverage only tests the classifier, not browser paint.
+// Deliberate missing diagonal, concave join and flooded width cannot pass.
+test('legacy SVG stroke classifier rejects concave gaps and wrong stroke width',()=>{
+  const distance=(x,y,a,b)=>{
+    const vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy)));
+    return Math.hypot(x-a[0]-t*vx,y-a[1]-t*vy);
+  };
+  const measure=(points,probes,mode)=>probes.map(probe=>Math.max(...outlinePoints(probe).map(([x,y])=>{
+    let count=0;
+    for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+      const px=x+(i+.5)/8,py=y+(j+.5)/8;
+      const covered=points.some((a,k)=>{
+        const b=points[(k+1)%points.length];
+        if(mode==='missingDiagonal'&&a[0]!==b[0]&&a[1]!==b[1])return false;
+        return distance(px,py,a,b)<(mode==='wide'?3.5:.5);
+      });
+      if(covered&&!(mode==='missingJoin'&&points.some(([vx,vy])=>Math.hypot(px-vx,py-vy)<2.5)))count++;
+    }
+    return Math.round(count*255/64);
+  })));
+  for(const shape of ['v1','v3','v7'])for(const d of [0,.23,.5,.67,.9]){
+    const points=getLegacyFramePoints(shape,236+d,192).split(' ').map(p=>p.split(',').map(Number)).map(([x,y])=>[x+12+d,y+25+d]);
+    const probes=svgStrokeWitnesses(points);
+    assertOutlinePixels(probes,measure(points,probes,'good'),'ideal legacy '+shape);
+    for(const bad of ['missingDiagonal','missingJoin','wide'])assert.throws(()=>assertOutlinePixels(probes,measure(points,probes,bad),bad),/gap|unexpected paint/);
+  }
+});
+
 function legacyPanelsSnapshot() {
   const probe=document.createElement('span');probe.hidden=true;probe.style.forcedColorAdjust='none';document.body.append(probe);
   const resolve=color=>{probe.style.color=color;return getComputedStyle(probe).color;};
@@ -323,6 +351,13 @@ test('actual overlay witness rejects duplicate modal/backdrop, uncovered portal 
   const backdrop={state:'open',display:'block',visibility:'visible',opacity:1,background:'rgba(0,0,0,0.8)',filter:'none',pointer:'auto',portal:true};
   const good={viewport:[320,900],roles:1,open:1,backdrops:[backdrop],triggerFocused:false,modal};
   assert.doesNotThrow(()=>assertOverlaySnapshot(good,config));
+  // A caller-owned Slot deliberately uses a native border; it must not be
+  // clipped or lose the stroke while ordinary unslotted Angular stays polygonal.
+  const native={...good,modal:{...modal,clipPath:'none',border:2,borderStyle:'solid',borderColor:'rgb(40,200,220)'}};
+  const nativeConfig={...config,shape:'angular-native'};
+  assert.doesNotThrow(()=>assertOverlaySnapshot(native,nativeConfig));
+  for(const bad of [{clipPath:modal.clipPath},{border:0},{borderStyle:'none'},{borderColor:'rgba(0,0,0,0)'}])
+    assert.throws(()=>assertOverlaySnapshot({...native,modal:{...native.modal,...bad}},nativeConfig));
   for(const bad of [
     {...good,roles:2},{...good,open:2},{...good,backdrops:[backdrop,backdrop]},
     {...good,modal:{...modal,description:undefined}},{...good,modal:{...modal,portal:false}},
@@ -952,9 +987,17 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       const state=await evaluate('('+legacyPanelsSnapshot.toString()+')()');assertLegacyPanels(state,width,forced);return state;
     });
     const wide=await legacy(1440,false);
+    const paintLegacyNotches=async()=>{
+      for(const shape of ['v1','v3','v7']) await assertBrowserSvgStroke(send,evaluate,{
+        selector:'[data-legacy-frame="'+shape+'"]',expectedPoints:(w,h)=>getLegacyFramePoints(shape,w,h),
+      });
+    };
+    await paintLegacyNotches();
     await viewport(320);
     const narrow=await legacy(320,false);
     assert.ok(narrow.frames.every((row,i)=>row.width < wide.frames[i].width && row.points!==wide.frames[i].points),'legacy SVG did not resize after viewport change');
+    await paintLegacyNotches();
+    console.log('PASS: actual irregular legacy SVG stroke joins and notches at 1440px and 320px');
     await setMedia(true,false);
     await legacy(320,true);
     await setMedia(false,false);
