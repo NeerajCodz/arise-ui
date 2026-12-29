@@ -1,5 +1,6 @@
 "use client"
 
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import * as React from "react";
 import { TabsPrimitive } from '../_base/tabs';
 import { cn } from "@/lib/utils";
@@ -13,13 +14,11 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-10 items-center justify-center bg-[var(--hc-bg)] p-1 text-muted-foreground border border-[var(--hc-border)]",
+      "inline-flex h-10 items-center justify-center bg-[var(--hc-bg)] p-1 text-muted-foreground",
+      shouldUseShapeFrame(style, props.asChild) ? 'cyber-shape-frame [--cyber-cut-tl:10px] [--cyber-cut-tr:0px] [--cyber-cut-br:10px] [--cyber-cut-bl:0px] [--cyber-border-width:1px] [--cyber-border-color:var(--hc-border)] [--cyber-focus-color:var(--hc-accent-bright)] [--cyber-focus-width:3px]' : 'border border-[var(--hc-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hc-accent-bright)]',
       className
     )}
-    style={{
-        clipPath: "polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)",
-        ...style
-    }}
+    style={style}
     {...props}
   />
 ))
@@ -32,13 +31,11 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--hc-accent)] data-[state=active]:text-black data-[state=active]:shadow-sm font-display uppercase tracking-wider text-[var(--hc-text-secondary)] hover:text-[var(--hc-accent)]",
+      "inline-flex items-center justify-center whitespace-nowrap px-3 py-1.5 text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--hc-accent)] data-[state=active]:text-black data-[state=active]:shadow-sm font-display uppercase tracking-wider text-[var(--hc-text-secondary)] hover:text-[var(--hc-accent)] data-[state=active]:[--cyber-focus-color:var(--hc-bg)]",
+      shouldUseShapeFrame(style, props.asChild) ? 'cyber-shape-frame [--cyber-cut-tl:5px] [--cyber-cut-tr:0px] [--cyber-cut-br:5px] [--cyber-cut-bl:0px] [--cyber-border-width:0px] [--cyber-border-color:var(--hc-border)] [--cyber-focus-color:var(--hc-accent-bright)] [--cyber-focus-width:3px]' : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hc-accent-bright)]',
       className
     )}
-    style={{
-        clipPath: "polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)",
-        ...style
-    }}
+    style={style}
     {...props}
   />
 ))

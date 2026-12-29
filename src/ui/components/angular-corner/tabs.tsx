@@ -1,8 +1,7 @@
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { TabsPrimitive } from '../_base/tabs';
-
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
 
 const Tabs = TabsPrimitive.Root;
 
@@ -13,10 +12,10 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      'inline-flex h-12 items-center justify-center bg-[var(--ac-surface)] p-1 text-[var(--text-muted)] border border-[var(--ac-border)] [--corner:6px]',
+      'inline-flex h-12 items-center justify-center bg-[var(--ac-surface)] p-1 text-[var(--text-muted)]',
+      shouldUseShapeFrame(props.style, props.asChild) ? 'cyber-shape-frame [--cyber-cut-tl:6px] [--cyber-cut-tr:6px] [--cyber-cut-br:6px] [--cyber-cut-bl:6px] [--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)] [--cyber-focus-color:var(--ac-edge-light)] [--cyber-focus-width:3px]' : 'border border-[var(--ac-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-edge-light)]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
@@ -29,10 +28,10 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-mono font-bold uppercase tracking-wider ring-offset-[var(--ac-bg)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ac-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--ac-accent)] data-[state=active]:text-[var(--ac-bg)] data-[state=active]:shadow-sm [--corner:4px]',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-mono font-bold uppercase tracking-wider transition-all disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--ac-accent)] data-[state=active]:text-[var(--ac-bg)] data-[state=active]:shadow-sm data-[state=active]:[--cyber-focus-color:var(--ac-bg)]',
+      shouldUseShapeFrame(props.style, props.asChild) ? 'cyber-shape-frame [--cyber-cut-tl:4px] [--cyber-cut-tr:4px] [--cyber-cut-br:4px] [--cyber-cut-bl:4px] [--cyber-border-width:0px] [--cyber-border-color:var(--ac-border)] [--cyber-focus-color:var(--ac-edge-light)] [--cyber-focus-width:3px]' : 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-edge-light)]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
@@ -45,10 +44,10 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      'mt-4 ring-offset-[var(--ac-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ac-accent)] focus-visible:ring-offset-2 p-4 border border-[var(--ac-border)] bg-[var(--ac-surface)] [--corner:10px]',
+      'mt-4 p-4 bg-[var(--ac-surface)]',
+      shouldUseShapeFrame(props.style, props.asChild) ? 'cyber-shape-frame [--cyber-cut-tl:10px] [--cyber-cut-tr:10px] [--cyber-cut-br:10px] [--cyber-cut-bl:10px] [--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)] [--cyber-focus-color:var(--ac-edge-light)] [--cyber-focus-width:3px]' : 'border border-[var(--ac-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-edge-light)]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
