@@ -64,6 +64,12 @@ jobs:
       - name: System surface rendering
         run: node --import tsx --test src/ui/compositions/system/__tests__/system-surfaces.test.tsx
 
+      - name: Pagination navigation contract
+        run: node --test src/ui/components/_shared/__tests__/pagination-navigation.test.mjs
+
+      - name: Pagination Router and routerless rendering
+        run: node --import tsx --test src/ui/components/_shared/__tests__/pagination-ssr.test.tsx
+
       - name: UI color rendering
         run: npm run test:ui-colors
 

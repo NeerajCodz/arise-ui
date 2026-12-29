@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { holoFrameEffectsClass, type HoloFrameEffects } from './_effects';
 import { ButtonProps, buttonVariants } from './button';
-import { Link } from 'react-router-dom';
+import { PaginationAnchor } from '../_shared/pagination-anchor';
 
 const Pagination = ({ className, effects = 'on', ...props }: React.ComponentProps<'nav'> & { effects?: HoloFrameEffects }) => (
   <nav
@@ -39,7 +39,7 @@ type PaginationLinkProps = {
   isActive?: boolean;
   effects?: HoloFrameEffects;
 } & Pick<ButtonProps, 'size'> &
-  React.ComponentProps<typeof Link>;
+  React.ComponentProps<typeof PaginationAnchor>;
 
 const PaginationLink = ({
   className,
@@ -48,7 +48,7 @@ const PaginationLink = ({
   effects = 'on',
   ...props
 }: PaginationLinkProps) => (
-  <Link
+  <PaginationAnchor
     aria-current={isActive ? 'page' : undefined}
       className={cn(holoFrameEffectsClass(effects), 
         buttonVariants({

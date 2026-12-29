@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { PaginationAnchor } from '../_shared/pagination-anchor';
 import { energyShieldEffectsClass, type EnergyShieldEffects } from './_effects';
 import { ButtonProps, buttonVariants } from './button';
 
@@ -39,7 +39,7 @@ type PaginationLinkProps = {
   isActive?: boolean;
   effects?: EnergyShieldEffects;
 } & Pick<ButtonProps, 'size'> &
-  React.ComponentProps<typeof Link>;
+  React.ComponentProps<typeof PaginationAnchor>;
 
 
 const PaginationLink = ({
@@ -49,7 +49,7 @@ const PaginationLink = ({
   effects = 'on',
   ...props
 }: PaginationLinkProps) => (
-  <Link
+  <PaginationAnchor
     aria-current={isActive ? 'page' : undefined}
       className={cn(energyShieldEffectsClass(effects), 
         buttonVariants({

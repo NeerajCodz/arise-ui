@@ -32,6 +32,23 @@ node packages/cli/src/cli.ts doctor
 
 `doctor` checks registry metadata, not a consumer install or production build.
 
+### Pagination links
+
+Use ordinary `href` values on `Pagination.Link`, `Pagination.Previous` and `Pagination.Next`.
+A React Router provider is not needed for these web controls. The eight families
+that previously used Router Link still delegate local navigation to it when a
+Router is present. Absolute URLs, protocol-relative URLs, fragments and empty
+public hrefs remain native anchors in both contexts. The other families retain
+their existing native-anchor behavior.
+
+Direct imports from those eight family implementations also retain their legacy
+React Router `to` option (which takes precedence over `href`). Without a Router,
+a string target is used as a native href; object pathname/search/hash values are
+combined as an actual relative document link, without inventing a pathname or
+Router basename. Router-only options such as history state and replacement are
+not available without a Router. This is a navigation contract, not a native
+platform or standalone publishing claim.
+
 ## Verification
 
 ```sh
