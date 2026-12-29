@@ -349,8 +349,43 @@ async function main() {
     ]) {
       const trigger='#alert-'+kind+'-trigger',host='#alert-'+kind+'-host',cancel='#alert-'+kind+'-cancel';
       const read=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify(trigger)+')');
-      await click(trigger);
-      const first=await poll('first actual asChild alert '+kind,async()=>{const state=await read();return state.open?state:null;},health);
+      // Observe the existing real native click/trigger, not alternate clicks
+      // or a manual open. Preserve the first-modal fail-closed acceptance.
+      const probeSymbol='__arisePackedAlertWitness';
+      await evaluate(`(() => {
+        const trigger=document.querySelector(${JSON.stringify(trigger)}),selector=${JSON.stringify(host)};
+        if(!trigger||window[${JSON.stringify(probeSymbol)}])throw Error('Missing/colliding actual AlertDialog trigger');
+        const events=[],changes=[];
+        const attrs=el=>el?{tag:el.tagName,id:el.id,role:el.getAttribute('role'),state:el.getAttribute('data-state'),
+          expanded:el.getAttribute('aria-expanded'),controls:el.getAttribute('aria-controls'),popup:el.getAttribute('aria-haspopup'),
+          disabled:el.disabled===true,pointer:getComputedStyle(el).pointerEvents}:null;
+        const bounds=el=>{const r=el?.getBoundingClientRect();return r&&[r.left,r.top,r.right,r.bottom];};
+        const before=attrs(trigger);
+        const observe=e=>{if(events.length<24)events.push({type:e.type,trusted:e.isTrusted,target:attrs(e.target),trigger:attrs(trigger)});};
+        const types=['pointerdown','pointerup','click','focusin'];for(const type of types)document.addEventListener(type,observe,true);
+        const observer=new MutationObserver(records=>{for(const row of records)if(changes.length<24)changes.push({attribute:row.attributeName,old:row.oldValue,current:trigger.getAttribute(row.attributeName)});});
+        observer.observe(trigger,{attributes:true,attributeOldValue:true,attributeFilter:['data-state','aria-expanded','aria-controls']});
+        window[${JSON.stringify(probeSymbol)}]={snapshot:()=>{const host=document.querySelector(selector);return {before,now:attrs(trigger),triggerBounds:bounds(trigger),
+          viewport:[innerWidth,innerHeight],bodyPointer:getComputedStyle(document.body).pointerEvents,active:attrs(document.activeElement),events,changes,
+          host:attrs(host),hostBounds:bounds(host),hostHTML:host?.outerHTML.slice(0,700),
+          roles:[...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].slice(0,8).map(attrs),
+          open:[...document.querySelectorAll('[data-state="open"]')].slice(0,12).map(attrs),
+          failedLoad:document.body.textContent.includes('Failed to load')};},
+          stop:()=>{observer.disconnect();for(const type of types)document.removeEventListener(type,observe,true);}};
+      })()`);
+      let first;
+      try {
+        await click(trigger);
+        first=await poll('first actual asChild alert '+kind,async()=>{const state=await read();return state.open?state:null;},health);
+      } catch(error) {
+        try {
+          const trace=await evaluate('window['+JSON.stringify(probeSymbol)+']?.snapshot()');
+          error.message+='\nActual packed alert witness: '+JSON.stringify({trace,errors:errors.slice(-12),external:external.slice(-8)});
+        } catch(traceError) {error.message+='\nAlert witness unavailable: '+String(traceError);}
+        throw error;
+      } finally {
+        await evaluate('(()=>{const key='+JSON.stringify(probeSymbol)+';window[key]?.stop();delete window[key];})()');
+      }
       const config={role:'alertdialog',title,description,shape};
       assertOverlaySnapshot(first,config);
       await poll('actual asChild alert paint, host, both refs and least destructive focus '+kind,async()=>{
