@@ -46,6 +46,14 @@ The proposed internal scope is `@arise-ui/*`. Package entrypoint names below are
 
 The aggregate package does not import the docs app. The native package never imports web-only React/radix/DOM modules. Core, tokens and registry are testable with no browser. The registry identifies the actual supported family/component pairs and reports default-only/missing cases rather than synthesizing parity. An unsupported requested family uses an explicit documented fallback or error; the existing fallback behavior is retained during migration and tested before changing it.
 
+### Headless behavior compatibility
+
+`@arise-ui/ui` is currently a private source entry for Arise's own components, not a published SDK or a replacement for the headless behavior library. The current ButtonBase uses a native button or Radix Slot. Nothing UI's pinned reference uses `@ui-sdk/react/button` for its Button and `@ui-sdk/react` primitives for its overlays. The workspace target follows that reference; headless dependency and behavior parity are not established.
+
+After the existing locked install and browser build pass, evaluate one isolated Button adapter against the reference headless primitive. Compare the base and `angular-corner` Button without switching the shared base for all families. Preserve the current API and styling. Verify native default `button`, explicit `submit` and `reset`, pointer and keyboard activation, loading and disabled states, refs and event composition, and one real anchor for the existing `asChild` path. Treat any existing behavior defect as a separately reviewed correction, not a compatibility expectation. Continue using native/Radix behavior outside the canary until the evidence supports a separate migration.
+
+Keep the System showcase's sample notices silent. For a future event-driven notice, mount an empty polite status region before the event, then update that same node without moving focus or adding a second live announcement. Static markup does not prove speech; record a real browser and screen-reader observation before claiming reliable dynamic announcements.
+
 ## Visual and interaction contract
 
 - Preserve the existing family selection, semantic variants, sizes and public composition API unless a separately reviewed deprecation is agreed.
