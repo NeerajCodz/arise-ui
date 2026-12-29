@@ -112,7 +112,7 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none aria-selected:bg-[var(--ac-accent)] aria-selected:text-[var(--ac-bg)] forced-colors:aria-selected:[outline:2px_solid_Highlight] forced-colors:aria-selected:[outline-offset:-2px] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 font-mono transition-colors',
+      'group relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none aria-selected:bg-[var(--ac-accent)] aria-selected:text-[var(--df-accent-foreground,var(--color-accent-foreground))] aria-selected:outline-solid aria-selected:outline-2 aria-selected:outline-offset-[-2px] aria-selected:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:aria-selected:[outline:2px_solid_Highlight] forced-colors:aria-selected:[outline-offset:-2px] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 font-mono transition-colors',
       className
     )}
     {...props}
@@ -127,7 +127,7 @@ const CommandShortcut = ({
   return (
     <span
       className={cn(
-        'ml-auto text-xs tracking-widest text-[var(--text-muted)] group-aria-selected:text-[var(--ac-bg)]',
+        'ml-auto text-xs tracking-widest text-[var(--text-muted)] group-aria-selected:text-[var(--df-accent-foreground,var(--color-accent-foreground))]',
         className
       )}
       {...props}

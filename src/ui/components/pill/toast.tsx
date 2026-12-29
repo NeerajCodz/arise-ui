@@ -61,7 +61,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      'inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--ac-border)] bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-[var(--ac-accent)] hover:text-[var(--ac-bg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none disabled:opacity-50 group-[.destructive]:border-muted/40 group-[.destructive]:hover:border-destructive/30 group-[.destructive]:hover:bg-destructive group-[.destructive]:hover:text-destructive-foreground font-mono uppercase tracking-wider',
+      'inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--ac-border)] bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-[var(--ac-accent)] hover:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none disabled:opacity-50 group-[.destructive]:border-muted/40 group-[.destructive]:hover:border-destructive/30 group-[.destructive]:hover:bg-destructive group-[.destructive]:hover:text-destructive-foreground font-mono uppercase tracking-wider',
       className
     )}
     {...props}

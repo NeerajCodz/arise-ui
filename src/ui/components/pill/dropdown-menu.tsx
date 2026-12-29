@@ -24,7 +24,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--ac-bg)] font-mono',
+      'flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--df-accent-foreground,var(--color-accent-foreground))] font-mono',
       inset && 'pl-8',
       className
     )}
@@ -80,7 +80,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono',
+      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono',
       inset && 'pl-8',
       className
     )}
@@ -96,7 +96,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono',
+      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono',
       className
     )}
     checked={checked}
@@ -120,7 +120,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono',
+      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono',
       className
     )}
     {...props}

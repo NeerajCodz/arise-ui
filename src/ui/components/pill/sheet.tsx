@@ -63,7 +63,7 @@ const SheetContent = React.forwardRef<
     >
       {props.asChild ? children : <>
       {children}
-      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-[var(--ac-bg)] transition-opacity motion-reduce:transition-none hover:opacity-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--ac-bg)] text-[var(--text-muted)] hover:text-[var(--ac-accent)]">
+      <SheetPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-[var(--ac-bg)] transition-opacity motion-reduce:transition-none hover:opacity-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--df-accent-foreground,var(--color-accent-foreground))] text-[var(--text-muted)] hover:text-[var(--df-accent-foreground,var(--color-accent-foreground))]">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </SheetPrimitive.Close>

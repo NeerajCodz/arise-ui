@@ -230,3 +230,16 @@ test('Angular Menubar owns three real frame shells and Pill retains distinct cur
 test('Menubar retains keyboard focus, mixed indicators, single Slot child and reduced motion',()=>{
  for(const family of ['angular-corner','pill']){const s=read('components/'+family+'/menubar.tsx');assert.equal((s.match(/forced-colors:focus:\[outline:2px_solid_Highlight\]/g)??[]).length,5);assert.equal((s.match(/props.asChild \? children : <>/g)??[]).length,3);assert.match(s,/group-data-\[state=indeterminate\]\/choice-indicator:block/);assert.equal((s.match(/motion-reduce:animate-none/g)??[]).length,2);assert.doesNotMatch(s,/focus:text-\[var\(--ac-bg\)\]/);}
 });
+
+test('filled and selected angular and pill overlays retain contrast against actual accent fills',()=>{
+  const selected='var(--df-accent-foreground,var(--color-accent-foreground))';
+  for(const family of ['angular-corner','pill']) {
+    for(const part of ['dropdown-menu','context-menu','select','command','toast','sonner','sheet']){
+      const code=read('components/'+family+'/'+part+'.tsx');
+      assert.doesNotMatch(code,/text-\[var\(--ac-bg\)\]/);
+      assert.ok(code.includes(selected),family+'/'+part);
+      if(['dropdown-menu','context-menu','select'].includes(part))assert.match(code,/focus:outline-offset-\[-2px\]/);
+      if(part==='command')assert.match(code,/aria-selected:outline-offset-\[-2px\]/);
+    }
+  }
+});
