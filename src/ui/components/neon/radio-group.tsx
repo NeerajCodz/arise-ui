@@ -3,7 +3,7 @@ import { RadioGroupPrimitive } from '../_base/radio-group';
 import { Circle } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const RadioGroup = React.forwardRef<
   React.ElementRef<typeof RadioGroupPrimitive.Root>,
@@ -19,7 +19,7 @@ RadioGroup.displayName = RadioGroupPrimitive.Root.displayName;
 
 const RadioGroupItem = React.forwardRef<
   React.ElementRef<typeof RadioGroupPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Item> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof RadioGroupPrimitive.Item> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => {
   return (
     <RadioGroupPrimitive.Item

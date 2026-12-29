@@ -2,11 +2,11 @@ import * as React from 'react';
 import { TableBase, TableHeaderBase, TableBodyBase, TableFooterBase, TableRowBase, TableHeadBase, TableCellBase, TableCaptionBase } from '../_base/table';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement> & { effects?: boolean }
+  React.HTMLAttributes<HTMLTableElement> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <div className={cn("relative w-full overflow-auto border-2 border-[var(--ne-primary)]", getNeonGlow(effects, 'high'))}>
     <TableBase
@@ -70,7 +70,7 @@ TableRow.displayName = 'TableRow';
 
 const TableHead = React.forwardRef<
   HTMLTableCellElement,
-  React.ThHTMLAttributes<HTMLTableCellElement> & { effects?: boolean }
+  React.ThHTMLAttributes<HTMLTableCellElement> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <TableHeadBase
     ref={ref}

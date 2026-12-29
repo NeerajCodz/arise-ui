@@ -2,11 +2,11 @@ import * as React from 'react';
 import { NativeSelectBase } from '../_base/native-select';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 export interface NativeSelectProps
   extends React.SelectHTMLAttributes<HTMLSelectElement> {
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 
 const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(

@@ -2,11 +2,11 @@ import { ScrollAreaPrimitive } from '../_base/scroll-area';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, children, effects = true, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
@@ -24,7 +24,7 @@ ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName;
 
 const ScrollBar = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar> & { effects?: NeonEffects }
 >(({ className, orientation = 'vertical', effects = true, ...props }, ref) => (
   <ScrollAreaPrimitive.ScrollAreaScrollbar
     ref={ref}

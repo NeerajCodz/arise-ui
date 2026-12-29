@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
 
 const alertVariants = cva(
@@ -23,15 +23,15 @@ const alertVariants = cva(
 
 const Alert = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants> & { effects?: boolean }
+  React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants> & { effects?: NeonEffects }
 >(({ className, variant, effects = true, ...props }, ref) => (
   <div
     ref={ref}
     role="alert"
     className={cn(
       alertVariants({ variant }), 
-      effects && (variant === 'default' || !variant) && getNeonGlow(true),
-      effects && variant === 'destructive' && 'shadow-[0_0_10px_rgba(255,0,0,0.5)]',
+      (variant === 'default' || !variant) && getNeonGlow(effects),
+      isNeonEffectEnabled(effects) && variant === 'destructive' && 'shadow-[0_0_10px_rgba(255,0,0,0.5)]',
       className
     )}
     {...props}

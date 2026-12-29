@@ -2,11 +2,11 @@ import { SliderThumbs } from '../_shared/slider-thumbs';
 import * as React from 'react';
 import { SliderPrimitive } from '../_base/slider';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Slider = React.forwardRef<
   React.ElementRef<typeof SliderPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <SliderPrimitive.Root
     ref={ref}

@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { ProgressPrimitive } from '../_base/progress';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Progress = React.forwardRef<
   React.ElementRef<typeof ProgressPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, value, effects = true, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
@@ -19,7 +19,7 @@ const Progress = React.forwardRef<
     <ProgressPrimitive.Indicator
       className={cn(
         'h-full w-full flex-1 bg-[var(--ne-primary)] transition-all',
-        effects && 'shadow-[0_0_10px_var(--ne-primary)]'
+        getNeonGlow(effects)
       )}
       style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
     />

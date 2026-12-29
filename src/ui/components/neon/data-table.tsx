@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { NeonEffects } from './_effects';
 "use client"
 
 import { ColumnDef, flexRender, getCoreRowModel, useReactTable, getPaginationRowModel, getSortedRowModel, SortingState, getFilteredRowModel, ColumnFiltersState, VisibilityState } from '../_base/data-table';
@@ -12,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
-  effects?: boolean
+  effects?: NeonEffects
 }
 
 export function DataTable<TData, TValue>({

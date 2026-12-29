@@ -3,7 +3,7 @@ import { DialogPrimitive } from '../_base/dialog';
 import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Dialog = DialogPrimitive.Root;
 
@@ -29,7 +29,7 @@ const DialogOverlay = React.forwardRef<
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
 interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
-  effects?: boolean;
+  effects?: NeonEffects;
 }
 
 const DialogContent = React.forwardRef<
@@ -90,7 +90,7 @@ DialogFooter.displayName = 'DialogFooter';
 
 const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}

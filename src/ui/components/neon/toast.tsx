@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const ToastProvider = ToastPrimitives.Provider;
 
@@ -42,7 +42,7 @@ const toastVariants = cva(
 const Toast = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Root>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Root> &
-    VariantProps<typeof toastVariants> & { effects?: boolean }
+    VariantProps<typeof toastVariants> & { effects?: NeonEffects }
 >(({ className, variant, effects = true, ...props }, ref) => {
   return (
     <ToastPrimitives.Root
@@ -71,7 +71,7 @@ ToastAction.displayName = ToastPrimitives.Action.displayName;
 
 const ToastClose = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Close>,
-  React.ComponentPropsWithoutRef<typeof ToastPrimitives.Close> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ToastPrimitives.Close> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <ToastPrimitives.Close
     ref={ref}
@@ -90,7 +90,7 @@ ToastClose.displayName = ToastPrimitives.Close.displayName;
 
 const ToastTitle = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Title>,
-  React.ComponentPropsWithoutRef<typeof ToastPrimitives.Title> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ToastPrimitives.Title> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <ToastPrimitives.Title
     ref={ref}

@@ -4,9 +4,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { buttonVariants } from './button';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
-export type CalendarProps = React.ComponentProps<typeof DayPicker> & { effects?: boolean };
+export type CalendarProps = React.ComponentProps<typeof DayPicker> & { effects?: NeonEffects };
 
 function Calendar({
   className,

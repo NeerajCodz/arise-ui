@@ -3,7 +3,7 @@ import { ContextMenuPrimitive } from '../_base/context-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
 const ContextMenu = ContextMenuPrimitive.Root;
 
@@ -40,7 +40,7 @@ ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName;
 
 const ContextMenuSubContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.SubContent>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <ContextMenuPrimitive.SubContent
     ref={ref}
@@ -56,7 +56,7 @@ ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
 
 const ContextMenuContent = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <ContextMenuPrimitive.Portal>
     <ContextMenuPrimitive.Content
@@ -76,14 +76,14 @@ const ContextMenuItem = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Item> & {
     inset?: boolean;
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 >(({ className, inset, effects = true, ...props }, ref) => (
   <ContextMenuPrimitive.Item
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       inset && 'pl-8',
       className
     )}
@@ -94,13 +94,13 @@ ContextMenuItem.displayName = ContextMenuPrimitive.Item.displayName;
 
 const ContextMenuCheckboxItem = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.CheckboxItem>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.CheckboxItem> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.CheckboxItem> & { effects?: NeonEffects }
 >(({ className, children, checked, effects = true, ...props }, ref) => (
   <ContextMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       className
     )}
     checked={checked}
@@ -119,13 +119,13 @@ ContextMenuCheckboxItem.displayName =
 
 const ContextMenuRadioItem = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.RadioItem>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.RadioItem> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.RadioItem> & { effects?: NeonEffects }
 >(({ className, children, effects = true, ...props }, ref) => (
   <ContextMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       className
     )}
     {...props}
@@ -160,7 +160,7 @@ ContextMenuLabel.displayName = ContextMenuPrimitive.Label.displayName;
 
 const ContextMenuSeparator = React.forwardRef<
   React.ElementRef<typeof ContextMenuPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Separator> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Separator> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <ContextMenuPrimitive.Separator
     ref={ref}

@@ -5,7 +5,7 @@ import { type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
 import { toggleVariants } from './toggle';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
 const ToggleGroupContext = React.createContext<VariantProps<typeof toggleVariants> & ToggleStructureInput>({});
 
@@ -30,7 +30,7 @@ ToggleGroup.displayName = ToggleGroupPrimitive.Root.displayName;
 const ToggleGroupItem = React.forwardRef<
   React.ElementRef<typeof ToggleGroupPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof ToggleGroupPrimitive.Item> &
-    VariantProps<typeof toggleVariants> & ToggleStructureInput & { effects?: boolean }
+    VariantProps<typeof toggleVariants> & ToggleStructureInput & { effects?: NeonEffects }
 >(({ className, children, visualType, variant, size, effects = true, ...props }, ref) => {
   const context = React.useContext(ToggleGroupContext);
   return (
@@ -41,8 +41,8 @@ const ToggleGroupItem = React.forwardRef<
           variant: resolveToggleStructure(context.visualType ?? visualType, context.variant || variant),
           size: context.size || size,
         }),
-        effects && resolveToggleStructure(context.visualType ?? visualType, context.variant || variant) === 'outline' && getNeonGlow(true),
-        effects && "data-[state=on]:shadow-[0_0_15px_var(--ne-primary)]",
+        resolveToggleStructure(context.visualType ?? visualType, context.variant || variant) === 'outline' && getNeonGlow(effects),
+        isNeonEffectEnabled(effects) && "data-[state=on]:shadow-[0_0_15px_var(--ne-primary)]",
         className
       )}
       {...props}

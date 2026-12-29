@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react";
+import type { NeonEffects } from './_effects';
 import { Check, ChevronsUpDown } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ const frameworks = [
   },
 ]
 
-export function Combobox({ effects = true }: { effects?: boolean }) {
+export function Combobox({ effects = true }: { effects?: NeonEffects }) {
   const [open, setOpen] = React.useState(false)
   const [value, setValue] = React.useState("")
 

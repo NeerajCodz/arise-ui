@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { NeonEffects } from './_effects';
 "use client"
 
 import { format } from '../_base/date-picker';
@@ -9,7 +10,7 @@ import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
-export function DatePicker({ effects = true }: { effects?: boolean }) {
+export function DatePicker({ effects = true }: { effects?: NeonEffects }) {
   const [date, setDate] = React.useState<Date>()
 
   return (

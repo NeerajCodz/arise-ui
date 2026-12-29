@@ -3,7 +3,7 @@ import { DropdownMenuPrimitive } from '../_base/dropdown-menu';
 import { Check, ChevronRight, Circle } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 
@@ -41,7 +41,7 @@ DropdownMenuSubTrigger.displayName =
 
 const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
@@ -58,7 +58,7 @@ DropdownMenuSubContent.displayName =
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, sideOffset = 4, effects = true, ...props }, ref) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
@@ -79,14 +79,14 @@ const DropdownMenuItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean;
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 >(({ className, inset, effects = true, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       inset && 'pl-8',
       className
     )}
@@ -97,13 +97,13 @@ DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
 
 const DropdownMenuCheckboxItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.CheckboxItem>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem> & { effects?: NeonEffects }
 >(({ className, children, checked, effects = true, ...props }, ref) => (
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       className
     )}
     checked={checked}
@@ -122,13 +122,13 @@ DropdownMenuCheckboxItem.displayName =
 
 const DropdownMenuRadioItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.RadioItem>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem> & { effects?: NeonEffects }
 >(({ className, children, effects = true, ...props }, ref) => (
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       className
     )}
     {...props}
@@ -163,7 +163,7 @@ DropdownMenuLabel.displayName = DropdownMenuPrimitive.Label.displayName;
 
 const DropdownMenuSeparator = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}

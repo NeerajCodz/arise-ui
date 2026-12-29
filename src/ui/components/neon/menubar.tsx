@@ -3,11 +3,11 @@ import { MenubarPrimitive } from '../_base/menubar';
 import { Check, Circle } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
 const Menubar = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <MenubarPrimitive.Root
     ref={ref}
@@ -67,7 +67,7 @@ MenubarSubTrigger.displayName = MenubarPrimitive.SubTrigger.displayName;
 
 const MenubarSubContent = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.SubContent>,
-  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.SubContent> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.SubContent> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <MenubarPrimitive.SubContent
     ref={ref}
@@ -83,7 +83,7 @@ MenubarSubContent.displayName = MenubarPrimitive.SubContent.displayName;
 
 const MenubarContent = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, align = 'start', alignOffset = -4, sideOffset = 8, effects = true, ...props }, ref) => (
   <MenubarPrimitive.Portal>
     <MenubarPrimitive.Content
@@ -106,14 +106,14 @@ const MenubarItem = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Item> & {
     inset?: boolean;
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 >(({ className, inset, effects = true, ...props }, ref) => (
   <MenubarPrimitive.Item
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       inset && 'pl-8',
       className
     )}
@@ -124,13 +124,13 @@ MenubarItem.displayName = MenubarPrimitive.Item.displayName;
 
 const MenubarCheckboxItem = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.CheckboxItem>,
-  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.CheckboxItem> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.CheckboxItem> & { effects?: NeonEffects }
 >(({ className, children, checked, effects = true, ...props }, ref) => (
   <MenubarPrimitive.CheckboxItem
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       className
     )}
     checked={checked}
@@ -148,13 +148,13 @@ MenubarCheckboxItem.displayName = MenubarPrimitive.CheckboxItem.displayName;
 
 const MenubarRadioItem = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.RadioItem>,
-  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.RadioItem> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.RadioItem> & { effects?: NeonEffects }
 >(({ className, children, effects = true, ...props }, ref) => (
   <MenubarPrimitive.RadioItem
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--ne-primary)] focus:text-[var(--ne-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-body tracking-wide',
-      effects && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
+      isNeonEffectEnabled(effects) && 'focus:shadow-[inset_0_0_10px_rgba(0,0,0,0.5)]',
       className
     )}
     {...props}
@@ -171,7 +171,7 @@ MenubarRadioItem.displayName = MenubarPrimitive.RadioItem.displayName;
 
 const MenubarSeparator = React.forwardRef<
   React.ElementRef<typeof MenubarPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Separator> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Separator> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <MenubarPrimitive.Separator
     ref={ref}

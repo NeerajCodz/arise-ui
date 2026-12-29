@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 
 const typographyVariants = cva('text-foreground', {
@@ -34,7 +34,7 @@ export interface TypographyProps
   extends React.HTMLAttributes<HTMLHeadingElement>,
     VariantProps<typeof typographyVariants> {
   as?: React.ElementType;
-  effects?: boolean;
+  effects?: NeonEffects;
 }
 
 const Typography = React.forwardRef<HTMLElement, TypographyProps>(
@@ -42,11 +42,11 @@ const Typography = React.forwardRef<HTMLElement, TypographyProps>(
     const Comp = as || (variant && ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'li'].includes(variant) ? variant : 'div') as any;
     
     // Only apply glow to headings and code by default
-    const shouldGlow = effects && variant && ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'inlineCode', 'blockquote'].includes(variant);
+    const shouldGlow = variant && ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'inlineCode', 'blockquote'].includes(variant);
 
     return (
       <Comp
-        className={cn(typographyVariants({ variant, className }), shouldGlow && getNeonGlow(true, 'text'))}
+        className={cn(typographyVariants({ variant, className }), shouldGlow && getNeonGlow(effects, 'text'))}
         ref={ref}
         {...props}
       />

@@ -1,12 +1,12 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
