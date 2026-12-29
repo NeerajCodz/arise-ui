@@ -25,4 +25,55 @@ Resolution checks require one locked and physically installed React/ReactDOM pac
 - `#native-pagination` (outside Router) has normal `#target` href; click and verify document fragment. `#router-link` in MemoryRouter has /second href; click and verify `#router-location` changes from /first to /second while the browser document URL stays unchanged. This tests actual shared Router context rather than only an anchor's href.
 - At 320/768/1440 width verify horizontal document and selected control bounds. Exercise pointer and keyboard interactions at desktop width, verify keyboard focus has a nonzero visible outline or changed visible ring, reduced motion behavior, no runtime exceptions/failed local chunks or external requests. Capture precise receipts, including failures. Do not claim pixel contrast, native/SSR/CJS, all families, or publish readiness.
 
-CSS is explicitly imported by package subpath and includes the documented app-shell rules; there is no claim of an isolated CSS embed. The sample's own minimal inline layout is not evidence of SDK style correctness.
+## Full-document opt-in, not a scoped embed
+
+The preview assumes the consuming app owns its document. The candidate CSS
+filter removes the remote font import only; `styles.css` retains Tailwind
+Preflight, global `:root` tokens and `body` theme rules. Separately, mounting
+`UIProvider` composes ThemeProvider and ColorProvider, which set
+`document.documentElement`'s `data-theme` and CSS variables. ThemeProvider reads
+and writes the default localStorage key `theme-mode`; ColorProvider writes
+`color-theme`. They do not restore the host's previous values on unmount.
+Default Dialog and Select use Radix portals without a custom container and
+therefore mount under `document.body`, outside the consumer mount DOM, while retaining React provider ownership.
+Even omitting the stylesheet does not make the providers nonmutating.
+The sample's own minimal inline layout is not evidence of SDK style correctness.
+
+### Planned host sentinel control (not run)
+
+Run only in a fresh disposable loopback consumer document and browser profile,
+never against an existing site or its preference storage. Bind observations to
+the actual packed SDK and production consumer build.
+
+1. Use a plain host heading, paragraph and button outside `#root` with no inline
+   resets. Capture the initial computed body margin, body foreground/background,
+   heading font size/margins and button font before loading the SDK CSS. Load
+   the genuine emitted stylesheet alone in the same control document (not
+   reconstructed CSS); capture the same computed fields. Record actual changes
+   to the sibling host elements and any outside-root body styles. This
+   distinguishes document-wide CSS from provider mutations.
+2. Before mounting the fixture, give the document root a distinct synthetic
+   `data-theme` and inline `--df-accent` value; put distinct **invalid** sentinel
+   values into the fixture origin's `theme-mode` and `color-theme` keys, so the
+   default-mode lookup cannot select a different valid theme; the `color-theme` sentinel demonstrates the provider overwrite rather than a saved-mode lookup. Also set an
+   unrelated CSS variable and unrelated storage key. After mounting
+   `<UIProvider defaultMode="cyan" defaultTheme="cyan">` and after actual
+   `#color-data` reports present, check root data-theme equals cyan,
+   `--df-accent` matches the reported `#accent-token`, and both intended
+   preference keys equal cyan. The unrelated sentinels must remain unchanged.
+   Record the computed token on an outside-root sibling to show inheritance.
+3. Open the default dialog and select in separate interactions. Assert the
+   actual dialog/listbox is contained by `document.body` and not by `#root`;
+   retain the existing Escape/focus/selection canaries. Do not mistake
+   React-tree ownership for DOM containment.
+4. Unmount the provider in a dedicated disposable control (not by navigating
+   away). Record the remaining root attributes/style and preference values;
+   current source does not restore the previous host theme. This is a
+   documented limitation, not an isolation success criterion. The control
+   is complete only with recorded observations, not from static imports or
+   a screenshot.
+
+This plan observes the current full-document boundary. It does not establish
+safe embedding in another host, independently themed subtrees, shadow DOM
+compatibility, global cleanup, or accessibility isolation. Those require a
+separate scoped theme/CSS and portal design with its own acceptance tests.

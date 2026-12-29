@@ -60,6 +60,20 @@ test('stage verified bundle and declaration dependency union, private manifest a
   assert.equal(JSON.parse(readFileSync(path.join(stage, 'package.json'))).private, true);
 });
 
+test('staged README explicitly discloses the preview full-document theme boundary', t => {
+  const { stage, assemble } = fixture(t);
+  assemble();
+  const readme = readFileSync(path.join(stage, 'README.md'), 'utf8');
+  assert.match(readme, /full-document opt-in/i);
+  assert.match(readme, /Tailwind Preflight/);
+  assert.match(readme, /:root.*body/);
+  assert.match(readme, /data-theme/);
+  assert.match(readme, /localStorage.*theme-mode.*color-theme/);
+  assert.match(readme, /portals.*document\.body/i);
+  assert.match(readme, /not a scoped embed/i);
+  assert.match(readme, /does not restore/i);
+});
+
 test('missing or changed receipts/types prevent any stage manifest creation', async t => {
   for (const [label, damage, pattern] of [
     ['missing dist', ({ stage }) => rmSync(path.join(stage, 'dist'), { recursive: true }), /Missing SDK output directory/],
