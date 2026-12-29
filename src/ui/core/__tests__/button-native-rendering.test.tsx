@@ -26,7 +26,7 @@ function renderLazy(element: ReactElement): Promise<string> {
 }
 
 function tagFor(markup: string, element: 'button' | 'a', name: string): string {
-  const tags = markup.match(new RegExp(`<${element}\\b[^>]*>`, 'g')) ?? [];
+  const tags: string[] = markup.match(new RegExp(`<${element}\\b[^>]*>`, 'g')) ?? [];
   const result = tags.filter(tag => tag.includes(`data-case="${name}"`));
   assert.equal(result.length, 1, `expected one ${element} for ${name}; found ${result.length}`);
   return result[0];

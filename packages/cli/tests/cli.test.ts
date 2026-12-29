@@ -106,7 +106,6 @@ test('a pure source plan identifies only existing catalog metadata and an exact 
   assert.equal(typeof cliApi.planSourceInspection, 'function');
   const result = cliApi.planSourceInspection({ slug: 'button', targetPath: 'src/components/Button.tsx', version: 'angular-corner' });
   assert.equal(result.ok, true);
-  if (result.ok === false) return;
   const plan = result.plan;
   assert.equal(plan.slug, 'button');
   assert.equal(plan.sourcePath, 'src/ui/handlers/button.tsx');
