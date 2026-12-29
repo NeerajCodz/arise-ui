@@ -1,3 +1,4 @@
+import { getSliderThumbCount } from '../_shared/slider-values';
 import * as React from 'react';
 import { SliderPrimitive } from '../_base/slider';
 import { cn } from '@/lib/utils';
@@ -10,24 +11,26 @@ const Slider = React.forwardRef<
   <SliderPrimitive.Root
     ref={ref}
     className={cn(
-      'relative flex w-full touch-none select-none items-center',
+      'relative flex w-full touch-none select-none items-center data-[orientation=vertical]:flex-col data-[orientation=vertical]:w-8 data-[orientation=vertical]:min-h-24',
       className
     )}
     {...props}
   >
     <SliderPrimitive.Track className={cn(
-      "relative h-1.5 w-full grow overflow-hidden rounded-full bg-[var(--ne-primary)]/20",
+      "relative h-1.5 w-full grow overflow-hidden data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5 rounded-full bg-[var(--ne-primary)]/20",
       getNeonGlow(effects)
     )}>
       <SliderPrimitive.Range className={cn(
-        "absolute h-full bg-[var(--ne-primary)]",
+        "absolute h-full data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-full bg-[var(--ne-primary)]",
         getNeonGlow(effects)
       )} />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className={cn(
-      "block h-5 w-5 rounded-full border-2 border-[var(--ne-primary)] bg-[var(--ne-bg)] ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--ne-primary)]",
-      getNeonGlow(effects)
-    )} />
+    {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
+      <SliderPrimitive.Thumb key={index} className={cn(
+        "block h-5 w-5 rounded-full border-2 border-[var(--ne-primary)] bg-[var(--ne-bg)] ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 hover:bg-[var(--ne-primary)]",
+        getNeonGlow(effects)
+      )} />
+    ))}
   </SliderPrimitive.Root>
 ));
 Slider.displayName = SliderPrimitive.Root.displayName;

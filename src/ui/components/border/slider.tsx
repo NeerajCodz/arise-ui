@@ -1,10 +1,11 @@
+import { getSliderThumbCount } from '../_shared/slider-values';
 import { cn } from '@/lib/utils';
 import { SliderBase, SliderRangeBase, SliderThumbBase, SliderTrackBase, type SliderBaseProps } from '@/ui/components/_base/slider';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
 const sliderVariants = cva(
-  'relative flex w-full touch-none select-none items-center',
+  'relative flex w-full touch-none select-none items-center data-[orientation=vertical]:flex-col data-[orientation=vertical]:w-8 data-[orientation=vertical]:min-h-24',
   {
     variants: {
       size: {
@@ -29,10 +30,12 @@ const Slider = React.forwardRef<React.ComponentRef<typeof SliderBase>, SliderPro
       className={cn(sliderVariants({ size, className }))}
       {...props}
     >
-      <SliderTrackBase className="relative h-1 w-full grow overflow-hidden rounded-none bg-[var(--br-surface)] border border-[var(--br-border-dim)]">
-        <SliderRangeBase className="absolute h-full bg-[var(--br-accent)]" />
+      <SliderTrackBase className="relative h-1 w-full grow overflow-hidden data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1 rounded-none bg-[var(--br-surface)] border border-[var(--br-border-dim)]">
+        <SliderRangeBase className="absolute h-full data-[orientation=vertical]:h-auto data-[orientation=vertical]:w-full bg-[var(--br-accent)]" />
       </SliderTrackBase>
-      <SliderThumbBase className="block h-4 w-4 rounded-none border border-[var(--br-accent)] bg-[var(--br-bg)] ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50" />
+      {Array.from({ length: getSliderThumbCount(props) }, (_, index) => (
+        <SliderThumbBase key={index} className="block h-4 w-4 rounded-none border border-[var(--br-accent)] bg-[var(--br-bg)] ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50" />
+      ))}
     </SliderBase>
   )
 );
