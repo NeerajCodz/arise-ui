@@ -8,37 +8,37 @@ export interface CardProps extends CardBaseProps {}
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] shadow-sm';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] shadow-sm';
     case 'solid':
       return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-edge-light)]';
     case 'outline':
-      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-accent)]';
+      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-text,var(--ac-edge-light))]';
     case 'ghost':
-      return 'bg-transparent [--cyber-border-width:0px] text-[var(--text-primary)]';
+      return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
     case 'inverse':
-      return 'bg-[var(--ac-edge-light)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-bg)] text-[var(--ac-bg)]';
+      return 'bg-[var(--ac-edge-light)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-bg)] text-black';
     case 'contrast':
       return 'bg-[var(--ac-bg)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-danger)] text-white';
     case 'soft':
-      return 'bg-[var(--ac-accent)]/10 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_20%,transparent)] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-accent)]/10 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_20%,transparent)] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
     case 'neutral':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))]';
     case 'subtle':
-      return 'bg-[var(--ac-surface)]/50 [--cyber-border-width:0px] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)]/50 [--cyber-border-width:0px] text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))]';
     case 'elevated':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
     case 'flat':
-      return 'bg-transparent [--cyber-border-width:0px] text-[var(--text-primary)] p-0';
+      return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] p-0';
     case 'tinted':
       return 'bg-[var(--ac-accent)]/20 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_30%,transparent)] text-[var(--ac-edge-light)]';
     case 'link':
-      return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-accent)] hover:underline p-0 clip-path-none';
+      return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-text,var(--ac-edge-light))] hover:underline p-0 clip-path-none';
     case 'disabled':
       return 'bg-[var(--ac-bg)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-border)_50%,transparent)] text-[var(--text-muted)] opacity-50 cursor-not-allowed';
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
   }
 };
 

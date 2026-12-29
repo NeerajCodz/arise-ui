@@ -25,6 +25,6 @@ export function alertPaint(variant: AlertVariant, type: AlertType) {
     tones[variant] ?? tones.default,
     type === 'solid' && variant === 'default' ? surfaces.default : (surfaces[type] ?? surfaces.default),
     type === 'soft' || type === 'subtle' ? '[--alert-stroke:0px]' : '[--alert-stroke:2px]',
-    solid ? 'text-[var(--ac-bg)]' : 'text-[var(--text-primary,var(--color-foreground))]',
+    solid ? 'text-black' : 'text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]',
   ].join(' ');
 }

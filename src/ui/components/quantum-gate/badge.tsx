@@ -15,15 +15,15 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'default':
       return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--text-primary)';
     case 'solid':
-      return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-(--qg-bg) font-bold';
+      return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-black font-bold';
     case 'outline':
       return 'bg-transparent [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--qg-border)_50%,var(--qg-iris-2))] text-(--qg-iris-2)';
     case 'ghost':
       return 'bg-transparent [--cyber-border-width:0px] text-(--text-secondary) hover:bg-(--qg-surface)';
     case 'inverse':
-      return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-bg)] text-(--qg-bg) font-bold';
+      return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-bg)] text-black font-bold';
     case 'contrast':
-      return 'bg-(--qg-iris-3) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-3)] text-(--qg-bg) font-bold';
+      return 'bg-(--qg-iris-3) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-3)] text-black font-bold';
     case 'soft':
       return 'bg-(--qg-iris-1)/10 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_20%,transparent)] text-(--qg-iris-2)';
     case 'neutral':
@@ -51,9 +51,9 @@ const getVariantStyles = (variant?: string) => {
     if (!variant) return '';
     switch (variant) {
         case 'destructive':
-            return 'data-[variant=destructive]:[--cyber-border-color:var(--qg-iris-3)] data-[variant=destructive]:text-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:bg-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:text-(--qg-bg)';
+            return 'data-[variant=destructive]:[--cyber-border-color:var(--qg-iris-3)] data-[variant=destructive]:text-[color-mix(in_srgb,var(--qg-iris-3)_40%,var(--qg-fold-light))] data-[variant=destructive]:data-[type=solid]:bg-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:text-black';
         case 'success':
-            return 'data-[variant=success]:[--cyber-border-color:var(--color-green-500)] data-[variant=success]:text-green-500 data-[variant=success]:data-[type=solid]:bg-green-900 data-[variant=success]:data-[type=solid]:text-green-300';
+            return 'data-[variant=success]:[--cyber-border-color:var(--color-green-500)] data-[variant=success]:text-green-300 data-[variant=success]:data-[type=solid]:bg-green-900 data-[variant=success]:data-[type=solid]:text-green-300';
         case 'warning':
             return 'data-[variant=warning]:[--cyber-border-color:var(--color-yellow-500)] data-[variant=warning]:text-yellow-500 data-[variant=warning]:data-[type=solid]:bg-yellow-900 data-[variant=warning]:data-[type=solid]:text-yellow-300';
         default:

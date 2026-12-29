@@ -13,12 +13,12 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default:
-          "[--cyber-border-color:transparent] bg-[var(--hc-accent)] text-black hover:bg-[var(--hc-accent)]/80",
+          "[--cyber-border-color:transparent] bg-[color-mix(in_srgb,var(--hc-accent)_50%,var(--hc-text,var(--hc-accent-bright)))] text-black hover:brightness-110",
         secondary:
-          "bg-[var(--hc-surface)] text-[var(--hc-accent)] hover:bg-[var(--hc-surface)]/80 [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))]",
+          "bg-[var(--hc-surface)] text-[var(--hc-text,var(--hc-text-primary))] hover:bg-[var(--hc-surface)]/80 [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))]",
         destructive:
           "[--cyber-border-color:transparent] bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-[var(--hc-accent)] [--cyber-border-color:var(--hc-accent)]",
+        outline: "text-[var(--hc-text,var(--hc-text-primary))] [--cyber-border-color:var(--hc-accent)]",
       },
     },
     defaultVariants: {
