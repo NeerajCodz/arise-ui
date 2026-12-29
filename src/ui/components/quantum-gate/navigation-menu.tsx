@@ -40,25 +40,29 @@ const NavigationMenuList = React.forwardRef<
 NavigationMenuList.displayName = NavigationMenuPrimitive.List.displayName;
 
 const navigationMenuTriggerStyle = cva(
-  'group inline-flex h-9 w-max items-center justify-center px-4 py-2 text-sm font-medium font-sans uppercase tracking-wider transition-colors hover:bg-[var(--qg-iris-1)] hover:text-[var(--qg-bg)] focus:bg-[var(--qg-iris-1)] focus:text-[var(--qg-bg)] focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-[var(--qg-iris-1)] data-[active]:text-[var(--qg-bg)] data-[state=open]:bg-[var(--qg-iris-1)] data-[state=open]:text-[var(--qg-bg)] ',
+  'group inline-flex h-9 w-max items-center justify-center px-4 py-2 text-sm font-medium font-sans uppercase tracking-wider transition-colors hover:bg-[var(--qg-iris-1)] hover:text-[var(--qg-bg)] focus:bg-[var(--qg-iris-1)] focus:text-[var(--qg-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--qg-iris-2)] disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-[var(--qg-iris-1)] data-[active]:text-[var(--qg-bg)] data-[state=open]:bg-[var(--qg-iris-1)] data-[state=open]:text-[var(--qg-bg)] ',
 );
 
 const NavigationMenuTrigger = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Trigger> & { effects?: QuantumGateEffects }
->(({ className, effects = 'on', children, ...props }, ref) => (
+>(({ className, effects = 'on', children, asChild, ...props }, ref) => (
   <NavigationMenuPrimitive.Trigger
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), navigationMenuTriggerStyle(), 'group', className)}
-    style={{ } as React.CSSProperties}
+    asChild={asChild}
     {...props}
   >
-    {children}
-    {' '}
-    <ChevronDownIcon
-      className="relative top-[1px] ml-1 h-3 w-3 transition duration-400 group-data-[state=open]:rotate-180"
-      aria-hidden="true"
-    />
+    {asChild ? children : (
+      <>
+        {children}
+        {' '}
+        <ChevronDownIcon
+          className="relative top-[1px] ml-1 h-3 w-3 transition duration-400 group-data-[state=open]:rotate-180"
+          aria-hidden="true"
+        />
+      </>
+    )}
   </NavigationMenuPrimitive.Trigger>
 ));
 NavigationMenuTrigger.displayName = NavigationMenuPrimitive.Trigger.displayName;
