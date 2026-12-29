@@ -116,22 +116,32 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   }
   const detail = selected==='merit'?'25 merit points':'Archive access token';
   assert.equal(state.selectedDetail,detail);
-  assert.ok(state.description.includes('not issued by this preview'));
+  const description = selected==='merit'
+    ? 'Illustrative merit points shown before completion; not issued by this preview.'
+    : 'Illustrative access token shown before completion; not issued by this preview.';
+  assert.equal(state.description,description);
   if(requireKeyboardFocus) {
     assert.equal(state.focus,selected);
     assert.equal(state.focusVisible,true);
     assert.equal(state.outlineWidth,'2px');
     assert.equal(state.outlineStyle,'solid');
+    assertFocusSnapshot(state.focusEvidence,'inventory tile');
+    assert.notEqual(state.focusEvidence.color,'transparent');
+    assert.notEqual(state.focusEvidence.color,'rgba(0, 0, 0, 0)');
   }
 }
 
 test('inventory witness rejects wrong selection, detail and focus or clipped tiles', () => {
   const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
-    description:'Illustrative merit points; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
+    description:'Illustrative merit points shown before completion; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
+    focusEvidence:{active:true,visible:true,width:'2px',style:'solid',offset:'3px',color:'rgb(0, 217, 255)',expectedColor:'rgb(0, 217, 255)' },
     items:[{id:'merit',checked:'true',type:'button',detailLinked:true,left:10,right:160,height:44},
       {id:'token',checked:'false',type:'button',detailLinked:true,left:170,right:310,height:44}]};
   assert.doesNotThrow(()=>assertInventorySnapshot(good,'merit',true));
   for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
+    {...good,description:'Illustrative access token shown before completion; not issued by this preview.'},
+    {...good,focusEvidence:{...good.focusEvidence,color:'rgba(0, 0, 0, 0)'}},
+    {...good,focusEvidence:{...good.focusEvidence,offset:'0px'}},
     {...good,items:[good.items[0],{...good.items[1],checked:'true'}]},
     {...good,items:[good.items[0],{...good.items[1],right:350}]},
     {...good,items:[good.items[0],{...good.items[1],detailLinked:false}]}]) {
@@ -561,7 +571,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: 1440px bounds, progress ARIA, dismissal/restore, keyboard focus and computed glow/outline');
 
     const checkInventory = (selected, keyboard = false) => poll('actual inventory '+selected, async () => {
-      assertInventorySnapshot(await evaluate('('+inventorySnapshot.toString()+')()'),selected,keyboard);
+      const state=await evaluate('('+inventorySnapshot.toString()+')()');
+      if(keyboard) state.focusEvidence=await evaluate('('+focusSnapshot.toString()+')('+JSON.stringify('.arise-system-inventory [data-item-id="'+selected+'"]')+',false,false)');
+      assertInventorySnapshot(state,selected,keyboard);
       return true;
     });
     await checkInventory('merit');
