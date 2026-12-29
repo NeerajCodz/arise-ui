@@ -24,3 +24,13 @@ test('effects target only the immediate decorative frame, including reduced moti
   assert.equal(selectors.length, 3);
   for (const selector of selectors) assert.match(selector, / > \.arise-system-frame$/);
 });
+
+test('focusable System shells have the same explicit focus outline as descendant controls', () => {
+  assert.match(css, /\.arise-system-shell:focus-visible,\s*\.arise-system-shell :where\([^)]*\):focus-visible\s*\{\s*outline: 2px solid var\(--arise-system-accent\);\s*outline-offset: 3px;/);
+  const forcedColors = css.slice(css.indexOf('@media (forced-colors: active) {'));
+  assert.match(forcedColors, /\.arise-system-shell:focus-visible,\s*\.arise-system-shell :where\([^)]*\):focus-visible\s*\{\s*outline-color: Highlight;/);
+});
+
+test('decorative frame glow is suppressed in forced colors as well as reduced motion', () => {
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\), \(forced-colors: active\)\s*\{\s*\.arise-system-shell\[data-effects='on'\] > \.arise-system-frame\s*\{\s*filter: none;/);
+});
