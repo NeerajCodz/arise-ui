@@ -1,9 +1,11 @@
 import * as React from 'react';
 import defaultTheme from '@/ui/config/components/default.json';
 import { VersionColorContext } from '@/ui/hooks/useVersionColors';
+import { leaseVersionInlineStyles } from './version-inline-style-leases';
 
 interface VersionColorProviderProps {
   children: React.ReactNode;
+  /** Custom CSS tokens are leased; other names retain historical set/remove behavior. */
   initialTheme?: Record<string, string>;
 }
 
@@ -13,22 +15,10 @@ export function VersionColorProvider({
 }: VersionColorProviderProps) {
   const [colors, setColors] = React.useState(initialTheme);
 
-  // Apply CSS variables to the root element (or a specific container if preferred)
+  // Keep the existing document-wide active token writes. On cleanup, restore
+  // still-owned custom tokens only. Other property names retain legacy cleanup.
   React.useEffect(() => {
-    const root = document.documentElement;
-    
-    Object.entries(colors).forEach(([key, value]) => {
-      // Assuming values are HSL strings like "240 10% 3.9%"
-      // We set them as is, since Tailwind uses them via hsl(var(--variable))
-      root.style.setProperty(key, value);
-    });
-
-    // Cleanup function (optional, but good practice if provider unmounts/changes)
-    return () => {
-      Object.keys(colors).forEach((key) => {
-        root.style.removeProperty(key);
-      });
-    };
+    return leaseVersionInlineStyles(document.documentElement.style, colors);
   }, [colors]);
 
   const updateColors = React.useCallback((newColors: Record<string, string>) => {

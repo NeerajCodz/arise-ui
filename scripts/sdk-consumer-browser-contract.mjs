@@ -250,3 +250,20 @@ export function assertContextMenuCanary(state, focus, count) {
   if(focus!==null) assert.equal(state.focus,focus);
   assert.equal(state.count,count);
 }
+
+
+// Verify actual document-root inline declarations, not just computed colors or
+// React toggle state. No scoped embedding claim: the public provider is global.
+export function assertVersionColorLeaseCanary(state, phase, primary, priority, secondary, palette, secondaryPriority='') {
+  assert.ok(['off-off','on-off','on-on','off-on'].includes(phase),'invalid lease phase');
+  const [a,b]=phase.split('-');
+  const value=(text,p='') => text===null ? {present:false,value:'',priority:''} : {present:true,value:text,priority:p};
+  assert.equal(state.phase,phase,'provider passive-effect phase not observed');
+  assert.equal(state.aMounted,a==='on','lease A mount mismatch');
+  assert.equal(state.bMounted,b==='on','lease B mount mismatch');
+  assert.deepEqual(state.primary,value(primary,priority),'primary inline token or priority mismatch');
+  assert.deepEqual(state.secondary,value(secondary,secondaryPriority),'secondary inline token or absence mismatch');
+  assert.deepEqual(state.unrelated,value('unrelated-host','important'),'unrelated inline token changed');
+  assert.ok(palette?.present===true&&typeof palette.value==='string'&&palette.value.trim(),'UIProvider palette must be present');
+  assert.deepEqual(state.palette,palette,'UIProvider palette changed during lease fixture');
+}
