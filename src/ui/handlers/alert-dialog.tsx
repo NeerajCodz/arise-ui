@@ -11,44 +11,55 @@ export interface AlertDialogProps extends React.ComponentPropsWithoutRef<typeof 
   effects?: string;
 }
 
+// Commit the modal and its lazy accessible descendants together.
+const AlertDialogContentBoundaryContext = React.createContext(false);
+
 const AlertDialogContentHandler = createHandler<React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogContent"
+  exportName: "AlertDialogContent",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogActionHandler = createHandler<React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Action> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogAction"
+  exportName: "AlertDialogAction",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogCancelHandler = createHandler<React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Cancel> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogCancel"
+  exportName: "AlertDialogCancel",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogTitleHandler = createHandler<React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Title> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogTitle"
+  exportName: "AlertDialogTitle",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogDescriptionHandler = createHandler<React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Description> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogDescription"
+  exportName: "AlertDialogDescription",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogHeaderHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogHeader"
+  exportName: "AlertDialogHeader",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogFooterHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogFooter"
+  exportName: "AlertDialogFooter",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 const AlertDialogOverlayHandler = createHandler<React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay> & BaseUIProps>({
   componentName: "alert-dialog",
-  exportName: "AlertDialogOverlay"
+  exportName: "AlertDialogOverlay",
+  parentSuspenseContext: AlertDialogContentBoundaryContext
 });
 
 
@@ -70,8 +81,8 @@ function getElementDisplayName(type: unknown): string | undefined {
 function hasAlertDialogNode(node: React.ReactNode, kind: AlertDialogNodeKind): boolean {
   const targets =
     kind === "title"
-      ? new Set(["AlertDialogTitle", AlertDialogPrimitive.Title.displayName || "AlertDialogTitle"])
-      : new Set(["AlertDialogDescription", AlertDialogPrimitive.Description.displayName || "AlertDialogDescription"]);
+      ? new Set(["AlertDialogTitle", "AlertDialogTitleBase", AlertDialogPrimitive.Title.displayName || "AlertDialogTitle"])
+      : new Set(["AlertDialogDescription", "AlertDialogDescriptionBase", AlertDialogPrimitive.Description.displayName || "AlertDialogDescription"]);
 
   return React.Children.toArray(node).some((child) => {
     if (!React.isValidElement(child)) return false;
@@ -119,8 +130,6 @@ const AlertDialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & BaseUIProps
 >(({ className, children, ...props }, ref) => {
   const context = React.useContext(AlertDialogContext);
-  const fallbackTitleId = React.useId();
-  const fallbackDescriptionId = React.useId();
   const hasTitle = hasAlertDialogNode(children, "title");
   const hasDescription = hasAlertDialogNode(children, "description");
 
@@ -129,32 +138,45 @@ const AlertDialogContent = React.forwardRef<
   const needsFallbackTitle = !hasTitle && ariaLabelledBy == null;
   const needsFallbackDescription = !hasDescription && ariaDescribedBy == null;
 
+  // Let the Radix title/description use its own generated IDs. Do not
+  // override the Content's ARIA defaults with explicit undefined values.
+  let content = children;
+  if (needsFallbackTitle || needsFallbackDescription) {
+    const fallback = <>
+      {needsFallbackTitle && <AlertDialogPrimitive.Title className="sr-only">Confirmation</AlertDialogPrimitive.Title>}
+      {needsFallbackDescription && <AlertDialogPrimitive.Description className="sr-only">Confirm or cancel this action.</AlertDialogPrimitive.Description>}
+    </>;
+
+    if (props.asChild) {
+      // Slot must receive the caller's original single element. Add any
+      // missing labels inside that element, preserving its props and ref.
+      if (!React.isValidElement<{ children?: React.ReactNode }>(children)) {
+        throw new Error("AlertDialog.Content asChild requires a single React element.");
+      }
+      content = React.cloneElement(children, undefined, <>{children.props.children}{fallback}</>);
+    } else {
+      content = <>{children}{fallback}</>;
+    }
+  }
+
   // Keep the closed-state lazy gate; the active family owns the visible backdrop.
   return (
-    <AlertDialogPortal>
-      <AlertDialogContentHandler
-        ref={ref}
-        className={className}
-        version={context.version}
-        variant={context.variant}
-        effects={context.effects}
-        {...props}
-        aria-labelledby={ariaLabelledBy ?? (needsFallbackTitle ? fallbackTitleId : undefined)}
-        aria-describedby={ariaDescribedBy ?? (needsFallbackDescription ? fallbackDescriptionId : undefined)}
-      >
-        {children}
-        {needsFallbackTitle ? (
-          <AlertDialogTitle id={fallbackTitleId} className="sr-only">
-            Confirmation
-          </AlertDialogTitle>
-        ) : null}
-        {needsFallbackDescription ? (
-          <AlertDialogDescription id={fallbackDescriptionId} className="sr-only">
-            Confirm or cancel this action.
-          </AlertDialogDescription>
-        ) : null}
-      </AlertDialogContentHandler>
-    </AlertDialogPortal>
+    <React.Suspense fallback={null}>
+      <AlertDialogContentBoundaryContext.Provider value={true}>
+        <AlertDialogPortal>
+          <AlertDialogContentHandler
+            ref={ref}
+            className={className}
+            version={context.version}
+            variant={context.variant}
+            effects={context.effects}
+            {...props}
+          >
+            {content}
+          </AlertDialogContentHandler>
+        </AlertDialogPortal>
+      </AlertDialogContentBoundaryContext.Provider>
+    </React.Suspense>
   );
 });
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
