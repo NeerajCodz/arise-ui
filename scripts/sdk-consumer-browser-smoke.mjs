@@ -15,6 +15,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
 import { assertBrowserOutline, assertBrowserFont } from './outline-pixel-contract.mjs';
+import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -332,9 +333,11 @@ async function main() {
     const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
     // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
     assert.deepEqual(opened,{title:'Consumer dialog',description:'Check Escape and focus return.',contained:true},'dialog accessible name and description must commit with content');
+    const packedOverlay=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify('#custom-dialog-trigger')+')');
+    await poll('single actual packed backdrop and portal focus',async()=>{assertOverlaySnapshot(await packedOverlay(),{role:'dialog',title:'Consumer dialog',description:'Check Escape and focus return.',paint:true});return true;},health);
     assert.equal(await text('submits'),'1','dialog trigger must not submit the form');
     await key('Escape','Escape',27);
-    await poll('dialog dismissed and focus restored',()=>evaluate('!document.querySelector("[role=dialog]")&&document.activeElement?.id==="custom-dialog-trigger"'),health);
+    await poll('dialog dismissed and focus restored',async()=>{assertOverlayClosed(await packedOverlay());return true;},health);
     console.log('PASS: form, keyboard focus, native child and actual Radix custom Dialog Slot canaries');
     await click('#select-trigger');
     const selectListId=await poll('actual linked Select option menu',()=>evaluate(`(()=>{const trigger=document.getElementById('select-trigger');const id=trigger?.getAttribute('aria-controls');const list=id&&document.getElementById(id);return list?.getAttribute('role')==='listbox'&&list.getAttribute('data-state')==='open'&&[...list.querySelectorAll('[role=option]')].some(option=>option.textContent.trim()==='Beta')?id:null;})()`),health);

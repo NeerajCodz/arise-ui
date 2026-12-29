@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
+import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
@@ -313,6 +314,26 @@ test('legacy SVG layout canary rejects stale points, clipped bounds, intercepted
     assert.throws(()=>assertLegacyPanels({...good,frames:[{...good.frames[0],...bad},...good.frames.slice(1)]},320,true));
   }
   assert.throws(()=>assertLegacyPanels({...good,frames:good.frames.slice(1)},320,true));
+});
+
+
+test('actual overlay witness rejects duplicate modal/backdrop, uncovered portal and failed close return',()=>{
+  const config={role:'dialog',title:'Title',description:'Description',paint:true,shape:'angular'};
+  const modal={role:'dialog',box:{left:10,top:20,right:300,bottom:110,width:290,height:90},title:'Title',description:'Description',contained:true,portal:true,focused:true,display:'grid',visibility:'visible',opacity:1,clipPath:'polygon(0 0, 100% 0, 100% 100%)',radius:0,border:0,backdropHit:true,handles:0};
+  const backdrop={state:'open',display:'block',visibility:'visible',opacity:1,background:'rgba(0,0,0,0.8)',filter:'none',pointer:'auto',portal:true};
+  const good={viewport:[320,900],roles:1,open:1,backdrops:[backdrop],triggerFocused:false,modal};
+  assert.doesNotThrow(()=>assertOverlaySnapshot(good,config));
+  for(const bad of [
+    {...good,roles:2},{...good,open:2},{...good,backdrops:[backdrop,backdrop]},
+    {...good,modal:{...modal,description:undefined}},{...good,modal:{...modal,portal:false}},
+    {...good,modal:{...modal,focused:false}},{...good,modal:{...modal,backdropHit:false}},
+    {...good,modal:{...modal,clipPath:'none'}},{...good,backdrops:[{...backdrop,pointer:'none'}]},
+    {...good,backdrops:[{...backdrop,background:'rgba(0,0,0,0)'}]},
+  ]) assert.throws(()=>assertOverlaySnapshot(bad,config));
+  const closed={viewport:[320,900],roles:0,open:0,backdrops:[],triggerFocused:true};
+  assert.doesNotThrow(()=>assertOverlayClosed(closed));
+  assert.throws(()=>assertOverlayClosed({...closed,backdrops:[backdrop]}));
+  assert.throws(()=>assertOverlayClosed({...closed,triggerFocused:false}));
 });
 
 function validSnapshot() {
@@ -898,6 +919,59 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: actual seven legacy SVG panels, ResizeObserver geometry and forced-color stroke');
 
+
+
+    // Open actual gallery controls and validate portal ownership, accessible
+    // modal content, exactly one painted backdrop, real dismissal and focus.
+    await setMedia(false,true);
+    await viewport(1440);
+    async function overlayCase(family,config,closeText) {
+      const trigger='[data-showcase-family="'+family+'"] button';
+      const read=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify(trigger)+')');
+      await click(trigger);
+      const first=await poll('first actual '+family+' '+config.title,async()=>{
+        const state=await read();return state.open?state:null;
+      });
+      assertOverlaySnapshot(first,config);
+      await poll('painted single '+family+' '+config.title,async()=>{
+        const state=await read();assertOverlaySnapshot(state,{...config,paint:true});return true;
+      });
+      if(config.geometry){
+        await assertBrowserOutline(send,evaluate,{selector:'[role="'+config.role+'"][data-state="open"]',...config.geometry,scroll:false});
+      }
+      if(closeText) {
+        const point=await evaluate('(()=>{const options=[...document.querySelectorAll('+JSON.stringify('[role="'+config.role+'"][data-state="open"] button')+')];const el=options.find(b=>b.textContent.trim()==='+JSON.stringify(closeText)+');if(!el)throw Error("Missing modal close action");const r=el.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))}})()');
+        assert.equal(point.hit,true,'actual modal close action is obscured');
+        const {x,y}=point;
+        await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+        await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+      } else {
+        const esc={key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27};
+        await send('Input.dispatchKeyEvent',{type:'keyDown',...esc});
+        await send('Input.dispatchKeyEvent',{type:'keyUp',...esc});
+      }
+      await poll('close and restore '+family+' '+config.title,async()=>{
+        const state=await read();assertOverlayClosed(state);return true;
+      });
+    }
+    const dialog={role:'dialog',title:'Dialog Title',description:'This is a dialog description with some sample text.'};
+    await visit('/ui/dialog','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{...dialog,shape:'angular',geometry:{cuts:[20,20,20,20],stroke:1}});
+    await overlayCase('pill',{...dialog,shape:'pill'},'Close');
+    await overlayCase('honey-comb',dialog);
+    await viewport(320);
+    await overlayCase('angular-corner',{...dialog,shape:'angular',geometry:{cuts:[20,20,20,20],stroke:1}},'Close');
+    await viewport(1440);
+    const alert={role:'alertdialog',title:'Are you sure?',description:'This action cannot be undone. This will permanently delete the item.'};
+    await visit('/ui/alert-dialog','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{...alert,shape:'angular',geometry:{cuts:[16,16,16,16],stroke:2}},'Cancel');
+    await overlayCase('pill',{...alert,shape:'pill'},'Cancel');
+    await visit('/ui/drawer','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{role:'dialog',title:'Drawer Title',description:'Drawer description and content.',handles:1,expectFocus:false});
+    await visit('/ui/sheet','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{role:'dialog',title:'Sheet Title',description:'Sheet description and content goes here.',shape:'angular'},'Close');
+    await setMedia(false,false);
+    console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
