@@ -33,6 +33,7 @@ export function InputShowcase() {
           uiType={type}
           variant={INPUT_VARIANT_MAP[variant] || 'neutral'}
           effects={effects}
+          aria-label={`${version} text input`}
           placeholder="Enter text..."
         />
       )}

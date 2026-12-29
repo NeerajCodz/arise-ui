@@ -18,6 +18,7 @@ export function TextareaShowcase() {
           version={version}
           variant={variant}
           effects={effects}
+          aria-label={`${version} multi-line text input`}
           placeholder="Enter multi-line text..."
           rows={3}
         />

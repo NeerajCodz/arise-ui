@@ -19,8 +19,8 @@ export function TableShowcase() {
       availableTypes={TABLE_TYPES}
       defaultType="default"
       columns={3}
-      renderComponent={({ version, variant, effects }) => (
-        <Table version={version} variant={variant} effects={effects}>
+      renderComponent={({ version, type, variant, effects }) => (
+        <Table version={version} variant={variant} effects={effects} type={type}>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>

@@ -14,7 +14,7 @@ export function RadioGroupShowcase() {
       availableTypes={RADIO_TYPES}
       defaultType="default"
       renderComponent={({ version, variant, effects }) => (
-        <RadioGroup version={version} variant={variant} effects={effects} defaultValue="option1">
+        <RadioGroup version={version} variant={variant} effects={effects} defaultValue="option1" aria-label={`${version} preview choices`}>
           <div className="flex items-center space-x-2">
             <RadioGroupItem value="option1" id={`r1-${version}`} />
             <label htmlFor={`r1-${version}`} className="text-sm">Option 1</label>

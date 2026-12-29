@@ -15,7 +15,7 @@ export function SelectShowcase() {
       defaultType="default"
       renderComponent={({ version, variant, effects }) => (
         <Select version={version} variant={variant} effects={effects ?? 'off'}>
-          <SelectTrigger aria-label="Choose a preview option" className="w-full max-w-[180px]">
+          <SelectTrigger aria-label={`${version} preview option`} className="w-full max-w-[180px]">
             <SelectValue placeholder="Select option" />
           </SelectTrigger>
           <SelectContent>
