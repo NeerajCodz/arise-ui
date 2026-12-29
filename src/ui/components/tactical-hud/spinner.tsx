@@ -20,12 +20,12 @@ const getSizeStyles = (size: string = 'md') => {
 
 const getVariantStyles = (variant: string = 'default') => {
   switch (variant) {
-    case 'primary': return 'border-[var(--th-plasma-1)]/30 border-t-[var(--th-plasma-1)]';
+    case 'primary': return 'border-[var(--th-accent)]/30 border-t-[var(--th-accent)]';
     case 'secondary': return 'border-[var(--text-secondary)]/30 border-t-[var(--text-secondary)]';
-    case 'accent': return 'border-[var(--th-plasma-1)]/30 border-t-[var(--th-plasma-1)]';
-    case 'destructive': return 'border-[var(--th-plasma-3)]/30 border-t-[var(--th-plasma-3)]';
+    case 'accent': return 'border-[var(--th-accent)]/30 border-t-[var(--th-accent)]';
+    case 'destructive': return 'border-[var(--th-danger)]/30 border-t-[var(--th-danger)]';
     case 'ghost': return 'border-[var(--text-muted)]/30 border-t-[var(--text-muted)]';
-    default: return 'border-[var(--th-plasma-1)]/30 border-t-[var(--th-plasma-1)]';
+    default: return 'border-[var(--th-accent)]/30 border-t-[var(--th-accent)]';
   }
 };
 
@@ -37,7 +37,7 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         size={size}
         variant={variant}
         className={cn(tacticalHudEffectsClass(effects), 
-          'animate-spin rounded-full border-t-transparent',
+          'animate-spin motion-reduce:animate-none rounded-full',
           getSizeStyles(size),
           getVariantStyles(variant),
           className

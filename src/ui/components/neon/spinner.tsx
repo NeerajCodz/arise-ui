@@ -27,7 +27,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
       >
         <Loader2
           className={cn(
-            'animate-spin text-[var(--ne-primary)]',
+            'animate-spin motion-reduce:animate-none text-[var(--ne-primary)]',
             sizeClasses[size],
             getNeonGlow(effects, 'text')
           )}

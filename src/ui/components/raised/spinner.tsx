@@ -22,7 +22,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
       >
         <div
             className={cn(
-                'animate-spin rounded-none border-[var(--ra-border)] border-t-[var(--ra-accent)]',
+                'animate-spin motion-reduce:animate-none rounded-none border-[var(--ra-border)] border-t-[var(--ra-accent)]',
                 sizeClasses[size]
             )}
         />

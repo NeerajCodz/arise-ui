@@ -22,7 +22,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
       <div ref={ref} className={cn(terminalWindowEffectsClass(effects), 'flex items-center justify-center', className)} {...props}>
         <Loader2
           className={cn(
-            'animate-spin text-[var(--tm-phosphor)]',
+            'animate-spin motion-reduce:animate-none text-[var(--tm-phosphor)]',
             sizeClasses[size],
             className
           )}

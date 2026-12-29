@@ -8,7 +8,7 @@ export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {}
 
 export function Spinner({ className, ...props }: SpinnerProps) {
   return (
-    <div className={cn("animate-spin", className)} {...props}>
+    <div className={cn("animate-spin motion-reduce:animate-none", className)} {...props}>
       <Loader2 className="h-4 w-4 text-[var(--hc-accent)]" />
       <span className="sr-only">Loading...</span>
     </div>
