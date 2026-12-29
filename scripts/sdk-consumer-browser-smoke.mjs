@@ -356,7 +356,7 @@ async function main() {
         const trigger=document.querySelector(${JSON.stringify(trigger)}),selector=${JSON.stringify(host)};
         if(!trigger||window[${JSON.stringify(probeSymbol)}])throw Error('Missing/colliding actual AlertDialog trigger');
         const events=[],changes=[];
-        const attrs=el=>el?{tag:el.tagName,id:el.id,role:el.getAttribute('role'),state:el.getAttribute('data-state'),
+        const attrs=el=>el instanceof Element?{tag:el.tagName,id:el.id,role:el.getAttribute('role'),state:el.getAttribute('data-state'),
           expanded:el.getAttribute('aria-expanded'),controls:el.getAttribute('aria-controls'),popup:el.getAttribute('aria-haspopup'),
           disabled:el.disabled===true,pointer:getComputedStyle(el).pointerEvents}:null;
         const bounds=el=>{const r=el?.getBoundingClientRect();return r&&[r.left,r.top,r.right,r.bottom];};
