@@ -83,7 +83,7 @@ export function ShowcaseTemplate({
         version,
         type: selectedType,
         variant: selectedVariant,
-        effects: effectsEnabled ? 'on' : undefined,
+        effects: effectsEnabled ? 'on' : 'off',
       });
 
       const effectClass = effectsEnabled ? 'transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]' : '';

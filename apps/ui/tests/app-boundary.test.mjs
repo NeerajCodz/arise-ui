@@ -140,3 +140,7 @@ test('gallery catalog and family demos use inert continuous backing frames', () 
   assert.match(grid,/overflow-hidden/);
   assert.doesNotMatch(grid,/Corner Accents/);
 });
+
+test('gallery effects toggle explicitly turns effects off in each theme', () => {
+  assert.match(read('src/pages/showcases/_components/ShowcaseTemplate.tsx'), /effects: effectsEnabled \? 'on' : 'off'/);
+});
