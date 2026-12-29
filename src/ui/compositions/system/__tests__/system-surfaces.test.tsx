@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel } from '../system-surfaces';
+import { SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, SystemQuestPanel } from '../system-surfaces';
 import { getClipPath } from '../../../utils/clip-paths';
 
 test('SystemPanel is a named section with unclipped content and optional slots', () => {
@@ -129,4 +129,33 @@ test('SystemMetricList exposes exact semantic terms and bounded progress values'
   assert.equal((markup.match(/role="progressbar"/g) ?? []).length, 1);
   assert.match(renderToStaticMarkup(<SystemMetricList items={[]} />), /^<dl[^>]*><\/dl>$/);
   assert.throws(() => renderToStaticMarkup(<SystemMetricList items={[{id:'bad',label:'Bad',kind:'progress',value:101}]} />), /0–100/);
+});
+
+
+test('SystemQuestPanel derives accessible completion and status from supplied objectives', () => {
+  const items = [{id:'one',title:'Review notes',state:'complete'}, {id:'two',title:'Submit report',state:'pending'}] as const;
+  const markup = renderToStaticMarkup(<SystemQuestPanel title="Quest" items={items} className="custom-quest" />);
+  const labelledBy = markup.match(/<section[^>]*aria-labelledby="([^"]+)"/)?.[1];
+  assert.ok(labelledBy);
+  assert.ok(markup.includes('id="' + labelledBy + '"'));
+  assert.match(markup, /class="arise-system-shell arise-system-panel arise-system-quest custom-quest"/);
+  assert.match(markup, /data-state="active"[^>]*>In progress<\/span>/);
+  assert.match(markup, /1 \/ 2 tasks complete/);
+  assert.match(markup, /1 task remaining/);
+  assert.match(markup, /role="list"/);
+  assert.ok(markup.indexOf('Review notes') < markup.indexOf('Submit report'));
+  const progress = markup.match(/<[^>]*role="progressbar"[^>]*>/)?.[0];
+  assert.ok(progress);
+  for (const [name,value] of [['aria-label','Objective completion'],['aria-valuemin','0'],['aria-valuemax','100'],['aria-valuenow','50'],['aria-valuetext','1 of 2 tasks complete']]) {
+    assert.ok(progress.includes(name + '="' + value + '"'),progress);
+  }
+  const empty = renderToStaticMarkup(<SystemQuestPanel title="Unassigned" items={[]} />);
+  assert.match(empty, /data-state="empty"[^>]*>No objectives<\/span>/);
+  assert.match(empty, /No objectives to track/);
+  assert.doesNotMatch(empty, /role="progressbar"|tasks complete|tasks remaining/);
+  const done = renderToStaticMarkup(<SystemQuestPanel title="Finished" items={[items[0]]} />);
+  assert.match(done, /data-state="complete"[^>]*>Complete<\/span>/);
+  assert.match(done, /aria-valuenow="100"/);
+  assert.match(done, /0 tasks remaining/);
+  assert.throws(() => renderToStaticMarkup(<SystemQuestPanel title="Duplicate" items={[items[0],items[0]]}/>), /unique/);
 });

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, Gift } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Progress, SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, summarizeSystemObjectives, type SystemEffects, type SystemMetricItem, type SystemObjectiveItem } from '@arise-ui/ui';
+import { SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemMetricItem, type SystemObjectiveItem } from '@arise-ui/ui';
 import './system-showcase.css';
 
 const tasks: readonly SystemObjectiveItem[] = [
@@ -10,8 +10,6 @@ const tasks: readonly SystemObjectiveItem[] = [
   { id: 'readings', title: 'Collect three sample readings', state: 'active' },
   { id: 'report', title: 'Submit the field report', state: 'pending' },
 ];
-
-const { total, completed, remaining, percent } = summarizeSystemObjectives(tasks);
 
 const fieldMetrics: readonly SystemMetricItem[] = [
   { id: 'tier', label: 'Access tier', kind: 'text', value: '02' },
@@ -77,28 +75,13 @@ export function SystemShowcase() {
           <SystemMetricList aria-label="Field metrics" items={fieldMetrics} />
         </SystemPanel>
 
-        <SystemPanel
+        <SystemQuestPanel
           title="Survey the northern relay"
           eyebrow="Quest / Objective 04"
           description="Prepare a short sample report from the relay inspection."
           effects={effects}
-          status={<span className="arise-system-preview__tag" data-state="active">In progress</span>}
-          footer={<span>{remaining} tasks remaining</span>}
-        >
-          <div className="arise-system-preview__summary">
-            <span>Objective progress</span>
-            <strong>{completed} / {total} tasks complete</strong>
-          </div>
-          <Progress
-            version="terminal-window"
-            effects="off"
-            value={percent}
-            aria-label="Objective completion"
-            getValueLabel={() => `${completed} of ${total} tasks complete`}
-            className="arise-system-preview__progress"
-          />
-          <SystemObjectiveList aria-label="Objective tasks" items={tasks} />
-        </SystemPanel>
+          items={tasks}
+        />
 
         <SystemPanel
           className="arise-system-preview__reward"

@@ -99,19 +99,6 @@
   border-color: var(--preview-warning);
 }
 
-.arise-system-preview__progress {
-  --tm-phosphor: var(--preview-accent);
-  min-width: 0;
-  grid-column: 1 / -1;
-}
-.arise-system-preview__summary {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-block-end: 0.5rem;
-}
-
 .arise-system-preview__rewards {
   display: grid;
   list-style: none;
@@ -129,9 +116,6 @@
   color: var(--preview-success);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .arise-system-preview__progress > * { transition: none; }
-}
 @media (forced-colors: active) {
   .arise-system-preview__controls button { border-color: ButtonText; }
   .arise-system-preview :where(button, a):focus-visible { outline-color: Highlight; }

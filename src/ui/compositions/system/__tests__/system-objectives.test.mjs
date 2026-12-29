@@ -44,8 +44,9 @@ test('the System objective list is public, rendered by the existing gallery, and
   const css = source('../system-surfaces.css');
   assert.match(barrel, /export \{ SystemObjectiveList \} from '\.\/compositions\/system\/system-surfaces';/);
   assert.match(barrel, /export \{ summarizeSystemObjectives \} from '\.\/compositions\/system\/system-objectives';/);
-  assert.match(gallery, /<SystemObjectiveList\b[^>]*items=\{tasks\}/);
-  assert.match(gallery, /summarizeSystemObjectives\(tasks\)/);
+  assert.match(gallery, /<SystemQuestPanel\b[\s\S]*?items=\{tasks\}/);
+  assert.match(component, /<SystemObjectiveList\b[^>]*items=\{items\}/);
+  assert.match(component, /summarizeSystemQuest\(items\)/);
   assert.doesNotMatch(galleryCss, /arise-system-preview__tasks/);
   assert.match(css, /\.arise-system-objective-list\s*\{[^}]*list-style:\s*none;/);
   assert.match(css, /\.arise-system-objective-list > li\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\) auto;/);
@@ -81,4 +82,32 @@ test('objective items require unique nonblank IDs and visible nonblank titles', 
     assert.throws(() => validateSystemObjectiveItems([{ ...valid, title }]), /nonblank.*title/);
   }
   assert.throws(() => validateSystemObjectiveItems([{ ...valid, state: 'unknown' }]), /Unknown objective state/);
+});
+
+
+test('quest summaries derive the status and completion only from validated objectives', () => {
+  const item = (state,id='a') => ({id,title:id,state});
+  const {summarizeSystemQuest} = objectives;
+  assert.deepEqual(summarizeSystemQuest([]), {total:0,completed:0,remaining:0,percent:0,state:'empty'});
+  for (const [items,state,percent] of [
+    [[item('pending')],'pending',0], [[item('active')],'active',0],
+    [[item('complete'),item('pending','b')],'active',50], [[item('complete')],'complete',100],
+  ]) {
+    const result=summarizeSystemQuest(items);
+    assert.equal(result.state,state);
+    assert.equal(result.percent,percent);
+    assert.equal(result.total,items.length);
+    assert.equal(result.remaining,result.total-result.completed);
+  }
+  assert.throws(() => summarizeSystemQuest([item('active'),item('pending')]), /unique/);
+  assert.throws(() => summarizeSystemQuest([item('unknown')]), /Unknown objective state/);
+});
+
+test('quest panel is reusable with wrapping, reduced motion and forced-color status', () => {
+  const barrel=source('../../../index.ts');
+  const css=source('../system-surfaces.css');
+  assert.match(barrel,/export \{ SystemQuestPanel \} from '\.\/compositions\/system\/system-surfaces';/);
+  assert.match(css,/\.arise-system-quest__summary\s*\{[^}]*flex-wrap:\s*wrap;/);
+  assert.match(css,/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.arise-system-quest__progress > \*\s*\{\s*transition:\s*none;/);
+  assert.match(css,/@media \(forced-colors: active\)\s*\{\s*\.arise-system-quest__state\[data-state\]\s*\{[^}]*border-color:\s*CanvasText;/);
 });

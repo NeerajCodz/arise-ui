@@ -17,7 +17,7 @@ import {
 import { getClipPath } from '../../utils/clip-paths';
 import { Progress as TerminalProgress } from '../../components/terminal-window/progress';
 import { systemMetricLabel, validateSystemMetricItems, type SystemMetricItem } from './system-metrics';
-import { getSystemObjectiveLabel, validateSystemObjectiveItems, type SystemObjectiveItem, type SystemObjectiveState } from './system-objectives';
+import { getSystemObjectiveLabel, summarizeSystemQuest, validateSystemObjectiveItems, type SystemObjectiveItem, type SystemObjectiveState } from './system-objectives';
 
 /** Compositions deliberately reuse the existing angular-corner geometry.
  * Consumers should import ./system-surfaces.css alongside these exports.
@@ -278,3 +278,38 @@ export const SystemMetricList = React.forwardRef<HTMLDListElement, SystemMetricL
   },
 );
 SystemMetricList.displayName = 'SystemMetricList';
+
+
+export interface SystemQuestPanelProps extends Omit<SystemPanelProps, 'children' | 'footer' | 'status'> {
+  /** Objective tasks in supplied order; the status and progress are derived. */
+  items: readonly SystemObjectiveItem[];
+}
+
+/** Read-only quest summary composing the existing panel, progress and objective list. */
+export const SystemQuestPanel = React.forwardRef<HTMLElement, SystemQuestPanelProps>(
+  function SystemQuestPanel({ items, className, ...props }, ref) {
+    const { total, completed, remaining, percent, state } = summarizeSystemQuest(items);
+    const stateLabel = state === 'empty' ? 'No objectives' : getSystemObjectiveLabel(state);
+
+    return <SystemPanel
+      {...props}
+      ref={ref}
+      className={joinClasses('arise-system-quest', className)}
+      status={<span className="arise-system-quest__state" data-state={state}>{stateLabel}</span>}
+      footer={total > 0 ? <span>{remaining} {remaining === 1 ? 'task' : 'tasks'} remaining</span> : undefined}
+    >
+      {total > 0 ? <>
+        <div className="arise-system-quest__summary">
+          <span>Objective progress</span>
+          <strong>{completed} / {total} tasks complete</strong>
+        </div>
+        <TerminalProgress effects="off" max={100} value={percent}
+          aria-label="Objective completion"
+          getValueLabel={() => `${completed} of ${total} tasks complete`}
+          className="arise-system-quest__progress" />
+        <SystemObjectiveList aria-label="Objective tasks" items={items} />
+      </> : <p>No objectives to track.</p>}
+    </SystemPanel>;
+  },
+);
+SystemQuestPanel.displayName = 'SystemQuestPanel';
