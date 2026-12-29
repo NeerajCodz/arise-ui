@@ -7,6 +7,8 @@ const expected = {
   accordion: ['Accordion'],
   alert: ['Alert', 'AlertTitle', 'AlertDescription'],
   'alert-dialog': ['AlertDialog'],
+  'analog-clock': ['AnalogClock'],
+  'aspect-ratio': ['AspectRatio'],
   avatar: ['Avatar', 'AvatarImage', 'AvatarFallback'],
   badge: ['Badge'],
   breadcrumb: ['Breadcrumb'],
@@ -18,6 +20,7 @@ const expected = {
   checkbox: ['Checkbox'],
   collapsible: ['Collapsible'],
   dialog: ['Dialog'],
+  'digital-clock': ['DigitalClock'],
   drawer: ['Drawer'],
   'dropdown-menu': ['DropdownMenu'],
   input: ['Input'],
@@ -57,7 +60,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps thirty-three public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps thirty-six public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -118,8 +121,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 33);
-  assert.equal(CATALOG.length, 33);
+  assert.equal(filterCatalog('  ').length, 36);
+  assert.equal(CATALOG.length, 36);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -214,6 +217,8 @@ test('catalog links explicitly to existing local showcase routes without implyin
     accordion: ['/ui/accordion', 'layout/AccordionShowcase'],
     alert: ['/ui/alert', 'feedback/AlertShowcase'],
     'alert-dialog': ['/ui/alert-dialog', 'overlays/AlertDialogShowcase'],
+    'analog-clock': ['/ui/analog-clock', 'data-display/AnalogClockShowcase'],
+    'aspect-ratio': ['/ui/aspect-ratio', 'data-display/AspectRatioShowcase'],
     avatar: ['/ui/avatar', 'data-display/AvatarShowcase'],
     badge: ['/ui/badge', 'data-display/BadgeShowcase'],
     breadcrumb: ['/ui/breadcrumb', 'navigation/BreadcrumbShowcase'],
@@ -225,6 +230,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
     collapsible: ['/ui/collapsible', 'layout/CollapsibleShowcase'],
     dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
+    'digital-clock': ['/ui/digital-clock', 'data-display/DigitalClockShowcase'],
     drawer: ['/ui/drawer', 'overlays/DrawerShowcase'],
     'dropdown-menu': ['/ui/dropdown-menu', 'overlays/DropdownMenuShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
@@ -342,7 +348,41 @@ test('compound source descriptions match named root parts, and ScrollBar is not 
 });
 
 test('stale or partial family contracts are deliberately not cataloged as full public controls', () => {
-  for (const slug of ['analog-clock', 'digital-clock', 'aspect-ratio', 'data-table', 'sonner', 'typography']) {
+  for (const slug of ['data-table', 'sonner', 'typography']) {
     assert.equal(getCatalogEntry(slug), undefined, `${slug}: source modules alone do not establish the typed public family contract`);
+  }
+});
+
+test('clock and AspectRatio entries describe canonical public family sources, not legacy aliases or runtime verification', () => {
+  const dataTypes = readSource('src/ui/types/components/data-display.ts');
+  const barrel = readSource('src/ui/index.ts');
+  assert.match(dataTypes, /export type AspectRatioVersion = Version;/);
+  assert.match(dataTypes, /export interface AspectRatioProps\s*\{[\s\S]*?version\?: AspectRatioVersion;/);
+  assert.match(dataTypes, /export interface AnalogClockProps extends React\.SVGProps<SVGSVGElement>\s*\{[\s\S]*?version\?: Version;/);
+  assert.match(dataTypes, /export interface DigitalClockProps extends React\.HTMLAttributes<HTMLDivElement>\s*\{[\s\S]*?version\?: Version;/);
+  const controls = [
+    ['analog-clock', 'AnalogClock', 'SVGSVGElement', 'CLOCK_SOURCE_VERSIONS'],
+    ['digital-clock', 'DigitalClock', 'HTMLDivElement', 'CLOCK_SOURCE_VERSIONS'],
+    ['aspect-ratio', 'AspectRatio', 'HTMLDivElement', 'ASPECT_RATIO_SOURCE_VERSIONS'],
+  ];
+  for (const [slug, root, element, inventory] of controls) {
+    const item = getCatalogEntry(slug);
+    assert.ok(item, slug);
+    assert.deepEqual(item.exportNames, [root]);
+    assert.match(barrel, new RegExp(`export \\{ default as ${root} \\} from '\\./handlers/${slug}';`));
+    const handler = readSource(item.sourcePath);
+    assert.match(handler, new RegExp(`React\\.forwardRef<${element}, ${root}Props & BaseUIProps>`));
+    assert.match(handler, new RegExp(`export default ${root};`));
+    if (slug.endsWith('-clock')) assert.match(handler, /version=\{resolveClockVersion\(version, inheritedVersion\)\}/);
+    else assert.match(handler, /version=\{version\}/);
+    const gallery = readSource(`src/pages/showcases/data-display/${root}Showcase.tsx`);
+    assert.match(gallery, new RegExp(`versions=\\{\\[\\.\\.\\.${inventory}\\]\\}`));
+    assert.match(gallery, /version=\{version\}/);
+    assert.equal(item.category, 'Data Display');
+    assert.deepEqual(item.sourceVersions, versions);
+    assert.ok(!item.sourceVersions.includes('minimal') && !item.sourceVersions.includes('technical'));
+    assert.deepEqual(item.verifiedVersions, []);
+    assert.equal(item.webStatus, 'source-present');
+    assert.equal(item.nativeStatus, 'unimplemented');
   }
 });

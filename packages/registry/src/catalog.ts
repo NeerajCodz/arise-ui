@@ -37,6 +37,9 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('alert-dialog', 'Alert Dialog', 'Overlays & Feedback', 'Compound confirmation overlay with action, cancel and named content parts.', ['AlertDialog'], '/ui/alert-dialog', {
     sourceVersions: SOURCE_VERSIONS.filter((version) => version !== 'padding'),
   }),
+  // The legacy clock version names are aliases of default, not source families.
+  entry('analog-clock', 'Analog Clock', 'Data Display', 'Analog clock display with canonical visual family sources; legacy minimal and technical aliases map to default.', ['AnalogClock'], '/ui/analog-clock'),
+  entry('aspect-ratio', 'Aspect Ratio', 'Data Display', 'Ratio-constrained content frame with canonical visual family sources.', ['AspectRatio'], '/ui/aspect-ratio'),
   entry('avatar', 'Avatar', 'Data Display', 'Identity image and fallback.', ['Avatar', 'AvatarImage', 'AvatarFallback'], '/ui/avatar'),
   entry('badge', 'Badge', 'Data Display', 'Compact labels for semantic status.', ['Badge'], '/ui/badge'),
   entry('breadcrumb', 'Breadcrumb', 'Navigation & Layout', 'Compound path navigation with List, Item, Link and Page on the root.', ['Breadcrumb'], '/ui/breadcrumb'),
@@ -48,6 +51,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('checkbox', 'Checkbox', 'Inputs & Actions', 'Checkbox control with a state indicator.', ['Checkbox'], '/ui/checkbox'),
   entry('collapsible', 'Collapsible', 'Navigation & Layout', 'Expandable content with Trigger and Content on the compound root.', ['Collapsible'], '/ui/collapsible'),
   entry('dialog', 'Dialog', 'Overlays & Feedback', 'Compound overlay with trigger, content, title and close controls.', ['Dialog'], '/ui/dialog'),
+  entry('digital-clock', 'Digital Clock', 'Data Display', 'Digital clock display with canonical visual family sources; legacy minimal and technical aliases map to default.', ['DigitalClock'], '/ui/digital-clock'),
   entry('drawer', 'Drawer', 'Overlays & Feedback', 'Compound overlay with Trigger, Content, Header, Footer and Close on the root.', ['Drawer'], '/ui/drawer'),
   entry('dropdown-menu', 'Dropdown Menu', 'Overlays & Feedback', 'Compound action menu with Trigger, Content, Item and nested, checkbox and radio controls.', ['DropdownMenu'], '/ui/dropdown-menu'),
   entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input'], '/ui/input'),

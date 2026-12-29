@@ -16,19 +16,29 @@ exposes ScrollBar, but that alias uses a shared Radix primitive rather than a
 separate versioned dispatch. Verified versions and native support remain empty
 and unimplemented respectively.
 
+## Resolved at source level after canonical selector fixes
+
+Analog Clock, Digital Clock and Aspect Ratio now accept the canonical public
+`Version` selector. All 21 corresponding family files contain their named
+lazy-dispatch target and the linked Data Display showcases pass the canonical
+source family lists directly. For the clocks, `minimal` and `technical` are
+legacy aliases that resolve to `default`, not extra source families. Aspect
+Ratio's historical five-family descriptive metadata is not the public version
+selector or source inventory. Only the three public component roots enter the
+catalog; source inventory helpers and handler-local types are not extra
+components. This establishes source presence only, not timekeeping, visual,
+ref-forwarding or interaction parity, or any verified web/native status.
+
 ## Deferred: incompatible or incomplete typed family contracts
 
 | Control | Source evidence and blocker |
 | --- | --- |
-| AnalogClock / DigitalClock | Both handlers intersect BaseUIProps with the old literal version union default, minimal, technical; the canonical source families only include default from this union. The other 20 named family files exist, but the showcase maps canonical names to these three literals, including minimal/technical which have no family directories. |
-| AspectRatio | AspectRatioVersion restricts the public handler to angular-corner, holo-frame, data-panel, circuit-board, neon, while named targets exist in all 21 families. Its showcase maps different canonical families to the same five names. |
 | DataTable | The public handler uses TableProps, including TableVersion (angular-corner plus nine obsolete aliases), and TableColumn's key/render fields. The family DataTable modules' DataTableBaseProps consume id/accessorKey/cell column fields. The showcase uses the old version mapping and columns cast to any. Named dispatch files alone cannot establish a usable typed contract. |
 | Sonner | SonnerVersion mixes canonical names and legacy names without matching family directories; its handler passes version into lazy loading and separately resolves an older version config. Audit and reconcile the actual public version/toaster behavior before claiming coverage. |
 | Typography | Custom named-part dispatch is intentionally partial, not a normal complete named-handler family inventory. The public getTypographySourceParts reports source-supported parts only. No family has all 14 named parts. |
 
 Observed paths: src/ui/types/components/data-display.ts (TableVersion,
-TableColumn, TableProps, AspectRatioVersion, AnalogClockProps and
-DigitalClockProps); corresponding src/ui/handlers/*.tsx and
+TableColumn, TableProps); corresponding src/ui/handlers/*.tsx and
 src/pages/showcases/data-display/*Showcase.tsx; src/ui/types/components/sonner.ts
 and src/ui/handlers/sonner.tsx; src/ui/handlers/typography-parts.ts.
 
