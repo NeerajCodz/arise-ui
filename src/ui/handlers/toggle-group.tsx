@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group";
 import { createHandler } from "../core/create-handler";
+import { resolveToggleHandlerUiType } from "../components/_shared/toggle-structure";
 import type { BaseUIProps } from "../types/common";
 
 const ToggleGroupHandler = createHandler<React.ComponentPropsWithoutRef<typeof ToggleGroupPrimitive.Root> & BaseUIProps>({
@@ -26,20 +27,23 @@ const ToggleGroupContext = React.createContext<{
 const ToggleGroup = React.forwardRef<
   React.ElementRef<typeof ToggleGroupPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof ToggleGroupPrimitive.Root> & BaseUIProps & { size?: "default" | "sm" | "lg" }
->(({ className, version = "default", variant = "default", effects, uiType = "default", size = "default", ...props }, ref) => (
-  <ToggleGroupContext.Provider value={{ version, variant, effects, uiType, size }}>
+>(({ className, version = "default", variant = "default", effects, uiType, size = "default", ...props }, ref) => {
+  const resolvedUiType = resolveToggleHandlerUiType(uiType, variant, props.type) ?? 'default';
+  return (
+  <ToggleGroupContext.Provider value={{ version, variant, effects, uiType: resolvedUiType, size }}>
     <ToggleGroupHandler
       ref={ref}
       className={className}
       version={version}
       variant={variant}
       effects={effects}
-      uiType={uiType}
+      uiType={resolvedUiType}
       size={size}
       {...props}
     />
   </ToggleGroupContext.Provider>
-));
+  );
+});
 
 ToggleGroup.displayName = ToggleGroupPrimitive.Root.displayName;
 
