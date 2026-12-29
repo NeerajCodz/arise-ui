@@ -281,3 +281,55 @@
     --cyber-border-width: 2px;
   }
 }
+
+.arise-docs-catalog {
+  color: var(--docs-ink);
+}
+
+.arise-docs-index-backdrop,
+.arise-docs-version-backdrop {
+  --cyber-cut-tl: 12px;
+  --cyber-cut-tr: 12px;
+  --cyber-cut-br: 12px;
+  --cyber-cut-bl: 12px;
+  --cyber-border-color: var(--docs-frame);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--docs-surface);
+}
+
+.arise-docs-version-backdrop {
+  --docs-gridline: color-mix(in srgb, var(--docs-accent) 6%, transparent);
+  background-image:
+    linear-gradient(var(--docs-gridline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--docs-gridline) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.arise-docs-index-category:is(:hover, :focus-within) .arise-docs-index-backdrop,
+.arise-docs-version-card:is(:hover, :focus-within) .arise-docs-version-backdrop {
+  --cyber-border-color: var(--docs-ink);
+}
+
+.arise-docs-version-tag {
+  --cyber-border-color: var(--docs-frame);
+  padding: 0.25rem 1.5rem 0.25rem 0.625rem;
+  background: var(--docs-surface);
+}
+
+.arise-docs-index-link {
+  --cyber-cut-tl: 0px;
+  --cyber-cut-tr: 6px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 6px;
+  --cyber-border-color: var(--docs-frame);
+  --cyber-focus-color: var(--docs-focus);
+  min-height: 44px;
+  background: var(--docs-background);
+}
+
+.arise-docs-index-link:is(:hover, :focus-visible) {
+  --cyber-border-color: var(--docs-ink);
+  background: color-mix(in srgb, var(--docs-surface) 88%, var(--docs-accent));
+}

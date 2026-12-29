@@ -124,3 +124,19 @@ test('legacy previews have a simple bounded polygon at narrow and wide sizes', (
   assert.equal(getLegacyFramePoints('v2',NaN,100),'');
   assert.equal(getLegacyFramePoints('v7',0,100),'');
 });
+
+test('gallery catalog and family demos use inert continuous backing frames', () => {
+  const index=read('src/pages/showcases/ShowcaseIndex.tsx');
+  const grid=read('src/pages/showcases/_components/VersionGrid.tsx');
+  assert.match(index,/arise-docs-index-category relative/);
+  assert.match(index,/<span aria-hidden="true" className="arise-docs-index-backdrop cyber-shape-frame"/);
+  assert.match(index,/arise-docs-index-link cyber-shape-frame/);
+  assert.match(index,/\{VERSIONS.length\} design versions/);
+  assert.match(grid,/arise-docs-version-tag cyber-shape-tag/);
+  assert.match(grid,/<span aria-hidden="true" className="arise-docs-version-backdrop cyber-shape-frame"/);
+  assert.match(grid,/data-showcase-family=\{version\}/);
+  assert.match(grid,/ALL_VERSIONS = VERSIONS/);
+  assert.match(grid,/renderComponent\(version\)/);
+  assert.match(grid,/overflow-hidden/);
+  assert.doesNotMatch(grid,/Corner Accents/);
+});

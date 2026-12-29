@@ -37,33 +37,25 @@ export function VersionGrid({
       variants={staggerContainerVariant}
       initial="hidden"
       animate="visible"
-      className={`grid ${gridColsClass} gap-6 w-full max-w-[1600px]`}
+      className={`arise-docs-catalog grid ${gridColsClass} gap-6 w-full max-w-[1600px]`}
     >
       {versions.map((version) => (
         <motion.div
           key={version}
           data-showcase-family={version}
           variants={staggerItemVariant}
-          className="group relative"
+          className="arise-docs-version-card group relative min-w-0"
         >
           {/* Version Label */}
-          <div className="absolute -top-3 left-4 z-10 px-3 py-1 bg-cyber-panel border border-cyber-blue/30 backdrop-blur-sm">
-            <span className="text-[10px] font-black uppercase tracking-widest text-cyber-blue">
+          <div className="arise-docs-version-tag cyber-shape-tag absolute -top-3 left-4 z-10">
+            <span className="text-[10px] font-black uppercase tracking-widest">
               {version}
             </span>
           </div>
 
           {/* Component Container */}
-          <div className="relative bg-cyber-panel/30 border border-cyber-blue/20 p-8 min-h-[200px] flex items-center justify-center overflow-hidden transition-all group-hover:border-cyber-blue/40 group-hover:bg-cyber-panel/40">
-            {/* Background Grid Effect */}
-            <div
-              className="absolute inset-0 opacity-5 pointer-events-none"
-              style={{
-                backgroundImage:
-                  'linear-gradient(#00aaff 1px, transparent 1px), linear-gradient(90deg, #00aaff 1px, transparent 1px)',
-                backgroundSize: '20px 20px',
-              }}
-            />
+          <div className="relative p-4 sm:p-8 min-h-[200px] flex items-center justify-center overflow-hidden">
+            <span aria-hidden="true" className="arise-docs-version-backdrop cyber-shape-frame" />
 
             {/* Render Component */}
             <div className="relative z-10 w-full flex items-center justify-center">
@@ -92,11 +84,6 @@ export function VersionGrid({
               </AnimatePresence>
             </div>
 
-            {/* Corner Accents */}
-            <div className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 border-cyber-blue/30" />
-            <div className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 border-cyber-blue/30" />
-            <div className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 border-cyber-blue/30" />
-            <div className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 border-cyber-blue/30" />
           </div>
         </motion.div>
       ))}
