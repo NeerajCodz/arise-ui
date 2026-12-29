@@ -1,27 +1,11 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Version, Variant, StyleComponentType } from '../types/common';
-import { getVariantColors } from '../core/handler-factory';
-
-type TypographyPartName =
-  | 'H1'
-  | 'H2'
-  | 'H3'
-  | 'H4'
-  | 'P'
-  | 'Blockquote'
-  | 'List'
-  | 'Code'
-  | 'Lead'
-  | 'Large'
-  | 'Small'
-  | 'Muted'
-  | 'Callout'
-  | 'CodeBlock';
-
-type TypographyExportModule = Record<TypographyPartName, React.ComponentType<any>>;
-type FallbackTag = keyof React.JSX.IntrinsicElements;
+import {
+  getTypographyFallbackTag, resolveTypographyPart, selectTypographyModule,
+  type TypographyExportModule, type TypographyModuleSnapshot, type TypographyPartName,
+} from './typography-parts';
 
 export interface TypographyPartProps extends React.HTMLAttributes<HTMLElement> {
   version?: Version;
@@ -42,50 +26,22 @@ async function loadTypographyModule(version: Version): Promise<TypographyExportM
   }
 }
 
-function getFallbackTag(part: TypographyPartName): FallbackTag {
-  switch (part) {
-    case 'H1':
-      return 'h1';
-    case 'H2':
-      return 'h2';
-    case 'H3':
-      return 'h3';
-    case 'H4':
-      return 'h4';
-    case 'P':
-    case 'Lead':
-    case 'Muted':
-      return 'p';
-    case 'Blockquote':
-      return 'blockquote';
-    case 'List':
-      return 'ul';
-    case 'Code':
-      return 'code';
-    case 'Small':
-      return 'small';
-    case 'CodeBlock':
-      return 'pre';
-    case 'Large':
-    case 'Callout':
-    default:
-      return 'div';
-  }
-}
-
 function createTypographyPart(part: TypographyPartName) {
   const TypographyPart = React.forwardRef<HTMLElement, TypographyPartProps>(function TypographyPart(
-    { version = 'default', variant = 'default', type = 'default', ...props },
+    { version = 'default', variant = 'default', type: _type, effects: _effects, ...props },
     ref
   ) {
-    const [module, setModule] = useState<TypographyExportModule | null>(() => moduleCache.get(version) ?? null);
-    const colors = useMemo(() => getVariantColors(variant), [variant]);
+    const [snapshot, setSnapshot] = useState<TypographyModuleSnapshot | null>(() => {
+      const cached = moduleCache.get(version);
+      return cached ? { version, module: cached } : null;
+    });
+    const module = selectTypographyModule(version, snapshot) ?? moduleCache.get(version) ?? null;
 
     useEffect(() => {
       let mounted = true;
       const cached = moduleCache.get(version);
       if (cached) {
-        setModule(cached);
+        setSnapshot({ version, module: cached });
         return () => {
           mounted = false;
         };
@@ -95,11 +51,11 @@ function createTypographyPart(part: TypographyPartName) {
         .then((loaded) => {
           if (!mounted) return;
           moduleCache.set(version, loaded);
-          setModule(loaded);
+          setSnapshot({ version, module: loaded });
         })
         .catch(() => {
           if (mounted) {
-            setModule({} as TypographyExportModule);
+            setSnapshot({ version, module: {} });
           }
         });
 
@@ -112,12 +68,16 @@ function createTypographyPart(part: TypographyPartName) {
       return <div className="animate-pulse rounded bg-muted/20 px-3 py-2 text-xs">Loading typography…</div>;
     }
 
-    const Part = module[part];
-    if (Part) {
-      return <Part ref={ref} version={version} variant={variant} type={type} colors={colors} {...props} />;
+    const resolved = resolveTypographyPart(module, part);
+    if (resolved) {
+      const Part = resolved.component as React.ComponentType<any>;
+      // Prefixed parts consume semantic variants except Muted; the short/lowercase
+      // native wrappers do not. Never spread UI selection controls onto their DOM.
+      const variantProps = resolved.exportName.startsWith('Typography') && part !== 'Muted' ? { variant } : {};
+      return <Part ref={ref} {...variantProps} {...props} />;
     }
 
-    const fallbackTag = getFallbackTag(part);
+    const fallbackTag = getTypographyFallbackTag(part);
     return React.createElement(fallbackTag, { ref, ...props });
   });
 
