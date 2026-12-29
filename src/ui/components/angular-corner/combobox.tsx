@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { angularFrame, angularCorners, angularFocus } from '../_shared/angular-frame';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './command';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
@@ -33,10 +34,12 @@ export function Combobox({
             role='combobox'
             aria-expanded={open}
             className={cn(
-                'flex h-10 w-full items-center justify-between border border-[var(--ac-border)] bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10',
+                angularFrame({}, className),
+                angularCorners,
+                angularFocus({}),
+                'flex h-10 w-full items-center justify-between bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [--corner:6px] motion-reduce:transition-none',
                 className
             )}
-            style={{ clipPath: AC_CLIP_PATH, '--corner': '6px' } as React.CSSProperties}
           >
             {value
               ? options.find((option) => option.value === value)?.label
@@ -90,10 +93,12 @@ export const ComboboxTrigger = React.forwardRef<HTMLButtonElement, React.ButtonH
         <button
             ref={ref}
             className={cn(
-                'flex h-10 w-full items-center justify-between border border-[var(--ac-border)] bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10',
+                angularFrame(props, className),
+                angularCorners,
+                angularFocus(props),
+                'flex h-10 w-full items-center justify-between bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [--corner:6px] motion-reduce:transition-none',
                 className
             )}
-            style={{ clipPath: AC_CLIP_PATH, '--corner': '6px' } as React.CSSProperties}
             {...props}
         >
             {children}

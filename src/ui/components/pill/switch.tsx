@@ -38,12 +38,12 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
         )}
         {...props}
       >
-        <SwitchThumbBase
+        {props.asChild ? props.children : <SwitchThumbBase
           className={cn(
             'pointer-events-none block rounded-full bg-[var(--ac-text)] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--ac-bg)] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
             getThumbSizeStyles(size)
           )}
-        />
+        />}
       </SwitchBase>
     );
   }

@@ -42,14 +42,16 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        angularFrame,
+        angularFrame(props, className),
         'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)] shadow-2xl [--corner:20px] [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] motion-reduce:animate-none! motion-reduce:transition-none!',
         className
       )}
       {...props}
     >
+      {props.asChild ? children : <>
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-[var(--ac-border)] opacity-50" />
       {children}
+      </>}
     </DrawerPrimitive.Content>
   </DrawerPortal>
 ));

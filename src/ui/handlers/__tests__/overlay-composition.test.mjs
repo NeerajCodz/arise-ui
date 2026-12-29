@@ -36,7 +36,7 @@ test('Angular overlay hosts use the shared perimeter and Pill keeps its native c
   for (const [part, [count, radius]] of Object.entries(profiles)) {
     const angular = read('components/angular-corner/' + part + '.tsx');
     const pill = read('components/pill/' + part + '.tsx');
-    assert.equal((angular.match(/\bangularFrame,/g) ?? []).length, count, part);
+    assert.equal((angular.match(/\bangularFrame\(/g) ?? []).length, count, part);
     assert.doesNotMatch(angular, /clipPath:/, part);
     assert.doesNotMatch(pill, /clipPath:|\[clip-path:|cyber-shape-frame/, part);
     assert.ok(pill.includes(radius), part);

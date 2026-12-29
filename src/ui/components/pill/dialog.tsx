@@ -40,11 +40,13 @@ const DialogContent = React.forwardRef<
       )}
       {...props}
     >
+      {props.asChild ? children : <>
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 opacity-70 transition-opacity hover:opacity-100 motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-accent,var(--color-accent))] disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground text-[var(--text-muted)] hover:text-[var(--ac-accent)]">
+      <DialogPrimitive.Close className="absolute right-4 top-4 opacity-70 transition-opacity hover:opacity-100 motion-reduce:transition-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-text,var(--color-foreground))] forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground text-[var(--text-muted)] hover:text-[var(--ac-accent)]">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
+      </>}
     </DialogPrimitive.Content>
   </DialogPortal>
 ));

@@ -46,8 +46,10 @@ const DrawerContent = React.forwardRef<
       )}
       {...props}
     >
+      {props.asChild ? children : <>
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-[var(--ac-border)] opacity-50" />
       {children}
+      </>}
     </DrawerPrimitive.Content>
   </DrawerPortal>
 ));

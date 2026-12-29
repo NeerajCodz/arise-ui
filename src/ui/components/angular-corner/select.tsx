@@ -17,18 +17,20 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      angularFrame,
+      angularFrame(props, className),
       angularCorners,
-      angularFocus,
+      angularFocus(props),
       'flex h-10 w-full items-center justify-between bg-[var(--ac-surface,var(--color-card))] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [&>span]:line-clamp-1 [--corner:6px] motion-reduce:transition-none',
       className
     )}
     {...props}
   >
+    {props.asChild ? children : <>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown className="h-4 w-4 opacity-50" />
     </SelectPrimitive.Icon>
+    </>}
   </SelectPrimitive.Trigger>
 ));
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
@@ -76,7 +78,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        angularFrame,
+        angularFrame(props, className),
         angularCorners,
         'relative z-50 max-h-96 min-w-[8rem] overflow-hidden bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [--corner:8px] motion-reduce:animate-none',
         position === 'popper' &&
@@ -86,6 +88,7 @@ const SelectContent = React.forwardRef<
       position={position}
       {...props}
     >
+      {props.asChild ? children : <>
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
@@ -97,6 +100,7 @@ const SelectContent = React.forwardRef<
         {children}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
+      </>}
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
 ));
@@ -124,7 +128,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono transition-colors',
+      'relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono transition-colors',
       className
     )}
     {...props}

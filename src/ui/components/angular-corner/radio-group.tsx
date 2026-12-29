@@ -27,17 +27,17 @@ const RadioGroupItem = React.forwardRef<
     <RadioGroupPrimitive.Item
       ref={ref}
       className={cn(
-        angularFrame,
+        angularFrame(props, className, 1, 'accent'),
         angularCorners,
-        angularFocus,
-        'aspect-square h-4 w-4 text-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 [--corner:3px] [--cyber-border-color:var(--ac-accent,var(--color-accent))]',
+        angularFocus(props),
+        'aspect-square h-4 w-4 text-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 [--corner:3px]',
         className
       )}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
+      {props.asChild ? props.children : <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
         <div className="h-2.5 w-2.5 bg-current forced-colors:bg-[Highlight] forced-colors:[forced-color-adjust:none]" style={{ clipPath: INDICATOR_CLIP_PATH, '--corner': '2px' } as React.CSSProperties} />
-      </RadioGroupPrimitive.Indicator>
+      </RadioGroupPrimitive.Indicator>}
     </RadioGroupPrimitive.Item>
   );
 });

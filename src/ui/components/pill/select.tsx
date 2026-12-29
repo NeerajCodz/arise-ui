@@ -22,10 +22,12 @@ const SelectTrigger = React.forwardRef<
     )}
     {...props}
   >
+    {props.asChild ? children : <>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown className="h-4 w-4 opacity-50" />
     </SelectPrimitive.Icon>
+    </>}
   </SelectPrimitive.Trigger>
 ));
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
@@ -81,6 +83,7 @@ const SelectContent = React.forwardRef<
       position={position}
       {...props}
     >
+      {props.asChild ? children : <>
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
@@ -92,6 +95,7 @@ const SelectContent = React.forwardRef<
         {children}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
+      </>}
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
 ));
@@ -119,7 +123,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono transition-colors',
+      'relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono transition-colors',
       className
     )}
     {...props}

@@ -30,23 +30,23 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
         ref={ref}
         size={size}
         className={cn(
-          angularFrame,
+          angularFrame(props, className, 2),
           angularCorners,
-          angularFocus,
-          'peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 [--cyber-border-width:2px] motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))]',
+          angularFocus(props),
+          'peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))]',
           'data-[state=checked]:bg-[var(--ac-accent)] data-[state=unchecked]:bg-[var(--ac-bg)]',
           getSizeStyles(size),
           className
         )}
         {...props}
       >
-        <SwitchThumbBase
+        {props.asChild ? props.children : <SwitchThumbBase
           className={cn(
             'pointer-events-none block bg-[var(--ac-text)] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--ac-bg)] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
             getThumbSizeStyles(size),
             '[clip-path:polygon(30%_0%,70%_0%,100%_30%,100%_70%,70%_100%,30%_100%,0%_70%,0%_30%)]' // Octagonal thumb
           )}
-        />
+        />}
       </SwitchBase>
     );
   }

@@ -58,10 +58,10 @@ export const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxPrimi
         )}
         {...props}
       >
-        <CheckboxIndicatorBase className="group/choice-indicator flex items-center justify-center text-current">
+        {props.asChild ? props.children : <CheckboxIndicatorBase className="group/choice-indicator flex items-center justify-center text-current">
           <Check aria-hidden="true" className="h-[var(--choice-mark)] w-[var(--choice-mark)] stroke-[3px] group-data-[state=indeterminate]/choice-indicator:hidden" />
           <Minus aria-hidden="true" className="hidden h-[var(--choice-mark)] w-[var(--choice-mark)] stroke-[3px] group-data-[state=indeterminate]/choice-indicator:block" />
-        </CheckboxIndicatorBase>
+        </CheckboxIndicatorBase>}
       </CheckboxBase>
     );
   }
