@@ -1,3 +1,4 @@
+import { overlayFrame } from '../_shared/overlay-frame';
 import * as React from "react";
 import { DropdownMenuPrimitive } from '../_base/dropdown-menu';
 import { Check, ChevronRight, Circle } from "lucide-react";
@@ -19,7 +20,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      "flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-[var(--hc-hex-hover)] data-[state=open]:bg-[var(--hc-hex-hover)] [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
+      "flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none focus:bg-[var(--hc-hex-hover)] data-[state=open]:bg-[var(--hc-hex-hover)] [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
       inset && "pl-8",
       className
     )}
@@ -39,7 +40,8 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      "z-50 min-w-[8rem] overflow-hidden border border-[var(--hc-border)] bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [clip-path:polygon(3%_0%,97%_0%,100%_3%,100%_97%,97%_100%,3%_100%,0%_97%,0%_3%)]",
+      overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame'),
+      "[--cyber-cut-tl:6px] [--cyber-cut-tr:6px] [--cyber-cut-br:6px] [--cyber-cut-bl:6px] z-50 min-w-[8rem] overflow-hidden bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none",
       className
     )}
     {...props}
@@ -57,7 +59,8 @@ const DropdownMenuContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 min-w-[8rem] overflow-hidden border border-[var(--hc-border)] bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [clip-path:polygon(3%_0%,97%_0%,100%_3%,100%_97%,97%_100%,3%_100%,0%_97%,0%_3%)]",
+        overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame'),
+        "[--cyber-cut-tl:6px] [--cyber-cut-tr:6px] [--cyber-cut-br:6px] [--cyber-cut-bl:6px] z-50 min-w-[8rem] overflow-hidden bg-[var(--hc-surface)] p-1 text-[var(--hc-text)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none",
         className
       )}
       {...props}
@@ -75,7 +78,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
+      "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
       inset && "pl-8",
       className
     )}
@@ -91,7 +94,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
+      "relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
       className
     )}
     checked={checked}
@@ -115,7 +118,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
+      "relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
       className
     )}
     {...props}

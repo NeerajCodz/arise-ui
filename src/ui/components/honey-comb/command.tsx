@@ -1,3 +1,4 @@
+import { overlayFrame } from '../_shared/overlay-frame';
 import * as React from 'react';
 "use client"
 
@@ -14,13 +15,11 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      "flex h-full w-full flex-col overflow-hidden bg-popover text-popover-foreground bg-[var(--hc-bg)] text-[var(--hc-text-primary)] font-body border border-[var(--hc-border)]",
+      overlayFrame({ ...props, style }, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame'),
+      "[--cyber-cut-tl:10px] [--cyber-cut-tr:0px] [--cyber-cut-br:10px] [--cyber-cut-bl:0px] flex h-full w-full flex-col overflow-hidden bg-popover text-popover-foreground bg-[var(--hc-bg)] text-[var(--hc-text-primary)] font-body",
       className
     )}
-    style={{
-        clipPath: "polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)",
-        ...style
-    }}
+    style={style}
     {...props}
   />
 ))
@@ -49,7 +48,7 @@ const CommandInput = React.forwardRef<
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        "flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 text-[var(--hc-text-primary)]",
+        "flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 text-[var(--hc-text-primary)]",
         className
       )}
       {...props}
@@ -116,7 +115,7 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected='true']:bg-accent data-[selected='true']:text-accent-foreground data-[disabled=true]:opacity-50 data-[selected='true']:bg-[var(--hc-hex-hover)] data-[selected='true']:text-[var(--hc-accent)] text-[var(--hc-text-primary)] font-body",
+      "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected='true']:bg-accent data-[selected='true']:text-accent-foreground data-[disabled=true]:opacity-50 data-[selected='true']:bg-[var(--hc-hex-hover)] data-[selected='true']:text-[var(--hc-accent)] text-[var(--hc-text-primary)] font-body forced-colors:data-[selected='true']:[outline:2px_solid_Highlight] forced-colors:data-[selected='true']:[outline-offset:-2px]",
       className
     )}
     {...props}
