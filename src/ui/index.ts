@@ -48,6 +48,8 @@ export { default as Separator } from './handlers/separator';
 export { default as Sheet } from './handlers/sheet';
 export { default as Skeleton } from './handlers/skeleton';
 export { default as Sonner } from './handlers/sonner';
+export { SONNER_SOURCE_VERSIONS } from './handlers/sonner-version';
+export type { SonnerVersion, SonnerProps } from './types/components/sonner';
 export { default as Table } from './handlers/table';
 export { default as Tabs } from './handlers/tabs';
 export { RadioGroup };

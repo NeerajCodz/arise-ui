@@ -54,6 +54,18 @@ jobs:
       - name: DataTable source and legacy column contract
         run: node --test src/ui/handlers/__tests__/data-table-contract.test.mjs
 
+      - name: Sonner named-source family contract
+        run: node --test src/ui/handlers/__tests__/sonner-version.test.mjs
+
+      - name: Sonner family style props merge
+        run: node --test src/ui/handlers/__tests__/sonner-style-props.test.mjs
+
+      - name: Sonner family element style props
+        run: node --import tsx --test src/ui/handlers/__tests__/sonner-family-element-props.test.tsx
+
+      - name: Sonner idle SSR family rendering
+        run: node --import tsx --test src/ui/handlers/__tests__/sonner-ssr.test.tsx
+
       - name: Clock source family contract
         run: node --test src/ui/handlers/__tests__/clock-version.test.mjs
 
