@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef 
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
-  Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
+  AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
@@ -159,6 +159,28 @@ function Consumer() {
         </form>
       </CardContent>
     </Card>
+
+    <AlertDialog version="angular-corner">
+      <AlertDialog.Trigger asChild><button id="alert-explicit-trigger" type="button">Open explicit alert</button></AlertDialog.Trigger>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}>
+        <section id="alert-explicit-host" data-caller-host="explicit" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
+          <AlertDialog.Header>
+            <AlertDialog.Title>Explicit confirmation</AlertDialog.Title>
+            <AlertDialog.Description>Cancel this example.</AlertDialog.Description>
+          </AlertDialog.Header>
+          <AlertDialog.Cancel id="alert-explicit-cancel">Cancel</AlertDialog.Cancel>
+        </section>
+      </AlertDialog.Content>
+    </AlertDialog>
+    <AlertDialog version="pill">
+      <AlertDialog.Trigger asChild><button id="alert-fallback-trigger" type="button">Open fallback alert</button></AlertDialog.Trigger>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}>
+        <section id="alert-fallback-host" data-caller-host="fallback" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
+          <p>Optional example content.</p>
+          <AlertDialog.Cancel id="alert-fallback-cancel">Cancel</AlertDialog.Cancel>
+        </section>
+      </AlertDialog.Content>
+    </AlertDialog>
 
     <Select version="default" value={selected} onValueChange={setSelected}>
       <Select.Trigger id="select-trigger" aria-label="Choose option"><Select.Value /></Select.Trigger>
