@@ -228,6 +228,127 @@ export function validateConsumerLock({
   return { cacheRecords: [...cache.values()].sort((a, b) => (a.name + a.version).localeCompare(b.name + b.version)) };
 }
 
+// Construct a deterministic candidate fixture lock by retaining exact original
+// package locations/metadata and resolution edges from the approved root lock.
+// Do not resolve ranges, fetch metadata, invoke npm, or invent package versions.
+export function projectConsumerLock({
+  fixtureManifest, rootLock, previewManifest, filename, tarballIntegrity, platform,
+}) {
+  if (rootLock.lockfileVersion !== 3
+      || !equal(fixtureManifest, createConsumerManifest(previewManifest, filename, rootLock))) {
+    throw new Error('Invalid root lock or fixture manifest for projection');
+  }
+  parseIntegrity(tarballIntegrity);
+  const source = rootLock.packages ?? {};
+  const sdkLocation = 'node_modules/' + previewManifest.name;
+  const projected = {
+    '': {
+      name: fixtureManifest.name, version: fixtureManifest.version,
+      dependencies: fixtureManifest.dependencies, devDependencies: fixtureManifest.devDependencies,
+    },
+    [sdkLocation]: {
+      version: previewManifest.version, resolved: 'file:' + filename, integrity: tarballIntegrity,
+      dependencies: previewManifest.dependencies, peerDependencies: previewManifest.peerDependencies,
+    },
+  };
+  if (Object.hasOwn(source, sdkLocation)) throw new Error('Unexpected SDK package already in root lock');
+
+  function visit(location) {
+    if (Object.hasOwn(projected, location)) return;
+    const record = source[location];
+    registryIdentity(location, record);
+    const copy = structuredClone(record);
+    // These flags describe the old app dependency context, not package
+    // artifact identity. Recalculate from the isolated fixture graph below.
+    for (const flag of ['dev','optional','devOptional','peer','extraneous']) delete copy[flag];
+    projected[location] = copy;
+    for (const edge of edges(record)) {
+      // Optional peers are not installed solely because the source app had
+      // them. If selected by another required path their resolution is checked.
+      if (edge.peer && edge.optional) continue;
+      const target = resolveLockPackage(source, location, edge.name);
+      if (!target) throw new Error('Missing root-lock dependency ' + edge.name + ' from ' + location);
+      visit(target);
+    }
+  }
+
+  const direct = { ...fixtureManifest.dependencies, ...fixtureManifest.devDependencies, ...previewManifest.dependencies };
+  for (const [name, version] of Object.entries(direct)) {
+    if (name === previewManifest.name) continue;
+    const location = resolveLockPackage(source, '', name);
+    if (!location || registryIdentity(location, source[location]).version !== version) {
+      throw new Error('Missing root-lock dependency or exact version: ' + name);
+    }
+    visit(location);
+  }
+  for (const location of Object.keys(projected)) {
+    if (!location) continue;
+    let ancestor = location;
+    for (;;) {
+      const split = ancestor.lastIndexOf('/node_modules/');
+      if (split === -1) break;
+      ancestor = ancestor.slice(0, split);
+      if (!Object.hasOwn(projected, ancestor)) throw new Error('Orphan nested lock location ' + location);
+    }
+  }
+
+  // Preserve the actual edge resolution at each retained source location.
+  // Identical package/version metadata can exist at a different nested root
+  // location with a different peer set. A dropped optional peer may remain
+  // absent, but must never silently rebind to that other location.
+  for (const [location, record] of Object.entries(projected)) {
+    if (!location || location === sdkLocation) continue;
+    for (const edge of edges(record)) {
+      const original = resolveLockPackage(source, location, edge.name);
+      const target = resolveLockPackage(projected, location, edge.name);
+      if (!target && edge.peer && edge.optional) continue;
+      if (!target || target !== original) throw new Error('Projected dependency rebind ' + edge.name + ' from ' + location);
+    }
+  }
+
+  // A path can contain dev (1), optional (2) and/or peer (4) edges.
+  // Retain every distinct path classification (at most 8 per package).
+  // Npm's context flags are true only when no applicable non-flag path exists.
+  const states = new Map();
+  const queue = [];
+  function mark(location, mask) {
+    if (!location) throw new Error('Unresolved projected root dependency');
+    if (!states.has(location)) states.set(location, new Set());
+    if (states.get(location).has(mask)) return;
+    states.get(location).add(mask);
+    queue.push([location, mask]);
+  }
+  for (const name of Object.keys(fixtureManifest.dependencies)) mark(resolveLockPackage(projected, '', name), 0);
+  for (const name of Object.keys(fixtureManifest.devDependencies)) mark(resolveLockPackage(projected, '', name), 1);
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const [location, mask] = queue[cursor];
+    for (const edge of edges(projected[location])) {
+      const target = resolveLockPackage(projected, location, edge.name);
+      if (!target && edge.peer && edge.optional) continue;
+      if (!target) throw new Error('Unresolved projected dependency ' + edge.name + ' from ' + location);
+      mark(target, mask | (edge.optional ? 2 : 0) | (edge.peer ? 4 : 0));
+    }
+  }
+  for (const [location, record] of Object.entries(projected)) {
+    if (!location) continue;
+    const masks = [...(states.get(location) ?? [])];
+    if (!masks.length) throw new Error('Unreachable projected lock package ' + location);
+    if (masks.every(mask => mask & 1)) record.dev = true;
+    if (masks.every(mask => mask & 2)) record.optional = true;
+    if (masks.every(mask => mask & 4)) record.peer = true;
+    if (!record.dev && !record.optional && masks.every(mask => mask & 3)) record.devOptional = true;
+  }
+
+  const fixtureLock = {
+    name: fixtureManifest.name, version: fixtureManifest.version, lockfileVersion: 3, requires: true,
+    packages: Object.fromEntries(Object.keys(projected).sort().map(key => [key, projected[key]])),
+  };
+  // The same independent lock validator used before actual npm ci checks the
+  // projected edge identities, completeness, peers and platform closure.
+  validateConsumerLock({ fixtureManifest, fixtureLock, rootLock, previewManifest, filename, tarballIntegrity, platform });
+  return fixtureLock;
+}
+
 export function cacheContentPath(cache, integrity) {
   const { algorithm, hex } = parseIntegrity(integrity);
   // npm v10/v11 cacache content-addressed store. Byte presence is a

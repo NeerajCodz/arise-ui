@@ -8,7 +8,7 @@ import { pathEntryExists } from './sdk-declaration-contract.mjs';
 import { createPrivateSdkPreviewManifest } from './sdk-preview-manifest.mjs';
 import { validateSdkTarball } from './stage-sdk-preview.mjs';
 import {
-  assertIsolatedConsumerDir, assertApprovedCacheScope, createConsumerManifest, validateConsumerLock,
+  assertIsolatedConsumerDir, assertApprovedCacheScope, createConsumerManifest, projectConsumerLock, validateConsumerLock,
   verifyApprovedCache, verifyInstalledPeers,
 } from './sdk-consumer-lock.mjs';
 
@@ -99,7 +99,7 @@ function prepare(packDirectory, root, rootPackage, rootLockBytes) {
     throw error;
   }
   console.log('Prepared package-only consumer fixture:', fixture);
-  console.log('No lock or package installation created. Supply a separately verified exact fixture package-lock.json and approved disposable npm cache for --verify or --run.');
+  console.log('No lock or package installation created. Use --project-lock to derive a validated candidate from the exact approved root graph, or supply a separately verified fixture lock and approved disposable npm cache.');
 }
 
 function hostPlatform() {
@@ -120,7 +120,7 @@ export function assertConsumerInputsUnchanged(fixture, templates, lockBytes) {
   }
 }
 
-function verifyInputs(fixture, cache, root, rootPackage, rootLockBytes) {
+function inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes) {
   assertIsolatedConsumerDir(fixture, root);
   const pack = loadPack(fixture, rootPackage, rootLockBytes);
   const fixtureManifest = createConsumerManifest(pack.receipt.manifest, pack.receipt.tarball.filename, json(rootLockBytes));
@@ -130,6 +130,29 @@ function verifyInputs(fixture, cache, root, rootPackage, rootLockBytes) {
   for (const name of readdirSync(fixture)) {
     if (!allowed.has(name)) throw new Error('Unexpected consumer fixture entry ' + name);
   }
+  for (const [name, expected] of templates) {
+    if (!regularBytes(path.join(fixture, name)).equals(Buffer.from(expected))) {
+      throw new Error('Consumer fixture input changed: ' + name);
+    }
+  }
+  return { pack, fixtureManifest, templates };
+}
+
+function projectPreparedLock(fixture, root, rootPackage, rootLockBytes) {
+  const { pack, fixtureManifest } = inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes);
+  const file = path.join(fixture, 'package-lock.json');
+  if (pathEntryExists(file)) throw new Error('Fixture lock already exists; refusing overwrite');
+  const fixtureLock = projectConsumerLock({
+    fixtureManifest, rootLock: json(rootLockBytes), previewManifest: pack.receipt.manifest,
+    filename: pack.receipt.tarball.filename, tarballIntegrity: pack.receipt.tarball.integrity, platform: hostPlatform(),
+  });
+  writeFileSync(file, jsonText(fixtureLock), { flag: 'wx' });
+  console.log('Projected and validated exact root-lock candidate:', file);
+  console.log('No npm metadata lookup or installation performed; offline npm ci still must verify the fixture.');
+}
+
+function verifyInputs(fixture, cache, root, rootPackage, rootLockBytes) {
+  const { pack, fixtureManifest, templates } = inspectPreparedInputs(fixture, root, rootPackage, rootLockBytes);
   const fixtureLockBytes = regularBytes(path.join(fixture, 'package-lock.json'));
   assertConsumerInputsUnchanged(fixture, templates, fixtureLockBytes);
   const { cacheRecords } = validateConsumerLock({
@@ -241,15 +264,17 @@ function runConsumer(fixture, cache, verified, rootLockBytes) {
 
 function main() {
   const [mode, directory, cache] = process.argv.slice(2);
-  if (!directory || !['--prepare', '--verify', '--run'].includes(mode)
-      || (mode === '--prepare' ? process.argv.length !== 4 : (!cache || process.argv.length !== 5))) {
-    throw new Error('Usage: node scripts/sdk-consumer-fixture.mjs --prepare <verified-pack-dir> | --verify <fixture> <approved-disposable-npm-cache> | --run <fixture> <approved-disposable-npm-cache>');
+  if (!directory || !['--prepare', '--project-lock', '--verify', '--run'].includes(mode)
+      || (['--prepare','--project-lock'].includes(mode) ? process.argv.length !== 4 : (!cache || process.argv.length !== 5))) {
+    throw new Error('Usage: node scripts/sdk-consumer-fixture.mjs --prepare <verified-pack-dir> | --project-lock <fixture> | --verify <fixture> <approved-disposable-npm-cache> | --run <fixture> <approved-disposable-npm-cache>');
   }
   const root = fileURLToPath(new URL('../', import.meta.url));
   const rootPackage = json(regularBytes(path.join(root, 'package.json')));
   const rootLockBytes = regularBytes(path.join(root, 'package-lock.json'));
   if (mode === '--prepare') {
     prepare(path.resolve(directory), root, rootPackage, rootLockBytes);
+  } else if (mode === '--project-lock') {
+    projectPreparedLock(path.resolve(directory), root, rootPackage, rootLockBytes);
   } else {
     const fixture = path.resolve(directory);
     const cacheDirectory = path.resolve(cache);

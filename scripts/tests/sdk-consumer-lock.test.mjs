@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  createConsumerManifest, validateConsumerLock, verifyApprovedCache,
+  createConsumerManifest, projectConsumerLock, validateConsumerLock, verifyApprovedCache,
   cacheContentPath, assertIsolatedConsumerDir, verifyInstalledPeers, assertApprovedCacheScope,
 } from '../sdk-consumer-lock.mjs';
+import { createPrivateSdkPreviewManifest } from '../sdk-preview-manifest.mjs';
 
 const integrity = bytes => 'sha512-' + createHash('sha512').update(bytes).digest('base64');
 const platform = { os: 'linux', cpu: 'x64', libc: 'glibc' };
@@ -182,4 +183,70 @@ test('approved disposable cache cannot be an ancestor of source or fixture, nor 
   rmSync(path.join(cache,'_cacache','index-v5'));
   symlinkSync(fixture,path.join(cache,'_logs'));
   assert.throws(() => assertApprovedCacheScope(cache,repo,fixture), /Unsafe cache entry/);
+});
+
+test('deterministic fixture lock projection preserves nested root resolution and recalculates fixture flags', () => {
+  const input = fixture();
+  input.rootLock.packages['node_modules/react-dom/node_modules/scheduler'] = registry('scheduler','0.27.1');
+  input.rootLock.packages['node_modules/vite'].peerDependencies = { unused: '1.0.0' };
+  input.rootLock.packages['node_modules/vite'].peerDependenciesMeta = { unused: { optional: true } };
+  input.rootLock.packages['node_modules/unused'] = registry('unused','1.0.0');
+  const projected = projectConsumerLock(input);
+  assert.deepEqual(projectConsumerLock(input),projected);
+  assert.equal(projected.packages['node_modules/react-dom/node_modules/scheduler'].version,'0.27.1');
+  assert.equal(projected.packages['node_modules/scheduler'],undefined);
+  assert.equal(projected.packages['node_modules/unused'],undefined);
+  assert.equal(projected.packages['node_modules/react'].dev,undefined);
+  assert.equal(projected.packages['node_modules/vite'].dev,true);
+  assert.equal(projected.packages['node_modules/tool-win'].optional,true);
+  assert.equal(projected.packages['node_modules/tool-win'].dev,true);
+  assert.equal(projected.packages['node_modules/@arise-ui/sdk-preview'].integrity,tarballIntegrity);
+  assert.deepEqual(validateConsumerLock({...input,fixtureLock:projected}).cacheRecords.map(r=>r.name)
+    .includes('tool-win'),false);
+});
+
+test('projection rejects missing required root-lock edge, never guessing a version', () => {
+  const input = fixture();
+  delete input.rootLock.packages['node_modules/scheduler'];
+  assert.throws(() => projectConsumerLock(input), /Missing root-lock dependency/);
+});
+
+test('projection validates representative actual root dependency graph without generating or installing a real fixture lock', () => {
+  const packageJson = JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8'));
+  const rootLock = JSON.parse(readFileSync(new URL('../../package-lock.json',import.meta.url),'utf8'));
+  const previewManifest = createPrivateSdkPreviewManifest({
+    runtimeImports: ['react','react-dom','react-router-dom','@radix-ui/react-direction','@radix-ui/react-dialog','clsx'],
+    declarationImports: ['react'], packageJson, lock: rootLock,
+  });
+  const fixtureManifest = createConsumerManifest(previewManifest,filename,rootLock);
+  const args = {rootLock,previewManifest,filename,tarballIntegrity,fixtureManifest,platform};
+  const projected = projectConsumerLock(args);
+  const result = validateConsumerLock({...args,fixtureLock:projected});
+  assert.ok(result.cacheRecords.length > 10);
+  assert.equal(projected.packages['node_modules/@radix-ui/react-direction'].version,'1.1.1');
+  assert.equal(projected.packages['node_modules/react'].version,'19.2.4');
+  for (const name of ['express','@google/genai','dotenv']) assert.equal(projected.packages['node_modules/'+name],undefined);
+});
+
+test('projected retained package cannot rebind an omitted optional peer to another approved root location', () => {
+  const input = fixture();
+  const a = registry('a-test','1.0.0',{
+    peerDependencies: { 'p-test': '>=1' }, peerDependenciesMeta: { 'p-test': { optional:true } },
+  });
+  Object.assign(input.rootLock.packages,{
+    'node_modules/a-test': a,
+    'node_modules/p-test': registry('p-test','2.0.0'),
+    'node_modules/outer-test': registry('outer-test','1.0.0',{ dependencies:{ 'a-test':'1.0.0' } }),
+    'node_modules/outer-test/node_modules/a-test': structuredClone(a),
+    'node_modules/outer-test/node_modules/p-test': registry('p-test','1.0.0'),
+  });
+  input.previewManifest={...input.previewManifest,dependencies:{...input.previewManifest.dependencies,'outer-test':'1.0.0','p-test':'2.0.0'}};
+  input.fixtureManifest=createConsumerManifest(input.previewManifest,input.filename,input.rootLock);
+  assert.throws(()=>projectConsumerLock(input),/Projected dependency rebind.*p-test/);
+  // If another actual required dependency selects the exact original nested
+  // optional peer, both root and nested versions may coexist without rebinding.
+  input.rootLock.packages['node_modules/outer-test'].dependencies['p-test']='1.0.0';
+  const preserved=projectConsumerLock(input);
+  assert.equal(preserved.packages['node_modules/outer-test/node_modules/p-test'].version,'1.0.0');
+  assert.equal(preserved.packages['node_modules/p-test'].version,'2.0.0');
 });
