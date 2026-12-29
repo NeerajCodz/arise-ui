@@ -14,16 +14,19 @@ interface VariantStyleProviderProps {
   children: React.ReactNode;
 }
 
-function hasDarkLuminance(hexColor: string): boolean {
-  const hex = hexColor.replace('#', '').trim();
-  if (!/^[0-9a-fA-F]{6}$/.test(hex)) {
-    return true;
-  }
-  const r = parseInt(hex.slice(0, 2), 16);
-  const g = parseInt(hex.slice(2, 4), 16);
-  const b = parseInt(hex.slice(4, 6), 16);
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luminance < 0.6;
+function accentInk(hexColor: string): string {
+  const hex = hexColor.replace(/^#/, '').trim();
+  // Unknown and translucent colors keep the previous fallback. Their contrast
+  // depends on the background, which this provider does not own.
+  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '#ffffff';
+  const linear = (start: number) => {
+    const value = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4);
+  const contrastOnWhite = 1.05 / (luminance + 0.05);
+  const contrastOnBlack = (luminance + 0.05) / 0.05;
+  return contrastOnBlack >= contrastOnWhite ? '#000000' : '#ffffff';
 }
 
 export function createVariantCssVariables(variant: Variant, version: Version = 'default'): Record<string, string> {
@@ -36,7 +39,7 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
   const prefixed = (name: string) => `--${tokenPrefix}-${name}`;
 
   const accentPrimary = colors.accent?.primary || colors.base || '#06b6d4';
-  const accentForeground = hasDarkLuminance(accentPrimary) ? '#ffffff' : '#0b1020';
+  const accentForeground = accentInk(accentPrimary);
 
   const surface = colors.background || colors.muted || '#1a1d2e';
   const text = colors.foreground || colors.text || '#ffffff';
