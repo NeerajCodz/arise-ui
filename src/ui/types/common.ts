@@ -9,29 +9,20 @@
 
 /**
  * All available UI versions (design system layers)
- * Total: 19 versions
+ * Total: 21 versions
  */
-export type Version =
-  | 'angular-corner'
-  | 'border'
-  | 'circuit-board'
-  | 'compact'
-  | 'data-panel'
-  | 'default'
-  | 'energy-shield'
-  | 'ghost'
-  | 'glass-morphism'
-  | 'holo-frame'
-  | 'large'
-  | 'matrix-grid'
-  | 'neon'
-  | 'padding'
-  | 'quantum-gate'
-  | 'pill'
-  | 'tactical-hud'
-  | 'tech-panel'
-  | 'terminal-window'
-  | (string & {});
+export const VERSIONS = [
+  'angular-corner', 'border', 'circuit-board', 'compact', 'data-panel',
+  'default', 'energy-shield', 'ghost', 'glass-morphism', 'holo-frame',
+  'honey-comb', 'large', 'matrix-grid', 'neon', 'padding',
+  'quantum-gate', 'pill', 'raised', 'tactical-hud', 'tech-panel', 'terminal-window',
+] as const;
+export type KnownVersion = (typeof VERSIONS)[number];
+export type Version = KnownVersion | (string & {});
+
+export function resolveKnownVersion(value: string): KnownVersion {
+  return (VERSIONS as readonly string[]).includes(value) ? value as KnownVersion : 'default';
+}
 
 /**
  * Cyber-futuristic versions (primary design system)
@@ -169,13 +160,6 @@ export interface BaseUIProps {
 // ============================================================================
 // CONSTANTS
 // ============================================================================
-
-export const VERSIONS: readonly Version[] = [
-  'angular-corner', 'border', 'circuit-board', 'compact', 'data-panel',
-  'default', 'energy-shield', 'ghost', 'glass-morphism', 'holo-frame',
-  'large', 'matrix-grid', 'neon', 'padding',
-  'quantum-gate', 'pill', 'tactical-hud', 'tech-panel', 'terminal-window',
-] as const;
 
 export const CYBER_VERSIONS: readonly CyberVersion[] = [
   'angular-corner', 'circuit-board', 'data-panel', 'energy-shield',
