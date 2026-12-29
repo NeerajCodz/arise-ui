@@ -4,6 +4,7 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
+import type { BadgeType } from "../types/components/feedback";
 
 const badgeVariants = cva(
   "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
@@ -30,6 +31,7 @@ export interface BadgeProps
     VariantProps<typeof badgeVariants> {
   version?: BaseUIProps["version"];
   variant?: "default" | "secondary" | "destructive" | "outline";
+  type?: BadgeType | "soft";
   effects?: string;
 }
 

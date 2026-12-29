@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { getLegacyFramePoints } from '../../../src/pages/legacy-frame-geometry.ts';
+import { resolveBadgePreview } from '../../../src/pages/showcases/data-display/badge-preview.ts';
 
 const root = new URL('../../../', import.meta.url);
 const read = relative => readFileSync(new URL(relative, root), 'utf8');
@@ -143,4 +144,38 @@ test('gallery catalog and family demos use inert continuous backing frames', () 
 
 test('gallery effects toggle explicitly turns effects off in each theme', () => {
   assert.match(read('src/pages/showcases/_components/ShowcaseTemplate.tsx'), /effects: effectsEnabled \? 'on' : 'off'/);
+});
+
+test('real calendar table and slider controls forward supported choices',()=>{
+ const calendar=read('src/pages/showcases/data-display/CalendarShowcase.tsx');
+ assert.match(calendar,/useState<DateRange>\(\)/);
+ assert.match(calendar,/type === 'range' \? \([\s\S]*?mode="range"\s+selected=\{range\}\s+onSelect=\{setRange\}[\s\S]*?\) : \([\s\S]*?mode="single"\s+selected=\{date\}\s+onSelect=\{setDate\}/);
+ assert.match(read('src/pages/showcases/data-display/TableShowcase.tsx'),/<Table[^>]*type=\{type\}/);
+ const slider=read('src/pages/showcases/inputs/SliderShowcase.tsx');assert.match(slider,/SLIDER_TYPES = \['default', 'vertical'\]/);assert.match(slider,/orientation=\{type === 'vertical' \? 'vertical' : 'horizontal'\}/);
+ for(const [part,label] of [['Input','text input'],['Textarea','multi-line text input'],['RadioGroup','preview choices'],['Select','preview option']])assert.ok(read('src/pages/showcases/inputs/'+part+'Showcase.tsx').includes('aria-label={`'+'$'+'{version} '+label+'`}'));
+});
+test('badge gallery faithfully routes supported types and discloses unavailable named variants',()=>{
+ const legacy=['ghost','glass-morphism','honey-comb','matrix-grid','neon','padding','terminal-window'];
+ const structural=['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','holo-frame','large','pill','quantum-gate','raised','tactical-hud','tech-panel'];
+ const variants=['default','primary','secondary','neutral','destructive','success','warning','info'];
+ for(const v of legacy) for(const type of ['default','solid','outline','soft']) for(const variant of variants) {
+  const p=resolveBadgePreview(v,type,variant);
+  assert.equal(p.type,undefined);
+  assert.ok(['default','secondary','destructive','outline'].includes(p.variant));
+  assert.match(p.notice,/Legacy combined style\/color variant/);
+ }
+ for(const v of structural) for(const type of ['default','solid','outline','soft']) for(const variant of variants) {
+  const p=resolveBadgePreview(v,type,variant);
+  assert.equal(p.type,type);
+  assert.ok(['default','secondary','destructive','outline'].includes(p.variant));
+  if(['border','circuit-board'].includes(v)&&variant==='secondary')assert.equal(p.variant,'default');
+ }
+ assert.deepEqual(resolveBadgePreview('honey-comb','outline','success'),{variant:'outline',notice:'Legacy combined style/color variant: outline (named color unavailable; gallery palette only)'});
+ assert.deepEqual(resolveBadgePreview('padding','soft','primary'),{variant:'default',notice:'Legacy combined style/color variant: default (selected structural style unavailable; gallery palette only)'});
+ assert.deepEqual(resolveBadgePreview('angular-corner','outline','success'),{type:'outline',variant:'default',notice:'Named variant unavailable; gallery palette only'});
+ const source=read('src/pages/showcases/data-display/BadgeShowcase.tsx');
+ assert.match(source,/<Badge[^>]*type=\{preview.type\} variant=\{preview.variant\} effects=\{effects\}>/);
+ assert.match(source,/preview.notice &&/);
+ assert.match(read('src/ui/handlers/badge.tsx'),/type\?: BadgeType \| "soft"/);
+ assert.match(read('src/ui/handlers/badge.tsx'),/variant\?: "default" \| "secondary" \| "destructive" \| "outline"/);
 });
