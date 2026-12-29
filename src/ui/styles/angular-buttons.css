@@ -56,4 +56,24 @@
     --arise-button-rest-edge: var(--ac-border, #1a3a52);
     --arise-button-hover-edge: var(--arise-button-rest-edge);
   }
+
+  .arise-honey-button {
+    --cyber-cut-tl: 10px;
+    --cyber-cut-br: 10px;
+    --cyber-border-color: color-mix(in srgb, var(--hc-accent, #ffaa00) 55%, var(--hc-accent-dim, #3d2800));
+    --cyber-focus-color: var(--hc-accent-bright, #ffd040);
+    --cyber-focus-width: 3px;
+  }
+
+  .arise-honey-button--outline {
+    --cyber-border-color: var(--hc-accent, #ffaa00);
+  }
+
+  .arise-honey-button--quiet {
+    --cyber-border-color: transparent;
+  }
+
+  .arise-honey-button:hover:not(:disabled, [aria-disabled='true']) {
+    --cyber-border-color: var(--hc-accent-bright, #ffd040);
+  }
 }

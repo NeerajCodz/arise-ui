@@ -7,21 +7,21 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 uppercase tracking-widest font-display relative overflow-hidden",
+  "inline-flex items-center justify-center whitespace-nowrap text-sm font-medium transition-colors motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 uppercase tracking-widest font-display relative overflow-hidden",
   {
     variants: {
       variant: {
         default:
-          "bg-[var(--hc-accent)] text-primary-foreground shadow hover:bg-[var(--hc-accent)]/90 text-black font-bold clip-hex-button",
+          "bg-[var(--hc-accent)] text-primary-foreground hover:bg-[var(--hc-accent)]/90 text-black font-bold",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90 clip-hex-button",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
-          "border border-[var(--hc-accent)] bg-transparent shadow-sm hover:bg-[var(--hc-accent)]/10 text-[var(--hc-accent)] clip-hex-button",
+          "arise-honey-button--outline bg-transparent hover:bg-[var(--hc-accent)]/10 text-[var(--hc-accent)]",
         secondary:
-          "bg-[var(--hc-surface)] text-[var(--hc-accent)] shadow-sm hover:bg-[var(--hc-surface)]/80 border border-[var(--hc-border)] clip-hex-button",
-        ghost: "hover:bg-[var(--hc-hex-hover)] hover:text-[var(--hc-accent)] clip-hex-button",
-        link: "text-[var(--hc-accent)] underline-offset-4 hover:underline",
-        hex: "bg-[var(--hc-surface)] border border-[var(--hc-border)] text-[var(--hc-accent)] hover:bg-[var(--hc-hex-hover)] clip-polygon-hex aspect-square p-0 flex items-center justify-center",
+          "bg-[var(--hc-surface)] text-[var(--hc-accent)] hover:bg-[var(--hc-surface)]/80",
+        ghost: "arise-honey-button--quiet hover:bg-[var(--hc-hex-hover)] hover:text-[var(--hc-accent)]",
+        link: "text-[var(--hc-accent)] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hc-accent)]",
+        hex: "bg-[var(--hc-surface)] text-[var(--hc-accent)] hover:bg-[var(--hc-hex-hover)] cyber-shape-hex-flat aspect-square p-0 flex items-center justify-center",
       },
       size: {
         default: "h-10 px-6 py-2",
@@ -30,6 +30,12 @@ const buttonVariants = cva(
         icon: "h-10 w-10",
       },
     },
+    compoundVariants: [
+      {
+        variant: ["default", "destructive", "outline", "secondary", "ghost", "hex"],
+        class: "arise-honey-button cyber-shape-frame",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -52,14 +58,6 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        style={{
-          clipPath:
-            variant !== "link" && variant !== "hex"
-              ? "polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px)"
-              : variant === "hex"
-              ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
-              : undefined,
-        }}
         {...stripButtonVisualAliases(props)}
         type={target.type}
       >
