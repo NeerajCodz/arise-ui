@@ -1,181 +1,234 @@
 /**
- * Cyber clip-path styles with matching borders
- * 
- * These classes provide clipped shapes WITH proper borders by using
- * pseudo-elements that follow the same clip-path.
+ * Cut-corner perimeters. The shape clips the surface's fill, while an even-odd
+ * polygon paints the space between its outer and inner contours. Clipping a
+ * rectangular border cannot draw the edges created by the cuts.
+ *
+ * Use .cyber-shape-frame (or .cyber-shape-frame-after when ::before is already
+ * used) on a positioned surface that owns its fill and can clip its contents.
+ * Set physical corner lengths with --cyber-cut-tl/tr/br/bl and style the ring
+ * with --cyber-border-color/width. The reserved pseudo never intercepts input.
  */
 
-/* Angular Corner - Symmetric (for avatars and balanced elements) */
+/* Keep the positioning fallback below utility and consumer styles so fixed,
+   absolute, and sticky surfaces don't lose their positioning. */
+@layer components {
+  :where(.cyber-shape-frame, .cyber-shape-frame-after, .cyber-shape-angular-symmetric,
+    .cyber-shape-angular-card, .cyber-shape-angular-small, .cyber-shape-angular-avatar,
+    .cyber-shape-bevel, .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo,
+    .cyber-shape-tag, .cyber-shape-hex) {
+    position: relative;
+  }
+}
+
+:where(.cyber-shape-frame, .cyber-shape-frame-after, .cyber-shape-angular-symmetric,
+  .cyber-shape-angular-card, .cyber-shape-angular-small, .cyber-shape-angular-avatar,
+  .cyber-shape-bevel, .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo,
+  .cyber-shape-tag, .cyber-shape-hex) {
+  --_cyber-render-color: var(--cyber-border-color, currentColor);
+  --_cyber-render-width: var(--cyber-border-width, 1px);
+  --_cyber-line: clamp(0px, var(--_cyber-render-width), 50%);
+  --_cyber-tl: clamp(0px, var(--cyber-cut-tl, 0px), 50%);
+  --_cyber-tr: clamp(0px, var(--cyber-cut-tr, 0px), 50%);
+  --_cyber-br: clamp(0px, var(--cyber-cut-br, 0px), 50%);
+  --_cyber-bl: clamp(0px, var(--cyber-cut-bl, 0px), 50%);
+  /* The inner diagonal of an unclamped 45° cut is offset by sqrt(2) *
+     line width. One width is accounted for by the adjacent straight inset. */
+  --_cyber-diagonal: calc(var(--_cyber-line) * 0.41421356237);
+  --_cyber-inner-tl: clamp(var(--_cyber-line), calc(var(--_cyber-tl) + var(--_cyber-diagonal)), 50%);
+  --_cyber-inner-tr: clamp(var(--_cyber-line), calc(var(--_cyber-tr) + var(--_cyber-diagonal)), 50%);
+  --_cyber-inner-br: clamp(var(--_cyber-line), calc(var(--_cyber-br) + var(--_cyber-diagonal)), 50%);
+  --_cyber-inner-bl: clamp(var(--_cyber-line), calc(var(--_cyber-bl) + var(--_cyber-diagonal)), 50%);
+  --_cyber-far: calc(100% - var(--_cyber-line));
+  --_cyber-ring-outer:
+    var(--_cyber-tl) 0, calc(100% - var(--_cyber-tr)) 0,
+    100% var(--_cyber-tr), 100% calc(100% - var(--_cyber-br)),
+    calc(100% - var(--_cyber-br)) 100%, var(--_cyber-bl) 100%,
+    0 calc(100% - var(--_cyber-bl)), 0 var(--_cyber-tl), var(--_cyber-tl) 0;
+  --_cyber-ring-inner:
+    var(--_cyber-inner-tl) var(--_cyber-line), var(--_cyber-line) var(--_cyber-inner-tl),
+    var(--_cyber-line) calc(100% - var(--_cyber-inner-bl)), var(--_cyber-inner-bl) var(--_cyber-far),
+    calc(100% - var(--_cyber-inner-br)) var(--_cyber-far), var(--_cyber-far) calc(100% - var(--_cyber-inner-br)),
+    var(--_cyber-far) var(--_cyber-inner-tr), calc(100% - var(--_cyber-inner-tr)) var(--_cyber-line),
+    var(--_cyber-inner-tl) var(--_cyber-line);
+  clip-path: polygon(var(--_cyber-ring-outer));
+}
+
+/* Each contour explicitly closes at its first point. The connector between
+   contours is then traversed twice and doesn't fill the transparent center. */
+:where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
+  .cyber-shape-angular-small, .cyber-shape-angular-avatar, .cyber-shape-bevel,
+  .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex)::before,
+:where(.cyber-shape-frame-after)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(evenodd, var(--_cyber-ring-outer), var(--_cyber-ring-inner));
+  background-color: var(--_cyber-render-color);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Keep keyboard focus inside the cut instead of using an outline that would
+   be clipped away. Components can supply a contrasting focus treatment. */
+:where(.cyber-shape-frame, .cyber-shape-frame-after, .cyber-shape-angular-symmetric,
+  .cyber-shape-angular-card, .cyber-shape-angular-small, .cyber-shape-angular-avatar,
+  .cyber-shape-bevel, .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo,
+  .cyber-shape-tag, .cyber-shape-hex):focus-visible {
+  --_cyber-render-color: var(--cyber-focus-color, currentColor);
+  --_cyber-render-width: var(--cyber-focus-width, max(2px, var(--cyber-border-width, 1px)));
+}
+
 .cyber-shape-angular-symmetric {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  --cyber-cut-tl: 12px;
+  --cyber-cut-tr: 12px;
+  --cyber-cut-br: 12px;
+  --cyber-cut-bl: 12px;
 }
 
-.cyber-shape-angular-symmetric::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Angular Corner - Card size */
 .cyber-shape-angular-card {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 30px), calc(100% - 30px) 100%, 0 100%, 0 20px);
+  --cyber-cut-tl: 20px;
+  --cyber-cut-tr: 0px;
+  --cyber-cut-br: 30px;
+  --cyber-cut-bl: 0px;
 }
 
-.cyber-shape-angular-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 30px), calc(100% - 30px) 100%, 0 100%, 0 20px);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Angular Corner - Small */
-.cyber-shape-angular-small {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-}
-
-.cyber-shape-angular-small::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Angular Corner - Avatar (8px symmetric) */
-.cyber-shape-angular-avatar {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-}
-
-.cyber-shape-angular-avatar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Bevel shape */
+.cyber-shape-angular-small,
 .cyber-shape-bevel {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --cyber-cut-tl: 10px;
+  --cyber-cut-tr: 0px;
+  --cyber-cut-br: 10px;
+  --cyber-cut-bl: 0px;
 }
 
-.cyber-shape-bevel::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
+.cyber-shape-angular-avatar {
+  --cyber-cut-tl: 8px;
+  --cyber-cut-tr: 8px;
+  --cyber-cut-br: 8px;
+  --cyber-cut-bl: 8px;
 }
 
-/* Notch shape */
 .cyber-shape-notch {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  --cyber-cut-tl: 0px;
+  --cyber-cut-tr: 8px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 0px;
 }
 
-.cyber-shape-notch::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Circuit Board shape */
 .cyber-shape-circuit {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  --cyber-cut-tl: 0px;
+  --cyber-cut-tr: 18px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 18px;
 }
 
-.cyber-shape-circuit::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Holo Frame shape */
 .cyber-shape-holo {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 8px), 0 8px);
+  --cyber-cut-tl: 8px;
+  --cyber-cut-tr: 8px;
+  --cyber-cut-br: 16px;
+  --cyber-cut-bl: 16px;
 }
 
-.cyber-shape-holo::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 8px), 0 8px);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* Tag shape */
+/* Preserve the tag's centered point instead of treating it as a 45° bevel.
+   Its inner point and shoulder are inset so the contours never touch. */
 .cyber-shape-tag {
-  --cyber-border-color: currentColor;
-  --cyber-border-width: 1px;
-  position: relative;
-  clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%);
+  --_cyber-tip: clamp(0px, var(--cyber-tag-tip, 15px), 50%);
+  --_cyber-tip-inner: max(var(--_cyber-line), calc(100% - var(--_cyber-tip) - var(--_cyber-line)));
+  --_cyber-ring-outer:
+    0 0, calc(100% - var(--_cyber-tip)) 0, 100% 50%,
+    calc(100% - var(--_cyber-tip)) 100%, 0 100%, 0 0;
+  --_cyber-ring-inner:
+    var(--_cyber-line) var(--_cyber-line), var(--_cyber-line) var(--_cyber-far),
+    var(--_cyber-tip-inner) var(--_cyber-far), var(--_cyber-far) 50%,
+    var(--_cyber-tip-inner) var(--_cyber-line), var(--_cyber-line) var(--_cyber-line);
 }
 
-.cyber-shape-tag::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 50%, calc(100% - 15px) 100%, 0 100%);
-  border: var(--cyber-border-width) solid var(--cyber-border-color);
-  pointer-events: none;
-  z-index: 1;
+/* Inset both axes inside the centered bounds to close the perimeter of
+   these non-45° shapes. The resulting edge width varies with aspect ratio.
+   Pair the flat or pointed modifier with either generic frame class. */
+.cyber-shape-hex {
+  --_cyber-hex-x: 4%;
+  --_cyber-hex-y: 8%;
+  /* Keep the shoulder at 21/92 of the hex's inset horizontal span. */
+  --_cyber-hex-shoulder-scale: 0.54347826087;
+}
+
+.cyber-shape-hex-flat {
+  --_cyber-hex-x: 0%;
+  --_cyber-hex-y: 0%;
+  --_cyber-hex-shoulder-scale: 0.5;
+}
+
+.cyber-shape-hex,
+.cyber-shape-hex-flat {
+  --_cyber-hex-line: clamp(0px, var(--_cyber-render-width), calc(50% - var(--_cyber-hex-y)));
+  --_cyber-hex-shoulder: calc(var(--_cyber-hex-line) * var(--_cyber-hex-shoulder-scale));
+  --_cyber-hex-top: calc(var(--_cyber-hex-y) + var(--_cyber-hex-line));
+  --_cyber-hex-bottom: calc(100% - var(--_cyber-hex-top));
+  --_cyber-ring-outer:
+    25% var(--_cyber-hex-y), 75% var(--_cyber-hex-y), calc(100% - var(--_cyber-hex-x)) 50%,
+    75% calc(100% - var(--_cyber-hex-y)), 25% calc(100% - var(--_cyber-hex-y)), var(--_cyber-hex-x) 50%,
+    25% var(--_cyber-hex-y);
+  --_cyber-ring-inner:
+    calc(25% + var(--_cyber-hex-shoulder)) var(--_cyber-hex-top),
+    calc(var(--_cyber-hex-x) + var(--_cyber-hex-line)) 50%,
+    calc(25% + var(--_cyber-hex-shoulder)) var(--_cyber-hex-bottom),
+    calc(75% - var(--_cyber-hex-shoulder)) var(--_cyber-hex-bottom),
+    calc(100% - var(--_cyber-hex-x) - var(--_cyber-hex-line)) 50%,
+    calc(75% - var(--_cyber-hex-shoulder)) var(--_cyber-hex-top),
+    calc(25% + var(--_cyber-hex-shoulder)) var(--_cyber-hex-top);
+}
+
+.cyber-shape-hex-pointed {
+  --_cyber-hex-line: clamp(0px, var(--_cyber-render-width), 45%);
+  --_cyber-hex-shoulder: calc(var(--_cyber-hex-line) * 0.5);
+  --_cyber-hex-left: calc(5% + var(--_cyber-hex-line));
+  --_cyber-hex-right: calc(95% - var(--_cyber-hex-line));
+  --_cyber-ring-outer: 5% 25%, 50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%;
+  --_cyber-ring-inner:
+    var(--_cyber-hex-left) calc(25% + var(--_cyber-hex-shoulder)),
+    var(--_cyber-hex-left) calc(75% - var(--_cyber-hex-shoulder)),
+    50% calc(100% - var(--_cyber-hex-line)),
+    var(--_cyber-hex-right) calc(75% - var(--_cyber-hex-shoulder)),
+    var(--_cyber-hex-right) calc(25% + var(--_cyber-hex-shoulder)),
+    50% var(--_cyber-hex-line),
+    var(--_cyber-hex-left) calc(25% + var(--_cyber-hex-shoulder));
+}
+
+/* Use system colors when the ring is drawn as a background rather than an
+   actual CSS border, since forced-color mode otherwise replaces its fill. */
+@media (forced-colors: active) {
+  :where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
+    .cyber-shape-angular-small, .cyber-shape-angular-avatar, .cyber-shape-bevel,
+    .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex)::before,
+  :where(.cyber-shape-frame-after)::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  :where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
+    .cyber-shape-angular-small, .cyber-shape-angular-avatar, .cyber-shape-bevel,
+    .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex):focus-visible::before,
+  :where(.cyber-shape-frame-after):focus-visible::after {
+    background-color: Highlight;
+  }
+
+  :where(.cyber-shape-frame, .cyber-shape-angular-symmetric, .cyber-shape-angular-card,
+    .cyber-shape-angular-small, .cyber-shape-angular-avatar, .cyber-shape-bevel,
+    .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo, .cyber-shape-tag, .cyber-shape-hex):is(:disabled, [aria-disabled='true'])::before,
+  :where(.cyber-shape-frame-after):is(:disabled, [aria-disabled='true'])::after {
+    background-color: GrayText;
+  }
 }
 
 /* Utility classes for border customization */
 .cyber-border-glow {
-  --cyber-glow-color: var(--cyber-border-color);
+  --cyber-glow-color: var(--cyber-border-color, currentColor);
 }
 
-.cyber-border-glow::before {
+.cyber-border-glow:not(.cyber-shape-frame-after)::before,
+.cyber-border-glow.cyber-shape-frame-after::after {
   filter: drop-shadow(0 0 4px var(--cyber-glow-color)) drop-shadow(0 0 8px var(--cyber-glow-color));
 }
-
 /* Border width variants */
 .cyber-border-thin { --cyber-border-width: 1px; }
 .cyber-border-medium { --cyber-border-width: 2px; }
