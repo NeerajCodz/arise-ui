@@ -1,0 +1,104 @@
+@layer components {
+  .arise-angular-field {
+    --arise-field-accent: var(--arise-system-accent, var(--ac-accent, #00d9ff));
+    --arise-field-base-edge: color-mix(
+      in srgb,
+      var(--ac-border, #1a3a52) 50%,
+      var(--arise-field-accent)
+    );
+    --arise-field-rest-edge: var(--arise-field-base-edge);
+    --arise-field-edge: var(--arise-field-rest-edge);
+    --arise-field-width: 1px;
+    --arise-field-cut: max(0px, var(--corner, 8px));
+    border: 1px solid var(--arise-field-edge);
+    outline-offset: 2px;
+  }
+
+  .arise-angular-field--accent {
+    --arise-field-rest-edge: var(--arise-field-accent);
+  }
+
+  .arise-angular-field--raised {
+    --arise-field-rest-edge: var(--ac-border, #1a3a52);
+  }
+
+  .arise-angular-field--quiet {
+    --arise-field-rest-edge: transparent;
+  }
+
+  .arise-angular-field:hover:not(:disabled, [readonly], [aria-invalid='true'], :focus) {
+    --arise-field-edge: var(--arise-field-accent);
+  }
+
+  .arise-angular-field[aria-invalid='true'] {
+    --arise-field-rest-edge: var(--ac-danger, #ff4444);
+    --arise-field-focus-edge: color-mix(in srgb, var(--arise-field-rest-edge) 70%, white);
+  }
+
+  .arise-angular-field:focus {
+    --arise-field-width: 3px;
+    --arise-field-edge: var(--arise-field-focus-edge, var(--arise-field-accent));
+    outline: 2px solid var(--arise-field-edge);
+  }
+
+  @supports (clip-path: polygon(0 0, 100% 0, 0 100%)) {
+    .arise-angular-field {
+      /* Replaced controls paint the same 45-degree miter *on the control*.
+       * No pseudo-element or wrapper moves ref/focus, form state, or sizing.
+       * The gradient stops use the perpendicular distance: cut/sqrt(2) +
+       * stroke. The square extends far enough to meet both straight sides. */
+      --arise-field-stop: calc(var(--arise-field-cut) * .7071067812 + var(--arise-field-width));
+      --arise-field-extent: calc(var(--arise-field-cut) + var(--arise-field-width) * 1.4142135624);
+      --arise-field-capped-cut: min(50%, var(--arise-field-cut));
+      --arise-field-flat: linear-gradient(var(--arise-field-edge), var(--arise-field-edge));
+      --arise-field-diagonal: var(--arise-field-edge) var(--arise-field-stop), transparent var(--arise-field-stop);
+      border: 0;
+      clip-path: polygon(
+        var(--arise-field-capped-cut) 0,
+        calc(100% - var(--arise-field-capped-cut)) 0,
+        100% var(--arise-field-capped-cut),
+        100% calc(100% - var(--arise-field-capped-cut)),
+        calc(100% - var(--arise-field-capped-cut)) 100%,
+        var(--arise-field-capped-cut) 100%,
+        0 calc(100% - var(--arise-field-capped-cut)),
+        0 var(--arise-field-capped-cut)
+      );
+      background-image:
+        linear-gradient(135deg, var(--arise-field-diagonal)),
+        linear-gradient(225deg, var(--arise-field-diagonal)),
+        linear-gradient(315deg, var(--arise-field-diagonal)),
+        linear-gradient(45deg, var(--arise-field-diagonal)),
+        var(--arise-field-flat), var(--arise-field-flat),
+        var(--arise-field-flat), var(--arise-field-flat);
+      background-position: top left, top right, bottom right, bottom left, top, right, bottom, left;
+      background-size:
+        var(--arise-field-extent) var(--arise-field-extent),
+        var(--arise-field-extent) var(--arise-field-extent),
+        var(--arise-field-extent) var(--arise-field-extent),
+        var(--arise-field-extent) var(--arise-field-extent),
+        100% var(--arise-field-width), var(--arise-field-width) 100%,
+        100% var(--arise-field-width), var(--arise-field-width) 100%;
+      background-repeat: no-repeat;
+    }
+
+    .arise-angular-field:focus {
+      outline: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .arise-angular-field {
+      background-image: none;
+      clip-path: none;
+      border: 1px solid CanvasText;
+    }
+
+    .arise-angular-field:focus {
+      outline: 2px solid Highlight;
+    }
+
+    .arise-angular-field:disabled {
+      border-color: GrayText;
+    }
+  }
+}
