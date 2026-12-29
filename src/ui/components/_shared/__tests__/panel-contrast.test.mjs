@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { resolveColorToken } from '../../../core/color-token-resolver.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const component = (path) => read(`../../${path}`);
@@ -42,9 +43,9 @@ function contrast(ink, bg) {
 
 test('neutral perimeter tokens remain theme-local and reach 3:1 on their actual committed surfaces', () => {
   const rows = [
-    ['angular-corner', 'ac', 'surface', 'accent', .45, ['angular-corner/card.tsx','angular-corner/badge.tsx','angular-corner/item.tsx','pill/card.tsx','pill/badge.tsx','pill/item.tsx']],
+    ['angular-corner', 'ac', 'surface', 'edge-light', .60, ['angular-corner/card.tsx','angular-corner/badge.tsx','angular-corner/item.tsx','pill/card.tsx','pill/badge.tsx','pill/item.tsx']],
     ['quantum-gate', 'qg', 'surface', 'iris-2', .50, ['quantum-gate/card.tsx','quantum-gate/badge.tsx']],
-    ['honey-comb', 'hc', 'bg', 'accent', .35, ['honey-comb/card.tsx','honey-comb/badge.tsx','honey-comb/alert.tsx']],
+    ['honey-comb', 'hc', 'bg', 'accent-bright', .60, ['honey-comb/card.tsx','honey-comb/badge.tsx','honey-comb/alert.tsx']],
   ];
   for (const [family, key, surface, accent, fraction, paths] of rows) {
     const tokens = config(family);
@@ -54,7 +55,8 @@ test('neutral perimeter tokens remain theme-local and reach 3:1 on their actual 
     assert.ok(contrast(old,bg) < 3, `original ${family} edge`);
     const adjusted = mix(old,light,fraction);
     assert.ok(contrast(adjusted,bg) >= 3, `adjusted ${family} edge`);
-    for (const path of paths) assert.ok(component(path).includes(`color-mix(in_srgb,var(--${key}-border)_${Math.round((1-fraction)*100)}%,var(--${key}-${accent}))`),path);
+    const ink = key === 'qg' ? `var(--${key}-${accent})` : `var(--${key}-text,var(--${key}-${accent}))`;
+    for (const path of paths) assert.ok(component(path).includes(`color-mix(in_srgb,var(--${key}-border)_${Math.round((1-fraction)*100)}%,${ink})`),path);
     if (family === 'honey-comb') assert.ok(contrast(adjusted, over(rgba(tokens['--hc-hex-stroke']),bg)) >= 3);
     if (family === 'quantum-gate') assert.ok(contrast(adjusted, mix(bg,light,.15)) >= 3);
   }
@@ -113,10 +115,50 @@ test('small danger/contrast badges use dark ink on bright semantic fills', () =>
     const tokens = config(family === 'pill' ? 'angular-corner' : family);
     const fill = rgba(tokens[`--${key}-${danger}`]);
     assert.ok(contrast(rgba('#ffffff'),fill) < 4.5);
-    assert.ok(contrast(rgba(tokens[`--${key}-bg`]), fill) >= 4.5);
+    assert.ok(contrast(rgba('#000000'), fill) >= 4.5);
     const badge = component(`${family}/badge.tsx`);
     const contrastCase = /case 'contrast':\s*return '([^']+)'/.exec(badge)[1];
-    assert.ok(contrastCase.includes(family === 'quantum-gate' ? 'text-(--qg-bg)' : 'text-[var(--ac-bg)]'),family);
+    assert.ok(contrastCase.includes('text-black'),family);
     assert.doesNotMatch(badge,/data-\[variant=destructive\]:data-\[type=solid\]:text-white/);
   }
+});
+
+function livePalette(variant) {
+  const json = JSON.parse(read(`../../../config/variants/${variant}.json`));
+  const c = json.colors;
+  return {
+    surface: rgba(resolveColorToken(c.background ?? c.base)),
+    border: rgba(resolveColorToken(c.border)),
+    accent: rgba(resolveColorToken(json.accent?.primary ?? c.base ?? c.background)),
+    ink: rgba(resolveColorToken(c.foreground ?? c.text)),
+  };
+}
+
+test('provider palette defaults and neutral retain readable panel edges', () => {
+  const q = config('quantum-gate');
+  for (const variant of ['default','neutral']) {
+    const p = livePalette(variant);
+    const readable = mix(p.border,p.ink,.60);
+    assert.ok(contrast(readable,p.surface) >= 3, `${variant} AC and Honey`);
+    const quantum = mix(p.border,rgba(q['--qg-iris-2']),.50);
+    assert.ok(contrast(quantum,p.surface) >= 3,`${variant} QG`);
+    assert.ok(contrast(p.ink,p.surface) >= 4.5,`${variant} text`);
+    assert.ok(contrast(rgba('#000000'),mix(p.accent,p.ink,.5))>=4.5,`${variant} Honey filled badge`);
+  }
+});
+
+test('fixed saturated semantic fills have readable ink under actual provider palettes', () => {
+  const ac = config('angular-corner'), q = config('quantum-gate');
+  const black = rgba('#000000');
+  const danger = livePalette('destructive');
+  const info = livePalette('info');
+  for (const fill of [danger.accent,info.accent,rgba(ac['--ac-edge-light']),rgba(q['--qg-iris-2']),rgba(q['--qg-iris-3']),rgba('#44ff44'),rgba('#ffaa00')]) assert.ok(contrast(black,fill)>=4.5);
+  assert.ok(contrast(mix(danger.accent,rgba(ac['--ac-edge-light']),.70),danger.surface)>=4.5);
+  assert.ok(contrast(mix(rgba(q['--qg-iris-3']),rgba(q['--qg-fold-light']),.60),danger.surface)>=4.5);
+  for (const v of ['primary','secondary','accent','inverse','destructive','success','warning','info']) {
+    const p=livePalette(v);
+    assert.ok(contrast(black,mix(p.accent,p.ink,.5))>=4.5,`${v} Honey filled badge`);
+  }
+  assert.match(component('honey-comb/badge.tsx'), /bg-\[color-mix\(in_srgb,var\(--hc-accent\)_50%,var\(--hc-text,var\(--hc-accent-bright\)\)\)\] text-black/);
+  assert.match(component('_shared/alert-paint.ts'), /solid \? 'text-black'/);
 });
