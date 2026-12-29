@@ -14,7 +14,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <TextareaBase
         className={cn(techPanelEffectsClass(effects), 
-          'flex min-h-[80px] w-full border border-[var(--tp-border-inner)] bg-[var(--tp-inset)] px-3 py-2 text-sm ring-offset-[var(--tp-bg)] placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] rounded-none',
+          'flex min-h-[80px] w-full border border-[var(--tp-border-inner)] bg-[var(--tp-inset)] px-3 py-2 text-sm ring-offset-[var(--tp-bg)] placeholder:text-[var(--text-muted)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] rounded-none',
           className
         )}
         style={{ } as React.CSSProperties}

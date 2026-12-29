@@ -12,7 +12,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <TextareaBase
         className={cn(terminalWindowEffectsClass(effects), 
-          'flex min-h-[80px] w-full rounded-none border border-[var(--tm-phosphor)]/50 bg-transparent px-3 py-2 text-sm text-[var(--tm-phosphor)] placeholder:text-[var(--tm-phosphor-dim)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tm-phosphor)] disabled:cursor-not-allowed disabled:opacity-50 font-mono tracking-wider',
+          'flex min-h-[80px] w-full rounded-none border border-[var(--tm-phosphor)]/50 bg-transparent px-3 py-2 text-sm text-[var(--tm-phosphor)] placeholder:text-[var(--tm-phosphor-dim)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tm-phosphor)] disabled:cursor-not-allowed disabled:opacity-50 font-mono tracking-wider',
           className
         )}
         ref={ref}

@@ -14,7 +14,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectBase
           selectSize={selectSize}
           visualType={visualType}
           className={cn(
-              'w-full rounded-md border border-[var(--df-border)] bg-[var(--df-surface)] ps-3 py-2 text-sm placeholder:text-[var(--df-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--df-accent)] disabled:cursor-not-allowed disabled:opacity-50',
+              'w-full rounded-md border border-[var(--df-border)] bg-[var(--df-surface)] ps-3 py-2 text-sm placeholder:text-[var(--df-muted)] arise-forced-focus focus:outline-none focus:ring-2 focus:ring-[var(--df-accent)] disabled:cursor-not-allowed disabled:opacity-50',
               selectSize === 'sm' && 'ps-2 py-1',
               selectSize === 'md' && 'ps-3 py-2',
               selectSize === 'lg' && 'ps-4 py-3',

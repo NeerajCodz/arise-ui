@@ -52,7 +52,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         invalid={invalid}
         className={cn(
           'w-full font-mono font-medium rounded-sm',
-          'transition-all duration-75 outline-none file:bg-transparent file:text-xs file:font-medium file:text-[var(--text-primary)]',
+          'transition-all duration-75 arise-forced-focus outline-none file:bg-transparent file:text-xs file:font-medium file:text-[var(--text-primary)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           'focus:ring-1 focus:ring-offset-1 focus:ring-offset-[var(--cp-bg)] focus:ring-[var(--cp-accent)]',
           getVisualTypeStyles(visualType, invalid),

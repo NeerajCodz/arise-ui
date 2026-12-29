@@ -52,7 +52,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         invalid={invalid}
         className={cn(
           'w-full font-sans font-medium',
-          'transition-all duration-200 outline-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--lg-text)]',
+          'transition-all duration-200 arise-forced-focus outline-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--lg-text)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           getVisualTypeStyles(visualType, invalid),
           getSizeStyles(inputSize),

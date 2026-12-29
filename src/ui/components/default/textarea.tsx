@@ -47,7 +47,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
         size={size}
         invalid={invalid}
         className={cn(
-          'w-full transition-all duration-150 outline-none',
+          'w-full transition-all duration-150 arise-forced-focus outline-none',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           'focus:ring-2 focus:ring-offset-0 focus:ring-offset-[var(--df-bg)]',
           getTypeStyles(type, invalid),

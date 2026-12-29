@@ -14,7 +14,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
       <div dir={props.dir} className="relative font-sans">
         <NativeSelectBase
           className={cn(
-            "w-full rounded-[8px] border-none bg-[rgba(255,255,255,0.03)] ps-3 py-2 text-sm text-[var(--pd-text)] ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[var(--pd-accent)] disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full rounded-[8px] border-none bg-[rgba(255,255,255,0.03)] ps-3 py-2 text-sm text-[var(--pd-text)] ring-offset-background placeholder:text-muted-foreground arise-forced-focus focus:outline-none focus:ring-1 focus:ring-[var(--pd-accent)] disabled:cursor-not-allowed disabled:opacity-50",
             hasDisclosure ? 'appearance-none h-10 pe-9' : 'pe-3 min-h-20',
             className
           )}

@@ -13,7 +13,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <TextareaBase
         className={cn(holoFrameEffectsClass(effects), 
-          'flex min-h-[80px] w-full border border-[var(--hf-border-dim)] bg-[var(--hf-surface)] px-3 py-2 text-sm ring-offset-[var(--hf-bg)] placeholder:text-[var(--hf-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--hf-text)]',
+          'flex min-h-[80px] w-full border border-[var(--hf-border-dim)] bg-[var(--hf-surface)] px-3 py-2 text-sm ring-offset-[var(--hf-bg)] placeholder:text-[var(--hf-text)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--hf-text)]',
           className
         )}
         style={{ '--corner': '8px' } as React.CSSProperties}
