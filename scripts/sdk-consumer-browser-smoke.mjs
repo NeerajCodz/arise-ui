@@ -136,7 +136,7 @@ function commandSnapshot() {
   return {value:input.value,query:document.getElementById('command-query')?.textContent,role:input.getAttribute('role'),
     focused:document.activeElement===input,listLinked:document.getElementById(input.getAttribute('aria-controls')||'')===list&&list.getAttribute('role')==='listbox',
     visibleOptions:[...list.querySelectorAll('[role=option]')].filter(visible).map(item=>item.textContent.trim()),
-    activeOption:active?.textContent.trim()??null,activeLinked:!!(active&&list.contains(active)&&active.getAttribute('aria-selected')==='true'),
+    activeOption:active?.textContent.trim()??null,activeLinked:!!(active&&list.contains(active)&&active.getAttribute('role')==='option'&&visible(active)&&active.getAttribute('aria-selected')==='true'),
     emptyVisible:visible(document.querySelector('[data-canary="command-empty"]')),count:document.getElementById('command-count')?.textContent};
 }
 
@@ -270,8 +270,9 @@ async function main() {
     await key('Escape','Escape',27);
     await poll('dialog dismissed and focus restored',()=>evaluate('!document.querySelector("[role=dialog]")&&document.activeElement?.id==="custom-dialog-trigger"'),health);
     console.log('PASS: form, keyboard focus, native child and actual Radix custom Dialog Slot canaries');
-    await click('#select-trigger');await poll('Select option menu',()=>evaluate('!!document.querySelector("[role=option]")'),health);
-    await click('[role=option]','Beta');await waitText('select-value','beta');
+    await click('#select-trigger');
+    const selectListId=await poll('actual linked Select option menu',()=>evaluate(`(()=>{const trigger=document.getElementById('select-trigger');const id=trigger?.getAttribute('aria-controls');const list=id&&document.getElementById(id);return list?.getAttribute('role')==='listbox'&&list.getAttribute('data-state')==='open'&&[...list.querySelectorAll('[role=option]')].some(option=>option.textContent.trim()==='Beta')?id:null;})()`),health);
+    await click('[id='+JSON.stringify(selectListId)+'][role=listbox] [role=option]','Beta');await waitText('select-value','beta');
     await poll('visible Select trigger label Beta',()=>evaluate('(()=>{const e=document.getElementById("select-trigger");return e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility==="visible"&&e.innerText.trim()==="Beta"})()'),health);
     await click('#radio-second');await waitText('radio-value','second');
     assert.equal(await evaluate('document.getElementById("radio-second").getAttribute("aria-checked")'),'true');
@@ -301,7 +302,7 @@ async function main() {
     const context=(focus,count)=>poll('actual ContextMenu '+(focus??'open'),async()=>{
       assertContextMenuCanary(await evaluate('('+contextSnapshot.toString()+')()'),focus,count);return true;
     },health);
-    const closeContext=()=>poll('context menu dismissed',()=>evaluate('!document.querySelector("[data-canary=context-menu][data-state=open]")'),health);
+    const closeContext=()=>poll('context menu dismissed',()=>evaluate('!document.querySelector("[data-canary=context-menu]")'),health);
     await click('#before-context');
     await key('Tab','Tab',9);
     await poll('context trigger keyboard focus',()=>evaluate('document.activeElement?.getAttribute("data-canary")==="context-trigger"'),health);
