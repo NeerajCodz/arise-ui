@@ -11,8 +11,6 @@ interface DataTableProps<TData, TValue> {
   data: TData[];
 }
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 export function DataTable<TData, TValue>({
   columns,
   data,
@@ -82,7 +80,7 @@ export function DataTable<TData, TValue>({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <div className="rounded-none border border-[var(--ac-border)] bg-[var(--ac-surface)] p-1" style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}>
+      <div className="overflow-hidden rounded-[1.25rem] border border-[var(--ac-border)] bg-[var(--ac-surface)] p-1">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
