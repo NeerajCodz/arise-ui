@@ -44,7 +44,14 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('checkbox', 'Checkbox', 'Inputs & Actions', 'Checkbox control with a state indicator.', ['Checkbox'], '/ui/checkbox'),
   entry('dialog', 'Dialog', 'Overlays & Feedback', 'Compound overlay with trigger, content, title and close controls.', ['Dialog'], '/ui/dialog'),
   entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input'], '/ui/input'),
+  entry('label', 'Label', 'Inputs & Actions', 'Control label with a selectable visual version.', ['Label'], '/ui/label'),
   entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress'], '/ui/progress'),
+  // The public compound root and Item alias both reach the handler's versioned option.
+  entry('radio-group', 'Radio Group', 'Inputs & Actions', 'Single-choice group with versioned radio items.', ['RadioGroup', 'RadioGroupItem'], '/ui/radio-group'),
+  entry('select', 'Select', 'Inputs & Actions', 'Compound option selector with Trigger, Content, Item and Value on the root.', ['Select'], '/ui/select'),
+  entry('separator', 'Separator', 'Navigation & Layout', 'Divider with selectable orientation and visual version.', ['Separator'], '/ui/separator'),
+  entry('skeleton', 'Skeleton', 'Data Display', 'Placeholder for content while loading.', ['Skeleton'], '/ui/skeleton'),
+  entry('spinner', 'Spinner', 'Data Display', 'Loading indicator with selectable visual versions.', ['Spinner'], '/ui/spinner'),
   entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
   entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], '/ui/system', systemSource),
   // The public barrel directly exports the default Tooltip source, not its version handler.

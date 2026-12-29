@@ -14,7 +14,13 @@ const expected = {
   checkbox: ['Checkbox'],
   dialog: ['Dialog'],
   input: ['Input'],
+  label: ['Label'],
   progress: ['Progress'],
+  'radio-group': ['RadioGroup', 'RadioGroupItem'],
+  select: ['Select'],
+  separator: ['Separator'],
+  skeleton: ['Skeleton'],
+  spinner: ['Spinner'],
   'system-notification': ['SystemNotification'],
   'system-panel': ['SystemPanel'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
@@ -38,12 +44,21 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps fourteen public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps twenty public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
     publicExports.set(`src/ui/${match[2]}.tsx`, new Set(match[1].split(',').map((member) => member.trim().split(/\s+as\s+/).at(-1)!)));
   }
+  // RadioGroup is an imported compound root, with its Item exposed as a
+  // separate alias; both are public, but only Item has a family handler.
+  assert.match(barrel, /import RadioGroup from '\.\/handlers\/radio-group'/);
+  assert.match(barrel, /export \{ RadioGroup \};/);
+  assert.match(barrel, /export const RadioGroupItem = \(RadioGroup as any\)\.Item;/);
+  const radioHandler = readSource('src/ui/handlers/radio-group.tsx');
+  assert.match(radioHandler, /const RadioGroupExport = Object\.assign\(RadioGroup, \{\s*Item: RadioGroupItem,\s*\}\);/);
+  assert.match(radioHandler, /export default RadioGroupExport;/);
+  publicExports.set('src/ui/handlers/radio-group.tsx', new Set(['RadioGroup', 'RadioGroupItem']));
   assert.deepEqual(CATALOG.map((x) => x.slug).sort(), Object.keys(expected));
   for (const [slug, exports] of Object.entries(expected)) {
     const entry = getCatalogEntry(slug);
@@ -85,8 +100,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 14);
-  assert.equal(CATALOG.length, 14);
+  assert.equal(filterCatalog('  ').length, 20);
+  assert.equal(CATALOG.length, 20);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -159,7 +174,7 @@ test('catalog entries and nested arrays cannot be modified by JS consumers', () 
     assert.ok(Object.isFrozen(array));
     assert.equal(Reflect.set(array, 0, 'corrupted'), false);
   }
-  for (const slug of ['alert-dialog', 'tooltip', 'system-panel']) {
+  for (const slug of ['alert-dialog', 'tooltip', 'system-panel', 'radio-group', 'select', 'spinner']) {
     const entry = getCatalogEntry(slug)!;
     assert.ok(Object.isFrozen(entry));
     assert.ok(Object.isFrozen(entry.sourceVersions));
@@ -188,7 +203,13 @@ test('catalog links explicitly to existing local showcase routes without implyin
     checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
     dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
+    label: ['/ui/label', 'inputs/LabelShowcase'],
     progress: ['/ui/progress', 'feedback/ProgressShowcase'],
+    'radio-group': ['/ui/radio-group', 'inputs/RadioGroupShowcase'],
+    select: ['/ui/select', 'inputs/SelectShowcase'],
+    separator: ['/ui/separator', 'layout/SeparatorShowcase'],
+    skeleton: ['/ui/skeleton', 'data-display/SkeletonShowcase'],
+    spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
