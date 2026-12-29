@@ -164,7 +164,7 @@ export function assertRouterNavigation({before,after,location}) {
 const colorFunction = /(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)/i;
 const numberPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const channelPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?(?:%|deg|rad|grad|turn)?$/i;
-function opaqueColor(value) {
+export function opaqueColor(value) {
   if (typeof value !== 'string') return false;
   const source=value.trim(), match=source.match(colorFunction);
   if (!match || match[0]!==source) return false;

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -126,8 +127,7 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
     assert.equal(state.outlineWidth,'2px');
     assert.equal(state.outlineStyle,'solid');
     assertFocusSnapshot(state.focusEvidence,'inventory tile');
-    assert.notEqual(state.focusEvidence.color,'transparent');
-    assert.notEqual(state.focusEvidence.color,'rgba(0, 0, 0, 0)');
+    assert.ok(opaqueColor(state.focusEvidence.color),'inventory focus outline must have positive opacity');
   }
 }
 
@@ -141,6 +141,8 @@ test('inventory witness rejects wrong selection, detail and focus or clipped til
   for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
     {...good,description:'Illustrative access token shown before completion; not issued by this preview.'},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(0, 0, 0, 0)'}},
+    {...good,focusEvidence:{...good.focusEvidence,color:'rgba(1, 2, 3, 0)',expectedColor:'rgba(1, 2, 3, 0)'}},
+    {...good,focusEvidence:{...good.focusEvidence,color:'rgb(1 2 3 / 0%)',expectedColor:'rgb(1 2 3 / 0%)'}},
     {...good,focusEvidence:{...good.focusEvidence,offset:'0px'}},
     {...good,items:[good.items[0],{...good.items[1],checked:'true'}]},
     {...good,items:[good.items[0],{...good.items[1],right:350}]},
