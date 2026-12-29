@@ -203,6 +203,20 @@ test('pointed hex accepts a full-bleed variant without inheriting its margin', (
   assert.equal(defaultShape[0][0][0], 6.4);
 });
 
+test('flat hex can use the Honey switch shoulder without affecting nested/default hexes', () => {
+  const short = geometry('cyber-shape-hex-flat', 44, 24, { '--cyber-hex-flat-shoulder': '0.1' });
+  assert.ok(Math.abs(short[0][0][0] - 4.4) < 1e-8);
+  assert.ok(Math.abs(short[0][1][0] - 39.6) < 1e-8);
+  assert.ok(contains(short[1], [22, 12]), 'switch interior remains hollow');
+  for (const [i, vertex] of short[0].slice(0, 6).entries()) {
+    const midpoint = vertex.map((n, k) => (n + short[0][i + 1][k]) / 2);
+    const inward = midpoint.map((n, k) => n * .99 + [22, 12][k] * .01);
+    assert.ok(painted(short, inward), `switch edge ${i}`);
+  }
+  const nested = geometry('cyber-shape-hex-flat', 44, 24, {}, false, { '--cyber-hex-flat-shoulder': '0.1' });
+  assert.equal(nested[0][0][0], 11);
+});
+
 test('both frame pseudo choices paint an even-odd ring without a rectangular border', () => {
   const declarations = findRules((selector) => selector.includes('.cyber-shape-frame') && selector.includes('::before') && selector.includes('::after'));
   const ring = declarations.find((r) => r.get('clip-path')?.startsWith('polygon(evenodd,'));

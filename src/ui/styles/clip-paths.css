@@ -29,6 +29,7 @@
     --cyber-focus-color: initial;
     --cyber-tag-tip: initial;
     --cyber-hex-pointed-inset: initial;
+    --cyber-hex-flat-shoulder: initial;
   }
 }
 
@@ -160,6 +161,7 @@
 .cyber-shape-hex {
   --_cyber-hex-x: 4%;
   --_cyber-hex-y: 8%;
+  --_cyber-hex-shoulder-position: 25%;
   /* Keep the shoulder at 21/92 of the hex's inset horizontal span. */
   --_cyber-hex-shoulder-scale: 0.54347826087;
 }
@@ -167,27 +169,32 @@
 .cyber-shape-hex-flat {
   --_cyber-hex-x: 0%;
   --_cyber-hex-y: 0%;
-  --_cyber-hex-shoulder-scale: 0.5;
+  /* Unitless width ratio: .25 gives a regular flat-top hex and .1
+     retains the shallow left/right points on a switch track. */
+  --_cyber-flat-ratio: clamp(0, var(--cyber-hex-flat-shoulder, 0.25), 0.5);
+  --_cyber-hex-shoulder-position: calc(var(--_cyber-flat-ratio) * 100%);
+  --_cyber-hex-shoulder-scale: calc(1 - calc(2 * var(--_cyber-flat-ratio)));
 }
 
 .cyber-shape-hex,
 .cyber-shape-hex-flat {
   --_cyber-hex-line: clamp(0px, var(--_cyber-render-width), calc(50% - var(--_cyber-hex-y)));
   --_cyber-hex-shoulder: calc(var(--_cyber-hex-line) * var(--_cyber-hex-shoulder-scale));
+  --_cyber-hex-far-shoulder-position: calc(100% - var(--_cyber-hex-shoulder-position));
   --_cyber-hex-top: calc(var(--_cyber-hex-y) + var(--_cyber-hex-line));
   --_cyber-hex-bottom: calc(100% - var(--_cyber-hex-top));
   --_cyber-ring-outer:
-    25% var(--_cyber-hex-y), 75% var(--_cyber-hex-y), calc(100% - var(--_cyber-hex-x)) 50%,
-    75% calc(100% - var(--_cyber-hex-y)), 25% calc(100% - var(--_cyber-hex-y)), var(--_cyber-hex-x) 50%,
-    25% var(--_cyber-hex-y);
+    var(--_cyber-hex-shoulder-position) var(--_cyber-hex-y), var(--_cyber-hex-far-shoulder-position) var(--_cyber-hex-y), calc(100% - var(--_cyber-hex-x)) 50%,
+    var(--_cyber-hex-far-shoulder-position) calc(100% - var(--_cyber-hex-y)), var(--_cyber-hex-shoulder-position) calc(100% - var(--_cyber-hex-y)), var(--_cyber-hex-x) 50%,
+    var(--_cyber-hex-shoulder-position) var(--_cyber-hex-y);
   --_cyber-ring-inner:
-    calc(25% + var(--_cyber-hex-shoulder)) var(--_cyber-hex-top),
+    calc(var(--_cyber-hex-shoulder-position) + var(--_cyber-hex-shoulder)) var(--_cyber-hex-top),
     calc(var(--_cyber-hex-x) + var(--_cyber-hex-line)) 50%,
-    calc(25% + var(--_cyber-hex-shoulder)) var(--_cyber-hex-bottom),
-    calc(75% - var(--_cyber-hex-shoulder)) var(--_cyber-hex-bottom),
+    calc(var(--_cyber-hex-shoulder-position) + var(--_cyber-hex-shoulder)) var(--_cyber-hex-bottom),
+    calc(var(--_cyber-hex-far-shoulder-position) - var(--_cyber-hex-shoulder)) var(--_cyber-hex-bottom),
     calc(100% - var(--_cyber-hex-x) - var(--_cyber-hex-line)) 50%,
-    calc(75% - var(--_cyber-hex-shoulder)) var(--_cyber-hex-top),
-    calc(25% + var(--_cyber-hex-shoulder)) var(--_cyber-hex-top);
+    calc(var(--_cyber-hex-far-shoulder-position) - var(--_cyber-hex-shoulder)) var(--_cyber-hex-top),
+    calc(var(--_cyber-hex-shoulder-position) + var(--_cyber-hex-shoulder)) var(--_cyber-hex-top);
 }
 
 .cyber-shape-hex-pointed {
