@@ -18,7 +18,7 @@ const badgeVariants = cva(
           "bg-[var(--hc-surface)] text-[var(--hc-text,var(--hc-text-primary))] hover:bg-[var(--hc-surface)]/80 [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))]",
         destructive:
           "[--cyber-border-color:transparent] bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-[var(--hc-text,var(--hc-text-primary))] [--cyber-border-color:var(--hc-accent)]",
+        outline: "text-[var(--hc-text,var(--hc-text-primary))] [--cyber-border-color:color-mix(in_srgb,var(--hc-accent)_40%,var(--hc-text,var(--hc-accent-bright)))]",
       },
     },
     defaultVariants: {

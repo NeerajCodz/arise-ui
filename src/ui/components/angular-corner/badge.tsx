@@ -11,9 +11,9 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'default':
       return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
     case 'solid':
-      return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-edge-light)] font-bold';
+      return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-edge-light)] font-bold';
     case 'outline':
-      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-text,var(--ac-edge-light))]';
+      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--ac-edge-light))]';
     case 'ghost':
       return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))] hover:bg-[var(--ac-surface)]';
     case 'inverse':

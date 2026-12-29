@@ -9,9 +9,9 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'default':
       return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] shadow-sm';
     case 'solid':
-      return 'bg-[var(--ac-accent-dim)] border-2 border-[var(--ac-accent)] text-[var(--ac-edge-light)]';
+      return 'bg-[var(--ac-accent-dim)] border-2 border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-edge-light)]';
     case 'outline':
-      return 'bg-transparent border-2 border-[var(--ac-accent)] text-[var(--ac-text,var(--ac-edge-light))]';
+      return 'bg-transparent border-2 border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--ac-edge-light))]';
     case 'ghost':
       return 'bg-transparent border-none text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
     case 'inverse':
@@ -62,9 +62,10 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         className={cn(
           'arise-selectable-cut-panel transition-all duration-300 relative font-mono',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'rounded-[2.25rem] data-[size=sm]:rounded-[1.75rem] data-[size=lg]:rounded-[2.75rem]',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'data-[selected]:outline-solid data-[selected]:outline-2 data-[selected]:outline-offset-[-2px] data-[selected]:outline-current data-[selected]:focus-visible:outline-4',
           getVisualTypeStyles(type),
           getSizeStyles(size),
-          clickable && 'cursor-pointer hover:border-[var(--ac-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
+          clickable && 'cursor-pointer hover:border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
           className
         )}
         {...props}

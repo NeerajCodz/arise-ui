@@ -10,9 +10,9 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'default':
       return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] shadow-sm';
     case 'solid':
-      return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-edge-light)]';
+      return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-edge-light)]';
     case 'outline':
-      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-text,var(--ac-edge-light))]';
+      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--ac-edge-light))]';
     case 'ghost':
       return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
     case 'inverse':
@@ -64,9 +64,10 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         className={cn(
           'arise-selectable-cut-panel transition-all duration-300 relative font-mono',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]', asChild),
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'data-[selected]:[--cyber-border-width:3px] data-[selected]:[--cyber-border-color:currentColor] data-[selected]:hover:[--cyber-border-color:currentColor]',
           getVisualTypeStyles(type),
           getSizeStyles(size),
-          clickable && 'cursor-pointer hover:[--cyber-border-color:var(--ac-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
+          clickable && 'cursor-pointer hover:[--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
           className
         )}
         {...props}

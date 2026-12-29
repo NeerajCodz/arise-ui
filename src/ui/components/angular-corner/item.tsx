@@ -10,9 +10,9 @@ const itemVariants = cva(
     variants: {
       type: {
         default: "[--cyber-border-width:0px] bg-transparent text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] hover:bg-[var(--ac-accent)]/5 hover:text-[var(--ac-text,var(--ac-edge-light))]",
-        outline: "[--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-transparent hover:[--cyber-border-color:var(--ac-accent)] hover:bg-[var(--ac-accent)]/5 text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]",
+        outline: "[--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-transparent hover:[--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:bg-[var(--ac-accent)]/5 text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]",
         ghost: "[--cyber-border-width:0px] hover:bg-[var(--ac-surface)] hover:text-[var(--ac-text,var(--ac-edge-light))] text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))]",
-        elevated: "bg-[var(--ac-surface)] [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] hover:[--cyber-border-color:var(--ac-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
+        elevated: "bg-[var(--ac-surface)] [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] hover:[--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
         flat: "[--cyber-border-width:0px] bg-[var(--ac-surface)]/50 text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))] hover:bg-[var(--ac-surface)] hover:text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]",
         unstyled: "",
       },
@@ -28,7 +28,7 @@ const itemVariants = cva(
         false: "pointer-events-none",
       },
       selected: {
-        true: "bg-[var(--ac-accent)]/10 [--cyber-border-color:var(--ac-accent)] text-[var(--ac-text,var(--ac-edge-light))]",
+        true: "bg-[var(--ac-accent)]/10 text-[var(--ac-text,var(--ac-edge-light))]",
         false: "",
       },
       disabled: {
@@ -62,6 +62,7 @@ const Item = React.forwardRef<HTMLDivElement, ItemProps>(
             'arise-selectable-cut-panel font-mono',
             type !== 'unstyled' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]'),
             interactive && !shouldUseShapeFrame(style) && 'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-edge-light)]',
+            type !== 'unstyled' && 'data-[selected]:[--cyber-border-width:2px] data-[selected]:[--cyber-border-color:var(--ac-text,var(--ac-edge-light))] data-[selected]:hover:[--cyber-border-color:var(--ac-text,var(--ac-edge-light))]',
             itemVariants({ type, size, interactive, selected, disabled, className })
         )}
         style={style}
@@ -135,7 +136,7 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
       className={cn(
           shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]"),
           "[--corner:2px] ml-auto flex h-5 min-w-5 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))] font-mono",
-          "group-hover:[--cyber-border-color:var(--ac-accent)] group-hover:text-[var(--ac-text,var(--ac-edge-light))] transition-colors",
+          "group-hover:[--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] group-hover:text-[var(--ac-text,var(--ac-edge-light))] transition-colors",
           className
       )}
       {...props}
@@ -151,7 +152,7 @@ const ItemAction = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttribute
       style={style}
       className={cn(
         shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]"),
-          "[--corner:3px] ml-auto flex h-7 w-7 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:transparent] text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:[--cyber-border-color:var(--ac-accent)] hover:text-[var(--ac-text,var(--ac-edge-light))] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 transition-all",
+          "[--corner:3px] ml-auto flex h-7 w-7 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:transparent] text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:[--cyber-border-color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:text-[var(--ac-text,var(--ac-edge-light))] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 transition-all",
         !shouldUseShapeFrame(style) && "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-edge-light)]",
         className
       )}

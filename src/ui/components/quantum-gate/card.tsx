@@ -75,6 +75,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         className={cn(quantumGateEffectsClass(effects), 
           'arise-selectable-cut-panel transition-all duration-400 relative font-sans',
           type !== 'unstyled' && type !== 'link' && type !== 'flat' && shapeFrameClass(style, 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]', asChild),
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'data-[selected]:[--cyber-border-width:2px] data-[selected]:[--cyber-border-color:currentColor] data-[selected]:hover:[--cyber-border-color:currentColor]',
           getVisualTypeStyles(type),
           effects === 'off' && 'before:!hidden',
           getSizeStyles(size),

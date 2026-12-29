@@ -10,9 +10,9 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'default':
       return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]';
     case 'solid':
-      return 'bg-[var(--ac-accent-dim)] border-2 border-[var(--ac-accent)] text-[var(--ac-edge-light)] font-bold';
+      return 'bg-[var(--ac-accent-dim)] border-2 border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-edge-light)] font-bold';
     case 'outline':
-      return 'bg-transparent border-2 border-[var(--ac-accent)] text-[var(--ac-text,var(--ac-edge-light))]';
+      return 'bg-transparent border-2 border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--ac-edge-light))]';
     case 'ghost':
       return 'bg-transparent border-none text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))] hover:bg-[var(--ac-surface)]';
     case 'inverse':
