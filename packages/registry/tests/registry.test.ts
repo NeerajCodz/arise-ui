@@ -320,13 +320,18 @@ test('catalog links explicitly to existing local showcase routes without implyin
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: alternate showcase path changed`);
     }
   }
-  // The same System showcase uses all three exported compositions, not three routes.
+  // The same System showcase uses the public compositions, including the objective list nested inside the quest panel.
   const system = readSource('src/pages/showcases/compositions/SystemShowcase.tsx');
   assert.match(system, /import \{[^}]*\bSystemPanel\b[^}]*\} from '@arise-ui\/ui'/);
   assert.match(system, /<SystemPanel\b/);
   assert.match(system, /<SystemNotification\b/);
-  assert.match(system, /import \{[^}]*\bSystemObjectiveList\b[^}]*\} from '@arise-ui\/ui'/);
-  assert.match(system, /<SystemObjectiveList\b/);
+  assert.match(system, /import \{[^}]*\bSystemQuestPanel\b[^}]*\} from '@arise-ui\/ui'/);
+  assert.match(system, /<SystemQuestPanel\b[^>]*items=\{tasks\}/);
+  const objective = getCatalogEntry('system-objective-list')!;
+  assert.equal(objective.sourcePath, 'src/ui/compositions/system/system-surfaces.tsx');
+  const composition = readSource(objective.sourcePath);
+  const quest = composition.slice(composition.indexOf('export const SystemQuestPanel ='));
+  assert.match(quest, /<SystemObjectiveList\b[^>]*items=\{items\}/);
   assert.match(system, /<SystemMetricList\b/);
   // The existing web demo deliberately imports a different Tooltip implementation.
   const tooltip = readSource('src/pages/showcases/overlays/TooltipShowcase.tsx');
