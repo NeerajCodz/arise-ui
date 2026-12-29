@@ -104,6 +104,41 @@ function assertFocusSnapshot(state, label) {
   assert.equal(state.color, state.expectedColor, label + ': unexpected outline color');
 }
 
+function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) {
+  assert.equal(state.label, 'Completion grant preview');
+  assert.deepEqual(state.items.map(item => item.id), ['merit','token']);
+  assert.deepEqual(state.items.map(item => item.checked), ['merit','token'].map(id=>id===selected?'true':'false'));
+  for(const item of state.items) {
+    assert.equal(item.type,'button');
+    assert.equal(item.detailLinked,true);
+    assert.ok(Number.isFinite(item.left)&&Number.isFinite(item.right)&&item.left>=-1&&item.right<=state.clientWidth+1&&item.right>item.left,'inventory tile overflow');
+    assert.ok(item.height>=44,'inventory tile below 44px');
+  }
+  const detail = selected==='merit'?'25 merit points':'Archive access token';
+  assert.equal(state.selectedDetail,detail);
+  assert.ok(state.description.includes('not issued by this preview'));
+  if(requireKeyboardFocus) {
+    assert.equal(state.focus,selected);
+    assert.equal(state.focusVisible,true);
+    assert.equal(state.outlineWidth,'2px');
+    assert.equal(state.outlineStyle,'solid');
+  }
+}
+
+test('inventory witness rejects wrong selection, detail and focus or clipped tiles', () => {
+  const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
+    description:'Illustrative merit points; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
+    items:[{id:'merit',checked:'true',type:'button',detailLinked:true,left:10,right:160,height:44},
+      {id:'token',checked:'false',type:'button',detailLinked:true,left:170,right:310,height:44}]};
+  assert.doesNotThrow(()=>assertInventorySnapshot(good,'merit',true));
+  for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
+    {...good,items:[good.items[0],{...good.items[1],checked:'true'}]},
+    {...good,items:[good.items[0],{...good.items[1],right:350}]},
+    {...good,items:[good.items[0],{...good.items[1],detailLinked:false}]}]) {
+    assert.throws(()=>assertInventorySnapshot(bad,'merit',true));
+  }
+});
+
 function validSnapshot() {
   const labels = ['DASHBOARD', 'PANELS', 'ELEMENTS', 'SHOWCASES'];
   return {
@@ -326,6 +361,26 @@ function pageSnapshot() {
   };
 }
 
+function inventorySnapshot() {
+  const root=document.querySelector('.arise-system-inventory');
+  const group=root?.querySelector('[role="radiogroup"]');
+  const label=group&&document.getElementById(group.getAttribute('aria-labelledby')||'');
+  const detail=root?.querySelector('.arise-system-inventory__detail');
+  const items=[...(group?.querySelectorAll('[role="radio"]')??[])].map(item=>{
+    const rect=item.getBoundingClientRect();
+    return {id:item.getAttribute('data-item-id'), checked:item.getAttribute('aria-checked'),type:item.getAttribute('type'),
+      detailLinked:!!(detail&&item.getAttribute('aria-controls')===detail.id),
+      left:rect.left,right:rect.right,height:rect.height};
+  });
+  const active=document.activeElement;
+  const focusStyle=active&&getComputedStyle(active);
+  return {label:label?.textContent,clientWidth:document.documentElement.clientWidth,items,
+    selectedDetail:detail?.querySelector('strong')?.textContent,
+    description:detail?.querySelector('p:last-child')?.textContent??'',
+    focus:active?.getAttribute('data-item-id'),focusVisible:active?.matches(':focus-visible'),
+    outlineWidth:focusStyle?.outlineWidth,outlineStyle:focusStyle?.outlineStyle};
+}
+
 function frameSnapshot() {
   const shells = [...document.querySelectorAll('.arise-system-preview .arise-system-shell')];
   return {
@@ -505,9 +560,24 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await checkFrameState('on', false, false);
     console.log('PASS: 1440px bounds, progress ARIA, dismissal/restore, keyboard focus and computed glow/outline');
 
+    const checkInventory = (selected, keyboard = false) => poll('actual inventory '+selected, async () => {
+      assertInventorySnapshot(await evaluate('('+inventorySnapshot.toString()+')()'),selected,keyboard);
+      return true;
+    });
+    await checkInventory('merit');
+    await click('.arise-system-inventory [data-item-id="token"]');
+    await checkInventory('token');
+    const arrow = {key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37,nativeVirtualKeyCode:37};
+    await send('Input.dispatchKeyEvent',{type:'keyDown',...arrow});
+    await send('Input.dispatchKeyEvent',{type:'keyUp',...arrow});
+    await checkInventory('merit',true);
+    console.log('PASS: actual inventory pointer selection, linked details and radio keyboard focus');
+
+
     for (const width of [768, 320]) {
       await viewport(width);
       await captureTop(width);
+      await checkInventory('merit');
       console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
     }
     await delay(200);
