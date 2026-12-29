@@ -18,4 +18,37 @@ The staging command requires the exact ten nonempty compiled `.js` modules in th
 
 For actual compiled acceptance, copy the staged candidate directory into a newly created temporary directory outside the checkout, with no project `node_modules` or package links. Run `node <copied-stage>/dist/cli/src/cli.js doctor`, `list --query System`, `plan button --target components/button.tsx --dry-run` (which must report `writes=0`), `help` and an unsupported command (which must exit nonzero), using the temporary directory as the working directory. Verify there are no app-source imports, dependency installations, or writes other than explicitly planned command output, and confirm actual catalog results and honest metadata-only wording. The source CLI help still describes its repository invocation; revise help with the CLI command owner before claiming a usable installed bin. Any new command has its own acceptance, including dry-run/path safety for copy-in planning.
 
-No tarball or installation is performed by this change. Only after actual compile and isolated smoke receipts, a separate private `npm pack --offline --ignore-scripts` and clean fixture install can verify the allowlist, executable bin mode, Node resolution and CLI behavior. Public package name, licensing, publication, actual `init/add` writes, native and web SDK acceptance remain separate gates.
+## Separate installed-bin gate (not yet executed)
+
+Only after the locked compiler and copied-stage smoke pass, run on Linux:
+
+```sh
+node --test scripts/tests/cli-pack-smoke.test.mjs
+node scripts/cli-pack-smoke.mjs
+```
+
+The gate accepts only the ten compiled JS files and exact private manifest.
+It copies their bytes into a fresh disposable directory outside the checkout,
+uses isolated npm configuration/cache, and validates a local offline ignored-scripts
+pack dry-run and actual archive against the exact 11-file byte inventory,
+including the executable archive bin. It then generates a lock with
+`npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund --workspaces=false --package-lock=true --lockfile-version=3`
+for a fixture containing the verified local tarball only. Before
+`npm ci --offline --ignore-scripts --no-audit --no-fund --workspaces=false --package-lock=true --bin-links=true`,
+the lock must contain just the fixture and the exact integrity-bound local CLI
+package with no registry entries, links, lifecycle scripts or dependencies.
+
+Check every installed package file against the archive inventory, the installed
+bin's mode and symlink to the fixture package, and invoke that absolute linked
+binary directly from a separate empty cwd. The same doctor/list/plan/help and
+unsupported-init controls must pass without cwd writes. The gate logs tarball
+and fixture-lock SHA-256, exact file and command counts, then removes only its
+own fresh scratch directory. It does not publish, globally install, invoke
+npm exec/npx, or fall back online. The fixture tests use synthetic bytes and
+never pack or install. Until actual execution, installed-bin behavior remains
+unverified; the repository-path help usage remains a separate UX limitation.
+
+Public package name, licensing, publication, actual `init/add` writes, native
+and web SDK acceptance remain separate gates. Enable this gate independently
+after the foundation review rather than treating it as already-completed web
+SDK acceptance.
