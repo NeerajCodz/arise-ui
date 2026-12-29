@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { getLegacyFramePoints } from '../../../src/pages/legacy-frame-geometry.ts';
 
 const root = new URL('../../../', import.meta.url);
 const read = relative => readFileSync(new URL(relative, root), 'utf8');
@@ -87,4 +88,39 @@ test('card showcase forwards its selected structural type through the public Car
   assert.match(source,/defaultType="outline"/);
   assert.match(source,/type=\{type === 'outline' \|\| type === 'solid' \? type : 'default'\}/);
   assert.doesNotMatch(source,/uiType=\{type\}/);
+});
+
+test('legacy previews use recovered strokes rather than clipped rectangles', () => {
+  const page = read('src/pages/legacy.tsx');
+  assert.match(page, /<LegacyFrame shape=\{`v\$\{version\}`\}/);
+  assert.match(page, /<LegacyFrame shape="live-right"/);
+  assert.match(page, /<LegacyFrame shape="tall"/);
+  assert.match(page, /vectorEffect="non-scaling-stroke"/);
+  assert.doesNotMatch(page, /clip-path-(?:v[1-7]|panel|tall|live-right|button)\b/);
+});
+test('legacy clips stay distinct and preserve notches', () => {
+  const shapes = ['v1','v2','v3','v4','v5','v6','v7'];
+  assert.equal(new Set(shapes.map(shape => getLegacyFramePoints(shape, 301, 201))).size, 7);
+  assert.ok(getLegacyFramePoints('v1', 301, 201).includes('150.5,190.5'));
+  assert.ok(getLegacyFramePoints('v7', 301, 201).includes('150.5,10.5'));
+  assert.equal(getLegacyFramePoints('v3', 301, 201).split(' ')[1], '240.5,0.5');
+  assert.equal(getLegacyFramePoints('live-right', 301, 101).split(' ')[0], '45.5,0.5');
+});
+test('legacy previews have a simple bounded polygon at narrow and wide sizes', () => {
+  const cross = (a,b,c) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const shapes = ['panel','tall','v1','v2','v3','v4','v5','v6','v7','live-right'];
+  for (const width of [1.25,7,39,121.5,288,301]) for (const height of [1.25,18,44,96,192.25]) for (const shape of shapes) {
+    const result = getLegacyFramePoints(shape,width,height);
+    const pts = result.split(' ').map(pair => pair.split(',').map(Number));
+    assert.equal(new Set(result.split(' ')).size, pts.length);
+    assert.ok(pts.length >= 4);
+    assert.ok(pts.every(([x,y])=> x >= .5 && x <= width-.5 && y >= .5 && y <= height-.5));
+    for(let i=0;i<pts.length;i++) for(let j=i+2;j<pts.length;j++) {
+      if(i===0 && j===pts.length-1) continue;
+      const a=pts[i],b=pts[(i+1)%pts.length],c=pts[j],d=pts[(j+1)%pts.length];
+      assert.ok(!(cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0),shape+' crosses itself');
+    }
+  }
+  assert.equal(getLegacyFramePoints('v2',NaN,100),'');
+  assert.equal(getLegacyFramePoints('v7',0,100),'');
 });

@@ -148,17 +148,6 @@ const AppContent = () => {
           from { transform: translateY(-50%); }
           to { transform: translateY(50%); }
         }
-        .clip-path-header {
-          clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%);
-        }
-        .clip-path-panel {
-          clip-path: polygon(
-            0 15px, 15px 0,
-            calc(100% - 15px) 0, 100% 15px,
-            100% calc(100% - 15px), calc(100% - 15px) 100%,
-            15px 100%, 0 calc(100% - 15px)
-          );
-        }
       `}</style>
     </div>
   );

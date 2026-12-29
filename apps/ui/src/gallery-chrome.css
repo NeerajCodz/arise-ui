@@ -203,3 +203,81 @@
     letter-spacing: 0.075em;
   }
 }
+
+/* Recover the old demo silhouettes without drawing clipped rectangular strokes. */
+.arise-docs-legacy {
+  --legacy-accent-bright: color-mix(in srgb, var(--docs-accent) 60%, transparent);
+  --legacy-accent-muted: color-mix(in srgb, var(--docs-accent) 20%, transparent);
+  --legacy-accent-quiet: color-mix(in srgb, var(--docs-accent) 10%, transparent);
+  --legacy-accent-subtle: color-mix(in srgb, var(--docs-accent) 5%, transparent);
+}
+
+.arise-docs-legacy-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.arise-docs-legacy-frame > svg > polygon {
+  fill: var(--docs-surface);
+  stroke: var(--docs-frame);
+  stroke-width: 1px;
+}
+
+.arise-docs-legacy-button {
+  --cyber-cut-tl: 0px;
+  --cyber-cut-tr: 0px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 10px;
+  --cyber-border-color: var(--docs-frame);
+  --cyber-focus-color: var(--docs-focus);
+  min-height: 44px;
+  background: var(--docs-surface);
+  color: var(--docs-ink);
+}
+
+.arise-docs-legacy-button:hover {
+  --cyber-border-color: var(--docs-visible-accent);
+}
+
+.arise-docs-legacy-button-icon,
+.arise-docs-legacy-title,
+.arise-docs-legacy-live-label {
+  background: color-mix(in srgb, var(--docs-surface) 82%, var(--docs-accent));
+  color: var(--docs-ink);
+}
+
+.arise-docs-legacy-button-icon {
+  flex: none;
+  clip-path: polygon(0 0, 100% 0, 75% 100%, 0 100%);
+}
+
+.arise-docs-legacy-title {
+  clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%);
+}
+
+.arise-docs-legacy-live-label {
+  flex: none;
+  clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%);
+}
+
+.arise-docs-legacy-live-status {
+  padding-inline-start: 1.5rem;
+}
+
+@media (forced-colors: active) {
+  .arise-docs-legacy-frame > svg > polygon {
+    forced-color-adjust: none;
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .arise-docs-nav-link:focus-visible,
+  .arise-docs-showcase-field:focus-visible {
+    outline-color: Highlight;
+  }
+  .arise-docs-nav-link[aria-current="page"] .arise-docs-nav-face,
+  .arise-docs-showcase-action[aria-pressed="true"] {
+    --cyber-border-width: 2px;
+  }
+}
