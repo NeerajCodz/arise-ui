@@ -581,9 +581,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await checkInventory('merit');
     await click('.arise-system-inventory [data-item-id="token"]');
     await checkInventory('token');
+    await poll('actual inventory token pointer focus',()=>evaluate('document.activeElement===document.querySelector('+JSON.stringify('.arise-system-inventory [data-item-id="token"]')+')'));
     const arrow = {key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37,nativeVirtualKeyCode:37};
+    // Hold the physical key until actual roving focus and controlled selection
+    // settle; immediate keyUp can race asynchronous radio focus handling.
     await send('Input.dispatchKeyEvent',{type:'keyDown',...arrow});
-    await send('Input.dispatchKeyEvent',{type:'keyUp',...arrow});
+    try {
+      await checkInventory('merit',true);
+    } finally {
+      await send('Input.dispatchKeyEvent',{type:'keyUp',...arrow});
+    }
     await checkInventory('merit',true);
     console.log('PASS: actual inventory pointer selection, linked details and radio keyboard focus');
 
