@@ -14,6 +14,9 @@ export interface TypographyPartProps extends React.HTMLAttributes<HTMLElement> {
   effects?: string;
 }
 
+/** Block quotations also accept their native citation URL. */
+export type TypographyBlockquoteProps = TypographyPartProps & Pick<React.BlockquoteHTMLAttributes<HTMLQuoteElement>, 'cite'>;
+
 const moduleCache = new Map<string, TypographyExportModule>();
 
 async function loadTypographyModule(version: Version): Promise<TypographyExportModule> {
@@ -26,6 +29,8 @@ async function loadTypographyModule(version: Version): Promise<TypographyExportM
   }
 }
 
+function createTypographyPart(part: 'Blockquote'): React.ForwardRefExoticComponent<TypographyBlockquoteProps & React.RefAttributes<HTMLElement>>;
+function createTypographyPart(part: TypographyPartName): React.ForwardRefExoticComponent<TypographyPartProps & React.RefAttributes<HTMLElement>>;
 function createTypographyPart(part: TypographyPartName) {
   const TypographyPart = React.forwardRef<HTMLElement, TypographyPartProps>(function TypographyPart(
     { version = 'default', variant = 'default', type: _type, effects: _effects, ...props },

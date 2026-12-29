@@ -100,3 +100,29 @@ test('showcase labels source absence without claiming a specific fallback render
   assert.match(showcase, /No named \{part\} in this family.s source;[^<]*fallback/i);
   assert.doesNotMatch(showcase, /semantic text fallback|intrinsic HTML fallback/i);
 });
+
+test('Blockquote alone exposes the native cite attribute and retains the shared ref API', () => {
+  const handler = readFileSync(new URL('../typography.tsx', import.meta.url), 'utf8');
+  assert.match(handler, /export type TypographyBlockquoteProps = TypographyPartProps & Pick<React\.BlockquoteHTMLAttributes<HTMLQuoteElement>, 'cite'>;/);
+  assert.match(handler, /function createTypographyPart\(part: 'Blockquote'\): React\.ForwardRefExoticComponent<TypographyBlockquoteProps & React\.RefAttributes<HTMLElement>>;/);
+  assert.match(handler, /function createTypographyPart\(part: TypographyPartName\): React\.ForwardRefExoticComponent<TypographyPartProps & React\.RefAttributes<HTMLElement>>;/);
+  assert.match(handler, /Blockquote: createTypographyPart\('Blockquote'\)/);
+  const publicEntry = readFileSync(new URL('../../index.ts', import.meta.url), 'utf8');
+  assert.match(publicEntry, /export type \{ TypographyBlockquoteProps \} from '.\/handlers\/typography';/);
+});
+
+test('native cite is typed by the five actual quote families and existing semantic branch forwarding stays intact', () => {
+  const base = readFileSync(new URL('../../components/_base/typography.tsx', import.meta.url), 'utf8');
+  assert.match(base, /interface TypographyBlockquoteBaseProps extends React\.BlockquoteHTMLAttributes<HTMLQuoteElement>/);
+  assert.match(base, /<blockquote ref=\{ref\} data-variant=\{variant\} \{\.\.\.props\}/);
+  const honey = readFileSync(new URL('../../components/honey-comb/typography.tsx', import.meta.url), 'utf8');
+  assert.match(honey, /const blockquote = React\.forwardRef<HTMLQuoteElement, React\.BlockquoteHTMLAttributes<HTMLQuoteElement>>/);
+  const padding = readFileSync(new URL('../../components/padding/typography.tsx', import.meta.url), 'utf8');
+  assert.match(padding, /function Blockquote\(\{ className, \.\.\.props \}: React\.ComponentProps<"blockquote">\)/);
+  const handler = readFileSync(new URL('../typography.tsx', import.meta.url), 'utf8');
+  assert.match(handler, /return <Part ref=\{ref\} \{\.\.\.variantProps\} \{\.\.\.props\} \/>/);
+  assert.match(handler, /return React\.createElement\(fallbackTag, \{ ref, \.\.\.props \}\)/);
+  assert.equal(typography.getTypographyFallbackTag('Blockquote'), 'blockquote');
+  assert.deepEqual(VERSIONS.filter(version => typography.getTypographySourceParts(version).includes('Blockquote')),
+    ['border', 'circuit-board', 'default', 'honey-comb', 'padding']);
+});

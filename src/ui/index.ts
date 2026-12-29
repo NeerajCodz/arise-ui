@@ -101,6 +101,7 @@ export { Toggle } from './components/default/toggle';
 export { Tooltip,TooltipContent,TooltipProvider,TooltipTrigger } from './components/default/tooltip';
 export { default as Spinner } from './handlers/spinner';
 export { default as Typography } from './handlers/typography';
+export type { TypographyBlockquoteProps } from './handlers/typography';
 export { getTypographySourceParts, type TypographyPartName } from './handlers/typography-parts';
 
 import { NavigationMenuContent, NavigationMenuIndicator, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenu as NavigationMenuRoot, NavigationMenuTrigger, NavigationMenuViewport } from './components/default/navigation-menu';
