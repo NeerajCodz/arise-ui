@@ -67,3 +67,20 @@ test('actual public Default and gallery ToggleGroup roots keep vertical Radix se
     assert.match(markup, /aria-pressed="false"/);
   }
 });
+
+test('existing outline style reaches selected standalone and group skins, including Neon children', async () => {
+  const { Toggle: LargeToggle } = await import('../../../src/ui/components/large/toggle');
+  const { ToggleGroup: LargeGroup, ToggleGroupItem: LargeItem } = await import('../../../src/ui/components/large/toggle-group');
+  const { ToggleGroup: NeonGroup, ToggleGroupItem: NeonItem } = await import('../../../src/ui/components/neon/toggle-group');
+  const standalone = renderToStaticMarkup(<LargeToggle visualType="outline">Outline</LargeToggle>);
+  const ordinary = renderToStaticMarkup(<LargeToggle visualType="default">Default</LargeToggle>);
+  assert.match(standalone, /border-\[var\(--lg-border\)\]/);
+  assert.doesNotMatch(ordinary, /border-\[var\(--lg-border\)\]/);
+  const grouped = renderToStaticMarkup(<LargeGroup type="multiple" visualType="outline"><LargeItem value="a">A</LargeItem></LargeGroup>);
+  assert.match(grouped, /border-\[var\(--lg-border\)\]/);
+  const pub = renderToStaticMarkup(<ToggleGroup type="multiple" visualType="outline"><ToggleGroup.Item value="a">A</ToggleGroup.Item></ToggleGroup>);
+  assert.match(pub, /border-\[var\(--df-border\)\]/);
+  const neon = renderToStaticMarkup(<NeonGroup type="multiple" visualType="outline"><NeonItem value="a">Visible neon item</NeonItem></NeonGroup>);
+  assert.match(neon, /Visible neon item/);
+  assert.match(neon, /border-\[var\(--ne-primary\)\]/);
+});

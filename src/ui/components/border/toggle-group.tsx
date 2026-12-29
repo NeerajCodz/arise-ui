@@ -1,3 +1,4 @@
+import { buttonGroupSeamClass } from '../_shared/button-group-layout';
 import { resolveToggleStructure } from '../_shared/toggle-structure';
 import { cn } from '@/lib/utils';
 import { ToggleGroupBase, ToggleGroupItemBase, type ToggleGroupBaseProps, type ToggleGroupItemBaseProps } from '@/ui/components/_base/toggle-group';
@@ -8,11 +9,16 @@ import { toggleVariants } from './toggle';
 const ToggleGroupVisualContext = React.createContext<string | undefined>(undefined);
 
 const ToggleGroup = React.forwardRef<React.ComponentRef<typeof ToggleGroupBase>, ToggleGroupBaseProps>(
-  ({ className, visualType, children, ...props }, ref) => (
+  ({ className, visualType, appearance = 'joined', children, ...props }, ref) => (
     <ToggleGroupBase
       ref={ref}
       visualType={visualType}
-      className={cn('flex data-[orientation=vertical]:flex-col items-center justify-center gap-1', className)}
+      appearance={appearance}
+      className={cn(
+        'flex data-[orientation=vertical]:flex-col items-center justify-center',
+        appearance === 'separated' ? 'gap-2' : buttonGroupSeamClass(props.orientation === 'vertical' ? 'vertical' : 'horizontal'),
+        className
+      )}
       {...props}
     >
       <ToggleGroupVisualContext.Provider value={visualType}>{children}</ToggleGroupVisualContext.Provider>

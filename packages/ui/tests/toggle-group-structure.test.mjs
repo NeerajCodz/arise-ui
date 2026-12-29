@@ -26,3 +26,11 @@ test('gallery does not advertise an unimplemented ToggleGroup solid structural c
   const source = readFileSync(new URL('../../../src/pages/showcases/buttons/ToggleGroupShowcase.tsx', import.meta.url), 'utf8');
   assert.match(source, /TOGGLE_GROUP_TYPES = \['default', 'outline'\]/);
 });
+
+test('the Base-backed Border and Circuit groups honor their existing separation option', () => {
+  for (const family of ['border', 'circuit-board']) {
+    const source = read(family);
+    assert.match(source, /appearance === 'separated' \? 'gap-2' : buttonGroupSeamClass/);
+    assert.match(source, /appearance=\{appearance\}/);
+  }
+});
