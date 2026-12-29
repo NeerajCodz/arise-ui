@@ -7,7 +7,7 @@ import { SheetBase } from '@/ui/components/_base/sheet';
 import { SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/ui/handlers/sheet';
 import { ShowcaseTemplate } from '../_components';
 
-const SHEET_TYPES = ['default', 'side'];
+const SHEET_TYPES = ['default'];
 
 export function SheetShowcase() {
   return (
@@ -15,6 +15,7 @@ export function SheetShowcase() {
       componentName="Sheet"
       availableTypes={SHEET_TYPES}
       defaultType="default"
+      typeNotice="The default sheet preview opens from the right side."
       columns={4}
       renderComponent={({ version, variant, effects }) => (
         <SheetBase>

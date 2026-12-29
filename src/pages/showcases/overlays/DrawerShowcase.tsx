@@ -6,7 +6,7 @@ import { Button } from '@/ui/handlers/button';
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, DrawerTrigger } from '@/ui/handlers/drawer';
 import { ShowcaseTemplate } from '../_components';
 
-const DRAWER_TYPES = ['default', 'bottom'];
+const DRAWER_TYPES = ['default'];
 
 export function DrawerShowcase() {
   return (
@@ -14,6 +14,7 @@ export function DrawerShowcase() {
       componentName="Drawer"
       availableTypes={DRAWER_TYPES}
       defaultType="default"
+      typeNotice="The default drawer preview opens from the bottom."
       columns={4}
       renderComponent={({ version, variant, effects }) => (
         <Drawer version={version} variant={variant} effects={effects ?? 'off'}>

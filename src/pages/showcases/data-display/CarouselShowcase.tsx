@@ -5,7 +5,7 @@
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/ui/handlers/carousel';
 import { ShowcaseTemplate } from '../_components';
 
-const CAROUSEL_TYPES = ['default', 'fade'];
+const CAROUSEL_TYPES = ['default'];
 
 export function CarouselShowcase() {
   return (
@@ -13,6 +13,7 @@ export function CarouselShowcase() {
       componentName="Carousel"
       availableTypes={CAROUSEL_TYPES}
       defaultType="default"
+      typeNotice="Fade transition is not implemented in this carousel preview."
       columns={3}
       renderComponent={({ version, variant, effects }) => (
         <Carousel version={version} variant={variant} effects={effects} className="w-full max-w-xs">

@@ -17,6 +17,7 @@ export interface ShowcaseHeaderProps {
   
   // Type controls
   availableTypes: string[];
+  typeNotice?: string;
   selectedType: string;
   onTypeChange: (type: string) => void;
   
@@ -32,6 +33,7 @@ export interface ShowcaseHeaderProps {
   
   // Effects controls
   effectsEnabled: boolean;
+  showEffectsControl?: boolean;
   onEffectsToggle: () => void;
 }
 
@@ -49,6 +51,7 @@ const DEFAULT_VARIANTS: Variant[] = [
 export function ShowcaseHeader({
   componentName,
   availableTypes,
+  typeNotice,
   selectedType,
   onTypeChange,
   availableVariants = DEFAULT_VARIANTS,
@@ -58,6 +61,7 @@ export function ShowcaseHeader({
   onAnimateIn,
   onAnimateOut,
   effectsEnabled,
+  showEffectsControl = true,
   onEffectsToggle,
 }: ShowcaseHeaderProps) {
   const typeId = useId();
@@ -84,7 +88,7 @@ export function ShowcaseHeader({
 
       {/* Controls Grid */}
       <div className="arise-docs-showcase-controls cyber-shape-frame p-4 sm:p-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${showEffectsControl ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
           
           {/* Type Selector */}
           <div className="space-y-2">
@@ -93,6 +97,8 @@ export function ShowcaseHeader({
             </label>
             <select
               id={typeId}
+              disabled={availableTypes.length < 2}
+              aria-describedby={typeNotice ? `${typeId}-notice` : undefined}
               value={selectedType}
               onChange={(e) => onTypeChange(e.target.value)}
               className="arise-docs-showcase-field w-full text-xs px-3 py-2 uppercase tracking-wider font-bold"
@@ -103,6 +109,7 @@ export function ShowcaseHeader({
                 </option>
               ))}
             </select>
+            {typeNotice && <p id={`${typeId}-notice`} className="text-xs leading-snug">{typeNotice}</p>}
           </div>
 
           {/* Variant Selector */}
@@ -112,6 +119,7 @@ export function ShowcaseHeader({
             </label>
             <select
               id={variantId}
+              disabled={availableVariants.length < 2}
               value={selectedVariant}
               onChange={(e) => onVariantChange(e.target.value as Variant)}
               className="arise-docs-showcase-field w-full text-xs px-3 py-2 uppercase tracking-wider font-bold"
@@ -152,7 +160,7 @@ export function ShowcaseHeader({
           </div>
 
           {/* Effects Toggle */}
-          <div className="space-y-2">
+          {showEffectsControl && <div className="space-y-2">
             <p className="text-xs font-bold text-[color:var(--docs-ink)] uppercase tracking-widest">
               Effects
             </p>
@@ -168,7 +176,7 @@ export function ShowcaseHeader({
                 {effectsEnabled ? 'ON' : 'OFF'}
               </span>
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </motion.div>

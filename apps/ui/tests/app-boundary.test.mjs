@@ -154,7 +154,7 @@ test('real calendar table and slider controls forward supported choices',()=>{
  const calendar=read('src/pages/showcases/data-display/CalendarShowcase.tsx');
  assert.match(calendar,/useState<DateRange>\(\)/);
  assert.match(calendar,/type === 'range' \? \([\s\S]*?mode="range"\s+selected=\{range\}\s+onSelect=\{setRange\}[\s\S]*?\) : \([\s\S]*?mode="single"\s+selected=\{date\}\s+onSelect=\{setDate\}/);
- assert.match(read('src/pages/showcases/data-display/TableShowcase.tsx'),/<Table[^>]*type=\{type\}/);
+ assert.match(read('src/pages/showcases/data-display/TableShowcase.tsx'),/<Table[^>]*type=\{type === 'striped' && version === 'default' \? 'striped' : 'default'\}/);
  const slider=read('src/pages/showcases/inputs/SliderShowcase.tsx');assert.match(slider,/SLIDER_TYPES = \['default', 'vertical'\]/);assert.match(slider,/orientation=\{type === 'vertical' \? 'vertical' : 'horizontal'\}/);
  for(const [part,label] of [['Input','text input'],['Textarea','multi-line text input'],['RadioGroup','preview choices'],['Select','preview option']])assert.ok(read('src/pages/showcases/inputs/'+part+'Showcase.tsx').includes('aria-label={`'+'$'+'{version} '+label+'`}'));
 });
@@ -182,4 +182,27 @@ test('badge gallery faithfully routes supported types and discloses unavailable 
  assert.match(source,/preview.notice &&/);
  assert.match(read('src/ui/handlers/badge.tsx'),/type\?: BadgeType \| "soft"/);
  assert.match(read('src/ui/handlers/badge.tsx'),/variant\?: "default" \| "secondary" \| "destructive" \| "outline"/);
+});
+
+test('preview options disclose unavailable modes and disable singleton choices', () => {
+  for(const part of ['data-display/AnalogClock','data-display/Carousel','data-display/DataTable','data-display/DigitalClock','data-display/Spinner','inputs/Checkbox','inputs/Select','layout/ScrollArea','navigation/Command','navigation/NavigationMenu','overlays/Dialog','overlays/Drawer','overlays/DropdownMenu','overlays/Popover','overlays/Sheet']){
+    const s=read('src/pages/showcases/'+part+'Showcase.tsx');assert.match(s,/_TYPES\s*=\s*\['default'\];/,part);assert.match(s,/defaultType="default"/,part);assert.match(s,/typeNotice="[^"]+"/,part);
+  }
+  const header=read('src/pages/showcases/_components/ShowcaseHeader.tsx');
+  assert.match(header,/disabled=\{availableTypes.length < 2\}/);
+  assert.match(header,/disabled=\{availableVariants.length < 2\}/);
+  assert.match(header,/aria-describedby=\{typeNotice \?/);
+  assert.match(header,/showEffectsControl && <div/);
+});
+test('family-specific gallery choices map only to real existing implementations', () => {
+  for(const part of ['RadioGroup','Switch']){
+    const s=read('src/pages/showcases/inputs/'+part+'Showcase.tsx');
+    assert.match(s,/OUTLINE_FAMILIES = new Set\(\['border','circuit-board'\]\)/);
+    assert.match(s,/uiType=\{type === 'outline' && OUTLINE_FAMILIES.has\(version\) \? 'outline' : 'default'\}/);
+    assert.match(s,/typeNotice=/);
+  }
+  assert.match(read('src/pages/showcases/inputs/TextareaShowcase.tsx'),/uiType=\{version === 'angular-corner' \? \(type === 'filled' \? 'solid' : type === 'outline' \? 'outline' : 'default'\) : undefined\}/);
+  const sonner=read('src/pages/showcases/feedback/SonnerShowcase.tsx');
+  assert.match(sonner,/availableVariants=\{\['default'\]\}/);
+  assert.match(sonner,/showEffectsControl=\{false\}/);
 });

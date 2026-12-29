@@ -16,6 +16,8 @@ export interface ShowcaseTemplateProps {
   
   /** Available types for this component */
   availableTypes: string[];
+  typeNotice?: string;
+  showEffectsControl?: boolean;
   
   /** Default type */
   defaultType?: string;
@@ -44,6 +46,8 @@ export interface ShowcaseTemplateProps {
 export function ShowcaseTemplate({
   componentName,
   availableTypes,
+  typeNotice,
+  showEffectsControl = true,
   defaultType,
   availableVariants,
   defaultVariant = 'default',
@@ -103,6 +107,7 @@ export function ShowcaseTemplate({
       <ShowcaseHeader
         componentName={componentName}
         availableTypes={availableTypes}
+        typeNotice={typeNotice}
         selectedType={selectedType}
         onTypeChange={setSelectedType}
         availableVariants={availableVariants}
@@ -112,6 +117,7 @@ export function ShowcaseTemplate({
         onAnimateIn={handleAnimateIn}
         onAnimateOut={handleAnimateOut}
         effectsEnabled={effectsEnabled}
+        showEffectsControl={showEffectsControl}
         onEffectsToggle={handleEffectsToggle}
       />
 
