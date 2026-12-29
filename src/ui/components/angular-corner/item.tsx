@@ -10,9 +10,9 @@ const itemVariants = cva(
     variants: {
       type: {
         default: "[--cyber-border-width:0px] bg-transparent text-[var(--text-primary)] hover:bg-[var(--ac-accent)]/5 hover:text-[var(--ac-accent)]",
-        outline: "[--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] bg-transparent hover:[--cyber-border-color:var(--ac-accent)] hover:bg-[var(--ac-accent)]/5 text-[var(--text-primary)]",
+        outline: "[--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-transparent hover:[--cyber-border-color:var(--ac-accent)] hover:bg-[var(--ac-accent)]/5 text-[var(--text-primary)]",
         ghost: "[--cyber-border-width:0px] hover:bg-[var(--ac-surface)] hover:text-[var(--ac-accent)] text-[var(--text-secondary)]",
-        elevated: "bg-[var(--ac-surface)] [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] hover:[--cyber-border-color:var(--ac-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
+        elevated: "bg-[var(--ac-surface)] [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] hover:[--cyber-border-color:var(--ac-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
         flat: "[--cyber-border-width:0px] bg-[var(--ac-surface)]/50 text-[var(--text-secondary)] hover:bg-[var(--ac-surface)] hover:text-[var(--text-primary)]",
         unstyled: "",
       },
@@ -134,7 +134,7 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
       style={style}
       className={cn(
           shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]"),
-          "[--corner:2px] ml-auto flex h-5 min-w-5 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
+          "[--corner:2px] ml-auto flex h-5 min-w-5 items-center justify-center [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
           "group-hover:[--cyber-border-color:var(--ac-accent)] group-hover:text-[var(--ac-accent)] transition-colors",
           className
       )}

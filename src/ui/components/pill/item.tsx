@@ -9,9 +9,9 @@ const itemVariants = cva(
     variants: {
       type: {
         default: "bg-transparent text-[var(--text-primary)] hover:bg-[var(--ac-accent)]/5 hover:text-[var(--ac-accent)]",
-        outline: "border border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] bg-transparent hover:border-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/5 text-[var(--text-primary)]",
+        outline: "border border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-transparent hover:border-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/5 text-[var(--text-primary)]",
         ghost: "hover:bg-[var(--ac-surface)] hover:text-[var(--ac-accent)] text-[var(--text-secondary)]",
-        elevated: "bg-[var(--ac-surface)] border border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] hover:border-[var(--ac-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
+        elevated: "bg-[var(--ac-surface)] border border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] hover:border-[var(--ac-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
         flat: "bg-[var(--ac-surface)]/50 text-[var(--text-secondary)] hover:bg-[var(--ac-surface)] hover:text-[var(--text-primary)]",
         unstyled: "",
       },
@@ -130,7 +130,7 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
     <ItemBadgeBase
       ref={ref}
       className={cn(
-          "rounded-full ml-auto flex h-5 min-w-5 items-center justify-center border border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
+          "rounded-full ml-auto flex h-5 min-w-5 items-center justify-center border border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
           "group-hover:border-[var(--ac-accent)] group-hover:text-[var(--ac-accent)] transition-colors",
           className
       )}

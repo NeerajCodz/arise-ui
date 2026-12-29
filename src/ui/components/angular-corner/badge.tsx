@@ -9,7 +9,7 @@ export interface BadgeProps extends BadgeBaseProps {}
 const getVisualTypeStyles = (type: string = 'default') => {
   switch (type) {
     case 'default':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)]';
     case 'solid':
       return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-edge-light)] font-bold';
     case 'outline':
@@ -23,11 +23,11 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'soft':
       return 'bg-[var(--ac-accent)]/10 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_20%,transparent)] text-[var(--ac-accent)]';
     case 'neutral':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-secondary)]';
     case 'subtle':
       return 'bg-[var(--ac-surface)]/50 [--cyber-border-width:0px] text-[var(--text-secondary)]';
     case 'elevated':
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
     case 'flat':
       return 'bg-transparent [--cyber-border-width:0px] text-[var(--text-primary)] p-0';
     case 'tinted':
@@ -39,7 +39,7 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)]';
   }
 };
 

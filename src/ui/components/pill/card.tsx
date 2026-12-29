@@ -7,7 +7,7 @@ export interface CardProps extends CardBaseProps {}
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
-      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-sm';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] shadow-sm';
     case 'solid':
       return 'bg-[var(--ac-accent-dim)] border-2 border-[var(--ac-accent)] text-[var(--ac-edge-light)]';
     case 'outline':
@@ -21,11 +21,11 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'soft':
       return 'bg-[var(--ac-accent)]/10 border-2 border-[var(--ac-accent)]/20 text-[var(--text-primary)]';
     case 'neutral':
-      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-secondary)]';
     case 'subtle':
       return 'bg-[var(--ac-surface)]/50 border-none text-[var(--text-secondary)]';
     case 'elevated':
-      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
     case 'flat':
       return 'bg-transparent border-none text-[var(--text-primary)] p-0';
     case 'tinted':
@@ -37,7 +37,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_55%,var(--ac-accent))] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] border-2 border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--text-primary)]';
   }
 };
 

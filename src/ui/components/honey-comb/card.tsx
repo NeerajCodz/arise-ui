@@ -13,7 +13,7 @@ const Card = React.forwardRef<
     ref={ref}
     className={cn(
       shapeFrameClass(style, "cyber-shape-frame-after [--cyber-cut-tl:20px] [--cyber-cut-tr:0px] [--cyber-cut-br:20px] [--cyber-cut-bl:0px]"),
-      "rounded-none [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_65%,var(--hc-accent))] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
+      "rounded-none [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
       className
     )}
     style={{

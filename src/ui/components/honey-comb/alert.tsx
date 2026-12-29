@@ -11,7 +11,7 @@ const alertVariants = cva(
   {
     variants: {
       variant: {
-        default: "text-[var(--hc-text-primary)] [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_65%,var(--hc-accent))]",
+        default: "text-[var(--hc-text-primary)] [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))]",
         destructive:
           "[--cyber-border-color:color-mix(in_srgb,var(--color-destructive)_80%,transparent)] text-destructive dark:[--cyber-border-color:var(--color-destructive)] [&>svg]:text-destructive",
       },
