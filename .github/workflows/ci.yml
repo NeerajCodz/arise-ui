@@ -34,6 +34,12 @@ jobs:
       - name: SDK boundary
         run: npm run test:sdk-boundary
 
+      - name: Core version contract
+        run: node --test packages/core/tests/versions.test.mjs
+
+      - name: Semantic tokens
+        run: node --test packages/tokens/tests/semantic.test.ts
+
       - name: Version catalog
         run: node --test src/ui/core/__tests__/version-catalog.test.mjs
 
