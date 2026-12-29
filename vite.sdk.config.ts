@@ -13,6 +13,7 @@ const candidate = createCandidateOptions(root, packageJson);
 
 export default defineConfig({
   ...candidate,
+  publicDir: false,
   build: {
     ...candidate.build,
     lib: { ...candidate.build.lib, formats: ['es'] },

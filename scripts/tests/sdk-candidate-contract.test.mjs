@@ -34,3 +34,10 @@ test('candidate CSS removes only the exact remote font import from its real app 
   assert.match(filtered, /system-surfaces\.css/);
   assert.throws(() => filterCandidateCss(filtered));
 });
+
+test('Vite config explicitly preserves the literal false publicDir type after the JS options spread', () => {
+  const source = readFileSync(path.join(root, 'vite.sdk.config.ts'), 'utf8');
+  // createCandidateOptions returns a JS object, whose mutable property is
+  // inferred as boolean. Vite accepts only string | false, not boolean.
+  assert.match(source, /\.\.\.candidate,\s*publicDir:\s*false,/);
+});
