@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test:sdk-boundary": "node --test packages/ui/tests/sdk-boundary.test.mjs",
+    "test:sdk-boundary": "node --test packages/ui/tests/sdk-boundary.test.mjs packages/ui/tests/default-compound-boundary.test.mjs",
     "test:ui-colors": "node --import tsx --test src/ui/core/__tests__/color-rendering.test.tsx"
   },
   "dependencies": {
