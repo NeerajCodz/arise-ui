@@ -49,3 +49,40 @@ export function readGeneratedWrapper(fixture) {
 export function assertGeneratedWrapperUnchanged(fixture, prior) {
   assert.deepEqual(readGeneratedWrapper(fixture),prior,'Generated wrapper identity or content changed');
 }
+
+/** Verify the full installed SDK member observations in the wrapper fixture.
+ * The caller independently verifies the real pack receipt and lock first.
+ */
+export function verifyExactInstalledSdk(fixture, receipt) {
+  assert.equal(receipt.manifest?.name,'@arise-ui/sdk-preview');
+  const sdk=path.join(fixture,'node_modules',receipt.manifest.name);
+  assert.ok(lstatSync(sdk).isDirectory() && realpathSync(sdk)===sdk,'Unsafe installed SDK directory');
+  const expected=new Map(receipt.files.map(file=>[file.path,file]));
+  assert.equal(expected.size,receipt.files.length,'Duplicate expected SDK archive member');
+  const directories=new Set();
+  for(const name of expected.keys()) {
+    const parts=name.split('/');
+    for(let i=1;i<parts.length;i++) directories.add(parts.slice(0,i).join('/'));
+  }
+  const seen=new Set();
+  function visit(dir,prefix='') {
+    for(const name of readdirSync(dir).sort()) {
+      const file=path.join(dir,name), relative=prefix+name;
+      const status=lstatSync(file);
+      assert.equal(realpathSync(file),file,'Unsafe alias installed SDK path '+relative);
+      if(status.isDirectory()) {
+        assert.ok(directories.has(relative),'Unexpected installed SDK directory '+relative);
+        visit(file,relative+'/');
+      } else {
+        assert.ok(status.isFile()&&status.nlink===1,'Unsafe installed SDK member '+relative);
+        const member=expected.get(relative);
+        assert.ok(member,'Unexpected installed SDK member '+relative);
+        const bytes=readFileSync(file);
+        assert.ok(bytes.length===member.size&&digest(bytes)===member.sha256,'Changed installed SDK member '+relative);
+        seen.add(relative);
+      }
+    }
+  }
+  visit(sdk);
+  assert.deepEqual([...seen].sort(),[...expected.keys()].sort(),'Missing installed SDK archive member');
+}

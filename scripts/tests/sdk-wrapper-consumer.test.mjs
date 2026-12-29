@@ -57,3 +57,32 @@ test('prepared target must be empty and generated wrapper must have exact bytes 
   symlinkSync(path.join(root,'actual'),file);
   assert.throws(()=>contract.readGeneratedWrapper(root),/Unsafe/);
 });
+
+test('wrapper SDK observations must contain exactly regular single-link archive members',async t=>{
+  const {mkdirSync,mkdtempSync,rmSync,writeFileSync,linkSync,symlinkSync}=await import('node:fs');
+  const {createHash}=await import('node:crypto');
+  const {tmpdir}=await import('node:os');
+  const path=await import('node:path');
+  const fixture=mkdtempSync(path.join(tmpdir(),'arise-wrapper-installed-test-'));
+  t.after(()=>rmSync(fixture,{recursive:true,force:true}));
+  const sdk=path.join(fixture,'node_modules','@arise-ui','sdk-preview');
+  mkdirSync(path.join(sdk,'dist'),{recursive:true});
+  const body=Buffer.from('synthetic exact file bytes');
+  writeFileSync(path.join(sdk,'dist','entry.js'),body);
+  const expected={manifest:{name:'@arise-ui/sdk-preview'},files:[{path:'dist/entry.js',size:body.length,sha256:createHash('sha256').update(body).digest('hex')}]};
+  assert.doesNotThrow(()=>contract.verifyExactInstalledSdk(fixture,expected));
+  writeFileSync(path.join(sdk,'dist','extra.js'),body);
+  assert.throws(()=>contract.verifyExactInstalledSdk(fixture,expected),/unexpected/i);
+  rmSync(path.join(sdk,'dist','extra.js'));
+  mkdirSync(path.join(sdk,'empty'));
+  assert.throws(()=>contract.verifyExactInstalledSdk(fixture,expected),/unexpected/i);
+  rmSync(path.join(sdk,'empty'),{recursive:true});
+  linkSync(path.join(sdk,'dist','entry.js'),path.join(fixture,'aliased'));
+  assert.throws(()=>contract.verifyExactInstalledSdk(fixture,expected),/unsafe/i);
+  rmSync(path.join(fixture,'aliased'));
+  rmSync(path.join(sdk,'dist'),{recursive:true});
+  mkdirSync(path.join(sdk,'real'));
+  writeFileSync(path.join(sdk,'real','entry.js'),body);
+  symlinkSync(path.join(sdk,'real'),path.join(sdk,'dist'));
+  assert.throws(()=>contract.verifyExactInstalledSdk(fixture,expected));
+});

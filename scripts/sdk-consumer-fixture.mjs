@@ -8,7 +8,7 @@ import { pathEntryExists } from './sdk-declaration-contract.mjs';
 import { createPrivateSdkPreviewManifest } from './sdk-preview-manifest.mjs';
 import { validateSdkTarball } from './stage-sdk-preview.mjs';
 import { withVerifiedInstalledCli } from './cli-pack-smoke.mjs';
-import { createWrapperTemplates, wrapperPath, assertEmptyGeneratedDirectory, readGeneratedWrapper, assertGeneratedWrapperUnchanged } from './sdk-wrapper-consumer-contract.mjs';
+import { createWrapperTemplates, wrapperPath, assertEmptyGeneratedDirectory, readGeneratedWrapper, assertGeneratedWrapperUnchanged, verifyExactInstalledSdk } from './sdk-wrapper-consumer-contract.mjs';
 import {
   assertIsolatedConsumerDir, assertApprovedCacheScope, createConsumerManifest, projectConsumerLock, validateConsumerLock,
   verifyApprovedCache, verifyInstalledPeers,
@@ -237,7 +237,7 @@ function runVerifiedWrapper(fixture, environment, verified) {
     assertConsumerInputsUnchanged(fixture,templates,fixtureLockBytes);
     assertPackInputsUnchanged(fixture,pack);
     verifyInstalledPeers(fixture,pack.receipt.manifest.name,fixtureManifest);
-    verifyInstalledSdk(fixture,pack.receipt);
+    verifyExactInstalledSdk(fixture,pack.receipt);
     if (readdirSync(fixture).sort().join('\0')!==entries) throw new Error('Unexpected wrapper project entry');
   };
   return withVerifiedInstalledCli(({bin,receipt})=>{
@@ -313,7 +313,7 @@ function runConsumer(fixture, cache, verified, rootLockBytes, variant = 'direct'
     if(generated) {
       assertGeneratedWrapperUnchanged(fixture,generated.wrapper);
       assertPackInputsUnchanged(fixture,pack);
-      verifyInstalledSdk(fixture,pack.receipt);
+      verifyExactInstalledSdk(fixture,pack.receipt);
       verifyInstalledPeers(fixture,pack.receipt.manifest.name,fixtureManifest);
     }
     const distFiles = builtFiles(path.join(fixture, 'dist'));
