@@ -59,6 +59,17 @@ Router basename. Router-only options such as history state and replacement are
 not available without a Router. This is a navigation contract, not a native
 platform or standalone publishing claim.
 
+### Clock family selection
+
+The public AnalogClock and DigitalClock accept the shared Version API. Their
+canonical named-source family inventory is exposed as CLOCK_SOURCE_VERSIONS.
+The legacy clock-only version strings minimal and technical still compile and
+select the default family: they have no source directories and are not separate
+visual families. A canonical explicit version takes priority over the inherited
+VersionProvider. This is named-source availability only, not proof that all
+families render, keep time, or share identical props; arbitrary custom version
+strings retain the generic loader's missing-component behavior.
+
 ## Verification
 
 ```sh

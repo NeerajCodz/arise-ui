@@ -47,6 +47,9 @@ jobs:
       - name: Version discovery
         run: node --test src/ui/utils/__tests__/version-loader.test.mjs
 
+      - name: Clock source family contract
+        run: node --test src/ui/handlers/__tests__/clock-version.test.mjs
+
       - name: Typography named-part source contract
         run: node --test src/ui/handlers/__tests__/typography-parts.test.mjs
 

@@ -25,6 +25,7 @@ export { default as Collapsible } from './handlers/collapsible';
 export { default as DataTable } from './handlers/data-table';
 export { default as Dialog } from './handlers/dialog';
 export { default as DigitalClock } from './handlers/digital-clock';
+export { CLOCK_SOURCE_VERSIONS } from './handlers/clock-version';
 export { default as Drawer } from './handlers/drawer';
 export { default as DropdownMenu } from './handlers/dropdown-menu';
 export { default as Input } from './handlers/input';

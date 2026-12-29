@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import type { ColorType } from '../colors.d.js';
+import type { Version } from '../common';
 
 export type DataType = 'default' | 'outline' | 'solid' | 'inverse' | 'contrast' | 'soft';
 export type DataVariant = 'neutral' | 'success' | 'warning' | 'info' | 'destructive' | 'primary';
@@ -625,7 +626,8 @@ export interface AspectRatioProps {
  * Analog Clock Props
  */
 export interface AnalogClockProps extends React.SVGProps<SVGSVGElement> {
-  version?: 'default' | 'minimal' | 'technical';
+  /** Canonical visual family; legacy minimal and technical resolve to default. */
+  version?: Version;
   variant?: DataVariant;
   colorType?: ColorType;
   animated?: boolean;
@@ -638,7 +640,8 @@ export interface AnalogClockProps extends React.SVGProps<SVGSVGElement> {
  * Digital Clock Props
  */
 export interface DigitalClockProps extends React.HTMLAttributes<HTMLDivElement> {
-  version?: 'default' | 'minimal' | 'technical';
+  /** Canonical visual family; legacy minimal and technical resolve to default. */
+  version?: Version;
   variant?: DataVariant;
   colorType?: ColorType;
   animated?: boolean;
