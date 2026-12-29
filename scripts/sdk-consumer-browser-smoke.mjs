@@ -394,6 +394,41 @@ async function main() {
     await closeContext();
     console.log('PASS: public default Command filtering/selection and ContextMenu right-click/keyboard/disabled item');
 
+    // Slider is a public default-only SDK export, not the versioned gallery
+    // handler. Exercise real Radix thumb lifecycle and native keyboard input.
+    const sliderState=id=>evaluate('(()=>{const root=document.getElementById('+JSON.stringify(id)+');const thumbs=[...(root?.querySelectorAll("[role=slider]")??[])];return {values:thumbs.map(el=>Number(el.getAttribute("aria-valuenow"))),focus:thumbs.indexOf(document.activeElement),focusVisible:thumbs.some(el=>el===document.activeElement&&el.matches(":focus-visible"))}})()');
+    const sliderValues=(id,expected,focus)=>poll('actual slider '+id+' values '+expected,async()=>{
+      const state=await sliderState(id);
+      assert.deepEqual(state.values,expected);
+      if(focus!==undefined){assert.equal(state.focus,focus);assert.equal(state.focusVisible,true);}
+      return true;
+    },health);
+    await sliderValues('slider-uncontrolled',[20,80]);
+    await click('#slider-rerender-default');
+    await waitText('slider-default-props','40');
+    await sliderValues('slider-uncontrolled',[20,80]);
+    await sliderValues('slider-controlled',[20,80]);
+    await click('#slider-set-controlled');
+    await waitText('slider-controlled-values','10,50,90');
+    await sliderValues('slider-controlled',[10,50,90]);
+    const secondThumb='#slider-controlled [role=slider][aria-valuenow="50"]';
+    const beforeSliderShadow=await evaluate('getComputedStyle(document.querySelector('+JSON.stringify(secondThumb)+')).boxShadow');
+    await key('Tab','Tab',9);
+    await sliderValues('slider-controlled',[10,50,90],0);
+    await key('Tab','Tab',9);
+    await sliderValues('slider-controlled',[10,50,90],1);
+    const sliderFocus=await evaluate('(()=>{const e=document.querySelector('+JSON.stringify(secondThumb)+'),s=getComputedStyle(e);return {active:document.activeElement===e,visible:e.matches(":focus-visible"),outlineStyle:s.outlineStyle,outlineWidth:s.outlineWidth,outlineColor:s.outlineColor,boxShadow:s.boxShadow}})()');
+    assertVisibleKeyboardFocus({...sliderFocus,beforeShadow:beforeSliderShadow});
+    await key('ArrowRight','ArrowRight',39);
+    await waitText('slider-controlled-values','10,55,90');
+    await sliderValues('slider-controlled',[10,55,90],1);
+
+    const vertical=await evaluate('(()=>{const root=document.getElementById("slider-vertical"),track=root?.querySelector(":scope > span[data-orientation=vertical]"),range=track?.querySelector(":scope > span[data-orientation=vertical]"),thumb=root?.querySelector("[role=slider]");if(!track||!range||!thumb)return null;const t=track.getBoundingClientRect(),r=range.getBoundingClientRect();return {orientation:thumb.getAttribute("aria-orientation"),value:thumb.getAttribute("aria-valuenow"),width:t.width,height:t.height,rangeWidth:r.width,rangeHeight:r.height}})()');
+    assert.ok(vertical&&vertical.orientation==='vertical'&&vertical.value==='55','actual vertical slider semantics');
+    assert.ok(vertical.height>vertical.width&&vertical.width>0,'actual vertical track must be tall');
+    assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
+    console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
@@ -429,7 +464,7 @@ async function main() {
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
