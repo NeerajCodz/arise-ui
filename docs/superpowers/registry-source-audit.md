@@ -29,12 +29,12 @@ catalog; source inventory helpers and handler-local types are not extra
 components. This establishes source presence only, not timekeeping, visual,
 ref-forwarding or interaction parity, or any verified web/native status.
 
+DataTable and Sonner now have canonical named-source selectors and explicit galleries. DataTable uses simple column contracts in default, border and circuit-board and TanStack column contracts in the other 18 families; native callback and ref parity are not implied. Sonner exposes a selected host with source-preserved family options; historical names without a folder are not source versions. Neither entry certifies rendered behavior or native support.
+
 ## Deferred: incompatible or incomplete typed family contracts
 
 | Control | Source evidence and blocker |
 | --- | --- |
-| DataTable | The public handler uses TableProps, including TableVersion (angular-corner plus nine obsolete aliases), and TableColumn's key/render fields. The family DataTable modules' DataTableBaseProps consume id/accessorKey/cell column fields. The showcase uses the old version mapping and columns cast to any. Named dispatch files alone cannot establish a usable typed contract. |
-| Sonner | SonnerVersion mixes canonical names and legacy names without matching family directories; its handler passes version into lazy loading and separately resolves an older version config. Audit and reconcile the actual public version/toaster behavior before claiming coverage. |
 | Typography | Custom named-part dispatch is intentionally partial, not a normal complete named-handler family inventory. The public getTypographySourceParts reports source-supported parts only. No family has all 14 named parts. |
 
 Observed paths: src/ui/types/components/data-display.ts (TableVersion,

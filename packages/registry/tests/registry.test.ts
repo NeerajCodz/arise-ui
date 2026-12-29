@@ -19,6 +19,7 @@ const expected = {
   carousel: ['Carousel'],
   checkbox: ['Checkbox'],
   collapsible: ['Collapsible'],
+  'data-table': ['DataTable'],
   dialog: ['Dialog'],
   'digital-clock': ['DigitalClock'],
   drawer: ['Drawer'],
@@ -33,6 +34,7 @@ const expected = {
   separator: ['Separator'],
   sheet: ['Sheet'],
   skeleton: ['Skeleton'],
+  sonner: ['Sonner'],
   spinner: ['Spinner'],
   'system-notification': ['SystemNotification'],
   'system-objective-list': ['SystemObjectiveList'],
@@ -60,7 +62,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps thirty-six public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps thirty-eight public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -121,8 +123,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 36);
-  assert.equal(CATALOG.length, 36);
+  assert.equal(filterCatalog('  ').length, 38);
+  assert.equal(CATALOG.length, 38);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -229,6 +231,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     card: ['/ui/card', 'layout/CardShowcase'],
     checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
     collapsible: ['/ui/collapsible', 'layout/CollapsibleShowcase'],
+    'data-table': ['/ui/data-table', 'data-display/DataTableShowcase'],
     dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
     'digital-clock': ['/ui/digital-clock', 'data-display/DigitalClockShowcase'],
     drawer: ['/ui/drawer', 'overlays/DrawerShowcase'],
@@ -243,6 +246,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     separator: ['/ui/separator', 'layout/SeparatorShowcase'],
     sheet: ['/ui/sheet', 'overlays/SheetShowcase'],
     skeleton: ['/ui/skeleton', 'data-display/SkeletonShowcase'],
+    sonner: ['/ui/sonner', 'feedback/SonnerShowcase'],
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-objective-list': ['/ui/system', 'compositions/SystemShowcase'],
@@ -348,7 +352,7 @@ test('compound source descriptions match named root parts, and ScrollBar is not 
 });
 
 test('stale or partial family contracts are deliberately not cataloged as full public controls', () => {
-  for (const slug of ['data-table', 'sonner', 'typography']) {
+  for (const slug of ['typography']) {
     assert.equal(getCatalogEntry(slug), undefined, `${slug}: source modules alone do not establish the typed public family contract`);
   }
 });
@@ -385,4 +389,24 @@ test('clock and AspectRatio entries describe canonical public family sources, no
     assert.equal(item.webStatus, 'source-present');
     assert.equal(item.nativeStatus, 'unimplemented');
   }
+});
+
+// Source availability is independent of the two DataTable callback schemas and
+// the historical Sonner metadata labels. The linked examples use actual public roots.
+test('canonical DataTable and Sonner catalog roots remain source-only', () => {
+  const table = getCatalogEntry('data-table');
+  const sonner = getCatalogEntry('sonner');
+  assert.ok(table); assert.ok(sonner);
+  assert.deepEqual(table.sourceVersions, versions);
+  assert.deepEqual(sonner.sourceVersions, versions);
+  assert.match(table.description, /default, border and circuit-board/);
+  assert.match(table.description, /TanStack/);
+  assert.equal(sonner.webStatus, 'source-present');
+  assert.equal(sonner.nativeStatus, 'unimplemented');
+  assert.deepEqual(table.verifiedVersions, []);
+  assert.deepEqual(sonner.verifiedVersions, []);
+  assert.match(readSource('src/pages/showcases/data-display/DataTableShowcase.tsx'), /versions=\{\[\.\.\.DATA_TABLE_SOURCE_VERSIONS\]\}/);
+  const gallery = readSource('src/pages/showcases/feedback/SonnerShowcase.tsx');
+  assert.match(gallery, /versions=\{\[\.\.\.SONNER_SOURCE_VERSIONS\]\}/);
+  assert.match(gallery, /<Sonner key=\{previewVersion\} version=\{previewVersion\}/);
 });
