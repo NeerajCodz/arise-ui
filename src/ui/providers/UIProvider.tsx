@@ -5,11 +5,12 @@ import { ThemeProvider } from './ThemeProvider';
 import { ColorProvider } from './ColorProvider';
 import { VersionProvider } from './VersionProvider';
 import type { Version } from '../types/common';
+import type { ThemeMode } from '../types/themes.d.js';
 
 export interface UIProviderProps {
   children: React.ReactNode;
   defaultTheme?: string;
-  defaultMode?: 'light' | 'dark' | 'system';
+  defaultMode?: ThemeMode;
   defaultVersion?: Version;
 }
 
