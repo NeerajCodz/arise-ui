@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CATALOG, filterCatalog, getCatalogEntry, validateCatalogConsistency, type CatalogEntry } from '../src/index.ts';
 
 const expected = {
+  accordion: ['Accordion'],
   alert: ['Alert', 'AlertTitle', 'AlertDescription'],
+  'alert-dialog': ['AlertDialog'],
+  avatar: ['Avatar', 'AvatarImage', 'AvatarFallback'],
   badge: ['Badge'],
   button: ['Button'],
   card: ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'],
+  checkbox: ['Checkbox'],
   dialog: ['Dialog'],
+  input: ['Input'],
   progress: ['Progress'],
+  'system-notification': ['SystemNotification'],
+  'system-panel': ['SystemPanel'],
+  tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
 };
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
@@ -17,16 +25,54 @@ const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEn
   exportNames: ['Button'], sourceVersions: ['default'], verifiedVersions: [], webStatus: 'source-present', nativeStatus: 'unimplemented', registryDependencies: [], ...overrides,
 });
 
-test('starter catalog maps six public SDK exports to actual source and does not claim runtime or native proof', () => {
+const readSource = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+
+function namedSourceExports(source: string): Set<string> {
+  const names = new Set([...source.matchAll(/export\s+(?:const|function|class)\s+(\w+)/g)].map((match) => match[1]));
+  for (const match of source.matchAll(/export\s*\{([^}]+)\}/g)) {
+    for (const member of match[1].split(',')) {
+      const clean = member.trim();
+      if (clean && !clean.startsWith('type ')) names.add(clean.split(/\s+as\s+/).at(-1)!);
+    }
+  }
+  return names;
+}
+
+test('catalog maps fourteen public SDK entries to actual barrel exports and conservative source kinds', () => {
+  const barrel = readSource('src/ui/index.ts');
+  const publicExports = new Map<string, Set<string>>();
+  for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
+    publicExports.set(`src/ui/${match[2]}.tsx`, new Set(match[1].split(',').map((member) => member.trim().split(/\s+as\s+/).at(-1)!)));
+  }
   assert.deepEqual(CATALOG.map((x) => x.slug).sort(), Object.keys(expected));
   for (const [slug, exports] of Object.entries(expected)) {
     const entry = getCatalogEntry(slug);
     assert.ok(entry);
     assert.deepEqual(entry.exportNames, exports);
-    assert.equal(entry.sourcePath, `src/ui/handlers/${slug}.tsx`);
-    assert.ok(existsSync(new URL(`../../../${entry.sourcePath}`, import.meta.url)));
-    assert.deepEqual(entry.sourceVersions, versions);
-    for (const version of versions) assert.ok(existsSync(new URL(`../../../src/ui/components/${version}/${slug}.tsx`, import.meta.url)));
+    const kind = slug.startsWith('system-') ? 'composition' : slug === 'tooltip' ? 'default-only' : 'versioned-handler';
+    assert.equal(entry.sourceKind, kind);
+    const path = kind === 'composition' ? 'src/ui/compositions/system/system-surfaces.tsx'
+      : kind === 'default-only' ? 'src/ui/components/default/tooltip.tsx' : `src/ui/handlers/${slug}.tsx`;
+    assert.equal(entry.sourcePath, path);
+    assert.ok(existsSync(new URL(`../../../${path}`, import.meta.url)));
+    for (const name of exports) assert.ok(publicExports.get(path)?.has(name), `${path}: missing public export ${name}`);
+    const expectedVersions = kind === 'composition' ? [] : kind === 'default-only' ? ['default']
+      : slug === 'alert-dialog' ? versions.filter((version) => version !== 'padding') : versions;
+    assert.deepEqual(entry.sourceVersions, expectedVersions);
+    if (kind === 'versioned-handler') {
+      const targets = [...readSource(path).matchAll(/exportName:\s*['"](\w+)['"]/g)].map((match) => match[1]);
+      assert.ok(targets.length, `${slug}: no handler targets`);
+      const sourceVersions = versions.filter((version) => {
+        const path = `src/ui/components/${version}/${slug}.tsx`;
+        if (!existsSync(new URL(`../../../${path}`, import.meta.url))) return false;
+        const names = namedSourceExports(readSource(path));
+        return targets.every((name) => names.has(name));
+      });
+      assert.deepEqual(entry.sourceVersions, sourceVersions);
+    } else {
+      const names = namedSourceExports(readSource(path));
+      for (const name of exports) assert.ok(names.has(name), `${path}: missing source export ${name}`);
+    }
     assert.deepEqual(entry.verifiedVersions, []);
     assert.equal(entry.webStatus, 'source-present');
     assert.equal(entry.nativeStatus, 'unimplemented');
@@ -36,10 +82,11 @@ test('starter catalog maps six public SDK exports to actual source and does not 
 });
 
 test('search combines case-insensitive query and category without changing catalog', () => {
-  assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['dialog']);
+  assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
-  assert.equal(filterCatalog('  ').length, 6);
-  assert.equal(CATALOG.length, 6);
+  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-panel']);
+  assert.equal(filterCatalog('  ').length, 14);
+  assert.equal(CATALOG.length, 14);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -80,6 +127,28 @@ test('validator refuses invented source versions even if slug syntax is valid', 
   assert.equal(validateCatalogConsistency([fixture('a', { sourceVersions: ['imaginary'] })]).valid, false);
 });
 
+test('validator distinguishes default-only and nonversioned compositions from legacy handlers', () => {
+  const composition = fixture('sample', {
+    sourceKind: 'composition', sourcePath: 'src/ui/compositions/system/system-surfaces.tsx', sourceVersions: [],
+  });
+  const fixed = fixture('sample', {
+    sourceKind: 'default-only', sourcePath: 'src/ui/components/default/tooltip.tsx', sourceVersions: ['default'],
+  });
+  assert.equal(validateCatalogConsistency([composition]).valid, true);
+  assert.equal(validateCatalogConsistency([fixed]).valid, true);
+  for (const invalid of [
+    { ...composition, sourceVersions: ['default'] },
+    { ...composition, webStatus: 'verified' },
+    { ...composition, verifiedVersions: ['default'] },
+    { ...composition, sourcePath: 'src/ui/handlers/sample.tsx' },
+    { ...fixed, sourceVersions: [] },
+    { ...fixed, sourceVersions: ['default', 'neon'] },
+    { ...fixed, sourcePath: 'src/ui/components/neon/tooltip.tsx' },
+    fixture('sample', { sourceVersions: [] }),
+    fixture('sample', { sourceKind: 'invented' } as unknown as Partial<CatalogEntry>),
+  ]) assert.equal(validateCatalogConsistency([invalid as CatalogEntry]).valid, false);
+});
+
 test('catalog entries and nested arrays cannot be modified by JS consumers', () => {
   const item = getCatalogEntry('button');
   assert.ok(item);
@@ -89,6 +158,12 @@ test('catalog entries and nested arrays cannot be modified by JS consumers', () 
   for (const array of [item.exportNames, item.sourceVersions, item.verifiedVersions, item.registryDependencies]) {
     assert.ok(Object.isFrozen(array));
     assert.equal(Reflect.set(array, 0, 'corrupted'), false);
+  }
+  for (const slug of ['alert-dialog', 'tooltip', 'system-panel']) {
+    const entry = getCatalogEntry(slug)!;
+    assert.ok(Object.isFrozen(entry));
+    assert.ok(Object.isFrozen(entry.sourceVersions));
+    assert.equal(Reflect.set(entry.sourceVersions, 0, 'corrupted'), false);
   }
   assert.equal(Reflect.set(item, 'title', 'corrupted'), false);
   assert.equal(Reflect.set(CATALOG, 0, item), false);

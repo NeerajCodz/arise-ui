@@ -1,5 +1,5 @@
 import type { CatalogEntry, CatalogValidation } from './types.ts';
-import { REGISTRY_CATEGORIES, WEB_STATUSES, NATIVE_STATUSES } from './types.ts';
+import { REGISTRY_CATEGORIES, WEB_STATUSES, NATIVE_STATUSES, SOURCE_KINDS } from './types.ts';
 import { SOURCE_VERSIONS } from './catalog.ts';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -26,7 +26,19 @@ export function validateCatalogConsistency(entries: readonly CatalogEntry[]): Ca
     if (!item.exportNames.length || !unique(item.exportNames) || !item.exportNames.every((name) => EXPORT_NAME.test(name))) {
       errors.push(`${slug}: invalid export names`);
     }
-    if (!item.sourceVersions.length || !unique(item.sourceVersions) || !item.sourceVersions.every((version) => SOURCE_VERSIONS.includes(version))) {
+    const sourceKind = item.sourceKind === undefined ? 'versioned-handler' : item.sourceKind;
+    if (!SOURCE_KINDS.includes(sourceKind)) errors.push(`${slug}: invalid source kind`);
+    // Preserve acceptance of the original generic path format for legacy entries.
+    if (item.sourceKind !== undefined &&
+        ((sourceKind === 'versioned-handler' && !item.sourcePath.startsWith('src/ui/handlers/')) ||
+          (sourceKind === 'default-only' && !item.sourcePath.startsWith('src/ui/components/default/')) ||
+          (sourceKind === 'composition' && !item.sourcePath.startsWith('src/ui/compositions/')))) {
+      errors.push(`${slug}: source path does not match source kind`);
+    }
+    if (!unique(item.sourceVersions) || !item.sourceVersions.every((version) => SOURCE_VERSIONS.includes(version)) ||
+        (sourceKind === 'versioned-handler' && item.sourceVersions.length === 0) ||
+        (sourceKind === 'default-only' && (item.sourceVersions.length !== 1 || item.sourceVersions[0] !== 'default')) ||
+        (sourceKind === 'composition' && item.sourceVersions.length !== 0)) {
       errors.push(`${slug}: invalid source versions`);
     }
     if (!unique(item.verifiedVersions) || !item.verifiedVersions.every((version) => item.sourceVersions.includes(version))) {

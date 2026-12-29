@@ -66,9 +66,9 @@ function list(args: readonly string[]): CliResult {
   return ok([
     `Arise UI registry — ${found.length} components (metadata only)`,
     ...found.map((entry) => [entry.slug, entry.title, entry.category,
-      `web=${entry.webStatus}`, `native=${entry.nativeStatus}`,
+      `source-kind=${entry.sourceKind ?? 'versioned-handler'}`, `web=${entry.webStatus}`, `native=${entry.nativeStatus}`,
       `source-versions=${entry.sourceVersions.length}`, `verified-versions=${entry.verifiedVersions.length}`].join('\t')),
-    'Source presence is not runtime verification.',
+    'Source presence is not runtime verification; compositions have no family version dispatch.',
   ]);
 }
 
