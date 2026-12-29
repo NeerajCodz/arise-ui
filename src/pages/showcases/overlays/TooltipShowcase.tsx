@@ -17,13 +17,13 @@ export function TooltipShowcase() {
         defaultType="default"
         columns={5}
         renderComponent={({ version, variant, effects }) => (
-          <Tooltip>
+          <Tooltip version={version} variant={variant} effects={effects ?? 'off'}>
             <TooltipTrigger asChild>
-              <Button version={version} variant="outline" size="sm">
+              <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
                 Hover
               </Button>
             </TooltipTrigger>
-            <TooltipContent version={version} variant={variant} effects={effects}>
+            <TooltipContent>
               <p>Tooltip content</p>
             </TooltipContent>
           </Tooltip>

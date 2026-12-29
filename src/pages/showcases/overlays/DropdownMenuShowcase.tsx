@@ -16,13 +16,13 @@ export function DropdownMenuShowcase() {
       defaultType="default"
       columns={5}
       renderComponent={({ version, variant, effects }) => (
-        <DropdownMenu>
+        <DropdownMenu version={version} variant={variant} effects={effects ?? 'off'}>
           <DropdownMenuTrigger asChild>
-            <Button version={version} variant="outline" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open Menu
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent version={version} variant={variant} effects={effects}>
+          <DropdownMenuContent>
             <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem>Profile</DropdownMenuItem>

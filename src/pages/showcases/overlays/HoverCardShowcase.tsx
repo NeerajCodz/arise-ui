@@ -16,13 +16,13 @@ export function HoverCardShowcase() {
       defaultType="default"
       columns={5}
       renderComponent={({ version, variant, effects }) => (
-        <HoverCard>
+        <HoverCard version={version} variant={variant} effects={effects ?? 'off'}>
           <HoverCardTrigger asChild>
-            <Button version={version} variant="link" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="link" size="sm">
               @username
             </Button>
           </HoverCardTrigger>
-          <HoverCardContent version={version} variant={variant} effects={effects}>
+          <HoverCardContent>
             <div className="space-y-2">
               <h4 className="text-sm font-semibold">@username</h4>
               <p className="text-sm">

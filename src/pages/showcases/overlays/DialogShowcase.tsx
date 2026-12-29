@@ -16,13 +16,13 @@ export function DialogShowcase() {
       defaultType="default"
       columns={4}
       renderComponent={({ version, variant, effects }) => (
-        <Dialog>
+        <Dialog version={version} variant={variant} effects={effects ?? 'off'}>
           <DialogTrigger asChild>
-            <Button version={version} variant="outline" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open Dialog
             </Button>
           </DialogTrigger>
-          <DialogContent version={version} variant={variant} effects={effects}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Dialog Title</DialogTitle>
               <DialogDescription>

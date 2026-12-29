@@ -16,13 +16,13 @@ export function DrawerShowcase() {
       defaultType="default"
       columns={4}
       renderComponent={({ version, variant, effects }) => (
-        <Drawer>
+        <Drawer version={version} variant={variant} effects={effects ?? 'off'}>
           <DrawerTrigger asChild>
-            <Button version={version} variant="outline" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open Drawer
             </Button>
           </DrawerTrigger>
-          <DrawerContent version={version} variant={variant} effects={effects}>
+          <DrawerContent>
             <DrawerHeader>
               <DrawerTitle>Drawer Title</DrawerTitle>
               <DrawerDescription>

@@ -16,13 +16,13 @@ export function PopoverShowcase() {
       defaultType="default"
       columns={5}
       renderComponent={({ version, variant, effects }) => (
-        <Popover>
+        <Popover version={version} variant={variant} effects={effects ?? 'off'}>
           <PopoverTrigger asChild>
-            <Button version={version} variant="outline" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open
             </Button>
           </PopoverTrigger>
-          <PopoverContent version={version} variant={variant} effects={effects}>
+          <PopoverContent>
             <div className="space-y-2">
               <h4 className="font-medium text-sm">Popover Title</h4>
               <p className="text-sm text-muted-foreground">
