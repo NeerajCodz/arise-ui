@@ -54,9 +54,9 @@ function Consumer() {
     {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
 
-    <Card version="default">
-      <CardHeader><CardTitle>Card from packed SDK</CardTitle></CardHeader>
-      <CardContent>
+    <Card id="consumer-card" version="default">
+      <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
+      <CardContent id="consumer-card-body">
         <form id="fixture-form" onSubmit={event => { event.preventDefault(); setSubmits(value => value + 1); }}
           onReset={() => { setResets(value => value + 1); setInput('initial'); }}>
           <label htmlFor="consumer-input">Consumer input</label>
@@ -68,7 +68,7 @@ function Consumer() {
             <Button id="submit-button" version="default" type="outline" htmlType="submit">Submit</Button>
             <Button id="reset-button" version="default" htmlType="reset">Reset</Button>
             <Button id="disabled-button" version="default" disabled onClick={() => setDisabledClicks(value => value + 1)}>Disabled</Button>
-            <Button version="default" asChild><a id="slot-anchor" href="#target">Native anchor</a></Button>
+            <Button version="default" asChild><a id="slot-anchor" href="#slot-target">Native anchor</a></Button>
             <Button version="default" asChild><button id="slot-native">Native child</button></Button>
             <Dialog version="default">
               <Dialog.Trigger asChild>
@@ -114,7 +114,8 @@ function Consumer() {
       </Pagination.Item></Pagination.Content>
     </Pagination>
     <MemoryRouter initialEntries={['/first']}><RoutedPagination /></MemoryRouter>
-    <p id="target">Fragment target</p>
+    <p id="slot-target">Slot fragment target</p>
+    <p id="target">Pagination fragment target</p>
   </main>;
 }
 

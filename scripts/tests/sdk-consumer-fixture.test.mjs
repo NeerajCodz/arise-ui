@@ -107,3 +107,16 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
   assert.notEqual(run(false).status, 0, 'missing parent-aware ESM flag was accepted');
   assert.equal(run().status, 0, run().stderr);
 });
+
+test('Slot anchor and routerless Pagination have distinct actual fragment targets without a network favicon', () => {
+  const source=read('main.tsx');
+  assert.match(source, /id="slot-anchor" href="#slot-target"/);
+  assert.match(source, /<p id="slot-target">/);
+  assert.match(source, /href="#target" id="native-pagination"/);
+  assert.match(source, /<p id="target">/);
+  assert.match(read('index.html'), /rel="icon" href="data:,"/);
+});
+
+test('real packed Card composition has distinct root, title and content witnesses around the fixture form', () => {
+  assert.match(read('main.tsx'), /<Card id="consumer-card" version="default">\s*<CardHeader><CardTitle id="consumer-card-title">Card from packed SDK<\/CardTitle><\/CardHeader>\s*<CardContent id="consumer-card-body">\s*<form id="fixture-form"/);
+});
