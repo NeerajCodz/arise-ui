@@ -1,3 +1,4 @@
+import { shapeFrameClass } from '../_shared/shape-frame';
 import { cn } from '@/lib/utils';
 import { PanelLeft } from 'lucide-react';
 import * as React from 'react';
@@ -5,8 +6,6 @@ import { SidebarContext, useSidebar, type SidebarBaseProps } from '../_base/side
 import { Button } from './button';
 import { Sheet, SheetContent } from './sheet';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
-
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
 
 // Re-export context and hook
 export { SidebarContext,useSidebar };
@@ -396,18 +395,17 @@ export const SidebarMenuButton = React.forwardRef<
         data-size={size}
         data-active={isActive}
         className={cn(
-          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-sm p-2 text-left text-sm outline-none ring-[var(--ac-accent)] transition-[width,height,padding] hover:bg-[var(--ac-surface)] hover:text-[var(--text-primary)] focus-visible:ring-2 active:bg-[var(--ac-surface)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--ac-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--ac-bg)]",
+          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-sm p-2 text-left text-sm outline-none ring-[var(--ac-accent)] transition-[width,height,padding] motion-reduce:transition-none hover:bg-[var(--ac-surface)] hover:text-[var(--text-primary)] focus-visible:ring-2 active:bg-[var(--ac-surface)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--ac-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--ac-bg)]",
           "data-[state=open]:hover:bg-[var(--ac-surface)] data-[state=open]:hover:text-[var(--text-primary)]",
+          state !== 'collapsed' && shapeFrameClass(props.style, 'cyber-shape-frame-after [--cyber-cut-tl:4px] [--cyber-cut-tr:4px] [--cyber-cut-br:4px] [--cyber-cut-bl:4px]'),
+          variant === "outline" ? "[--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)]" : "[--cyber-border-width:0px]",
+          state === "collapsed" && variant === "outline" && "border border-[var(--ac-border)]",
           "font-mono",
           size === "sm" && "text-xs h-7",
           size === "md" && "text-sm h-9",
           size === "lg" && "text-base h-11",
           className
         )}
-        style={{
-             clipPath: state === 'collapsed' ? 'none' : AC_CLIP_PATH,
-             '--corner': '4px'
-        } as React.CSSProperties}
         {...props}
       />
     );

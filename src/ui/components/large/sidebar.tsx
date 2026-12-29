@@ -16,7 +16,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, SidebarProps>(
       <aside
         ref={ref}
         className={cn(
-          'hidden h-screen w-80 flex-col border-r border-[var(--lg-border)] bg-[var(--lg-background)] lg:flex',
+          'hidden h-screen w-80 flex-col border-r border-[var(--lg-border)] bg-[var(--lg-bg)] lg:flex',
           className
         )}
         {...props}

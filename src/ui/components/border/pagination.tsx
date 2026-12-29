@@ -41,7 +41,7 @@ const PaginationLink = ({
     aria-current={isActive ? 'page' : undefined}
     visualType={isActive ? 'outline' : 'ghost'}
     size={size}
-    className={cn('rounded-none font-mono', isActive && 'border-[var(--br-border-active)] bg-[var(--br-bg)]', className)}
+    className={cn('rounded-none font-mono', isActive && 'border-[var(--br-border-bright)] bg-[var(--br-bg)]', className)}
   >
     <a {...paginationDomProps(props)} />
   </Button>
