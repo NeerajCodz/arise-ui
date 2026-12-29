@@ -6,6 +6,7 @@ import {
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, Select, Spinner, SystemNotification, SystemPanel,
+  SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -58,6 +59,20 @@ function VersionColorLeaseCanary() {
   </section>;
 }
 
+const consumerQuest = [
+  {id:'a',title:'Read checklist',state:'complete'},
+  {id:'b',title:'Confirm sample',state:'active'},
+] as const satisfies readonly SystemObjectiveItem[];
+const consumerMetrics = [
+  {id:'tier',label:'Consumer tier',kind:'text',value:'03'},
+  {id:'slots',label:'Consumer capacity',kind:'ratio',value:2,max:5},
+  {id:'ready',label:'Consumer readiness',kind:'progress',value:37},
+] as const satisfies readonly SystemMetricItem[];
+const consumerInventory = [
+  {id:'map',name:'Map reference',description:'Map preview only.'},
+  {id:'markers',name:'sample markers',quantity:2,description:'Markers preview only.'},
+] as const satisfies readonly SystemInventoryItem[];
+
 function Consumer() {
   const { mode } = useTheme();
   const { colors, variables, currentTheme } = useColors();
@@ -71,6 +86,8 @@ function Consumer() {
   const [disabledClicks, setDisabledClicks] = useState(0);
   const [selected, setSelected] = useState('alpha');
   const [radio, setRadio] = useState('first');
+  const [inventorySelection, setInventorySelection] = useState<string|null>('map');
+  const [inventoryChanges, setInventoryChanges] = useState(0);
   const [query, setQuery] = useState('');
   const [commandAction, setCommandAction] = useState('none');
   const [commandCount, setCommandCount] = useState(0);
@@ -88,7 +105,15 @@ function Consumer() {
       <div>Version: <output id="current-version">{version}</output></div>
       <button id="switch-version" type="button" onClick={() => setVersion('angular-corner')}>Switch family</button>
       <Button id="inherited-button">Inherited</Button>
+      <SystemMetricList id="consumer-metrics" aria-label="Consumer metrics" items={consumerMetrics} />
     </SystemPanel>
+    <SystemQuestPanel id="consumer-quest" title="Consumer quest" items={consumerQuest} />
+    <form id="consumer-inventory-form" onSubmit={event=>event.preventDefault()}>
+      <SystemInventory id="consumer-inventory" label="Consumer inventory preview" name="consumer-inventory-item"
+        items={consumerInventory} selectedId={inventorySelection}
+        onSelectionChange={value=>{setInventorySelection(value);setInventoryChanges(n=>n+1);}} />
+      <output id="inventory-changes">{inventoryChanges}</output>
+    </form>
 
     {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}

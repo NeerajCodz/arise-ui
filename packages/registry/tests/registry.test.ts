@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import * as registryApi from '../src/index.ts';
+import * as catalogInternal from '../src/catalog.ts';
 import { CATALOG, filterCatalog, getCatalogEntry, validateCatalogConsistency, type CatalogEntry } from '../src/index.ts';
 import { TYPOGRAPHY_PARTS, getTypographySourceParts } from '../../../src/ui/handlers/typography-parts.ts';
 
@@ -18,6 +20,7 @@ const expected = {
   calendar: ['Calendar'],
   card: ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'],
   carousel: ['Carousel'],
+  chart: ['Chart'],
   checkbox: ['Checkbox'],
   collapsible: ['Collapsible'],
   command: ['Command', 'CommandEmpty', 'CommandGroup', 'CommandInput', 'CommandItem', 'CommandList', 'CommandSeparator', 'CommandShortcut'],
@@ -31,11 +34,13 @@ const expected = {
   input: ['Input'],
   label: ['Label'],
   menubar: ['Menubar'],
+  'native-select': ['NativeSelect'],
   'navigation-menu': ['NavigationMenu'],
   pagination: ['Pagination'],
   popover: ['Popover'],
   progress: ['Progress'],
   'radio-group': ['RadioGroup', 'RadioGroupItem'],
+  resizable: ['ResizableHandle', 'ResizablePanel', 'ResizablePanelGroup'],
   'scroll-area': ['ScrollArea', 'ScrollBar'],
   select: ['Select'],
   separator: ['Separator'],
@@ -45,6 +50,7 @@ const expected = {
   sonner: ['Sonner'],
   spinner: ['Spinner'],
   switch: ['Switch'],
+  'system-inventory': ['SystemInventory'],
   'system-metric-list': ['SystemMetricList'],
   'system-notification': ['SystemNotification'],
   'system-objective-list': ['SystemObjectiveList'],
@@ -53,12 +59,13 @@ const expected = {
   table: ['Table'],
   tabs: ['Tabs'],
   textarea: ['Textarea'],
+  toast: ['Toast', 'ToastAction', 'ToastClose', 'ToastDescription', 'ToastProvider', 'ToastTitle', 'ToastViewport'],
   toggle: ['Toggle'],
   'toggle-group': ['ToggleGroup'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
   typography: ['Typography'],
 };
-const defaultOnlySlugs = new Set(['command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
+const defaultOnlySlugs = new Set(['chart', 'native-select', 'resizable', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -78,7 +85,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps fifty-two public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps fifty-seven public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -126,6 +133,16 @@ test('catalog maps fifty-two public SDK entries to actual barrel exports and con
     }
     publicExports.set(sourcePath, new Set([root]));
   }
+  // Chart is a public namespace of six direct default-source exports, not a callable root.
+  const chartPath = 'src/ui/components/default/chart.tsx';
+  assert.match(barrel,/import \* as DefaultChart from '\.\/components\/default\/chart';/);
+  const chart = barrel.match(/export const Chart = \{([\s\S]*?)\};/);
+  assert.ok(chart);
+  const chartParts = chart[1].split(',').map(part=>part.trim()).filter(Boolean).map(part=>part.split(/\s*:\s*/));
+  assert.deepEqual(chartParts, ['Container','Tooltip','TooltipContent','Legend','LegendContent','Style'].map(name=>[name,'DefaultChart.Chart'+name]));
+  const chartSource = namedSourceExports(readSource(chartPath));
+  for(const [name] of chartParts) assert.ok(chartSource.has('Chart'+name));
+  publicExports.set(chartPath,new Set(['Chart']));
   assert.deepEqual(CATALOG.map((x) => x.slug).sort(), Object.keys(expected));
   for (const [slug, exports] of Object.entries(expected)) {
     const entry = getCatalogEntry(slug);
@@ -151,7 +168,7 @@ test('catalog maps fifty-two public SDK entries to actual barrel exports and con
         return targets.every((name) => names.has(name));
       });
       assert.deepEqual(entry.sourceVersions, sourceVersions);
-    } else {
+    } else if (slug !== 'chart') {
       const names = namedSourceExports(readSource(path));
       for (const name of exports) assert.ok(names.has(name), `${path}: missing source export ${name}`);
     }
@@ -166,11 +183,11 @@ test('catalog maps fifty-two public SDK entries to actual barrel exports and con
 test('search combines case-insensitive query and category without changing catalog', () => {
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
-  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'system-quest-panel']);
-  assert.equal(filterCatalog('  ').length, 52);
-  assert.equal(CATALOG.length, 52);
-  assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, 11);
-  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 16);
+  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-inventory', 'system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'system-quest-panel']);
+  assert.equal(filterCatalog('  ').length, 57);
+  assert.equal(CATALOG.length, 57);
+  assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, 15);
+  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 18);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -302,6 +319,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     sonner: ['/ui/sonner', 'feedback/SonnerShowcase'],
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     switch: ['/ui/switch', 'inputs/SwitchShowcase'],
+    'system-inventory': ['/ui/system', 'compositions/SystemShowcase'],
     'system-metric-list': ['/ui/system', 'compositions/SystemShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-objective-list': ['/ui/system', 'compositions/SystemShowcase'],
@@ -315,6 +333,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
     typography: ['/ui/typography', 'data-display/TypographyShowcase'],
   };
+  assert.deepEqual(Object.keys(examples).sort(), CATALOG.filter(item => item.showcase !== undefined).map(item => item.slug).sort());
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
     assert.deepEqual(item.showcase, {
@@ -346,6 +365,8 @@ test('catalog links explicitly to existing local showcase routes without implyin
   const quest = composition.slice(composition.indexOf('export const SystemQuestPanel ='));
   assert.match(quest, /<SystemObjectiveList\b[^>]*items=\{items\}/);
   assert.match(system, /<SystemMetricList\b/);
+  assert.match(system, /import \{[^}]*\bSystemInventory\b[^}]*\} from '@arise-ui\/ui'/);
+  assert.match(system, /<SystemInventory\b[^>]*items=\{rewards\}[^>]*selectedId=\{selectedReward\}[^>]*onSelectionChange=\{setSelectedReward\}/);
   // The existing web demo deliberately imports a different Tooltip implementation.
   const tooltip = readSource('src/pages/showcases/overlays/TooltipShowcase.tsx');
   assert.match(tooltip, /import \{[^}]*\bTooltip\b[^}]*\} from '@\/ui\/handlers\/tooltip'/);
@@ -549,4 +570,55 @@ test('partial named-part schema rejects sparse arrays without counting missing s
   for (const [label, item] of cases) await t.test(label, () => {
     assert.equal(validateCatalogConsistency([item]).valid, false, label);
   });
+});
+
+
+test('source-only entries deliberately omit showcase without inventing routes or exposing the factory', () => {
+  const entry=catalogInternal.entry;
+  assert.equal(typeof entry,'function');
+  assert.equal(Object.hasOwn(registryApi,'entry'),false);
+  const source={sourceKind:'default-only',sourcePath:'src/ui/components/default/sample.tsx',sourceVersions:['default']} as const;
+  const item=entry('sample','Sample','Data Display','Source-only example',['Sample'],undefined,source);
+  assert.equal(Object.hasOwn(item,'showcase'),false);
+  assert.equal(validateCatalogConsistency([item]).valid,true);
+  assert.ok(Object.isFrozen(item)&&Object.isFrozen(item.exportNames)&&Object.isFrozen(item.sourceVersions));
+  assert.deepEqual(item.verifiedVersions,[]);
+  assert.equal(item.nativeStatus,'unimplemented');
+  const linked=entry('sample','Sample','Data Display','Source-only example',['Sample'],'/ui/sample',source);
+  assert.deepEqual(linked.showcase,{path:'/ui/sample',source:'catalog-source'});
+  assert.ok(Object.isFrozen(linked.showcase));
+  assert.throws(()=>entry('sample','Sample','Data Display','Source-only example',['Sample'],undefined,{...source,showcaseSource:'alternate-handler'}),/showcase path/i);
+  for(const path of ['',null] as const) {
+    const invalid=entry('sample','Sample','Data Display','Source-only example',['Sample'],path as string,source);
+    assert.equal(validateCatalogConsistency([invalid]).valid,false);
+  }
+  const typography=getCatalogEntry('typography')!;
+  const partial=entry('sample','Sample','Data Display','Source-only partial example',['Sample'],undefined,{
+    sourceKind:'partial-family-handler', sourcePath:'src/ui/handlers/sample.tsx',
+    sourceVersions:[], sourceParts:typography.sourceParts,
+  });
+  assert.equal(partial.sourceParts,typography.sourceParts);
+  assert.equal(validateCatalogConsistency([partial]).valid,true);
+});
+
+
+test('unrouted default public source entries have no invented showcase or handler path', () => {
+  const router=readSource('apps/ui/src/router.tsx');
+  const nav=readSource('src/pages/showcases/ShowcaseIndex.tsx');
+  const unrouted=['chart','native-select','resizable','toast'];
+  assert.deepEqual(CATALOG.filter(item=>!item.showcase).map(item=>item.slug).sort(),unrouted);
+  for(const slug of unrouted) {
+    const item=getCatalogEntry(slug)!;
+    assert.equal(Object.hasOwn(item,'showcase'),false);
+    assert.equal(item.sourceKind,'default-only');
+    assert.deepEqual(item.sourceVersions,['default']);
+    assert.equal(item.sourcePath,'src/ui/components/default/'+slug+'.tsx');
+    assert.ok(!existsSync(new URL('../../../src/ui/handlers/'+slug+'.tsx',import.meta.url)));
+    assert.ok(!router.includes("slug: '"+slug+"'"));
+    assert.ok(!nav.includes("slug: '"+slug+"'"));
+  }
+  const native=readSource('src/ui/components/default/native-select.tsx');
+  assert.match(native,/<NativeSelectBase\b/);
+  assert.match(readSource('src/ui/components/_base/native-select.tsx'),/<select\b/);
+  assert.deepEqual(getCatalogEntry('native-select')!.exportNames,['NativeSelect']);
 });

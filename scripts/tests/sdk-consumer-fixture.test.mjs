@@ -33,6 +33,9 @@ test('the runnable fixture imports only the provisional SDK package, CSS, React 
   assert.match(source, /<Button id="angular-button" version="angular-corner"/);
   assert.match(source, /<UIProvider defaultMode="cyan"/);
   assert.match(source, /<Select.Item\b/);
+  assert.match(source, /<SystemQuestPanel\b[^>]*items=\{consumerQuest\}/);
+  assert.match(source, /<SystemMetricList\b[^>]*items=\{consumerMetrics\}/);
+  assert.match(source, /<SystemInventory\b[^>]*name="consumer-inventory-item"[^>]*selectedId=\{inventorySelection\}/);
   assert.match(source, /<CommandInput\b[^>]*onValueChange=\{setQuery\}/);
   assert.match(source, /<ContextMenuTrigger\b[^>]*tabIndex=\{0\}/);
   assert.match(source, /<ContextMenuItem\b[^>]*disabled=\{action==='disabled'\}/);

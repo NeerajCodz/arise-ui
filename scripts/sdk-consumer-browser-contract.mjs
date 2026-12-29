@@ -303,3 +303,19 @@ export function assertVersionColorLeaseCanary(state, phase, primary, priority, s
   assert.ok(palette?.present===true&&typeof palette.value==='string'&&palette.value.trim(),'UIProvider palette must be present');
   assert.deepEqual(state.palette,palette,'UIProvider palette changed during lease fixture');
 }
+
+/** Exact data and native selection witnesses for real exported System compositions. */
+export function assertPackedSystemCompositions(state, selected, changes) {
+  assert.deepEqual(state.quest,{tag:'SECTION',label:'Consumer quest',states:['complete','active'],titles:['Read checklist','Confirm sample'],
+    progress:{min:'0',max:'100',now:'50',text:'1 of 2 tasks complete'}});
+  assert.deepEqual(state.metrics,{tag:'DL',rows:[['Consumer tier','03'],['Consumer capacity','2 / 5'],['Consumer readiness','37%']],
+    progress:{min:'0',max:'100',now:'37'},display:'grid'});
+  const inventory=state.inventory;
+  assert.equal(inventory.label,'Consumer inventory preview');
+  assert.deepEqual(inventory.radios,['map','markers'].map(id=>({id,type:'radio',name:'consumer-inventory-item',value:id,checked:id===selected,labelLinked:true,detailLinked:true})));
+  assert.equal(inventory.title,selected==='map'?'Map reference':'2 sample markers');
+  assert.equal(inventory.description,selected==='map'?'Map preview only.':'Markers preview only.');
+  assert.deepEqual(inventory.formValues,[selected]);
+  assert.equal(inventory.changes,changes);
+  assert.equal(inventory.display,'grid');
+}
