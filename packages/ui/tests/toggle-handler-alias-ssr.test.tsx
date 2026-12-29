@@ -9,8 +9,8 @@ import { ToggleGroup as LargeGroup, ToggleGroupItem as LargeItem } from '../../.
 import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable.ts';
 
 function buttonTag(markup: string, name: string) {
-  const matches = (markup.match(/<button\b[^>]*>/g) ?? [])
-    .filter(tag => tag.includes(`data-case="${name}"`));
+  const buttons: string[] = markup.match(/<button\b[^>]*>/g) ?? [];
+  const matches = buttons.filter(tag => tag.includes(`data-case="${name}"`));
   assert.equal(matches.length, 1, name);
   return matches[0];
 }
