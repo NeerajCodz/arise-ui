@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -93,4 +93,62 @@ test('installed CLI refuses foreign package or bin entries', t => {
   const info = helper.inspectStagedCliCandidate(f.installed);
   mkdirSync(path.join(f.root, 'node_modules/foreign'));
   assert.throws(() => helper.verifyInstalledCli(f.root, info), /Unexpected installed CLI tree/);
+});
+
+function packCopy(t) {
+  const f = installed(t);
+  const binary = 'dist/cli/src/cli.js';
+  const source = f.installed;
+  const sourceBin = path.join(source, binary);
+  chmodSync(sourceBin, 0o644); // ordinary TypeScript compiler output
+  const expected = helper.inspectStagedCliCandidate(source);
+  const copy = path.join(f.root, 'copied-stage');
+  cpSync(source, copy, { recursive: true });
+  const copyBin = path.join(copy, binary);
+  const mode = file => lstatSync(file).mode & 0o7777;
+  return { source, sourceBin, expected, copy, copyBin, mode };
+}
+
+test('pack preparation makes only the verified copied CLI entry executable', t => {
+  const f = packCopy(t);
+  assert.equal(f.mode(f.sourceBin), 0o644);
+  assert.equal(f.mode(f.copyBin), 0o644);
+  assert.throws(() => helper.verifyCliPackStageModes(f.copy, f.expected), /mode mismatch.*expected 0755.*observed 0644/);
+  helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected);
+  assert.equal(f.mode(f.sourceBin), 0o644, 'compiled source stage untouched');
+  assert.equal(f.mode(f.copyBin), 0o755);
+  for (const file of f.expected.files) {
+    assert.equal(f.mode(path.join(f.source, file.path)), 0o644);
+    assert.equal(f.mode(path.join(f.copy, file.path)), file.mode);
+    assert.deepEqual(readFileSync(path.join(f.copy, file.path)), readFileSync(path.join(f.source, file.path)));
+  }
+  helper.verifyCliPackStageModes(f.copy, f.expected);
+  helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected); // already-correct mode is safe
+  helper.verifyCliPackStageModes(f.copy, f.expected);
+});
+
+test('pack preparation refuses unexpected permissions, aliasing and changed input before chmod', t => {
+  const f = packCopy(t);
+  const ordinary = path.join(f.copy, 'dist/cli/src/index.js');
+  chmodSync(ordinary, 0o755);
+  assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected), /mode mismatch.*expected 0644.*observed 0755/);
+  assert.equal(f.mode(f.copyBin), 0o644);
+  chmodSync(ordinary, 0o644);
+  chmodSync(f.copyBin, 0o4755);
+  assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected), /Unexpected copied CLI bin mode/);
+  assert.equal(f.mode(f.copyBin), 0o4755, 'do not normalize unapproved privilege bits');
+  chmodSync(f.copyBin, 0o644);
+  assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.source, f.expected), /overlap/);
+  assert.equal(f.mode(f.sourceBin), 0o644);
+  writeFileSync(ordinary, 'export const changed = 1;');
+  assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected), /staged copy changed/);
+  assert.equal(f.mode(f.copyBin), 0o644);
+  writeFileSync(ordinary, 'export {};\n');
+  rmSync(f.copyBin);
+  symlinkSync(f.sourceBin, f.copyBin);
+  assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected), /Non-regular CLI output/);
+  rmSync(f.copyBin);
+  linkSync(f.sourceBin, f.copyBin);
+  assert.throws(() => helper.prepareCopiedCliPackStage(f.source, f.copy, f.expected), /Non-regular CLI output/);
+  assert.equal(f.mode(f.sourceBin), 0o644);
 });

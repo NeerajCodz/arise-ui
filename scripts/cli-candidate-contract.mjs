@@ -74,8 +74,9 @@ export function stageCliCandidate(directory) {
 }
 
 // The archive must contain the exact generated manifest and compiled bytes.
-// npm normally adds executable mode to declared bins; require that result
-// instead of modifying the source or archive file modes ourselves.
+// Exact archive modes are expectations, independent of compiler output modes.
+// The installed-bin gate prepares only a separately verified disposable copy;
+// never adjust the source stage or resulting archive to satisfy these modes.
 export function inspectStagedCliCandidate(directory) {
   const root = path.resolve(directory);
   if (!lstatSync(root).isDirectory() || realpathSync(root) !== root) throw new Error('Unsafe CLI stage directory');

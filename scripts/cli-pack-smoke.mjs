@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, cpSync, fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -60,6 +60,62 @@ function regularBytes(file) {
   if (!status.isFile() || status.nlink !== 1) throw new Error('Unsafe CLI file ' + file);
   return readFileSync(file);
 }
+const octalMode = mode => mode.toString(8).padStart(4, '0');
+
+function copiedFileStatus(root, relative) {
+  const file = path.join(root, relative);
+  const status = lstatSync(file);
+  if (!status.isFile() || status.nlink !== 1 || realpathSync(file) !== file) throw new Error('Unsafe copied CLI file ' + relative);
+  return status;
+}
+
+function expectCopiedMode(relative, actual, expected) {
+  if (actual !== expected) throw new Error('CLI copied stage mode mismatch ' + relative + ': expected ' + octalMode(expected) + ', observed ' + octalMode(actual));
+}
+
+/** Verify exact staged bytes and real file modes, not just expected archive metadata. */
+export function verifyCliPackStageModes(copy, expected) {
+  const root = path.resolve(copy);
+  if (!equal(inspectStagedCliCandidate(root), expected)) throw new Error('CLI staged copy changed');
+  for (const file of expected.files) expectCopiedMode(file.path, copiedFileStatus(root, file.path).mode & 0o7777, file.mode);
+}
+
+/** Set executable mode on the single verified private copied bin before npm
+ * pack. No source-stage, other member, or tarball permissions are modified. */
+export function prepareCopiedCliPackStage(source, copy, expected) {
+  const sourceRoot = path.resolve(source);
+  const root = path.resolve(copy);
+  if (within(sourceRoot, root) || within(root, sourceRoot)) throw new Error('CLI source and copied pack stage overlap');
+  if (!equal(inspectStagedCliCandidate(sourceRoot), expected)) throw new Error('CLI source stage changed');
+  if (!equal(inspectStagedCliCandidate(root), expected)) throw new Error('CLI staged copy changed');
+  const binary = expected.files.find(file => file.path === binPath);
+  if (!binary || binary.mode !== 0o755) throw new Error('Missing expected CLI executable record');
+  // Validate every member before changing anything. The only admitted mode
+  // transition is the compiler's ordinary 0644 bin becoming executable.
+  for (const file of expected.files) {
+    const mode = copiedFileStatus(root, file.path).mode & 0o7777;
+    if (file.path !== binPath) expectCopiedMode(file.path, mode, file.mode);
+    else if (mode !== 0o644 && mode !== 0o755) throw new Error('Unexpected copied CLI bin mode ' + octalMode(mode));
+  }
+  const executable = path.join(root, binPath);
+  const checked = copiedFileStatus(root, binPath);
+  // Open the verified regular file without following symlinks; fchmod the
+  // checked descriptor, not a subsequently resolved path.
+  const fd = openSync(executable, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const actual = fstatSync(fd);
+    const mode = actual.mode & 0o7777;
+    if (!actual.isFile() || actual.nlink !== 1 || actual.dev !== checked.dev || actual.ino !== checked.ino
+        || (mode !== 0o644 && mode !== 0o755) || actual.size !== binary.size
+        || sha(readFileSync(fd)) !== binary.sha256) throw new Error('CLI copied bin changed before mode preparation');
+    fchmodSync(fd, binary.mode);
+    expectCopiedMode(binPath, fstatSync(fd).mode & 0o7777, binary.mode);
+  } finally {
+    closeSync(fd);
+  }
+  verifyCliPackStageModes(root, expected);
+}
+
 function exactDirectory(directory, names, optional = []) {
   if (!lstatSync(directory).isDirectory() || realpathSync(directory) !== directory) throw new Error('Unexpected installed CLI tree ' + directory);
   const actual = readdirSync(directory);
@@ -141,7 +197,7 @@ function main() {
     const controls = path.join(scratch, 'controls');
     for (const directory of [pack, fixture, cwd, controls]) mkdirSync(directory);
     cpSync(stage, copy, { recursive: true });
-    if (!equal(inspectStagedCliCandidate(copy), expected)) throw new Error('CLI staged copy changed');
+    prepareCopiedCliPackStage(stage, copy, expected);
     const cache = path.join(controls, 'cache');
     const user = path.join(controls, 'user.npmrc');
     const global = path.join(controls, 'global.npmrc');
@@ -153,9 +209,10 @@ function main() {
     const packArgs = ['pack', '--offline', '--ignore-scripts', '--workspaces=false', '--json', '--pack-destination', pack];
     const dryRun = JSON.parse(mustRun('npm', [...packArgs, '--dry-run'], copy, env));
     if (validatePackReport(dryRun, expected) !== filename || readdirSync(pack).length) throw new Error('Unexpected CLI dry-run output');
+    verifyCliPackStageModes(copy, expected);
     const packed = JSON.parse(mustRun('npm', packArgs, copy, env));
     if (validatePackReport(packed, expected) !== filename || !equal(readdirSync(pack), [filename])) throw new Error('Unexpected CLI pack output');
-    if (!equal(inspectStagedCliCandidate(copy), expected)) throw new Error('CLI staged copy changed after pack');
+    verifyCliPackStageModes(copy, expected);
     const tar = regularBytes(path.join(pack, filename));
     const integrity = sri(tar);
     if (packed[0].integrity !== integrity) throw new Error('CLI tarball integrity mismatch');

@@ -183,6 +183,6 @@ test('tar validation rejects privilege bits, noncanonical modes, member padding 
 test('tar validator also enforces caller-required exact member mode', () => {
   const files = [{ path: 'dist/cli.js', size: 3, sha256: sha('abc'), mode: 0o755 }];
   const encoded = mode => gzipSync(Buffer.concat([tarEntry('package/dist/cli.js', 'abc', '0', mode), Buffer.alloc(1024)]));
-  assert.throws(() => validateSdkTarball(encoded('0000644'), files), /Packed mode mismatch/);
+  assert.throws(() => validateSdkTarball(encoded('0000644'), files), /Packed mode mismatch dist\/cli\.js: expected 0755, observed 0644/);
   assert.equal(validateSdkTarball(encoded('0000755'), files), 1);
 });

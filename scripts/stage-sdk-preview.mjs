@@ -210,7 +210,9 @@ export function validateSdkTarball(compressed, files) {
     const name = fullName.startsWith('package/') ? fullName.slice(8) : '';
     const file = expected.get(name);
     if (!safePath(name) || !file || seen.has(name)) throw new Error('Unexpected or duplicate packed file ' + fullName);
-    if (file.mode !== undefined && mode !== file.mode) throw new Error('Packed mode mismatch ' + name);
+    if (file.mode !== undefined && mode !== file.mode) {
+      throw new Error('Packed mode mismatch ' + name + ': expected ' + file.mode.toString(8).padStart(4, '0') + ', observed ' + mode.toString(8).padStart(4, '0'));
+    }
     const size = tarOctal(header, 124, 12);
     const start = offset + 512;
     const end = start + size;
