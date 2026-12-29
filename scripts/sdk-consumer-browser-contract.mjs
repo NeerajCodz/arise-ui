@@ -279,7 +279,7 @@ export function assertPackedSystemCompositions(state, selected, changes) {
   assert.deepEqual(inventory.radios,['map','markers'].map(id=>({id,type:'radio',name:'consumer-inventory-item',value:id,checked:id===selected,labelLinked:true,detailLinked:true})));
   assert.equal(inventory.title,selected==='map'?'Map reference':'2 sample markers');
   assert.equal(inventory.description,selected==='map'?'Map preview only.':'Markers preview only.');
-  assert.equal(inventory.formValue,selected);
+  assert.deepEqual(inventory.formValues,[selected]);
   assert.equal(inventory.changes,changes);
   assert.equal(inventory.display,'grid');
 }

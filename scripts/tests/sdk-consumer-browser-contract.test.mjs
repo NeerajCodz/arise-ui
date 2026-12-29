@@ -274,12 +274,13 @@ test('packed System compositions require genuine exported content, linked native
       progress:{min:'0',max:'100',now:'37'},display:'grid'},
     inventory:{label:'Consumer inventory preview',radios:[{id:'map',type:'radio',name:'consumer-inventory-item',value:'map',checked:true,labelLinked:true,detailLinked:true},
       {id:'markers',type:'radio',name:'consumer-inventory-item',value:'markers',checked:false,labelLinked:true,detailLinked:true}],
-      title:'Map reference',description:'Map preview only.',formValue:'map',changes:'0',display:'grid'}};
+      title:'Map reference',description:'Map preview only.',formValues:['map'],changes:'0',display:'grid'}};
   assert.doesNotThrow(()=>contract.assertPackedSystemCompositions(state,'map','0'));
   for(const bad of [{...state,quest:{...state.quest,label:''}}, {...state,quest:{...state.quest,progress:{...state.quest.progress,now:'72'}}},
     {...state,metrics:{...state.metrics,rows:[...state.metrics.rows].reverse()}},
     {...state,inventory:{...state.inventory,description:'Markers preview only.'}},
-    {...state,inventory:{...state.inventory,formValue:'markers'}},
+    {...state,inventory:{...state.inventory,formValues:['markers']}},
+    {...state,inventory:{...state.inventory,formValues:['map','map']}},
     {...state,inventory:{...state.inventory,radios:[state.inventory.radios[0],{...state.inventory.radios[1],labelLinked:false}]}}]) {
       assert.throws(()=>contract.assertPackedSystemCompositions(bad,'map','0'));
   }

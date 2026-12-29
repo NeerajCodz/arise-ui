@@ -190,7 +190,7 @@ function packedSystemSnapshot() {
     metrics:{tag:metrics?.tagName,rows:[...(metrics?.querySelectorAll(':scope > div')??[])].map(row=>[row.querySelector('dt')?.textContent,row.querySelector('dd')?.textContent]),
       progress:readProgress(metrics,'Consumer readiness'),display:metrics&&getComputedStyle(metrics).display},
     inventory:{label:fieldset?.querySelector('legend')?.textContent,radios,title:detail?.querySelector('strong')?.textContent,
-      description:detail?.querySelector('p:last-child')?.textContent,formValue:form&&new FormData(form).get('consumer-inventory-item'),
+      description:detail?.querySelector('p:last-child')?.textContent,formValues:form&&new FormData(form).getAll('consumer-inventory-item'),
       changes:document.getElementById('inventory-changes')?.textContent,display:grid&&getComputedStyle(grid).display},
   };
 }
@@ -425,6 +425,7 @@ async function main() {
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
       console.log('PASS: actual consumer width '+width);
     }
+    await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
     assert.deepEqual(errors,[],'consumer browser errors');
