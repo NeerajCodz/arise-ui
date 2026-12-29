@@ -129,9 +129,9 @@ const AlertDialogContent = React.forwardRef<
   const needsFallbackTitle = !hasTitle && ariaLabelledBy == null;
   const needsFallbackDescription = !hasDescription && ariaDescribedBy == null;
 
+  // Keep the closed-state lazy gate; the active family owns the visible backdrop.
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
       <AlertDialogContentHandler
         ref={ref}
         className={className}

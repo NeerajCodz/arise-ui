@@ -98,9 +98,9 @@ const DrawerContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & BaseUIProps
 >(({ className, children, ...props }, ref) => {
   const context = React.useContext(DrawerContext);
+  // Keep the closed-state lazy gate; the active family owns the visible backdrop.
   return (
     <DrawerPortal>
-      <DrawerOverlay />
       <DrawerContentHandler
         ref={ref}
         className={className}
@@ -109,7 +109,6 @@ const DrawerContent = React.forwardRef<
         effects={context.effects}
         {...props}
       >
-        <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
         {children}
       </DrawerContentHandler>
     </DrawerPortal>

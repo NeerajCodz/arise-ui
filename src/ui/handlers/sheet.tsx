@@ -64,7 +64,6 @@ const Sheet = ({
   return (
     <SheetContext.Provider value={{ version, variant, effects }}>
       <SheetPrimitive.Root open={open} onOpenChange={onOpenChange}>
-        <SheetOverlayHandler version={version} variant={variant} effects={effects} />
         <SheetContentHandler
           version={version}
           variant={variant}
