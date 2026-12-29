@@ -17,6 +17,18 @@
     .cyber-shape-bevel, .cyber-shape-notch, .cyber-shape-circuit, .cyber-shape-holo,
     .cyber-shape-tag, .cyber-shape-hex) {
     position: relative;
+    /* A new frame owns its geometry, even when nested in another frame.
+       Explicit component selectors, utility tokens and inline styles win. */
+    --cyber-cut-tl: initial;
+    --cyber-cut-tr: initial;
+    --cyber-cut-br: initial;
+    --cyber-cut-bl: initial;
+    --cyber-border-width: initial;
+    --cyber-border-color: initial;
+    --cyber-focus-width: initial;
+    --cyber-focus-color: initial;
+    --cyber-tag-tip: initial;
+    --cyber-hex-pointed-inset: initial;
   }
 }
 
@@ -179,11 +191,16 @@
 }
 
 .cyber-shape-hex-pointed {
-  --_cyber-hex-line: clamp(0px, var(--_cyber-render-width), 45%);
+  --_cyber-hex-pointed-x: clamp(0%, var(--cyber-hex-pointed-inset, 5%), 25%);
+  --_cyber-hex-line: clamp(0px, var(--_cyber-render-width), calc(50% - var(--_cyber-hex-pointed-x)));
   --_cyber-hex-shoulder: calc(var(--_cyber-hex-line) * 0.5);
-  --_cyber-hex-left: calc(5% + var(--_cyber-hex-line));
-  --_cyber-hex-right: calc(95% - var(--_cyber-hex-line));
-  --_cyber-ring-outer: 5% 25%, 50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%;
+  --_cyber-hex-left: calc(var(--_cyber-hex-pointed-x) + var(--_cyber-hex-line));
+  --_cyber-hex-right: calc(100% - var(--_cyber-hex-left));
+  --_cyber-hex-pointed-right: calc(100% - var(--_cyber-hex-pointed-x));
+  --_cyber-ring-outer:
+    var(--_cyber-hex-pointed-x) 25%, 50% 0, var(--_cyber-hex-pointed-right) 25%,
+    var(--_cyber-hex-pointed-right) 75%, 50% 100%, var(--_cyber-hex-pointed-x) 75%,
+    var(--_cyber-hex-pointed-x) 25%;
   --_cyber-ring-inner:
     var(--_cyber-hex-left) calc(25% + var(--_cyber-hex-shoulder)),
     var(--_cyber-hex-left) calc(75% - var(--_cyber-hex-shoulder)),

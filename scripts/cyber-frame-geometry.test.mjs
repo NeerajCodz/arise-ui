@@ -28,7 +28,7 @@ function resolve(value, properties, depth = 0) {
   assert.equal(nesting, 0, value);
   const [key, fallback] = splitOutside(value.slice(start + 4, end - 1), /,/);
   return value.slice(0, start)
-    + resolve(properties[key] ?? fallback, properties, depth + 1)
+    + resolve(properties[key] === 'initial' ? fallback : properties[key] ?? fallback, properties, depth + 1)
     + resolve(value.slice(end), properties, depth + 1);
 }
 
@@ -83,8 +83,9 @@ function polygon(value, width, height) {
   });
 }
 
-function geometry(variant, width, height, extras = {}, focused = false) {
+function geometry(variant, width, height, extras = {}, focused = false, inherited = {}) {
   const properties = {
+    ...inherited,
     ...merge(findRules((selector) => selector.startsWith(':where(') && selector.includes('.cyber-shape-frame') && !selector.includes('::') && !selector.includes(':focus-visible'))),
     ...merge(findRules((selector) => selector.split(',').every((x) => /^\.[\w-]+$/.test(x.trim())) && selector.split(',').map((x) => x.trim()).includes(`.${variant}`))),
     ...(focused ? merge(findRules((selector) => selector.endsWith(':focus-visible') && selector.includes('.cyber-shape-frame'))) : {}),
@@ -171,6 +172,35 @@ test('focus is visibly wider even when its color equals the resting frame', () =
   }, true);
   assert.ok(painted(custom, [50, 5.5]));
   assert.ok(!painted(custom, [50, 6.5]));
+});
+
+test('nested frames reset inherited shape and focus tokens but honor their own overrides', () => {
+  const inherited = {
+    '--cyber-cut-tl': '12px',
+    '--cyber-cut-tr': '12px',
+    '--cyber-cut-br': '12px',
+    '--cyber-cut-bl': '12px',
+    '--cyber-border-width': '5px',
+    '--cyber-focus-width': '8px',
+  };
+  const normal = geometry('cyber-shape-frame', 80, 40, {}, false, inherited);
+  assert.deepEqual(normal[0][0], [0, 0]);
+  assert.ok(!painted(normal, [40, 1.5]));
+  const focus = geometry('cyber-shape-frame-after', 80, 40, { '--cyber-cut-tl': '4px', '--cyber-border-width': '2px' }, true, inherited);
+  assert.deepEqual(focus[0][0], [4, 0]);
+  assert.ok(painted(focus, [40, 3.5]));
+  assert.ok(!painted(focus, [40, 4.5]));
+  const resets = findRules((selector) => selector.startsWith(':where(') && selector.includes('.cyber-shape-frame')).find((rule) => rule.get('position') === 'relative');
+  for (const color of ['--cyber-border-color', '--cyber-focus-color']) assert.equal(resets.get(color), 'initial');
+});
+
+test('pointed hex accepts a full-bleed variant without inheriting its margin', () => {
+  const full = geometry('cyber-shape-hex-pointed', 128, 128, { '--cyber-hex-pointed-inset': '0%' });
+  assert.deepEqual(full[0][0], [0, 32]);
+  assert.deepEqual(full[0][2], [128, 32]);
+  assert.ok(contains(full[1], [64, 64]));
+  const defaultShape = geometry('cyber-shape-hex-pointed', 128, 128, {}, false, { '--cyber-hex-pointed-inset': '0%' });
+  assert.equal(defaultShape[0][0][0], 6.4);
 });
 
 test('both frame pseudo choices paint an even-odd ring without a rectangular border', () => {
