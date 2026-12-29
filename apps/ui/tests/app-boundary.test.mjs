@@ -51,3 +51,33 @@ test('root Vite and TypeScript resolve docs sources without extending the SDK bu
   assert.match(read('packages/ui/src/index.ts'), /from '\.\.\/\.\.\/\.\.\/src\/ui\/index'/);
   assert.match(read('packages/ui/src/sdk-entry.ts'), /import '\.\.\/\.\.\/\.\.\/src\/index\.css'/);
 });
+
+test('docs navigation uses in-flow angular frames and retains all primary routes', () => {
+  const router = read('apps/ui/src/router.tsx');
+  const navigation = router.slice(router.indexOf('const Navigation'), router.indexOf('const AppContent'));
+  assert.match(router, /import '\.\/gallery-chrome\.css';/);
+  assert.match(navigation, /aria-label="Primary" className="arise-docs-nav"/);
+  assert.match(navigation, /className="arise-docs-nav-rail cyber-shape-frame"/);
+  assert.match(navigation, /className="arise-docs-nav-link"/);
+  assert.match(navigation, /className="arise-docs-nav-face cyber-shape-frame"/);
+  assert.match(navigation, /aria-current=\{isActive \? 'page' : undefined\}/);
+  assert.ok(navigation.includes('ui|showcases'));
+  assert.doesNotMatch(navigation, /clip-path-panel|border-cyber-blue|whileHover/);
+  assert.deepEqual([...navigation.matchAll(/to: '([^']+)'/g)].map(match => match[1]), ['/', '/panels', '/elements', '/ui']);
+  const styles = read('apps/ui/src/gallery-chrome.css');
+  assert.match(styles, /\.arise-docs-nav \{[^}]*position: sticky;/s);
+  assert.match(styles, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(styles, /\.arise-docs-nav-face \{[^}]*min-height: 44px;/s);
+  assert.match(styles, /\.arise-docs-nav-link:focus-visible \{[^}]*outline:/s);
+  assert.doesNotMatch(read('src/index.css'), /gallery-chrome/);
+});
+
+test('shared docs showcase controls have continuous frames and keyboard-accessible names', () => {
+  const header = read('src/pages/showcases/_components/ShowcaseHeader.tsx');
+  assert.match(header, /arise-docs-showcase-controls cyber-shape-frame/);
+  assert.match(header, /arise-docs-showcase-tag cyber-shape-tag/);
+  assert.match(header, /htmlFor=\{typeId\}[\s\S]*?<select\s+id=\{typeId\}/);
+  assert.match(header, /htmlFor=\{variantId\}[\s\S]*?<select\s+id=\{variantId\}/);
+  assert.match(header, /aria-pressed=\{effectsEnabled\}/);
+  assert.equal([...header.matchAll(/<button\s+type="button"/g)].length, 3);
+});

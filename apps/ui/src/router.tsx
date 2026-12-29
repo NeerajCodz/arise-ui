@@ -7,6 +7,7 @@ import { ElementsGallery, PanelsGallery } from '@/pages/legacy';
 import { AccordionShowcase, AlertDialogShowcase, AlertShowcase, AnalogClockShowcase, AspectRatioShowcase, AvatarShowcase, BadgeShowcase, BreadcrumbShowcase, ButtonGroupShowcase, ButtonShowcase, CalendarShowcase, CardShowcase, CarouselShowcase, CheckboxShowcase, CollapsibleShowcase, CommandShowcase, ContextMenuShowcase, DataTableShowcase, DialogShowcase, DigitalClockShowcase, DrawerShowcase, DropdownMenuShowcase, HoverCardShowcase, InputShowcase, LabelShowcase, MenubarShowcase, NavigationMenuShowcase, PaginationShowcase, PopoverShowcase, ProgressShowcase, RadioGroupShowcase, ScrollAreaShowcase, SelectShowcase, SeparatorShowcase, SheetShowcase, SkeletonShowcase, SliderShowcase, SonnerShowcase, SpinnerShowcase, SwitchShowcase, TableShowcase, TabsShowcase, TextareaShowcase, ToggleGroupShowcase, ToggleShowcase, TooltipShowcase, TypographyShowcase } from '@/pages/showcases';
 import { ShowcaseIndex } from '@/pages/showcases/ShowcaseIndex';
 import { SystemShowcase } from '@/pages/showcases/compositions/SystemShowcase';
+import './gallery-chrome.css';
 
 const showcaseRoutes = [
   // Compositions
@@ -68,7 +69,8 @@ const showcaseRoutes = [
 ] as const;
 
 const Navigation = () => {
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const currentPath = pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const links = [
     { to: '/', label: 'DASHBOARD', icon: Layout },
     { to: '/panels', label: 'PANELS', icon: Layers },
@@ -77,24 +79,25 @@ const Navigation = () => {
   ];
 
   return (
-    <nav aria-label="Primary" className="fixed top-0 left-0 right-0 z-50 flex justify-center p-4">
-      <div className="bg-cyber-panel/90 border border-cyber-blue/30 px-2 py-2 grid grid-cols-4 w-full min-w-0 gap-1 sm:flex sm:w-auto sm:gap-2 clip-path-panel backdrop-blur-md">
-        {links.map(({ to, label, icon: Icon }) => {
-          const isActive = location.pathname === to || (to === '/ui' && location.pathname.startsWith('/ui'));
-          return (
-            <Link key={to} to={to} aria-label={label} className="min-w-0">
-              <motion.div
-                className={`flex min-w-0 min-h-11 flex-col items-center justify-center gap-1 px-1 py-1 text-center text-[10px] font-black tracking-normal sm:flex-row sm:min-h-0 sm:gap-2 sm:px-4 sm:py-2 sm:text-start sm:tracking-widest transition-colors ${
-                  isActive ? 'bg-cyber-blue text-cyber-dark' : 'text-cyber-blue hover:bg-cyber-blue/10'
-                }`}
-                whileHover={{ y: -2 }}
-              >
-                <Icon size={14} aria-hidden="true" className="shrink-0" />
-                <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
-              </motion.div>
-            </Link>
-          );
-        })}
+    <nav aria-label="Primary" className="arise-docs-nav">
+      <div className="arise-docs-nav-rail cyber-shape-frame">
+        <div className="arise-docs-nav-brand">
+          <span className="arise-docs-nav-mark cyber-shape-frame">Arise UI</span>
+          <span className="arise-docs-nav-caption">Component Library</span>
+        </div>
+        <div className="arise-docs-nav-links">
+          {links.map(({ to, label, icon: Icon }) => {
+            const isActive = to === '/ui' ? /^\/(?:ui|showcases)(?:\/|$)/.test(currentPath) : currentPath === to;
+            return (
+              <Link key={to} to={to} aria-label={label} aria-current={isActive ? 'page' : undefined} className="arise-docs-nav-link">
+                <div className="arise-docs-nav-face cyber-shape-frame">
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{label}</span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </nav>
   );
@@ -102,8 +105,9 @@ const Navigation = () => {
 
 const AppContent = () => {
   return (
-    <div className="min-h-screen pt-32 sm:pt-24 pb-12 px-8 flex flex-col items-center bg-[radial-gradient(circle_at_center,var(--tw-gradient-from)_0%,transparent_70%)] from-cyber-blue/5">
+    <div className="min-h-screen pb-12 flex flex-col items-center bg-[radial-gradient(circle_at_center,var(--tw-gradient-from)_0%,transparent_70%)] from-cyber-blue/5">
       <div
+        aria-hidden="true"
         className="fixed inset-0 pointer-events-none opacity-10"
         style={{
           backgroundImage: 'linear-gradient(#00aaff 1px, transparent 1px), linear-gradient(90deg, #00aaff 1px, transparent 1px)',
@@ -112,7 +116,7 @@ const AppContent = () => {
       />
       <Navigation />
 
-      <main className="w-full flex flex-col items-center relative z-10">
+      <main className="arise-docs-main w-full flex flex-col items-center relative z-10">
         <AnimatePresence mode="wait">
           <motion.div
             key={window.location.pathname}
