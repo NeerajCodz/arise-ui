@@ -47,30 +47,49 @@ test('readiness progress stays inside a definition description and occupies a fu
 test('primary navigation has a bounded four-column narrow layout and retains its desktop row', () => {
   const router = read('apps/ui/src/router.tsx');
   const navigation = router.slice(router.indexOf('const Navigation ='), router.indexOf('const AppContent ='));
-  // Source contract only. The Chrome smoke separately checks actual rendered
-  // navigation bounds at 320, 768, and 1440px.
-  const panel = navigation.match(/<div className="([^"]*clip-path-panel[^"]*)">/)?.[1].split(/\s+/);
-  const item = navigation.match(/<motion.div\s+className=\{\x60([^$]+)\$\{/)?.[1].trim().split(/\s+/);
-  assert.ok(panel, 'missing navigation panel');
-  assert.ok(item, 'missing navigation link content');
-  for (const token of ['grid', 'grid-cols-4', 'w-full', 'min-w-0', 'sm:flex', 'sm:w-auto', 'sm:gap-2']) {
-    assert.ok(panel.includes(token), 'navigation panel must include ' + token);
-  }
-  for (const token of ['flex-col', 'min-h-11', 'min-w-0', 'px-1', 'gap-1', 'tracking-normal', 'text-center',
-    'sm:flex-row', 'sm:min-h-0', 'sm:px-4', 'sm:py-2', 'sm:gap-2', 'sm:tracking-widest', 'sm:text-start']) {
-    assert.ok(item.includes(token), 'navigation item must include ' + token);
-  }
-  assert.match(router, /className="min-h-screen pt-32 sm:pt-24 pb-12/);
+  const styles = read('apps/ui/src/gallery-chrome.css');
+  // Source contract only. Chrome smoke checks actual rendered navigation bounds.
+  assert.match(navigation, /className="arise-docs-nav-rail cyber-shape-frame"/);
+  assert.match(navigation, /className="arise-docs-nav-links"/);
+  assert.match(navigation, /className="arise-docs-nav-face cyber-shape-frame"/);
+  assert.match(styles, /\.arise-docs-nav\s*\{[^}]*position:\s*sticky;[^}]*width:\s*100%;/s);
+  assert.match(styles, /\.arise-docs-nav-links\s*\{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/s);
+  assert.match(styles, /\.arise-docs-nav-link\s*\{[^}]*min-width:\s*0;/s);
+  assert.match(styles, /\.arise-docs-nav-face\s*\{[^}]*min-height:\s*44px;[^}]*flex-direction:\s*column;[^}]*overflow-wrap:\s*anywhere;/s);
+  assert.match(styles, /@media \(min-width: 52rem\)[\s\S]*?grid-template-columns:\s*minmax\(12rem, 1fr\)\s*minmax\(25rem, 44rem\);[\s\S]*?flex-direction:\s*row;/);
+  assert.match(router, /className="min-h-screen pb-12 flex flex-col items-center arise-docs-app"/);
+  assert.match(styles, /scroll-padding-block-start:\s*9rem;/);
 });
 
 test('compact primary navigation keeps the existing visible link labels and accessible names', () => {
   const router = read('apps/ui/src/router.tsx');
   const navigation = router.slice(router.indexOf('const Navigation ='), router.indexOf('const AppContent ='));
   assert.match(navigation, /<nav aria-label="Primary"/);
-  assert.match(navigation, /<Link key=\{to\} to=\{to\} aria-label=\{label\} className="min-w-0">/);
-  assert.match(navigation, /<Icon size=\{14\} aria-hidden="true" className="shrink-0"\s*\/>/);
-  assert.match(navigation, /<span className="min-w-0 \[overflow-wrap:anywhere\]">\{label\}<\/span>/);
+  assert.match(navigation, /<Link key=\{to\} to=\{to\} aria-label=\{label\} aria-current=\{isActive \? 'page' : undefined\} className="arise-docs-nav-link">/);
+  assert.match(navigation, /<Icon size=\{14\} aria-hidden="true"\s*\/>/);
+  assert.match(navigation, /<span>\{label\}<\/span>/);
+  const styles = read('apps/ui/src/gallery-chrome.css');
+  assert.match(styles, /\.arise-docs-nav-face svg\s*\{[^}]*flex:\s*none;/s);
+  assert.match(styles, /\.arise-docs-nav-link:focus-visible\s*\{[^}]*outline:/s);
   assert.deepEqual([...navigation.matchAll(/to: '([^']+)', label: '([^']+)'/g)].map(([, path, name]) => [path, name]), [
     ['/', 'DASHBOARD'], ['/panels', 'PANELS'], ['/elements', 'ELEMENTS'], ['/ui', 'SHOWCASES'],
   ]);
+});
+
+test('docs palette is selected from ColorProvider channels rather than last registered component family', () => {
+  const styles = read('apps/ui/src/gallery-chrome.css');
+  const header = read('src/pages/showcases/_components/ShowcaseHeader.tsx');
+  assert.match(styles, /\.arise-docs-app\s*\{[^}]*--docs-accent:\s*hsl\(var\(--accent-base,/s);
+  assert.match(styles, /--docs-ink:\s*hsl\(var\(--surface-foreground,/);
+  assert.match(styles, /--docs-surface:\s*hsl\(var\(--container-background,/);
+  assert.match(styles, /--docs-background:\s*hsl\(var\(--surface-background,/);
+  assert.doesNotMatch(styles, /var\(--df-/);
+  assert.doesNotMatch(header, /var\(--df-/);
+  const colors = JSON.parse(read('src/ui/config/colors.json'));
+  for (const theme of colors.themes) {
+    const palette = theme.colors[0];
+    for (const value of [palette.accent.base, palette.surface.foreground, palette.container.background, palette.surface.background]) {
+      assert.match(value, /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%$/);
+    }
+  }
 });

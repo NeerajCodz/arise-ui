@@ -1,13 +1,20 @@
 /* Gallery-only chrome; the public SDK stylesheet does not import this file. */
-.arise-docs-nav,
-.arise-docs-showcase-controls,
-.arise-docs-showcase-tag {
-  --docs-accent: var(--df-accent, #00d9ff);
-  --docs-ink: var(--df-text, #e0e6ff);
-  --docs-surface: var(--df-surface, #0d1520);
+.arise-docs-app {
+  /* ColorProvider's unprefixed palette channels are not version-owned --df-* aliases. */
+  --docs-accent: hsl(var(--accent-base, 190 100% 50%));
+  --docs-ink: hsl(var(--surface-foreground, 190 100% 90%));
+  --docs-surface: hsl(var(--container-background, 240 10% 12%));
+  --docs-background: hsl(var(--surface-background, 240 10% 8%));
   --docs-visible-accent: color-mix(in srgb, var(--docs-accent) 30%, var(--docs-ink));
   --docs-frame: var(--docs-visible-accent);
   --docs-focus: var(--docs-ink);
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--docs-accent) 5%, transparent), transparent 70%), var(--docs-background);
+  color: var(--docs-ink);
+}
+
+/* Ensure keyboard navigation does not scroll focused controls beneath the sticky rail. */
+:root:has(.arise-docs-app) {
+  scroll-padding-block-start: 9rem;
 }
 
 .arise-docs-nav {
@@ -146,7 +153,7 @@
 .arise-docs-showcase-field,
 .arise-docs-showcase-action {
   min-height: 44px;
-  background: var(--df-background, #0a0e14);
+  background: var(--docs-background);
   color: var(--docs-ink);
 }
 
@@ -155,7 +162,7 @@
 }
 
 .arise-docs-showcase-field option {
-  background: var(--df-background, #0a0e14);
+  background: var(--docs-background);
   color: var(--docs-ink);
 }
 
@@ -179,8 +186,12 @@
 }
 
 @media (min-width: 52rem) {
+  :root:has(.arise-docs-app) {
+    scroll-padding-block-start: 7rem;
+  }
+
   .arise-docs-nav-rail {
-    grid-template-columns: minmax(0, 1fr) minmax(25rem, 44rem);
+    grid-template-columns: minmax(12rem, 1fr) minmax(25rem, 44rem);
     padding-inline: 1rem;
   }
 

@@ -74,10 +74,10 @@ export function ShowcaseHeader({
       {/* Component Title */}
       <div className="mb-6">
         <p className="arise-docs-showcase-tag cyber-shape-tag">Component Showcase</p>
-        <h1 className="text-4xl font-black tracking-tight text-[color:var(--df-text,#e0e6ff)] uppercase">
+        <h1 className="text-4xl font-black tracking-tight text-[color:var(--docs-ink)] uppercase">
           {componentName}
         </h1>
-        <p className="text-sm text-[color:var(--df-text,#e0e6ff)] mt-2 tracking-wider">
+        <p className="text-sm text-[color:var(--docs-ink)] mt-2 tracking-wider">
           Displaying all versions with interactive controls
         </p>
       </div>

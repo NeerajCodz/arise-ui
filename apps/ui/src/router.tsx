@@ -105,12 +105,12 @@ const Navigation = () => {
 
 const AppContent = () => {
   return (
-    <div className="min-h-screen pb-12 flex flex-col items-center bg-[radial-gradient(circle_at_center,var(--tw-gradient-from)_0%,transparent_70%)] from-cyber-blue/5">
+    <div className="min-h-screen pb-12 flex flex-col items-center arise-docs-app">
       <div
         aria-hidden="true"
         className="fixed inset-0 pointer-events-none opacity-10"
         style={{
-          backgroundImage: 'linear-gradient(#00aaff 1px, transparent 1px), linear-gradient(90deg, #00aaff 1px, transparent 1px)',
+          backgroundImage: 'linear-gradient(var(--docs-accent) 1px, transparent 1px), linear-gradient(90deg, var(--docs-accent) 1px, transparent 1px)',
           backgroundSize: '40px 40px',
         }}
       />
