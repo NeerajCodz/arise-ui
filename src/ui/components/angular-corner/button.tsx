@@ -1,3 +1,4 @@
+import { buttonFrameClass } from '../_shared/button-frame';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
@@ -57,7 +58,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       visualType={visualType}
       size={size}
-      className={cn(buttonVariants({ visualType, size, className }))}
+      className={cn(buttonFrameClass(buttonVariants({ visualType, size }), style, props.asChild, props.children), className)}
       style={style}
       {...props}
     />

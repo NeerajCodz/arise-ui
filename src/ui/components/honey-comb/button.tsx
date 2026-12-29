@@ -1,3 +1,4 @@
+import { buttonFrameClass } from '../_shared/button-frame';
 import * as React from "react";
 import { Slot } from '../_base/button';
 import { stripButtonVisualAliases, type NativeButtonType } from '../_base/button-native-type';
@@ -56,7 +57,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const target = resolveButtonTarget(asChild, children, htmlType, nativeType);
     return (
       <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={cn(buttonFrameClass(buttonVariants({ variant, size }), props.style, asChild, children), className)}
         ref={ref}
         {...stripButtonVisualAliases(props)}
         type={target.type}

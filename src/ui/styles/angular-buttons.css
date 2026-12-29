@@ -1,4 +1,23 @@
 @layer components {
+  /* Fallback frame paints only a real native border/outline. A zero-
+   * specificity reset avoids taking an inherited parent frame's width. */
+  :where(.arise-button-native-frame) {
+    --cyber-border-width: initial;
+  }
+
+  .arise-button-native-frame {
+    border: var(--cyber-border-width, 1px) solid var(--cyber-border-color, currentColor);
+  }
+
+  .arise-button-native-frame:focus-visible {
+    outline: var(--cyber-focus-width, 2px) solid var(--cyber-focus-color, currentColor);
+    outline-offset: 2px;
+  }
+
+  .arise-button-native-frame--clipped:focus-visible {
+    outline-offset: -3px;
+  }
+
   .arise-angular-button {
     --arise-button-accent: var(--arise-system-accent, var(--ac-accent, #00d9ff));
     --arise-button-base-edge: color-mix(
@@ -152,5 +171,17 @@
   .arise-forced-focus:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
+  }
+
+  .arise-button-native-frame {
+    border-color: CanvasText;
+  }
+
+  .arise-button-native-frame:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .arise-button-native-frame:is(:disabled, [aria-disabled='true']):not(:focus-visible) {
+    border-color: GrayText;
   }
 }

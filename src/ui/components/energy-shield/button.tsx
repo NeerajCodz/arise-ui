@@ -1,3 +1,4 @@
+import { buttonFrameClass } from '../_shared/button-frame';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
@@ -92,7 +93,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         visualType={visualType}
         size={size}
         className={cn(energyShieldEffectsClass(effects),
-          buttonVariants({ visualType, size }),
+          buttonFrameClass(buttonVariants({ visualType, size }), style, props.asChild, props.children),
           getPlasmaEffects(visualType, effects),
           className
         )}

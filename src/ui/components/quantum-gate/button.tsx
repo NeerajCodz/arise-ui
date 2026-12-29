@@ -1,3 +1,4 @@
+import { buttonFrameClass } from '../_shared/button-frame';
 import * as React from 'react';
 import { ButtonBase, type ButtonBaseProps } from '../_base/button';
 import { cn } from '@/lib/utils';
@@ -90,14 +91,15 @@ export interface ButtonProps extends Omit<ButtonBaseProps, 'size' | 'visualType'
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, effects = 'on', visualType, size, style, ...props }, ref) => {
+    const frameClass = buttonFrameClass(buttonVariants({ visualType, size }), style, props.asChild, props.children);
     return (
       <ButtonBase
         ref={ref}
         visualType={visualType}
         size={size}
         className={cn(quantumGateEffectsClass(effects),
-          buttonVariants({ visualType, size }),
-          getIridescentEffects(visualType, effects),
+          frameClass,
+          !frameClass.includes('arise-button-native-frame') && getIridescentEffects(visualType, effects),
           className
         )}
         style={style}
