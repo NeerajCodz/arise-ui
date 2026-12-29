@@ -1,7 +1,7 @@
 # Registry source audit: public family contract gaps
 
-Scope: source inventory audit against Arise UI base 586b115 and the pending
-26-entry catalog. This is not runtime certification or a release gate result.
+Scope: initial source inventory audit against Arise UI base 586b115 and the then-pending
+26-entry catalog; subsequent source resolutions are listed below. This is not runtime certification or a release gate result.
 A name in 21 source folders alone does not prove that the typed public handler
 can select those 21 families or that the showcase demonstrates them.
 
@@ -42,16 +42,24 @@ TableColumn, TableProps); corresponding src/ui/handlers/*.tsx and
 src/pages/showcases/data-display/*Showcase.tsx; src/ui/types/components/sonner.ts
 and src/ui/handlers/sonner.tsx; src/ui/handlers/typography-parts.ts.
 
+## Public default-only entries
+
+Toggle, Textarea, Switch, Slider and HoverCard join Tooltip as public
+default-only entries. Each source record points at its actual default barrel
+module; the associated showcases import alternate versioned handlers, not
+those SDK exports. HoverCard lists its public root, content and trigger, not
+its private Arrow. Source availability is default-only and verifiedVersions
+remains empty.
+
 ## Remaining routed controls
 
 Pagination has complete named targets but is outside this slice; preserve the
-separately reviewed navigation contract. Public Tooltip is already cataloged
-as default-only. The public barrel exposes Toggle, Textarea, Switch, Slider,
-Command, HoverCard and ContextMenu directly from default source; ToggleGroup,
-Menubar and NavigationMenu are assembled from default components in the
-barrel. Their versioned showcase handlers are not the same public export
-contract. Do not infer all 21 versions from handler folders. NavigationMenu's
-handler named targets are additionally incomplete in 13 source families.
+separately reviewed navigation contract. Command and ContextMenu direct default
+roots omit child APIs used in the showcases and remain deferred. ToggleGroup,
+Menubar and NavigationMenu are assembled from default components in the barrel;
+their alternate versioned handlers are not the same public contract.
+NavigationMenu's handler named targets are additionally incomplete in 13 source
+families. No full family parity is inferred from the handler folders.
 
 Next type fixes should take separate test-first slices: align public version
 types to actual canonical dispatch, remove outdated showcase maps, compare
