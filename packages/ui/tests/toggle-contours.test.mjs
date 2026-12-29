@@ -26,3 +26,11 @@ test('Pill standalone and grouped toggles retain their rounded silhouette and vi
   assert.match(single, /focus-visible:outline-2/);
   assert.match(grouped, /toggleVariants\(/);
 });
+
+test('Tactical HUD toggle focus is independent of its static bracket decoration', () => {
+  const single = read('tactical-hud', 'toggle');
+  const grouped = read('tactical-hud', 'toggle-group');
+  assert.match(single, /focus-visible:outline-2 focus-visible:outline-offset-2/);
+  assert.doesNotMatch(single, /focus-visible:outline-none/);
+  assert.match(grouped, /toggleVariants\(/);
+});

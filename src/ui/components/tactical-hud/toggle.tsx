@@ -6,7 +6,7 @@ import { tacticalHudEffectsClass, type TacticalHudEffects, bracketsStyle } from 
 
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--th-primary)]/20 data-[state=on]:text-[var(--th-primary)] text-[var(--th-muted)] hover:text-[var(--th-primary)] hover:bg-[var(--th-primary)]/10',
+  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--th-primary)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--th-primary)]/20 data-[state=on]:text-[var(--th-primary)] text-[var(--th-muted)] hover:text-[var(--th-primary)] hover:bg-[var(--th-primary)]/10',
   {
     variants: {
       variant: {
