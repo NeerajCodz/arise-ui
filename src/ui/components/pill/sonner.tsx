@@ -4,9 +4,10 @@ import { Toaster as Sonner } from 'sonner';
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ style, ...props }: ToasterProps) => {
   return (
     <Sonner
+      style={{ '--border-radius': '1rem', ...style } as React.CSSProperties}
       {...mergeSonnerStyleProps({
         className: "toaster group font-mono",
         toastOptions: {
@@ -15,9 +16,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
               'group toast group-[.toaster]:bg-[var(--ac-surface)] group-[.toaster]:text-[var(--text-primary)] group-[.toaster]:border-[var(--ac-border)] group-[.toaster]:shadow-lg',
             description: 'group-[.toast]:text-[var(--text-muted)]',
             actionButton:
-              'group-[.toast]:bg-[var(--ac-accent)] group-[.toast]:text-[var(--ac-bg)]',
+              'group-[.toast]:rounded-full! group-[.toast]:bg-[var(--ac-accent)] group-[.toast]:text-[var(--ac-bg)]',
             cancelButton:
-              'group-[.toast]:bg-[var(--ac-surface)] group-[.toast]:text-[var(--text-muted)]',
+              'group-[.toast]:rounded-full! group-[.toast]:bg-[var(--ac-surface)] group-[.toast]:text-[var(--text-muted)]',
           },
         },
       }, props)}
