@@ -5,7 +5,7 @@ import { ToggleGroupPrimitive } from '../_base/toggle-group';
 import { type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
-import { toggleVariants } from "@/ui/components/honey-comb/toggle";
+import { toggleVariants, toggleShapeClass } from "@/ui/components/honey-comb/toggle";
 
 const ToggleGroup = React.forwardRef<
   React.ComponentRef<typeof ToggleGroupPrimitive.Root>,
@@ -46,11 +46,9 @@ const ToggleGroupItem = React.forwardRef<
           variant: context.variant || variant,
           size: context.size || size,
         }),
+        toggleShapeClass(props.style, props.asChild),
         className
       )}
-      style={{
-          clipPath: "polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)",
-      }}
       {...props}
     >
       {children}

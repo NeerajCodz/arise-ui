@@ -1,5 +1,6 @@
 "use client"
 
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import * as React from "react";
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from "class-variance-authority";
@@ -7,7 +8,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const toggleVariants = cva(
-  "inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors hover:bg-muted hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--hc-accent)] data-[state=on]:text-black bg-[var(--hc-surface)] border border-[var(--hc-border)] text-[var(--hc-text-primary)] hover:bg-[var(--hc-hex-hover)] font-display uppercase tracking-wider",
+  "inline-flex items-center justify-center text-sm font-medium ring-offset-background transition-colors hover:bg-muted hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hc-accent)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--hc-accent)] data-[state=on]:text-black bg-[var(--hc-surface)] border border-[var(--hc-border)] text-[var(--hc-text-primary)] hover:bg-[var(--hc-hex-hover)] font-display uppercase tracking-wider",
   {
     variants: {
       variant: {
@@ -28,6 +29,9 @@ const toggleVariants = cva(
   }
 )
 
+export const toggleShapeClass = (style?: React.CSSProperties, asChild = false) =>
+  shouldUseShapeFrame(style, asChild) ? 'cyber-shape-frame border-0 focus-visible:outline-none [--cyber-cut-tl:5px] [--cyber-cut-tr:0px] [--cyber-cut-br:5px] [--cyber-cut-bl:0px] [--cyber-border-color:var(--hc-border)] [--cyber-border-width:1px] [--cyber-focus-color:var(--hc-accent-bright)] [--cyber-focus-width:3px] data-[state=on]:[--cyber-focus-color:var(--hc-bg)]' : undefined;
+
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
@@ -35,11 +39,8 @@ const Toggle = React.forwardRef<
 >(({ className, variant, size, style, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(toggleVariants({ variant, size, className }))}
-    style={{
-        clipPath: "polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)",
-        ...style
-    }}
+    className={cn(toggleVariants({ variant, size }), toggleShapeClass(style, props.asChild), className)}
+    style={style}
     {...props}
   />
 ))

@@ -2,9 +2,7 @@ import { cn } from '@/lib/utils';
 import { type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 import { ToggleGroupPrimitive } from '../_base/toggle-group';
-import { toggleVariants } from './toggle';
-
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
+import { toggleVariants, toggleShapeClass } from './toggle';
 
 const ToggleGroup = React.forwardRef<
   React.ComponentRef<typeof ToggleGroupPrimitive.Root>,
@@ -46,9 +44,9 @@ const ToggleGroupItem = React.forwardRef<
           variant: context.variant || variant,
           size: context.size || size,
         }),
+        toggleShapeClass(props.style, props.asChild),
         className
       )}
-      style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
       {...props}
     >
       {children}
