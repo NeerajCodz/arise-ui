@@ -1,4 +1,4 @@
-import semanticConfig from '../../../src/ui/config/semantic.json' with { type: 'json' };
+import semanticConfig from './semantic.json' with { type: 'json' };
 
 const STATES = ['base', 'background', 'foreground', 'hover', 'border', 'ring', 'active'] as const;
 

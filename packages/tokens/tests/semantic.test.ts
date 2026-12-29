@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { generateSemanticCssVariables, toHslColor } from '../src/index.ts';
 
 test('semantic variables preserve raw channels and all seven states', () => {
@@ -63,4 +67,19 @@ test('each semantic variable map is independent', () => {
   const first = generateSemanticCssVariables();
   first['--success-base'] = '0 0% 0%';
   assert.equal(generateSemanticCssVariables()['--success-base'], '142 70% 50%');
+});
+
+test('semantic source package resolves without the app config tree', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'arise-token-source-'));
+  try {
+    const pkg = join(root, 'packages', 'tokens');
+    mkdirSync(pkg, { recursive: true });
+    cpSync(new URL('../src/', import.meta.url), join(pkg, 'src'), { recursive: true });
+    cpSync(new URL('../package.json', import.meta.url), join(pkg, 'package.json'));
+    const isolated = await import(pathToFileURL(join(pkg, 'src/index.ts')).href);
+    assert.deepEqual(isolated.generateSemanticCssVariables(), generateSemanticCssVariables());
+    assert.equal(isolated.generateSemanticCssVariables()['--df-success'], 'hsl(142 70% 50%)');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
