@@ -11,7 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertInitialConsumer,
-  assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus,
+  assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus, assertPackedSystemCompositions,
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
@@ -162,6 +162,39 @@ function contextSnapshot() {
     focus:document.activeElement?.getAttribute('data-canary'),count:document.getElementById('context-count')?.textContent};
 }
 
+function packedSystemSnapshot() {
+  const quest=document.getElementById('consumer-quest');
+  const metrics=document.getElementById('consumer-metrics');
+  const inventory=document.getElementById('consumer-inventory');
+  const title=quest&&document.getElementById(quest.getAttribute('aria-labelledby')||'');
+  const list=quest?.querySelector('[role=list]');
+  const objectives=[...(list?.querySelectorAll(':scope > li')??[])];
+  const readProgress=(root,label,text=false)=>{
+    const progress=root?.querySelector('[role=progressbar][aria-label="'+label+'"]');
+    return progress&&{min:progress.getAttribute('aria-valuemin'),max:progress.getAttribute('aria-valuemax'),
+      now:progress.getAttribute('aria-valuenow'),...(text?{text:progress.getAttribute('aria-valuetext')}: {})};
+  };
+  const detail=inventory?.querySelector('.arise-system-inventory__detail');
+  const fieldset=inventory?.querySelector('fieldset');
+  const grid=fieldset?.querySelector('.arise-system-inventory__grid');
+  const radios=[...(fieldset?.querySelectorAll('input[type=radio]')??[])].map(input=>{
+    const label=input.closest('label');
+    return {id:input.getAttribute('data-item-id'),type:input.type,name:input.name,value:input.value,checked:input.checked,
+      labelLinked:!!(label&&Array.from(input.labels??[]).includes(label)),detailLinked:!!(detail&&input.getAttribute('aria-controls')===detail.id)};
+  });
+  const form=document.getElementById('consumer-inventory-form');
+  return {
+    quest:{tag:quest?.tagName,label:title&&quest.contains(title)?title.textContent:null,states:objectives.map(item=>item.getAttribute('data-state')),
+      titles:objectives.map(item=>item.querySelector('.arise-system-objective-list__title')?.textContent),
+      progress:readProgress(quest,'Objective completion',true)},
+    metrics:{tag:metrics?.tagName,rows:[...(metrics?.querySelectorAll(':scope > div')??[])].map(row=>[row.querySelector('dt')?.textContent,row.querySelector('dd')?.textContent]),
+      progress:readProgress(metrics,'Consumer readiness'),display:metrics&&getComputedStyle(metrics).display},
+    inventory:{label:fieldset?.querySelector('legend')?.textContent,radios,title:detail?.querySelector('strong')?.textContent,
+      description:detail?.querySelector('p:last-child')?.textContent,formValue:form&&new FormData(form).get('consumer-inventory-item'),
+      changes:document.getElementById('inventory-changes')?.textContent,display:grid&&getComputedStyle(grid).display},
+  };
+}
+
 function widthSnapshot(ids) {
   const elements=ids.map(id=>document.getElementById(id)).filter(Boolean);
   return {viewport:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
@@ -257,6 +290,16 @@ async function main() {
     assert.ok(!nav.errorText,nav.errorText);
     await poll('actual packed SDK initial canaries',async()=>{assertInitialConsumer(await evaluate('('+initialSnapshot.toString()+')()'));return true;},health);
     console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence');
+
+    const checkPackedSystem=(selected,changes)=>poll('actual packed System compositions '+selected,async()=>{
+      assertPackedSystemCompositions(await evaluate('('+packedSystemSnapshot.toString()+')()'),selected,changes);
+      return true;
+    },health);
+    await checkPackedSystem('map','0');
+    await click('#consumer-inventory label:has([data-item-id="markers"])');
+    await checkPackedSystem('markers','1');
+    console.log('PASS: actual packed SystemQuestPanel, MetricList and native Inventory data, form and controlled selection');
+
     await click('#switch-version');await waitText('current-version','angular-corner');
     await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);
     await click('#default-button');await click('#angular-button');await click('#slot-native');assert.equal(await text('submits'),'0');
@@ -376,7 +419,7 @@ async function main() {
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);

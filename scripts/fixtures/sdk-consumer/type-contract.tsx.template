@@ -1,7 +1,10 @@
-import { createRef, type ComponentProps } from 'react';
+import { createRef, type ComponentProps, type ComponentPropsWithoutRef } from 'react';
 import {
   Button, RadioGroup, RadioGroupItem, Select, SystemPanel,
-  UIProvider, Typography, type ColorContextValue, type SelectItemComponentProps,
+  UIProvider, Typography, SystemQuestPanel, SystemMetricList, SystemInventory,
+  type SystemQuestPanelProps, type SystemMetricListProps, type SystemInventoryProps,
+  type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
+  type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
 } from '@arise-ui/sdk-preview';
 
@@ -31,3 +34,24 @@ export const invalidSelectRoot: SelectRootComponentProps = { value: 12 };
 export const invalidSelectItem: SelectItemComponentProps = {};
 // @ts-expect-error Named RadioGroupItem requires a string value.
 export const invalidRadio = <RadioGroupItem value={1} />;
+
+
+export type QuestProps = Assert<Same<SystemQuestPanelProps, ComponentPropsWithoutRef<typeof SystemQuestPanel>>>;
+export type MetricProps = Assert<Same<SystemMetricListProps, ComponentPropsWithoutRef<typeof SystemMetricList>>>;
+export type InventoryProps = Assert<Same<SystemInventoryProps, ComponentPropsWithoutRef<typeof SystemInventory>>>;
+const objective: SystemObjectiveItem = {id:'one',title:'Review',state:'pending'};
+const metric: SystemMetricItem = {id:'ready',label:'Readiness',kind:'progress',value:37};
+const inventoryItem: SystemInventoryItem = {id:'map',name:'Map',description:'Illustrative'};
+export const systemParts = <>
+  <SystemQuestPanel title="Quest" items={[objective]} ref={createRef<HTMLElement>()} />
+  <SystemMetricList aria-label="Metrics" items={[metric]} ref={createRef<HTMLDListElement>()} />
+  <SystemInventory label="Items" items={[inventoryItem]} selectedId={null} onSelectionChange={()=>{}} ref={createRef<HTMLDivElement>()} />
+</>;
+// @ts-expect-error Quest derives status instead of taking a caller-supplied status slot.
+export const invalidQuestStatus = <SystemQuestPanel title="Quest" items={[objective]} status="Ready" />;
+// @ts-expect-error Ratio requires a max.
+export const invalidMetric: SystemMetricItem = {id:'slots',label:'Capacity',kind:'ratio',value:2};
+// @ts-expect-error Optional quantity, when provided, is a number.
+export const invalidInventory: SystemInventoryItem = {id:'map',name:'Map',description:'Preview',quantity:'2'};
+// @ts-expect-error Inventory requires controlled selection and callback.
+export const missingInventoryControl = <SystemInventory label="Items" items={[inventoryItem]} />;
