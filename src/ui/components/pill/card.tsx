@@ -4,9 +4,6 @@ import { cn } from '@/lib/utils';
 
 export interface CardProps extends CardBaseProps {}
 
-// Angular Corner Clip Path
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
@@ -46,29 +43,25 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return '[--corner:8px] p-4 text-sm';
-    case 'md': return '[--corner:12px] p-6 text-base';
-    case 'lg': return '[--corner:18px] p-8 text-lg';
-    default: return '[--corner:12px] p-6 text-base';
+    case 'sm': return 'p-4 text-sm';
+    case 'md': return 'p-6 text-base';
+    case 'lg': return 'p-8 text-lg';
+    default: return 'p-6 text-base';
   }
 };
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, type = 'default', size = 'md', clickable, style, ...props }, ref) => {
-    // Merge custom style with clip-path, unless unstyled or link
-    const componentStyle = (type !== 'unstyled' && type !== 'link')
-      ? { ...style, clipPath: AC_CLIP_PATH } 
-      : style;
-
     return (
       <CardBase
         ref={ref}
         type={type}
         size={size}
         clickable={clickable}
-        style={componentStyle}
+        style={style}
         className={cn(
           'transition-all duration-300 relative font-mono',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'rounded-[2.25rem] data-[size=sm]:rounded-[1.75rem] data-[size=lg]:rounded-[2.75rem]',
           getVisualTypeStyles(type),
           getSizeStyles(size),
           clickable && 'cursor-pointer hover:border-[var(--ac-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',

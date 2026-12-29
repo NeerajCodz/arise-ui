@@ -4,43 +4,40 @@ import { CardBase, CardContentBase, CardDescriptionBase, CardFooterBase, CardHea
 
 export interface CardProps extends CardBaseProps {}
 
-// Angular Corner Clip Path
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-primary)] shadow-sm';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-primary)] shadow-sm';
     case 'solid':
-      return 'bg-[var(--ac-accent-dim)] border-2 border-[var(--ac-accent)] text-[var(--ac-edge-light)]';
+      return 'bg-[var(--ac-accent-dim)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-edge-light)]';
     case 'outline':
-      return 'bg-transparent border-2 border-[var(--ac-accent)] text-[var(--ac-accent)]';
+      return 'bg-transparent [--cyber-border-width:2px] [--cyber-border-color:var(--ac-accent)] text-[var(--ac-accent)]';
     case 'ghost':
-      return 'bg-transparent border-none text-[var(--text-primary)]';
+      return 'bg-transparent [--cyber-border-width:0px] text-[var(--text-primary)]';
     case 'inverse':
-      return 'bg-[var(--ac-edge-light)] border-2 border-[var(--ac-bg)] text-[var(--ac-bg)]';
+      return 'bg-[var(--ac-edge-light)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-bg)] text-[var(--ac-bg)]';
     case 'contrast':
-      return 'bg-[var(--ac-bg)] border-2 border-[var(--ac-danger)] text-white';
+      return 'bg-[var(--ac-bg)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-danger)] text-white';
     case 'soft':
-      return 'bg-[var(--ac-accent)]/10 border-2 border-[var(--ac-accent)]/20 text-[var(--text-primary)]';
+      return 'bg-[var(--ac-accent)]/10 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_20%,transparent)] text-[var(--text-primary)]';
     case 'neutral':
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-secondary)]';
     case 'subtle':
-      return 'bg-[var(--ac-surface)]/50 border-none text-[var(--text-secondary)]';
+      return 'bg-[var(--ac-surface)]/50 [--cyber-border-width:0px] text-[var(--text-secondary)]';
     case 'elevated':
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
     case 'flat':
-      return 'bg-transparent border-none text-[var(--text-primary)] p-0';
+      return 'bg-transparent [--cyber-border-width:0px] text-[var(--text-primary)] p-0';
     case 'tinted':
-      return 'bg-[var(--ac-accent)]/20 border-2 border-[var(--ac-accent)]/30 text-[var(--ac-edge-light)]';
+      return 'bg-[var(--ac-accent)]/20 [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-accent)_30%,transparent)] text-[var(--ac-edge-light)]';
     case 'link':
-      return 'bg-transparent border-none text-[var(--ac-accent)] hover:underline p-0 clip-path-none';
+      return 'bg-transparent [--cyber-border-width:0px] text-[var(--ac-accent)] hover:underline p-0 clip-path-none';
     case 'disabled':
-      return 'bg-[var(--ac-bg)] border-2 border-[var(--ac-border)]/50 text-[var(--text-muted)] opacity-50 cursor-not-allowed';
+      return 'bg-[var(--ac-bg)] [--cyber-border-width:2px] [--cyber-border-color:color-mix(in_oklab,var(--ac-border)_50%,transparent)] text-[var(--text-muted)] opacity-50 cursor-not-allowed';
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--ac-surface)] border-2 border-[var(--ac-border)] text-[var(--text-primary)]';
+      return 'bg-[var(--ac-surface)] [--cyber-border-width:2px] [--cyber-border-color:var(--ac-border)] text-[var(--text-primary)]';
   }
 };
 
@@ -55,23 +52,19 @@ const getSizeStyles = (size: string = 'md') => {
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, type = 'default', size = 'md', clickable, style, ...props }, ref) => {
-    // Merge custom style with clip-path, unless unstyled or link
-    const componentStyle = (type !== 'unstyled' && type !== 'link')
-      ? { ...style, clipPath: AC_CLIP_PATH } 
-      : style;
-
     return (
       <CardBase
         ref={ref}
         type={type}
         size={size}
         clickable={clickable}
-        style={componentStyle}
+        style={style}
         className={cn(
           'transition-all duration-300 relative font-mono',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] [--cyber-cut-br:var(--corner)] [--cyber-cut-bl:var(--corner)]',
           getVisualTypeStyles(type),
           getSizeStyles(size),
-          clickable && 'cursor-pointer hover:border-[var(--ac-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
+          clickable && 'cursor-pointer hover:[--cyber-border-color:var(--ac-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
           className
         )}
         {...props}

@@ -11,11 +11,10 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-none border border-[var(--hc-border)] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
+      "cyber-shape-frame-after rounded-none [--cyber-cut-tl:20px] [--cyber-cut-tr:0px] [--cyber-cut-br:20px] [--cyber-cut-bl:0px] [--cyber-border-width:1px] [--cyber-border-color:var(--hc-border)] bg-[var(--hc-bg)] text-[var(--hc-text-primary)] shadow-sm relative overflow-hidden",
       className
     )}
     style={{
-      clipPath: "polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px)",
       backgroundImage: hexGridPattern,
       backgroundSize: "60px 104px",
       backgroundPosition: "0 0, 30px 52px",
