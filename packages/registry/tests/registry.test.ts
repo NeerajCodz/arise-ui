@@ -49,6 +49,7 @@ const expected = {
   'system-notification': ['SystemNotification'],
   'system-objective-list': ['SystemObjectiveList'],
   'system-panel': ['SystemPanel'],
+  'system-quest-panel': ['SystemQuestPanel'],
   table: ['Table'],
   tabs: ['Tabs'],
   textarea: ['Textarea'],
@@ -77,7 +78,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps fifty-one public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps fifty-two public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -165,11 +166,11 @@ test('catalog maps fifty-one public SDK entries to actual barrel exports and con
 test('search combines case-insensitive query and category without changing catalog', () => {
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
-  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 51);
-  assert.equal(CATALOG.length, 51);
+  assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'system-quest-panel']);
+  assert.equal(filterCatalog('  ').length, 52);
+  assert.equal(CATALOG.length, 52);
   assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, 11);
-  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 15);
+  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 16);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -305,6 +306,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-objective-list': ['/ui/system', 'compositions/SystemShowcase'],
     'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
+    'system-quest-panel': ['/ui/system', 'compositions/SystemShowcase'],
     table: ['/ui/table', 'data-display/TableShowcase'],
     tabs: ['/ui/tabs', 'navigation/TabsShowcase'],
     textarea: ['/ui/textarea', 'inputs/TextareaShowcase'],

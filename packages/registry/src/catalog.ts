@@ -103,6 +103,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
   entry('system-objective-list', 'System Objective List', 'Data Display', 'Read-only objective task list with explicit completion states.', ['SystemObjectiveList'], '/ui/system', systemSource),
   entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], '/ui/system', systemSource),
+  entry('system-quest-panel', 'System Quest Panel', 'Data Display', 'Read-only quest summary with derived status, progress, remaining tasks and objective list.', ['SystemQuestPanel'], '/ui/system', systemSource),
   entry('table', 'Table', 'Data Display', 'Compound table with header, row, cell and caption parts.', ['Table'], '/ui/table'),
   entry('tabs', 'Tabs', 'Navigation & Layout', 'Compound tab navigation with List, Trigger and Content parts.', ['Tabs'], '/ui/tabs'),
   entry('textarea', 'Textarea', 'Inputs & Actions', 'Multiline input from the default public source.', ['Textarea'], '/ui/textarea', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/textarea.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
