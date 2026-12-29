@@ -4,8 +4,6 @@ import { AccordionBase, AccordionItemBase, AccordionHeaderBase, AccordionTrigger
 import { cn } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const Accordion = React.forwardRef<React.ComponentRef<typeof AccordionPrimitive.Root>, AccordionBaseProps>(
   ({ className, ...props }, ref) => (
     <AccordionBase 
@@ -21,9 +19,9 @@ const AccordionItem = React.forwardRef<React.ComponentRef<typeof AccordionPrimit
   ({ className, style, ...props }, ref) => (
     <AccordionItemBase
       ref={ref}
-      style={{ clipPath: AC_CLIP_PATH, ...style }}
+      style={style}
       className={cn(
-        'border-2 border-[var(--ac-border)] bg-[var(--ac-surface)] [--corner:8px] transition-colors',
+        'border-2 border-[var(--ac-border)] bg-[var(--ac-surface)] rounded-[1.75rem] data-[state=closed]:rounded-full transition-colors',
         'data-[state=open]:border-[var(--ac-accent)]',
         className
       )}
@@ -39,7 +37,7 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
       <AccordionTriggerBase
         ref={ref}
         className={cn(
-          'flex flex-1 items-center justify-between px-4 py-4 font-mono font-bold uppercase tracking-wider transition-all hover:text-[var(--ac-accent)] [&[data-state=open]>svg]:rotate-180',
+          'rounded-full focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-4 py-4 font-mono font-bold uppercase tracking-wider transition-all hover:text-[var(--ac-accent)] [&[data-state=open]>svg]:rotate-180',
           className
         )}
         {...props}
