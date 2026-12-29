@@ -48,7 +48,7 @@ export const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxPrimi
         visualType={visualType}
         size={size}
         className={cn(
-          visualType === 'unstyled' ? false : angularFrame(props, className, ['ghost', 'soft', 'subtle'].includes(visualType) ? 0 : 2, visualType === 'disabled' ? 'disabled' : ['solid', 'outline'].includes(visualType) ? 'accent' : 'neutral'),
+          visualType === 'unstyled' ? false : angularFrame(props, className, ['ghost', 'soft', 'subtle'].includes(visualType) ? 0 : 2, props.disabled ? 'disabled' : ['solid', 'outline'].includes(visualType) ? 'accent' : 'neutral'),
           visualType === 'unstyled' ? false : angularCorners,
           visualType === 'unstyled' ? false : angularFocus(props),
           visualType === 'unstyled' ? false : '[--cyber-focus-width:3px] data-[invalid]:[--cyber-border-color:var(--ac-destructive,var(--color-destructive))]',

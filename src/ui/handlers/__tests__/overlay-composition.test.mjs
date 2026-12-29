@@ -64,6 +64,7 @@ test('Angular and Pill choices retain mixed states, directional motion, and dist
     }
   }
   assert.doesNotMatch(read('components/angular-corner/checkbox.tsx'), /\[--cyber-focus-color:[^\n]*?\]\/20/);
+  assert.match(read('components/angular-corner/checkbox.tsx'), /props\.disabled \? 'disabled'/);
   assert.match(read('components/pill/sonner.tsx'), /'--border-radius': '1rem', \.\.\.style/);
 });
 
