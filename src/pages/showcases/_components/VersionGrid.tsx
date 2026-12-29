@@ -4,40 +4,20 @@
  * with animation support
  */
 
-import type { Version } from '@/ui/types/common';
+import { VERSIONS, type Version } from '@/ui/types/common';
 import { AnimatePresence, motion } from 'motion/react';
 import React from 'react';
 import { staggerContainerVariant, staggerItemVariant } from './animations';
 
 export interface VersionGridProps {
-  versions: Version[];
+  versions: readonly Version[];
   renderComponent: (version: Version) => React.ReactNode;
   isAnimating: boolean;
   animationDirection: 'in' | 'out';
   columns?: 3 | 4 | 5;
 }
 
-const ALL_VERSIONS: Version[] = [
-  'angular-corner',
-  'border',
-  'circuit-board',
-  'compact',
-  'data-panel',
-  'default',
-  'energy-shield',
-  'ghost',
-  'glass-morphism',
-  'holo-frame',
-  'large',
-  'matrix-grid',
-  'neon',
-  'padding',
-  'quantum-gate',
-  'pill',
-  'tactical-hud',
-  'tech-panel',
-  'terminal-window',
-];
+const ALL_VERSIONS = VERSIONS;
 
 export function VersionGrid({
   versions = ALL_VERSIONS,
@@ -62,6 +42,7 @@ export function VersionGrid({
       {versions.map((version) => (
         <motion.div
           key={version}
+          data-showcase-family={version}
           variants={staggerItemVariant}
           className="group relative"
         >

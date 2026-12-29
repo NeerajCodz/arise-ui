@@ -111,8 +111,11 @@ const NavigationMenuIndicator = React.forwardRef<
 NavigationMenuIndicator.displayName =
   NavigationMenuPrimitive.Indicator.displayName
 
+const NavigationMenuItem = NavigationMenuPrimitive.Item;
+
 export {
   navigationMenuTriggerStyle,
+  NavigationMenuItem,
   NavigationMenu,
   NavigationMenuList,
   NavigationMenuTrigger,

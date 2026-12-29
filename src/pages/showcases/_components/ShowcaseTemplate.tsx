@@ -38,7 +38,7 @@ export interface ShowcaseTemplateProps {
   columns?: 3 | 4 | 5;
   
   /** Custom versions list (defaults to ALL_VERSIONS) */
-  versions?: Version[];
+  versions?: readonly Version[];
 }
 
 export function ShowcaseTemplate({
