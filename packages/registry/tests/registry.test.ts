@@ -169,3 +169,75 @@ test('catalog entries and nested arrays cannot be modified by JS consumers', () 
   assert.equal(Reflect.set(CATALOG, 0, item), false);
   assert.equal(getCatalogEntry('button')?.title, 'Button');
 });
+
+test('catalog links explicitly to existing local showcase routes without implying public API parity', () => {
+  const router = readSource('src/router.tsx');
+  const nav = readSource('src/pages/showcases/ShowcaseIndex.tsx');
+  const routeElements = new Map([...router.matchAll(/\{ slug: '([^']+)', element: <(\w+) \/> \}/g)].map(match => [match[1], match[2]]));
+  const navSlugs = new Set([...nav.matchAll(/\{ name: '[^']+', slug: '([^']+)' \}/g)].map(match => match[1]));
+  assert.match(router, /path=\{\x60\/ui\/\$\{slug\}\x60\}/);
+  assert.match(nav, /to=\{\x60\/ui\/\$\{component\.slug\}\x60\}/);
+  const examples = {
+    accordion: ['/ui/accordion', 'layout/AccordionShowcase'],
+    alert: ['/ui/alert', 'feedback/AlertShowcase'],
+    'alert-dialog': ['/ui/alert-dialog', 'overlays/AlertDialogShowcase'],
+    avatar: ['/ui/avatar', 'data-display/AvatarShowcase'],
+    badge: ['/ui/badge', 'data-display/BadgeShowcase'],
+    button: ['/ui/button', 'buttons/ButtonShowcase'],
+    card: ['/ui/card', 'layout/CardShowcase'],
+    checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
+    dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
+    input: ['/ui/input', 'inputs/InputShowcase'],
+    progress: ['/ui/progress', 'feedback/ProgressShowcase'],
+    'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
+    'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
+    tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
+  };
+  for (const [slug, [path, example]] of Object.entries(examples)) {
+    const item = getCatalogEntry(slug)!;
+    assert.deepEqual(item.showcase, {
+      path, source: slug === 'tooltip' ? 'alternate-handler' : 'catalog-source',
+    });
+    const routeSlug = path.slice('/ui/'.length);
+    const element = example.split('/').at(-1);
+    assert.equal(routeElements.get(routeSlug), element, `${slug}: unexpected router element`);
+    assert.ok(navSlugs.has(routeSlug), `${slug}: showcase not linked in the index`);
+    const source = readSource(`src/pages/showcases/${example}.tsx`);
+    if (item.sourceKind === 'versioned-handler') {
+      const module = item.sourcePath.replace(/^src\//, '@/').replace(/\.tsx$/, '');
+      assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
+    }
+  }
+  // The same System showcase uses both exported compositions; it is not two routes.
+  const system = readSource('src/pages/showcases/compositions/SystemShowcase.tsx');
+  assert.match(system, /import \{[^}]*\bSystemPanel\b[^}]*\} from '@arise-ui\/ui'/);
+  assert.match(system, /<SystemPanel\b/);
+  assert.match(system, /<SystemNotification\b/);
+  // The existing web demo deliberately imports a different Tooltip implementation.
+  const tooltip = readSource('src/pages/showcases/overlays/TooltipShowcase.tsx');
+  assert.match(tooltip, /import \{[^}]*\bTooltip\b[^}]*\} from '@\/ui\/handlers\/tooltip'/);
+  assert.equal(getCatalogEntry('tooltip')?.sourceKind, 'default-only');
+  assert.equal(getCatalogEntry('tooltip')?.sourcePath, 'src/ui/components/default/tooltip.tsx');
+});
+
+test('validator rejects unsafe or malformed showcase metadata', () => {
+  const valid = { path: '/ui/button', source: 'catalog-source' } as const;
+  assert.equal(validateCatalogConsistency([fixture('sample', { showcase: valid })]).valid, true);
+  assert.equal(validateCatalogConsistency([fixture('a', { showcase: { path: '/ui/system', source: 'catalog-source' } }), fixture('b', { showcase: { path: '/ui/system', source: 'catalog-source' } })]).valid, true);
+  for (const path of ['https://example.com/ui/button', '//example.com/ui/button', '/ui/../button', '/ui/%2e%2e', '/ui/abc?x=y', '/ui/abc#x', '/ui/BUTTON', '/ui/foo/bar', '/ui/foo--bar', '/ui/foo/', '/showcases/foo', 'ui/foo', '/ui/', '', '/ui/foo\n', '/ui/foo\\bar']) {
+    const result = validateCatalogConsistency([fixture('sample', { showcase: { ...valid, path } })]);
+    assert.equal(result.valid, false, JSON.stringify(path));
+    assert.ok(result.errors.some(error => error.includes('showcase')), JSON.stringify(path));
+  }
+  for (const showcase of [null, 'route', {}, { path: '/ui/button' }, { ...valid, source: 'verified' }, { ...valid, path: 7 }]) {
+    assert.equal(validateCatalogConsistency([fixture('sample', { showcase } as unknown as Partial<CatalogEntry>)]).valid, false, JSON.stringify(showcase));
+  }
+});
+
+test('catalog showcase records are immutable and cannot be redirected by a JS caller', () => {
+  const button = getCatalogEntry('button')!;
+  assert.ok(button.showcase);
+  assert.ok(Object.isFrozen(button.showcase));
+  assert.equal(Reflect.set(button.showcase, 'path', '/ui/card'), false);
+  assert.equal(getCatalogEntry('button')?.showcase?.path, '/ui/button');
+});

@@ -1,4 +1,4 @@
-import type { CatalogEntry, RegistryCategory, SourceKind } from './types.ts';
+import type { CatalogEntry, RegistryCategory, ShowcaseSource, SourceKind } from './types.ts';
 import { VERSIONS } from '../../../src/ui/types/common.ts';
 
 // Canonical named visual families, not a runtime certification list.
@@ -8,13 +8,15 @@ interface Source {
   sourceKind?: SourceKind;
   sourcePath?: string;
   sourceVersions?: readonly string[];
+  showcaseSource?: ShowcaseSource;
 }
 
-function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], source: Source = {}): CatalogEntry {
+function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string, source: Source = {}): CatalogEntry {
   return Object.freeze({
     slug, title, category, description,
     sourcePath: source.sourcePath ?? `src/ui/handlers/${slug}.tsx`,
     sourceKind: source.sourceKind ?? 'versioned-handler',
+    showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }),
     exportNames: Object.freeze([...exportNames]),
     sourceVersions: source.sourceVersions === undefined ? SOURCE_VERSIONS : Object.freeze([...source.sourceVersions]),
     verifiedVersions: Object.freeze([]),
@@ -29,25 +31,26 @@ const systemSource = {
 } satisfies Source;
 
 export const CATALOG: readonly CatalogEntry[] = Object.freeze([
-  entry('accordion', 'Accordion', 'Navigation & Layout', 'Expandable sections with Item, Trigger and Content on the compound root.', ['Accordion']),
-  entry('alert', 'Alert', 'Overlays & Feedback', 'Contextual status notices with title and description.', ['Alert', 'AlertTitle', 'AlertDescription']),
+  entry('accordion', 'Accordion', 'Navigation & Layout', 'Expandable sections with Item, Trigger and Content on the compound root.', ['Accordion'], '/ui/accordion'),
+  entry('alert', 'Alert', 'Overlays & Feedback', 'Contextual status notices with title and description.', ['Alert', 'AlertTitle', 'AlertDescription'], '/ui/alert'),
   // The padding family has an alert-dialog source file but lacks the Overlay target used by its compound handler.
-  entry('alert-dialog', 'Alert Dialog', 'Overlays & Feedback', 'Compound confirmation overlay with action, cancel and named content parts.', ['AlertDialog'], {
+  entry('alert-dialog', 'Alert Dialog', 'Overlays & Feedback', 'Compound confirmation overlay with action, cancel and named content parts.', ['AlertDialog'], '/ui/alert-dialog', {
     sourceVersions: SOURCE_VERSIONS.filter((version) => version !== 'padding'),
   }),
-  entry('avatar', 'Avatar', 'Data Display', 'Identity image and fallback.', ['Avatar', 'AvatarImage', 'AvatarFallback']),
-  entry('badge', 'Badge', 'Data Display', 'Compact labels for semantic status.', ['Badge']),
-  entry('button', 'Button', 'Inputs & Actions', 'Action control with a selectable visual version.', ['Button']),
-  entry('card', 'Card', 'Navigation & Layout', 'Framed content with header, title, description, body and footer.', ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter']),
-  entry('checkbox', 'Checkbox', 'Inputs & Actions', 'Checkbox control with a state indicator.', ['Checkbox']),
-  entry('dialog', 'Dialog', 'Overlays & Feedback', 'Compound overlay with trigger, content, title and close controls.', ['Dialog']),
-  entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input']),
-  entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress']),
-  entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], systemSource),
-  entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], systemSource),
+  entry('avatar', 'Avatar', 'Data Display', 'Identity image and fallback.', ['Avatar', 'AvatarImage', 'AvatarFallback'], '/ui/avatar'),
+  entry('badge', 'Badge', 'Data Display', 'Compact labels for semantic status.', ['Badge'], '/ui/badge'),
+  entry('button', 'Button', 'Inputs & Actions', 'Action control with a selectable visual version.', ['Button'], '/ui/button'),
+  entry('card', 'Card', 'Navigation & Layout', 'Framed content with header, title, description, body and footer.', ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'], '/ui/card'),
+  entry('checkbox', 'Checkbox', 'Inputs & Actions', 'Checkbox control with a state indicator.', ['Checkbox'], '/ui/checkbox'),
+  entry('dialog', 'Dialog', 'Overlays & Feedback', 'Compound overlay with trigger, content, title and close controls.', ['Dialog'], '/ui/dialog'),
+  entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input'], '/ui/input'),
+  entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress'], '/ui/progress'),
+  entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
+  entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], '/ui/system', systemSource),
   // The public barrel directly exports the default Tooltip source, not its version handler.
-  entry('tooltip', 'Tooltip', 'Overlays & Feedback', 'Default tooltip trigger, content and provider.', ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'], {
+  entry('tooltip', 'Tooltip', 'Overlays & Feedback', 'Default tooltip trigger, content and provider.', ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'], '/ui/tooltip', {
     sourceKind: 'default-only',
+    showcaseSource: 'alternate-handler',
     sourcePath: 'src/ui/components/default/tooltip.tsx',
     sourceVersions: ['default'],
   }),

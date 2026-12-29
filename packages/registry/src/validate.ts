@@ -1,9 +1,10 @@
 import type { CatalogEntry, CatalogValidation } from './types.ts';
-import { REGISTRY_CATEGORIES, WEB_STATUSES, NATIVE_STATUSES, SOURCE_KINDS } from './types.ts';
+import { REGISTRY_CATEGORIES, WEB_STATUSES, NATIVE_STATUSES, SOURCE_KINDS, SHOWCASE_SOURCES } from './types.ts';
 import { SOURCE_VERSIONS } from './catalog.ts';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SOURCE_PATH = /^src\/ui\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.tsx$/;
+const SHOWCASE_PATH = /^\/ui\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const EXPORT_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 function unique(items: readonly string[]): boolean {
@@ -25,6 +26,14 @@ export function validateCatalogConsistency(entries: readonly CatalogEntry[]): Ca
     if (!SOURCE_PATH.test(item.sourcePath)) errors.push(`${slug}: invalid source path`);
     if (!item.exportNames.length || !unique(item.exportNames) || !item.exportNames.every((name) => EXPORT_NAME.test(name))) {
       errors.push(`${slug}: invalid export names`);
+    }
+    if (item.showcase !== undefined) {
+      const showcase = item.showcase;
+      if (!showcase || typeof showcase !== 'object' || Array.isArray(showcase) ||
+          typeof showcase.path !== 'string' || !SHOWCASE_PATH.test(showcase.path) ||
+          !SHOWCASE_SOURCES.includes(showcase.source)) {
+        errors.push(`${slug}: invalid showcase metadata`);
+      }
     }
     const sourceKind = item.sourceKind === undefined ? 'versioned-handler' : item.sourceKind;
     if (!SOURCE_KINDS.includes(sourceKind)) errors.push(`${slug}: invalid source kind`);
