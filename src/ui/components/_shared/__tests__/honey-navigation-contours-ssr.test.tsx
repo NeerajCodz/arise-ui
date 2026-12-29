@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
 import * as Honey from '../../honey-comb/navigation-menu';
 import * as Quantum from '../../quantum-gate/navigation-menu';
+import * as Angular from '../../angular-corner/navigation-menu';
+import * as Pill from '../../pill/navigation-menu';
 
 test('Honey non-replaced native trigger receives the frame while custom shapes do not', () => {
   const render = (style?: React.CSSProperties) => renderToStaticMarkup(
@@ -58,4 +60,31 @@ test('Honey content rendered without a viewport owns the panel frame', () => {
   assert.match(markup, /data-probe="content"/);
   assert.match(markup, /--cyber-cut-tl:10px/);
   assert.match(markup, /--cyber-cut-br:10px/);
+});
+
+test('Angular and Pill root and trigger Slots keep one actual child', () => {
+  for (const family of [Angular, Pill]) {
+    const markup = renderToStaticMarkup(<family.NavigationMenu asChild>
+      <nav data-probe="root"><family.NavigationMenuList><family.NavigationMenuItem>
+        <family.NavigationMenuTrigger asChild><button data-probe="slot" type="button">Open</button></family.NavigationMenuTrigger>
+      </family.NavigationMenuItem></family.NavigationMenuList></nav>
+    </family.NavigationMenu>);
+    assert.equal((markup.match(/data-probe="root"/g) ?? []).length, 1);
+    assert.equal((markup.match(/data-probe="slot"/g) ?? []).length, 1);
+    assert.doesNotMatch(markup, /<svg\b|cyber-shape-frame/);
+  }
+});
+test('Angular joined viewport, Pill rounded viewport and explicit native overrides', () => {
+  const render = (family: typeof Angular | typeof Pill, style?: React.CSSProperties) => renderToStaticMarkup(
+    <family.NavigationMenu asChild><nav>
+      <family.NavigationMenuViewport forceMount style={style} data-probe="viewport" />
+    </nav></family.NavigationMenu>
+  );
+  const angular=render(Angular),pill=render(Pill);
+  assert.match(angular,/data-probe="viewport"/);assert.match(angular,/cyber-shape-frame/);
+  assert.match(pill,/data-probe="viewport"/);assert.match(pill,/rounded-2xl/);assert.doesNotMatch(pill,/cyber-shape-frame|clip-path:/);
+  for(const family of [Angular,Pill]) {
+    const native=render(family,{clipPath:'none',border:'3px solid red'});
+    assert.match(native,/clip-path:none/);assert.match(native,/border:3px solid red/);assert.doesNotMatch(native,/cyber-shape-frame/);
+  }
 });

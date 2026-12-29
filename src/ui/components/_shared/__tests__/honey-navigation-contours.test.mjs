@@ -46,3 +46,19 @@ test('Slot trigger does not append the default arrow as a second child', () => {
     assert.match(trigger, /\{asChild \? children : \(/);
   }
 });
+
+test('Angular and Pill NavigationMenu keeps native Slot style and distinct family viewport shapes', () => {
+  const angular=readFileSync(new URL('../../angular-corner/navigation-menu.tsx',import.meta.url),'utf8');
+  const pill=readFileSync(new URL('../../pill/navigation-menu.tsx',import.meta.url),'utf8');
+  for (const s of [angular,pill]) {
+    assert.doesNotMatch(s,/AC_CLIP_PATH|clipPath:/);
+    assert.match(s,/asChild \? children : <>\{children\}<NavigationViewport \/><\/>/);
+    assert.match(s,/asChild \? children : \(<>\{children\}/);
+    assert.match(s,/NavigationViewport as NavigationMenuViewport/);
+    assert.match(s,/forced-colors:focus-visible:\[outline-color:Highlight\]/);
+  }
+  assert.match(angular,/shouldUseShapeFrame\(style, asChild\) && cn\(angularFrame\(\{ style, asChild \}, className, 0\)/);
+  assert.match(block(angular,'NavigationViewport','NavigationMenuIndicator'),/angularFrame\(\{ style, asChild \}, className\)/);
+  assert.match(block(pill,'NavigationViewport','NavigationMenuIndicator'),/shouldUseShapeFrame\(style, asChild\) && 'rounded-2xl'/);
+  assert.doesNotMatch(pill,/cyber-shape-frame/);
+});
