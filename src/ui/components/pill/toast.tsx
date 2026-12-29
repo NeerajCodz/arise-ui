@@ -21,16 +21,14 @@ const ToastViewport = React.forwardRef<
 ));
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const toastVariants = cva(
-  'group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden border p-6 pr-8 shadow-lg transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-bottom-full border-[var(--ac-border)] [--corner:6px]',
+  'rounded-2xl border border-[var(--ac-border,var(--color-border))] group pointer-events-auto relative flex w-full items-center justify-between space-x-4 overflow-hidden p-6 pr-8 shadow-lg transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-bottom-full motion-reduce:animate-none motion-reduce:transition-none',
   {
     variants: {
       variant: {
-        default: 'bg-[var(--ac-surface)] text-[var(--text-primary)]',
+        default: 'bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)]',
         destructive:
-          'destructive group border-[var(--ac-destructive)] bg-[var(--ac-destructive)]/10 text-[var(--ac-destructive)]',
+          'destructive group border-[var(--ac-destructive,var(--color-destructive))] bg-[var(--ac-surface,var(--color-card))] text-[var(--ac-destructive,var(--color-destructive))]',
       },
     },
     defaultVariants: {
@@ -50,7 +48,6 @@ const Toast = React.forwardRef<
       ref={ref}
       type={(type as 'foreground' | 'background') || 'foreground'}
       className={cn(toastVariants({ variant }), className)}
-      style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
       {...props}
     />
   );
@@ -64,7 +61,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      'inline-flex h-8 shrink-0 items-center justify-center border border-[var(--ac-border)] bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-[var(--ac-accent)] hover:text-[var(--ac-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--ac-accent)] focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 group-[.destructive]:border-muted/40 group-[.destructive]:hover:border-destructive/30 group-[.destructive]:hover:bg-destructive group-[.destructive]:hover:text-destructive-foreground group-[.destructive]:focus:ring-destructive font-mono uppercase tracking-wider',
+      'inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-[var(--ac-border)] bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-[var(--ac-accent)] hover:text-[var(--ac-bg)] focus:outline-none focus:ring-2 focus:ring-[var(--ac-accent)] focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 group-[.destructive]:border-muted/40 group-[.destructive]:hover:border-destructive/30 group-[.destructive]:hover:bg-destructive group-[.destructive]:hover:text-destructive-foreground group-[.destructive]:focus:ring-destructive font-mono uppercase tracking-wider',
       className
     )}
     {...props}

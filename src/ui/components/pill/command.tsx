@@ -4,8 +4,6 @@ import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent } from './dialog';
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const Command = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive>
@@ -13,10 +11,9 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      'flex h-full w-full flex-col overflow-hidden bg-[var(--ac-surface)] text-[var(--text-primary)] border border-[var(--ac-border)]',
+      'rounded-xl border border-[var(--ac-border,var(--color-border))] flex h-full w-full flex-col overflow-hidden bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}
     {...props}
   />
 ));
