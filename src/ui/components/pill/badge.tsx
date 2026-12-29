@@ -5,9 +5,6 @@ import { X } from 'lucide-react';
 
 export interface BadgeProps extends BadgeBaseProps {}
 
-// Angular Corner Clip Path
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const getVisualTypeStyles = (type: string = 'default') => {
   switch (type) {
     case 'default':
@@ -49,11 +46,11 @@ const getVariantStyles = (variant?: string) => {
     if (!variant) return '';
     switch (variant) {
         case 'destructive':
-            return 'border-[var(--ac-danger)] text-[var(--ac-danger)] data-[type=solid]:bg-[var(--ac-danger)] data-[type=solid]:text-white';
+            return 'data-[variant=destructive]:border-[var(--ac-danger)] data-[variant=destructive]:text-[var(--ac-danger)] data-[variant=destructive]:data-[type=solid]:bg-[var(--ac-danger)] data-[variant=destructive]:data-[type=solid]:text-white';
         case 'success':
-            return 'border-green-500 text-green-500 data-[type=solid]:bg-green-900 data-[type=solid]:text-green-300';
+            return 'data-[variant=success]:border-green-500 data-[variant=success]:text-green-500 data-[variant=success]:data-[type=solid]:bg-green-900 data-[variant=success]:data-[type=solid]:text-green-300';
         case 'warning':
-            return 'border-yellow-500 text-yellow-500 data-[type=solid]:bg-yellow-900 data-[type=solid]:text-yellow-300';
+            return 'data-[variant=warning]:border-yellow-500 data-[variant=warning]:text-yellow-500 data-[variant=warning]:data-[type=solid]:bg-yellow-900 data-[variant=warning]:data-[type=solid]:text-yellow-300';
         default:
             return '';
     }
@@ -61,20 +58,15 @@ const getVariantStyles = (variant?: string) => {
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-5 px-2 text-[10px] [--corner:4px]';
-    case 'md': return 'h-6 px-3 text-xs [--corner:6px]';
-    case 'lg': return 'h-7 px-4 text-sm [--corner:8px]';
-    default: return 'h-6 px-3 text-xs [--corner:6px]';
+    case 'sm': return 'h-5 px-2 text-[10px]';
+    case 'md': return 'h-6 px-3 text-xs';
+    case 'lg': return 'h-7 px-4 text-sm';
+    default: return 'h-6 px-3 text-xs';
   }
 };
 
 export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
   ({ className, type = 'default', variant, size = 'md', style, children, onRemove, removable, ...props }, ref) => {
-    // Merge custom style with clip-path, unless unstyled or link
-    const componentStyle = (type !== 'unstyled' && type !== 'link')
-      ? { ...style, clipPath: AC_CLIP_PATH } 
-      : style;
-
     const isRemovable = removable || !!onRemove;
 
     return (
@@ -85,9 +77,10 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         variant={variant}
         removable={removable}
         onRemove={onRemove}
-        style={componentStyle}
+        style={style}
         className={cn(
-          'inline-flex items-center justify-center font-mono uppercase tracking-wider transition-all duration-200',
+          'inline-flex items-center justify-center font-mono uppercase tracking-wider transition-colors duration-200 motion-reduce:transition-none',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'rounded-full',
           getVisualTypeStyles(type),
           getVariantStyles(variant),
           getSizeStyles(size),
@@ -100,7 +93,7 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
           <button
             type="button"
             onClick={onRemove}
-            className="ml-1 -mr-0.5 hover:bg-[var(--ac-bg)]/50 rounded-none transition-colors focus:outline-none"
+            className="ml-1 -mr-0.5 hover:bg-[var(--ac-bg)]/50 rounded-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-current motion-reduce:transition-none"
           >
             <X className="h-3 w-3" />
             <span className="sr-only">Remove</span>

@@ -12,37 +12,37 @@ export interface BadgeProps extends BadgeBaseProps {
 const getVisualTypeStyles = (type: string = 'default') => {
   switch (type) {
     case 'default':
-      return 'bg-(--qg-surface) border border-(--qg-border) text-(--text-primary)';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary)';
     case 'solid':
-      return 'bg-(--qg-iris-2) border border-(--qg-iris-1) text-(--qg-iris-2) font-bold';
+      return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-(--qg-bg) font-bold';
     case 'outline':
-      return 'bg-transparent border border-(--qg-iris-1) text-(--qg-iris-1)';
+      return 'bg-transparent [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-1)] text-(--qg-iris-1)';
     case 'ghost':
-      return 'bg-transparent border-none text-(--text-secondary) hover:bg-(--qg-surface)';
+      return 'bg-transparent [--cyber-border-width:0px] text-(--text-secondary) hover:bg-(--qg-surface)';
     case 'inverse':
-      return 'bg-(--qg-iris-2) border border-(--qg-bg) text-(--qg-bg) font-bold';
+      return 'bg-(--qg-iris-2) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-bg)] text-(--qg-bg) font-bold';
     case 'contrast':
-      return 'bg-(--qg-iris-3) border border-(--qg-iris-3) text-white font-bold';
+      return 'bg-(--qg-iris-3) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-iris-3)] text-white font-bold';
     case 'soft':
-      return 'bg-(--qg-iris-1)/10 border border-(--qg-iris-1)/20 text-(--qg-iris-1)';
+      return 'bg-(--qg-iris-1)/10 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_20%,transparent)] text-(--qg-iris-1)';
     case 'neutral':
-      return 'bg-(--qg-surface) border border-(--qg-border) text-(--text-secondary)';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-secondary)';
     case 'subtle':
-      return 'bg-(--qg-surface)/50 border-none text-(--text-secondary)';
+      return 'bg-(--qg-surface)/50 [--cyber-border-width:0px] text-(--text-secondary)';
     case 'elevated':
-      return 'bg-(--qg-surface) border border-(--qg-border) text-(--text-primary) shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary) shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
     case 'flat':
-      return 'bg-transparent border-none text-(--text-primary) p-0';
+      return 'bg-transparent [--cyber-border-width:0px] text-(--text-primary) p-0';
     case 'tinted':
-      return 'bg-(--qg-iris-1)/20 border border-(--qg-iris-1)/30 text-(--qg-iris-2)';
+      return 'bg-(--qg-iris-1)/20 [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-iris-1)_30%,transparent)] text-(--qg-iris-2)';
     case 'link':
-      return 'bg-transparent border-none text-(--qg-iris-1) hover:underline p-0 clip-path-none';
+      return 'bg-transparent [--cyber-border-width:0px] text-(--qg-iris-1) hover:underline p-0 clip-path-none';
     case 'disabled':
-      return 'bg-(--qg-bg) border border-(--qg-border)/50 text-(--text-muted) opacity-50';
+      return 'bg-(--qg-bg) [--cyber-border-width:1px] [--cyber-border-color:color-mix(in_oklab,var(--qg-border)_50%,transparent)] text-(--text-muted) opacity-50';
     case 'unstyled':
       return '';
     default:
-      return 'bg-(--qg-surface) border border-(--qg-border) text-(--text-primary)';
+      return 'bg-(--qg-surface) [--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] text-(--text-primary)';
   }
 };
 
@@ -50,11 +50,11 @@ const getVariantStyles = (variant?: string) => {
     if (!variant) return '';
     switch (variant) {
         case 'destructive':
-            return 'border-(--qg-iris-3) text-(--qg-iris-3) data-[type=solid]:bg-(--qg-iris-3) data-[type=solid]:text-white';
+            return 'data-[variant=destructive]:[--cyber-border-color:var(--qg-iris-3)] data-[variant=destructive]:text-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:bg-(--qg-iris-3) data-[variant=destructive]:data-[type=solid]:text-white';
         case 'success':
-            return 'border-green-500 text-green-500 data-[type=solid]:bg-green-900 data-[type=solid]:text-green-300';
+            return 'data-[variant=success]:[--cyber-border-color:var(--color-green-500)] data-[variant=success]:text-green-500 data-[variant=success]:data-[type=solid]:bg-green-900 data-[variant=success]:data-[type=solid]:text-green-300';
         case 'warning':
-            return 'border-yellow-500 text-yellow-500 data-[type=solid]:bg-yellow-900 data-[type=solid]:text-yellow-300';
+            return 'data-[variant=warning]:[--cyber-border-color:var(--color-yellow-500)] data-[variant=warning]:text-yellow-500 data-[variant=warning]:data-[type=solid]:bg-yellow-900 data-[variant=warning]:data-[type=solid]:text-yellow-300';
         default:
             return '';
     }
@@ -88,8 +88,8 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         onRemove={onRemove}
         style={componentStyle}
         className={cn(quantumGateEffectsClass(effects), 
-          'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-all duration-200',
-          type !== 'unstyled' && type !== 'link' && '[clip-path:polygon(var(--fold)_0%,100%_0%,100%_calc(100%-var(--fold)),calc(100%-var(--fold))_100%,0%_100%,0%_var(--fold))]',
+          'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-colors duration-200 motion-reduce:transition-none',
+          type !== 'unstyled' && type !== 'link' && type !== 'flat' && 'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]',
           getVisualTypeStyles(type),
           getVariantStyles(variant),
           getSizeStyles(size),
@@ -102,7 +102,7 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
           <button
             type="button"
             onClick={onRemove}
-            className="ml-1 -mr-0.5 hover:bg-[var(--qg-bg)]/50 rounded transition-colors focus:outline-none"
+            className="ml-1 -mr-0.5 hover:bg-[var(--qg-bg)]/50 rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-current motion-reduce:transition-none"
           >
             <X className="h-3 w-3" />
             <span className="sr-only">Remove</span>
