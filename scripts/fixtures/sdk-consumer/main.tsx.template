@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
   Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
+  Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
+  ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, Select, Spinner, SystemNotification, SystemPanel,
   Typography, UIProvider, getTypographySourceParts, useColors, useTheme, useVersion,
 } from '@arise-ui/sdk-preview';
@@ -37,6 +39,11 @@ function Consumer() {
   const [disabledClicks, setDisabledClicks] = useState(0);
   const [selected, setSelected] = useState('alpha');
   const [radio, setRadio] = useState('first');
+  const [query, setQuery] = useState('');
+  const [commandAction, setCommandAction] = useState('none');
+  const [commandCount, setCommandCount] = useState(0);
+  const [contextAction, setContextAction] = useState('none');
+  const [contextCount, setContextCount] = useState(0);
   useEffect(() => { setPanelRef(panel.current?.tagName ?? 'missing'); }, []);
 
   return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gap: '1rem' }}>
@@ -105,6 +112,39 @@ function Consumer() {
     </RadioGroup>
     <output id="radio-value">{radio}</output>
     <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
+
+    <section id="consumer-command">
+      <Command label="Choose command">
+        <CommandInput data-canary="command-input" value={query} onValueChange={setQuery} placeholder="Search command" />
+        <CommandList data-canary="command-list">
+          <CommandEmpty data-canary="command-empty">No matching command</CommandEmpty>
+          <CommandGroup heading="Actions">
+            {['rename','restore','archive'].map(value =>
+              <CommandItem key={value} value={value} data-canary={'command-'+value}
+                onSelect={selected => { setCommandAction(selected); setCommandCount(n => n + 1); }}>{value}</CommandItem>)}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+      <output id="command-query">{query}</output>
+      <output id="command-action">{commandAction}</output>
+      <output id="command-count">{commandCount}</output>
+    </section>
+    <section id="context-region">
+      <button id="before-context" type="button">Before context region</button>
+      <ContextMenu>
+        <ContextMenuTrigger data-canary="context-trigger" tabIndex={0}
+          style={{display:'block',width:'max-content',maxWidth:'100%',marginLeft:'auto',padding:'1rem'}}>Right-click here</ContextMenuTrigger>
+        <ContextMenuContent data-canary="context-menu">
+          {(['first','disabled','last'] as const).map(action =>
+            <ContextMenuItem key={action} data-canary={'context-'+action} disabled={action==='disabled'}
+              onSelect={() => { setContextAction(action); setContextCount(n => n + 1); }}>
+              {action==='first'?'First action':action==='disabled'?'Blocked action':'Last action'}
+            </ContextMenuItem>)}
+        </ContextMenuContent>
+      </ContextMenu>
+      <output id="context-action">{contextAction}</output>
+      <output id="context-count">{contextCount}</output>
+    </section>
 
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>

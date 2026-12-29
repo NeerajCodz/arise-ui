@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { Slot } from '../_base/button';
-import type { NativeButtonType } from '../_base/button-native-type';
+import { stripButtonVisualAliases, type NativeButtonType } from '../_base/button-native-type';
 import { resolveButtonTarget } from '../_base/button-target';
 import { ghostEffectsClass, type GhostEffects } from "./_effects";
 
@@ -51,7 +51,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <Comp
         className={cn(ghostEffectsClass(effects), buttonVariants({ variant, size, className }))}
         ref={ref}
-        {...props}
+        {...stripButtonVisualAliases(props)}
         type={target.type}
       >
         {target.children}

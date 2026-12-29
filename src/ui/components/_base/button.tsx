@@ -1,6 +1,6 @@
 import { Slot } from '@radix-ui/react-slot';
 import * as React from 'react';
-import type { NativeButtonType } from './button-native-type';
+import { stripButtonVisualAliases, type NativeButtonType } from './button-native-type';
 import { resolveButtonTarget } from './button-target';
 /**
  * Component type defines the structural visual treatment
@@ -128,7 +128,7 @@ export const ButtonBase = React.forwardRef<HTMLButtonElement, ButtonBaseProps>(
         data-variant={variant}
         data-loading={loading ? '' : undefined}
         data-full-width={fullWidth ? '' : undefined}
-        {...props}
+        {...stripButtonVisualAliases(props)}
         type={target.type}
       >
         {target.children}

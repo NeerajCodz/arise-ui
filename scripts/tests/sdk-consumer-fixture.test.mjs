@@ -33,6 +33,9 @@ test('the runnable fixture imports only the provisional SDK package, CSS, React 
   assert.match(source, /<Button id="angular-button" version="angular-corner"/);
   assert.match(source, /<UIProvider defaultMode="cyan"/);
   assert.match(source, /<Select.Item\b/);
+  assert.match(source, /<CommandInput\b[^>]*onValueChange=\{setQuery\}/);
+  assert.match(source, /<ContextMenuTrigger\b[^>]*tabIndex=\{0\}/);
+  assert.match(source, /<ContextMenuItem\b[^>]*disabled=\{action==='disabled'\}/);
   assert.match(source, /<RadioGroupItem\b/);
   assert.match(source, /<Typography.H2 version="border"/);
   assert.doesNotMatch(source, /from ['"](?:@\/|\.\.|@arise-ui\/ui)/);

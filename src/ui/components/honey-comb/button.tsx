@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Slot } from '../_base/button';
-import type { NativeButtonType } from '../_base/button-native-type';
+import { stripButtonVisualAliases, type NativeButtonType } from '../_base/button-native-type';
 import { resolveButtonTarget } from '../_base/button-target';
 import { cva, type VariantProps } from "class-variance-authority";
 
@@ -60,7 +60,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
               ? "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
               : undefined,
         }}
-        {...props}
+        {...stripButtonVisualAliases(props)}
         type={target.type}
       >
         {target.children}

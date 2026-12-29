@@ -72,8 +72,16 @@ export const Chart = {
 };
 
 export { Combobox } from './components/default/combobox';
-export { Command } from './components/default/command';
-export { ContextMenu } from './components/default/context-menu';
+export {
+  Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
+  CommandSeparator, CommandShortcut,
+} from './components/default/command';
+export {
+  ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuGroup,
+  ContextMenuItem, ContextMenuLabel, ContextMenuPortal, ContextMenuRadioGroup,
+  ContextMenuRadioItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuSub,
+  ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
+} from './components/default/context-menu';
 export { DatePicker } from './components/default/date-picker';
 export { Direction } from './components/default/direction';
 export { Empty } from './components/default/empty';

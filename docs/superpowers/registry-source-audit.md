@@ -51,11 +51,16 @@ those SDK exports. HoverCard lists its public root, content and trigger, not
 its private Arrow. Source availability is default-only and verifiedVersions
 remains empty.
 
+Command and ContextMenu now expose their existing default named child APIs and
+are cataloged as default-only. CommandDialog remains outside the public barrel
+pending a separately reviewed accessible dialog contract. Their showcases still
+import alternate versioned handlers; neither catalog entry asserts alternate
+family availability or verified runtime/native behavior.
+
 ## Remaining routed controls
 
 Pagination has complete named targets but is outside this slice; preserve the
-separately reviewed navigation contract. Command and ContextMenu direct default
-roots omit child APIs used in the showcases and remain deferred. ToggleGroup,
+separately reviewed navigation contract. ToggleGroup,
 Menubar and NavigationMenu are now cataloged as default-only compound roots
 assembled from default components in the barrel; their alternate versioned
 handlers are not the same public contract.

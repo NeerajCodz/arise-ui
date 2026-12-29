@@ -2,6 +2,7 @@ import { cn } from '@/lib/utils';
 import { Search } from 'lucide-react';
 import * as React from 'react';
 import { CommandPrimitive } from '../_base/command';
+import { forwardCommandInputRef, observeCommandActiveDescendant } from '../_shared/command-active-descendant';
 import { Dialog, DialogContent } from './dialog';
 
 const Command = React.forwardRef<React.ComponentRef<typeof CommandPrimitive>, React.ComponentPropsWithoutRef<typeof CommandPrimitive>>(
@@ -33,19 +34,26 @@ const CommandDialog = ({ children, ...props }: CommandDialogProps) => {
 }
 
 const CommandInput = React.forwardRef<React.ComponentRef<typeof CommandPrimitive.Input>, React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>>(
-  ({ className, ...props }, ref) => (
-    <div className='flex items-center border-b border-[var(--df-border)] px-3' cmdk-input-wrapper=''>
+  ({ className, ...props }, ref) => {
+    const [input, setInput] = React.useState<HTMLInputElement | null>(null);
+    const attachInput = React.useCallback((node: HTMLInputElement | null) => {
+      setInput(node);
+      return forwardCommandInputRef(ref, node, () => setInput(current => current === node ? null : current));
+    }, [ref]);
+    React.useEffect(() => input ? observeCommandActiveDescendant(input) : undefined, [input]);
+
+    return <div className='flex items-center border-b border-[var(--df-border)] px-3' cmdk-input-wrapper=''>
       <Search className='mr-2 h-4 w-4 shrink-0 opacity-50' />
       <CommandPrimitive.Input
-        ref={ref}
+        ref={attachInput}
         className={cn(
           'flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[var(--df-muted)] disabled:cursor-not-allowed disabled:opacity-50',
           className
         )}
         {...props}
       />
-    </div>
-  )
+    </div>;
+  }
 );
 CommandInput.displayName = CommandPrimitive.Input.displayName;
 
