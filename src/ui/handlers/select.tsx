@@ -235,6 +235,12 @@ const SelectExport = Object.assign(Select, {
   ScrollDownButton: SelectScrollDownButton,
 });
 
+/** Props accepted by the rendered compound Select root. The legacy SelectProps
+ * from the SDK types barrel remain available separately for compatibility. */
+export type SelectRootComponentProps = React.ComponentProps<typeof SelectExport>;
+/** Props accepted by the actual compound Select.Item including its ref. */
+export type SelectItemComponentProps = React.ComponentProps<typeof SelectExport.Item>;
+
 export {
   SelectExport as Select,
   SelectGroup,
