@@ -1,3 +1,4 @@
+import { nativeFieldFallbackClass } from '../_shared/native-field-frame';
 import * as React from 'react';
 import { InputBase, type InputBaseProps } from '../_base/input';
 import { cn } from '@/lib/utils';
@@ -59,6 +60,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           'transition-all duration-200 motion-reduce:transition-none file:bg-transparent file:text-sm file:font-medium file:text-[rgba(200,180,255,0.8)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           visualType !== 'unstyled' && 'arise-angular-field arise-angular-field--bevel arise-angular-field--quantum',
+          visualType !== 'unstyled' && nativeFieldFallbackClass(style),
           getVisualTypeStyles(visualType, invalid),
           getSizeStyles(inputSize),
           className

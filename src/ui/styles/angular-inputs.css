@@ -59,8 +59,14 @@
     outline: 2px solid var(--arise-field-edge);
   }
 
+  /* Caller clip geometry can cut off an outside native outline. Keep the
+   * focus indicator inside instead, without changing caller style. */
+  .arise-angular-field--native-clipped:focus {
+    outline-offset: -3px;
+  }
+
   @supports (clip-path: polygon(0 0, 100% 0, 0 100%)) {
-    .arise-angular-field {
+    .arise-angular-field:where(:not(.arise-angular-field--native)) {
       /* Replaced controls paint the same 45-degree miter *on the control*.
        * No pseudo-element or wrapper moves ref/focus, form state, or sizing.
        * The gradient stops use the perpendicular distance: cut/sqrt(2) +
@@ -103,7 +109,7 @@
       background-repeat: no-repeat;
     }
 
-    .arise-angular-field:focus {
+    .arise-angular-field:where(:not(.arise-angular-field--native)):focus {
       outline: none;
     }
   }
