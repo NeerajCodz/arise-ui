@@ -39,9 +39,13 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   }),
   entry('avatar', 'Avatar', 'Data Display', 'Identity image and fallback.', ['Avatar', 'AvatarImage', 'AvatarFallback'], '/ui/avatar'),
   entry('badge', 'Badge', 'Data Display', 'Compact labels for semantic status.', ['Badge'], '/ui/badge'),
+  entry('breadcrumb', 'Breadcrumb', 'Navigation & Layout', 'Compound path navigation with List, Item, Link and Page on the root.', ['Breadcrumb'], '/ui/breadcrumb'),
   entry('button', 'Button', 'Inputs & Actions', 'Action control with a selectable visual version.', ['Button'], '/ui/button'),
+  entry('button-group', 'Button Group', 'Inputs & Actions', 'Layout for grouped controls with horizontal or vertical orientation.', ['ButtonGroup'], '/ui/button-group'),
+  entry('calendar', 'Calendar', 'Data Display', 'Date-selection calendar with a versioned source component.', ['Calendar'], '/ui/calendar'),
   entry('card', 'Card', 'Navigation & Layout', 'Framed content with header, title, description, body and footer.', ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'], '/ui/card'),
   entry('checkbox', 'Checkbox', 'Inputs & Actions', 'Checkbox control with a state indicator.', ['Checkbox'], '/ui/checkbox'),
+  entry('collapsible', 'Collapsible', 'Navigation & Layout', 'Expandable content with Trigger and Content on the compound root.', ['Collapsible'], '/ui/collapsible'),
   entry('dialog', 'Dialog', 'Overlays & Feedback', 'Compound overlay with trigger, content, title and close controls.', ['Dialog'], '/ui/dialog'),
   entry('input', 'Input', 'Inputs & Actions', 'Text input with selectable visual versions.', ['Input'], '/ui/input'),
   entry('label', 'Label', 'Inputs & Actions', 'Control label with a selectable visual version.', ['Label'], '/ui/label'),
@@ -54,6 +58,8 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('spinner', 'Spinner', 'Data Display', 'Loading indicator with selectable visual versions.', ['Spinner'], '/ui/spinner'),
   entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
   entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], '/ui/system', systemSource),
+  entry('table', 'Table', 'Data Display', 'Compound table with header, row, cell and caption parts.', ['Table'], '/ui/table'),
+  entry('tabs', 'Tabs', 'Navigation & Layout', 'Compound tab navigation with List, Trigger and Content parts.', ['Tabs'], '/ui/tabs'),
   // The public barrel directly exports the default Tooltip source, not its version handler.
   entry('tooltip', 'Tooltip', 'Overlays & Feedback', 'Default tooltip trigger, content and provider.', ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'], '/ui/tooltip', {
     sourceKind: 'default-only',

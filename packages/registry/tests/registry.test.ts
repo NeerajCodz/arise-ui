@@ -9,9 +9,13 @@ const expected = {
   'alert-dialog': ['AlertDialog'],
   avatar: ['Avatar', 'AvatarImage', 'AvatarFallback'],
   badge: ['Badge'],
+  breadcrumb: ['Breadcrumb'],
   button: ['Button'],
+  'button-group': ['ButtonGroup'],
+  calendar: ['Calendar'],
   card: ['Card', 'CardHeader', 'CardTitle', 'CardDescription', 'CardContent', 'CardFooter'],
   checkbox: ['Checkbox'],
+  collapsible: ['Collapsible'],
   dialog: ['Dialog'],
   input: ['Input'],
   label: ['Label'],
@@ -23,6 +27,8 @@ const expected = {
   spinner: ['Spinner'],
   'system-notification': ['SystemNotification'],
   'system-panel': ['SystemPanel'],
+  table: ['Table'],
+  tabs: ['Tabs'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
 };
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
@@ -44,7 +50,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps twenty public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps twenty-six public SDK entries to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -100,8 +106,8 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-notification', 'system-panel']);
-  assert.equal(filterCatalog('  ').length, 20);
-  assert.equal(CATALOG.length, 20);
+  assert.equal(filterCatalog('  ').length, 26);
+  assert.equal(CATALOG.length, 26);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -198,9 +204,13 @@ test('catalog links explicitly to existing local showcase routes without implyin
     'alert-dialog': ['/ui/alert-dialog', 'overlays/AlertDialogShowcase'],
     avatar: ['/ui/avatar', 'data-display/AvatarShowcase'],
     badge: ['/ui/badge', 'data-display/BadgeShowcase'],
+    breadcrumb: ['/ui/breadcrumb', 'navigation/BreadcrumbShowcase'],
     button: ['/ui/button', 'buttons/ButtonShowcase'],
+    'button-group': ['/ui/button-group', 'buttons/ButtonGroupShowcase'],
+    calendar: ['/ui/calendar', 'data-display/CalendarShowcase'],
     card: ['/ui/card', 'layout/CardShowcase'],
     checkbox: ['/ui/checkbox', 'inputs/CheckboxShowcase'],
+    collapsible: ['/ui/collapsible', 'layout/CollapsibleShowcase'],
     dialog: ['/ui/dialog', 'overlays/DialogShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
     label: ['/ui/label', 'inputs/LabelShowcase'],
@@ -212,6 +222,8 @@ test('catalog links explicitly to existing local showcase routes without implyin
     spinner: ['/ui/spinner', 'data-display/SpinnerShowcase'],
     'system-notification': ['/ui/system', 'compositions/SystemShowcase'],
     'system-panel': ['/ui/system', 'compositions/SystemShowcase'],
+    table: ['/ui/table', 'data-display/TableShowcase'],
+    tabs: ['/ui/tabs', 'navigation/TabsShowcase'],
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
   };
   for (const [slug, [path, example]] of Object.entries(examples)) {
@@ -261,4 +273,26 @@ test('catalog showcase records are immutable and cannot be redirected by a JS ca
   assert.ok(Object.isFrozen(button.showcase));
   assert.equal(Reflect.set(button.showcase, 'path', '/ui/card'), false);
   assert.equal(getCatalogEntry('button')?.showcase?.path, '/ui/button');
+});
+
+
+test('new compound catalog entries expose the public roots, not private handler aliases', () => {
+  const compounds = {
+    breadcrumb: ['List', 'Item', 'Link', 'Page', 'Separator', 'Ellipsis'],
+    collapsible: ['Trigger', 'Content'],
+    table: ['Header', 'Body', 'Footer', 'Head', 'Row', 'Cell', 'Caption'],
+    tabs: ['List', 'Trigger', 'Content'],
+  };
+  for (const [slug, members] of Object.entries(compounds)) {
+    const item = getCatalogEntry(slug);
+    assert.ok(item, slug);
+    assert.equal(item.exportNames.length, 1, slug);
+    const root = item.exportNames[0];
+    const source = readSource(item.sourcePath);
+    const assignment = source.match(new RegExp('const ' + root + 'Export = Object\\.assign\\(' + root + ', \\{([^}]+)\\}\\);'));
+    assert.ok(assignment, slug + ': missing compound root');
+    const actual = [...assignment[1].matchAll(/(\w+):\s*(\w+)/g)].map(match => [match[1], match[2]]);
+    assert.deepEqual(actual, members.map(name => [name, root + name]), slug);
+    assert.match(source, new RegExp('export default ' + root + 'Export;'));
+  }
 });
