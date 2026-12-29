@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, SystemQuestPanel } from '../system-surfaces';
+import { SystemInventory, SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, SystemQuestPanel } from '../system-surfaces';
 import { getClipPath } from '../../../utils/clip-paths';
 
 test('SystemPanel is a named section with unclipped content and optional slots', () => {
@@ -158,4 +158,39 @@ test('SystemQuestPanel derives accessible completion and status from supplied ob
   assert.match(done, /aria-valuenow="100"/);
   assert.match(done, /0 tasks remaining/);
   assert.throws(() => renderToStaticMarkup(<SystemQuestPanel title="Duplicate" items={[items[0],items[0]]}/>), /unique/);
+});
+
+
+test('SystemInventory renders native grouped radios and one supplied detail', () => {
+  const items = [
+    {id:'merit',name:'merit points',quantity:25,description:'Preview only'},
+    {id:'token',name:'Archive access token',description:'Not issued'},
+  ] as const;
+  const onSelectionChange = () => { throw Error('SSR invoked callback'); };
+  const markup = renderToStaticMarkup(<SystemInventory label="Grant items" items={items} selectedId="token" onSelectionChange={onSelectionChange} />);
+  assert.match(markup, /<fieldset[^>]*><legend[^>]*>Grant items<\/legend>/);
+  const radios = [...markup.matchAll(/<input\b[^>]*type="radio"[^>]*>/g)].map(match=>match[0]);
+  assert.equal(radios.length,2);
+  const groupName=radios[0].match(/\sname="([^"]+)"/)?.[1];
+  assert.ok(groupName);
+  assert.ok(radios[1].includes('name="'+groupName+'"'));
+  assert.match(radios[0],/\svalue="merit"/);
+  assert.match(radios[1],/\svalue="token"/);
+  assert.doesNotMatch(radios[0],/\schecked=/);
+  assert.match(radios[1],/\schecked=""/);
+  const detailId=radios[1].match(/aria-controls="([^"]+)"/)?.[1];
+  assert.ok(detailId && markup.includes('<section id="'+detailId+'"'));
+  assert.ok(radios[0].includes('aria-controls="'+detailId+'"'));
+  assert.match(markup, /<label[^>]*>[^<]*<input[^>]*data-item-id="merit"[^>]*\/><span>25 merit points<\/span>/);
+  assert.match(markup,/Archive access token/);
+  assert.match(markup,/Not issued/);
+  assert.doesNotMatch(markup,/Preview only/);
+  const none=renderToStaticMarkup(<SystemInventory label="Grant items" items={items} selectedId={null} onSelectionChange={onSelectionChange} />);
+  assert.doesNotMatch(none,/\schecked=|Not issued|Preview only/);
+  assert.match(none,/Select an item to view details/);
+  const empty=renderToStaticMarkup(<SystemInventory label="Grant items" items={[]} selectedId={null} onSelectionChange={onSelectionChange} />);
+  assert.doesNotMatch(empty,/type="radio"/);
+  assert.match(empty,/No items provided/);
+  const named=renderToStaticMarkup(<SystemInventory label="Grant items" name="grant-choice" items={items} selectedId="merit" onSelectionChange={onSelectionChange} />);
+  assert.equal([...named.matchAll(/\sname="grant-choice"/g)].length,2);
 });

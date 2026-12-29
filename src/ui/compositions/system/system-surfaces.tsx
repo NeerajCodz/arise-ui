@@ -15,6 +15,7 @@ import {
   AlertTitleBase,
 } from '../../components/_base/alert';
 import { getClipPath } from '../../utils/clip-paths';
+import { selectSystemInventoryItem, systemInventoryItemText, type SystemInventoryItem } from './system-inventory';
 import { Progress as TerminalProgress } from '../../components/terminal-window/progress';
 import { systemMetricLabel, validateSystemMetricItems, type SystemMetricItem } from './system-metrics';
 import { getSystemObjectiveLabel, summarizeSystemQuest, validateSystemObjectiveItems, type SystemObjectiveItem, type SystemObjectiveState } from './system-objectives';
@@ -313,3 +314,51 @@ export const SystemQuestPanel = React.forwardRef<HTMLElement, SystemQuestPanelPr
   },
 );
 SystemQuestPanel.displayName = 'SystemQuestPanel';
+
+
+export interface SystemInventoryProps extends Omit<React.ComponentPropsWithoutRef<'div'>, 'children' | 'role'> {
+  label: string;
+  items: readonly SystemInventoryItem[];
+  selectedId: string | null;
+  onSelectionChange: (id: string) => void;
+  /** Optional native radio group name for form participation. Defaults to a unique per-instance name. */
+  name?: string;
+}
+
+/** Controlled item inspection using native radio semantics, not game-state authority.
+ * Native radios participate in an ancestor form under their group name if one is present.
+ */
+export const SystemInventory = React.forwardRef<HTMLDivElement, SystemInventoryProps>(
+  function SystemInventory({ label, items, selectedId, onSelectionChange, name, className, ...props }, ref) {
+    const id = React.useId();
+    const selected = selectSystemInventoryItem(label, items, selectedId);
+    if (typeof onSelectionChange !== 'function') throw new TypeError('Inventory selection callback required');
+    if (name !== undefined && (typeof name !== 'string' || !name.trim())) throw new RangeError('Inventory name must be nonblank');
+    const groupName = name ?? id + '-selection';
+    const detailId = id + '-detail';
+    const headingId = id + '-heading';
+    return <div {...props} ref={ref} className={joinClasses('arise-system-inventory', className)}>
+      <fieldset className="arise-system-inventory__group">
+        <legend className="arise-system-inventory__label">{label}</legend>
+        {items.length > 0 ? <div className="arise-system-inventory__grid">
+          {items.map(item => <label key={item.id} className="arise-system-inventory__tile"
+            data-state={item.id === selectedId ? 'checked' : 'unchecked'}>
+            <input className="arise-system-inventory__radio" type="radio" name={groupName}
+              value={item.id} data-item-id={item.id} checked={item.id === selectedId} aria-controls={detailId}
+              onChange={event => { if (event.currentTarget.checked) onSelectionChange(item.id); }} />
+            <span>{systemInventoryItemText(item)}</span>
+            {item.id === selectedId && <span aria-hidden="true" className="arise-system-inventory__selected">Selected</span>}
+          </label>)}
+        </div> : <p>No items provided.</p>}
+      </fieldset>
+      {items.length > 0 && <section id={detailId} aria-labelledby={headingId} className="arise-system-inventory__detail">
+          <p id={headingId}>Item details</p>
+          {selected ? <>
+            <strong>{systemInventoryItemText(selected)}</strong>
+            <p>{selected.description}</p>
+          </> : <p>Select an item to view details.</p>}
+        </section>}
+    </div>;
+  },
+);
+SystemInventory.displayName = 'SystemInventory';

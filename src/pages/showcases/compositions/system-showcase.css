@@ -99,23 +99,6 @@
   border-color: var(--preview-warning);
 }
 
-.arise-system-preview__rewards {
-  display: grid;
-  list-style: none;
-  margin: 1rem 0 0;
-  padding: 0;
-  gap: 0.65rem;
-}
-.arise-system-preview__rewards li {
-  display: flex;
-  gap: 0.7rem;
-  align-items: center;
-}
-.arise-system-preview__rewards svg {
-  flex: 0 0 auto;
-  color: var(--preview-success);
-}
-
 @media (forced-colors: active) {
   .arise-system-preview__controls button { border-color: ButtonText; }
   .arise-system-preview :where(button, a):focus-visible { outline-color: Highlight; }

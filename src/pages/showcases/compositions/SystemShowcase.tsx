@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
-import { ArrowLeft, Gift } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemMetricItem, type SystemObjectiveItem } from '@arise-ui/ui';
+import { SystemInventory, SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemInventoryItem, type SystemMetricItem, type SystemObjectiveItem } from '@arise-ui/ui';
 import './system-showcase.css';
 
 const tasks: readonly SystemObjectiveItem[] = [
@@ -17,9 +17,15 @@ const fieldMetrics: readonly SystemMetricItem[] = [
   { id: 'readiness', label: 'Readiness', kind: 'progress', value: 72 },
 ];
 
+const rewards: readonly SystemInventoryItem[] = [
+  { id: 'merit', name: 'merit points', quantity: 25, description: 'Illustrative merit points shown before completion; not issued by this preview.' },
+  { id: 'token', name: 'Archive access token', description: 'Illustrative access token shown before completion; not issued by this preview.' },
+];
+
 export function SystemShowcase() {
   const [effects, setEffects] = useState<SystemEffects>('on');
   const [showNotice, setShowNotice] = useState(true);
+  const [selectedReward, setSelectedReward] = useState<string | null>('merit');
   const restoreNoticeRef = useRef<HTMLButtonElement>(null);
 
   function dismissNotice() {
@@ -92,10 +98,8 @@ export function SystemShowcase() {
           effects={effects}
           status={<span className="arise-system-preview__tag">Pending completion</span>}
         >
-          <ul className="arise-system-preview__rewards">
-            <li><Gift size={19} aria-hidden="true" /><span>25 merit points</span></li>
-            <li><Gift size={19} aria-hidden="true" /><span>Archive access token</span></li>
-          </ul>
+          <SystemInventory label="Completion grant preview" items={rewards} selectedId={selectedReward}
+            onSelectionChange={setSelectedReward} />
         </SystemPanel>
       </div>
 
