@@ -122,7 +122,7 @@ jobs:
       - name: Private SDK candidate contracts
         id: sdk_contracts
         if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
-        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs
+        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs scripts/tests/sdk-consumer-fixture.test.mjs scripts/tests/sdk-consumer-lock.test.mjs scripts/tests/sdk-consumer-receipt.test.mjs
 
       - name: Build private ESM SDK candidate
         id: sdk_build
