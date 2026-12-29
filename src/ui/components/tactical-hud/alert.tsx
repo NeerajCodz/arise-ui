@@ -15,7 +15,7 @@ const getVariantStyles = (variant: string = 'default') => {
   const isSuccess = variant === 'success';
 
   if (isDestructive) {
-    return 'bg-[var(--th-alert)]/10 text-[var(--th-alert)] [&>svg]:text-[var(--th-alert)]';
+    return 'bg-[var(--th-danger)]/10 text-[var(--th-danger)] [&>svg]:text-[var(--th-danger)]';
   }
   if (isWarning) {
     return 'bg-yellow-500/10 text-yellow-500 [&>svg]:text-yellow-500';
@@ -37,7 +37,7 @@ const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     // We can override --th-bracket in style.
     
     let bracketColor = {};
-    if (variant === 'destructive') bracketColor = { '--th-bracket': 'var(--th-alert)', '--th-pip': 'var(--th-alert)' };
+    if (variant === 'destructive') bracketColor = { '--th-bracket': 'var(--th-danger)', '--th-pip': 'var(--th-danger)' };
     else if (variant === 'warning') bracketColor = { '--th-bracket': '#eab308', '--th-pip': '#eab308' }; // yellow-500
     else if (variant === 'success') bracketColor = { '--th-bracket': '#22c55e', '--th-pip': '#22c55e' }; // green-500
 

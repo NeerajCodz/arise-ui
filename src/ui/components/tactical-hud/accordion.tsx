@@ -60,7 +60,7 @@ const AccordionContent = React.forwardRef<React.ComponentRef<typeof AccordionPri
       )}
       {...props}
     >
-      <div className="pb-4 pt-0 px-4 text-[var(--th-muted)] font-sans">{children}</div>
+      <div className="pb-4 pt-0 px-4 text-[var(--th-text-dim)] font-sans">{children}</div>
     </AccordionContentBase>
   )
 );

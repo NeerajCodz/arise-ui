@@ -9,10 +9,10 @@ const itemVariants = cva(
   {
     variants: {
       type: {
-        default: "bg-transparent text-[var(--text-primary)] hover:bg-[var(--th-plasma-1)]/5 hover:text-[var(--th-plasma-1)]",
-        outline: "border border-[var(--th-hex-line)] bg-transparent hover:border-[var(--th-plasma-1)] hover:bg-[var(--th-plasma-1)]/5 text-[var(--text-primary)]",
-        ghost: "hover:bg-[var(--th-surface)] hover:text-[var(--th-plasma-1)] text-[var(--text-secondary)]",
-        elevated: "bg-[var(--th-surface)] border border-[var(--th-hex-line)] text-[var(--text-primary)] hover:border-[var(--th-plasma-1)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
+        default: "bg-transparent text-[var(--text-primary)] hover:bg-[var(--th-accent)]/5 hover:text-[var(--th-accent)]",
+        outline: "border border-[var(--th-bracket)] bg-transparent hover:border-[var(--th-accent)] hover:bg-[var(--th-accent)]/5 text-[var(--text-primary)]",
+        ghost: "hover:bg-[var(--th-surface)] hover:text-[var(--th-accent)] text-[var(--text-secondary)]",
+        elevated: "bg-[var(--th-surface)] border border-[var(--th-bracket)] text-[var(--text-primary)] hover:border-[var(--th-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
         flat: "bg-[var(--th-surface)]/50 text-[var(--text-secondary)] hover:bg-[var(--th-surface)] hover:text-[var(--text-primary)]",
         unstyled: "",
       },
@@ -24,11 +24,11 @@ const itemVariants = cva(
         xl: "py-5 px-6 text-lg ",
       },
       interactive: {
-        true: "cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--th-plasma-1)]",
+        true: "cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--th-accent)]",
         false: "pointer-events-none",
       },
       selected: {
-        true: "bg-[var(--th-plasma-1)]/10 border-[var(--th-plasma-1)] text-[var(--th-plasma-1)]",
+        true: "bg-[var(--th-accent)]/10 border-[var(--th-accent)] text-[var(--th-accent)]",
         false: "",
       },
       disabled: {
@@ -114,7 +114,7 @@ const ItemIcon = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpan
   ({ className, effects = 'on', ...props }, ref) => (
     <ItemIconBase
       ref={ref}
-      className={cn(tacticalHudEffectsClass(effects), "flex h-4 w-4 shrink-0 items-center justify-center text-[var(--th-plasma-1)] opacity-70 group-hover:opacity-100 transition-opacity", className)}
+      className={cn(tacticalHudEffectsClass(effects), "flex h-4 w-4 shrink-0 items-center justify-center text-[var(--th-accent)] opacity-70 group-hover:opacity-100 transition-opacity", className)}
       {...props}
     />
   )
@@ -125,7 +125,7 @@ const ItemIndicator = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTM
   ({ className, effects = 'on', ...props }, ref) => (
     <ItemIndicatorBase
       ref={ref}
-      className={cn(tacticalHudEffectsClass(effects), "flex h-4 w-4 shrink-0 items-center justify-center text-[var(--th-plasma-1)]", className)}
+      className={cn(tacticalHudEffectsClass(effects), "flex h-4 w-4 shrink-0 items-center justify-center text-[var(--th-accent)]", className)}
       {...props}
     />
   )
@@ -137,8 +137,8 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
     <ItemBadgeBase
       ref={ref}
       className={cn(tacticalHudEffectsClass(effects), 
-          "ml-auto flex h-5 min-w-5 items-center justify-center border border-[var(--th-hex-line)] bg-[var(--th-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-sans",
-          "group-hover:border-[var(--th-plasma-1)] group-hover:text-[var(--th-plasma-1)] transition-colors",
+          "ml-auto flex h-5 min-w-5 items-center justify-center border border-[var(--th-bracket)] bg-[var(--th-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-sans",
+          "group-hover:border-[var(--th-accent)] group-hover:text-[var(--th-accent)] transition-colors",
           className
       )}
       style={{ '--corner': '2px' } as React.CSSProperties}
@@ -153,7 +153,7 @@ const ItemAction = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttribute
     <ItemActionBase
       ref={ref}
       className={cn(tacticalHudEffectsClass(effects), 
-        "ml-auto flex h-7 w-7 items-center justify-center border border-transparent text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:border-[var(--th-plasma-1)] hover:text-[var(--th-plasma-1)] hover:bg-[var(--th-plasma-1)]/10 focus:opacity-100 focus:outline-none transition-all",
+        "ml-auto flex h-7 w-7 items-center justify-center border border-transparent text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:border-[var(--th-accent)] hover:text-[var(--th-accent)] hover:bg-[var(--th-accent)]/10 focus:opacity-100 focus:outline-none transition-all",
         className
       )}
       style={{ '--corner': '3px' } as React.CSSProperties}

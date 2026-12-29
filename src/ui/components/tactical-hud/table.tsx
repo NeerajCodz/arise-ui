@@ -44,7 +44,7 @@ const TableFooter = React.forwardRef<
   <TableFooterBase
     ref={ref}
     className={cn(tacticalHudEffectsClass(effects), 
-      'border-t border-[var(--th-primary)]/20 bg-[var(--th-muted)]/10 font-medium [&>tr]:last:border-b-0',
+      'border-t border-[var(--th-primary)]/20 bg-[var(--th-text-dim)]/10 font-medium [&>tr]:last:border-b-0',
       className
     )}
     {...props}
@@ -74,7 +74,7 @@ const TableHead = React.forwardRef<
   <TableHeadBase
     ref={ref}
     className={cn(tacticalHudEffectsClass(effects), 
-      'h-12 px-4 text-left align-middle font-bold text-[var(--th-muted)] [&:has([role=checkbox])]:pr-0 font-sans uppercase tracking-wider',
+      'h-12 px-4 text-left align-middle font-bold text-[var(--th-text-dim)] [&:has([role=checkbox])]:pr-0 font-sans uppercase tracking-wider',
       className
     )}
     {...props}
@@ -103,7 +103,7 @@ const TableCaption = React.forwardRef<
 >(({ className, effects = 'on', ...props }, ref) => (
   <TableCaptionBase
     ref={ref}
-    className={cn(tacticalHudEffectsClass(effects), 'mt-4 text-sm text-[var(--th-muted)]', className)}
+    className={cn(tacticalHudEffectsClass(effects), 'mt-4 text-sm text-[var(--th-text-dim)]', className)}
     {...props}
   />
 ));

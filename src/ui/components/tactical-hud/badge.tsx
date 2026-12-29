@@ -17,7 +17,7 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'outline':
       return 'bg-transparent text-[var(--th-primary)]';
     case 'ghost':
-      return 'bg-transparent border-none text-[var(--th-muted)] hover:bg-[var(--th-surface)]';
+      return 'bg-transparent border-none text-[var(--th-text-dim)] hover:bg-[var(--th-surface)]';
     case 'inverse':
       return 'bg-[var(--th-primary)] text-[var(--th-bg)] font-bold';
     case 'contrast':
@@ -25,9 +25,9 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'soft':
       return 'bg-[var(--th-primary)]/10 text-[var(--th-primary)]';
     case 'neutral':
-      return 'bg-[var(--th-surface)] text-[var(--th-muted)]';
+      return 'bg-[var(--th-surface)] text-[var(--th-text-dim)]';
     case 'subtle':
-      return 'bg-[var(--th-surface)]/50 border-none text-[var(--th-muted)]';
+      return 'bg-[var(--th-surface)]/50 border-none text-[var(--th-text-dim)]';
     case 'elevated':
       return 'bg-[var(--th-surface)] text-[var(--th-primary)] shadow-[0_2px_10px_rgba(0,0,0,0.5)]';
     case 'flat':
@@ -37,7 +37,7 @@ const getVisualTypeStyles = (type: string = 'default') => {
     case 'link':
       return 'bg-transparent border-none text-[var(--th-primary)] hover:underline p-0 clip-path-none';
     case 'disabled':
-      return 'bg-[var(--th-bg)] text-[var(--th-muted)] opacity-50';
+      return 'bg-[var(--th-bg)] text-[var(--th-text-dim)] opacity-50';
     case 'unstyled':
       return '';
     default:
@@ -49,7 +49,7 @@ const getVariantStyles = (variant?: string) => {
     if (!variant) return '';
     switch (variant) {
         case 'destructive':
-            return 'text-[var(--th-alert)] data-[type=solid]:bg-[var(--th-alert)] data-[type=solid]:text-white';
+            return 'text-[var(--th-danger)] data-[type=solid]:bg-[var(--th-danger)] data-[type=solid]:text-white';
         case 'success':
             return 'text-green-500 data-[type=solid]:bg-green-900 data-[type=solid]:text-green-300';
         case 'warning':

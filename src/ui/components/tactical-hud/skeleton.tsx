@@ -12,7 +12,7 @@ function Skeleton({
   return (
     <SkeletonBase
       className={cn(tacticalHudEffectsClass(effects),
-        'animate-pulse bg-[var(--th-hex-line)]/20',
+        'animate-pulse bg-[var(--th-bracket)]/20',
         className
       )}
       style={{ '--corner': '4px' } as React.CSSProperties}
