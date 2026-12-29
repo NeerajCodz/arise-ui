@@ -1,10 +1,9 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { SwitchBase, SwitchPrimitive, SwitchThumbBase, type SwitchBaseProps } from '../_base/switch';
+import { angularCorners, angularFocus, angularFrame } from '../_shared/angular-frame';
 
 export interface SwitchProps extends SwitchBaseProps {}
-
-const TRACK_CLIP = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
@@ -17,25 +16,24 @@ const getSizeStyles = (size: string = 'md') => {
 
 const getThumbSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-3 w-3 translate-x-0.5 data-[state=checked]:translate-x-[18px]';
-    case 'md': return 'h-4 w-4 translate-x-1 data-[state=checked]:translate-x-[22px]';
-    case 'lg': return 'h-6 w-6 translate-x-1 data-[state=checked]:translate-x-[26px]';
-    default: return 'h-4 w-4 translate-x-1 data-[state=checked]:translate-x-[22px]';
+    case 'sm': return 'h-3 w-3 translate-x-1 data-[state=checked]:translate-x-4 rtl:-translate-x-1 rtl:data-[state=checked]:-translate-x-4';
+    case 'md': return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
+    case 'lg': return 'h-6 w-6 translate-x-1.5 data-[state=checked]:translate-x-[26px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[26px]';
+    default: return 'h-4 w-4 translate-x-1.5 data-[state=checked]:translate-x-[22px] rtl:-translate-x-1.5 rtl:data-[state=checked]:-translate-x-[22px]';
   }
 };
 
 export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive.Root>, SwitchProps>(
-  ({ className, size = 'md', style, ...props }, ref) => {
+  ({ className, size = 'md', ...props }, ref) => {
     return (
       <SwitchBase
         ref={ref}
         size={size}
-        style={{
-          clipPath: TRACK_CLIP,
-          ...style
-        }}
         className={cn(
-          'peer inline-flex shrink-0 cursor-pointer items-center border-2 border-[var(--ac-border)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ac-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ac-bg)] disabled:cursor-not-allowed disabled:opacity-50',
+          angularFrame,
+          angularCorners,
+          angularFocus,
+          'peer inline-flex shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 [--cyber-border-width:2px] motion-reduce:transition-none data-[state=checked]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))]',
           'data-[state=checked]:bg-[var(--ac-accent)] data-[state=unchecked]:bg-[var(--ac-bg)]',
           getSizeStyles(size),
           className
@@ -44,7 +42,7 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive
       >
         <SwitchThumbBase
           className={cn(
-            'pointer-events-none block bg-[var(--ac-text)] shadow-lg ring-0 transition-transform data-[state=checked]:bg-[var(--ac-bg)]',
+            'pointer-events-none block bg-[var(--ac-text)] ring-0 transition-transform motion-reduce:transition-none data-[state=checked]:bg-[var(--ac-bg)] forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[Highlight] forced-colors:[forced-color-adjust:none]',
             getThumbSizeStyles(size),
             '[clip-path:polygon(30%_0%,70%_0%,100%_30%,100%_70%,70%_100%,30%_100%,0%_70%,0%_30%)]' // Octagonal thumb
           )}
