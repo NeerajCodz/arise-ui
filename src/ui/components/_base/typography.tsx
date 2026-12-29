@@ -168,7 +168,7 @@ TypographyPBase.displayName = 'TypographyPBase';
 // Blockquote
 // ============================================================================
 
-export interface TypographyBlockquoteBaseProps extends React.HTMLAttributes<HTMLQuoteElement> {
+export interface TypographyBlockquoteBaseProps extends React.BlockquoteHTMLAttributes<HTMLQuoteElement> {
   variant?: TypographyVariant;
 }
 

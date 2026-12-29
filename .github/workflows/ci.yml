@@ -84,6 +84,9 @@ jobs:
       - name: Typography named-part source contract
         run: node --test src/ui/handlers/__tests__/typography-parts.test.mjs
 
+      - name: Typography named quote and intrinsic fallback rendering
+        run: node --import tsx --test src/ui/handlers/__tests__/typography-cite-rendering.test.tsx
+
       - name: Registry catalog
         run: node --test packages/registry/tests/registry.test.ts
 

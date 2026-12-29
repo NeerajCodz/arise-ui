@@ -27,7 +27,7 @@ const p = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagr
 ))
 p.displayName = "TypographyP"
 
-const blockquote = React.forwardRef<HTMLQuoteElement, React.HTMLAttributes<HTMLQuoteElement>>(({ className, ...props }, ref) => (
+const blockquote = React.forwardRef<HTMLQuoteElement, React.BlockquoteHTMLAttributes<HTMLQuoteElement>>(({ className, ...props }, ref) => (
   <blockquote ref={ref} className={cn("mt-6 border-l-2 border-[var(--hc-accent)] pl-6 italic font-body text-[var(--hc-text-secondary)]", className)} {...props} />
 ))
 blockquote.displayName = "TypographyBlockquote"

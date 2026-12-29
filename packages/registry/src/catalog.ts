@@ -1,4 +1,4 @@
-import type { CatalogEntry, RegistryCategory, ShowcaseSource, SourceKind } from './types.ts';
+import type { CatalogEntry, CatalogSourceParts, RegistryCategory, ShowcaseSource, SourceKind } from './types.ts';
 import { VERSIONS } from '../../core/src/index.ts';
 
 // Canonical named visual families, not a runtime certification list.
@@ -9,6 +9,7 @@ interface Source {
   sourcePath?: string;
   sourceVersions?: readonly string[];
   showcaseSource?: ShowcaseSource;
+  sourceParts?: CatalogSourceParts;
 }
 
 function entry(slug: string, title: string, category: RegistryCategory, description: string, exportNames: readonly string[], showcasePath: string, source: Source = {}): CatalogEntry {
@@ -19,6 +20,7 @@ function entry(slug: string, title: string, category: RegistryCategory, descript
     showcase: Object.freeze({ path: showcasePath, source: source.showcaseSource ?? 'catalog-source' }),
     exportNames: Object.freeze([...exportNames]),
     sourceVersions: source.sourceVersions === undefined ? SOURCE_VERSIONS : Object.freeze([...source.sourceVersions]),
+    ...(source.sourceParts ? { sourceParts: source.sourceParts } : {}),
     verifiedVersions: Object.freeze([]),
     webStatus: 'source-present', nativeStatus: 'unimplemented', registryDependencies: Object.freeze([]),
   } satisfies CatalogEntry);
@@ -29,6 +31,27 @@ const systemSource = {
   sourcePath: 'src/ui/compositions/system/system-surfaces.tsx',
   sourceVersions: [],
 } satisfies Source;
+
+// Source inventory only. Registry tests compare these records against the
+// public part dispatcher and actual named exports in all 21 family modules.
+// Keep the offline registry/CLI independent of UI implementation imports.
+const typographyNames = Object.freeze([
+  'H1', 'H2', 'H3', 'H4', 'P', 'Blockquote', 'List', 'Code', 'Lead', 'Large',
+  'Small', 'Muted', 'Callout', 'CodeBlock',
+]);
+const typographyPrefixed = Object.freeze(typographyNames.slice(0, 12));
+const typographyPartial: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  border: typographyPrefixed,
+  'circuit-board': typographyPrefixed,
+  default: typographyPrefixed,
+  'honey-comb': Object.freeze(['H1', 'H2', 'H3', 'H4', 'P', 'Blockquote']),
+  padding: Object.freeze(['H1', 'H2', 'H3', 'H4', 'P', 'Blockquote', 'Code', 'Lead', 'Large', 'Small', 'Muted']),
+});
+const typographySourceParts: CatalogSourceParts = Object.freeze({
+  names: typographyNames,
+  byVersion: Object.freeze(Object.fromEntries(SOURCE_VERSIONS.map(version =>
+    [version, typographyPartial[version] ?? Object.freeze([])]))),
+});
 
 export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('accordion', 'Accordion', 'Navigation & Layout', 'Expandable sections with Item, Trigger and Content on the compound root.', ['Accordion'], '/ui/accordion'),
@@ -62,6 +85,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('label', 'Label', 'Inputs & Actions', 'Control label with a selectable visual version.', ['Label'], '/ui/label'),
   entry('menubar', 'Menubar', 'Navigation & Layout', 'Default public compound menu with assembled root members.', ['Menubar'], '/ui/menubar', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/menubar.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('navigation-menu', 'Navigation Menu', 'Navigation & Layout', 'Default public compound navigation with List, Item, Content, Trigger and other attached parts. Alternate handler coverage is incomplete.', ['NavigationMenu'], '/ui/navigation-menu', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/navigation-menu.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
+  entry('pagination', 'Pagination', 'Navigation & Layout', 'Compound page navigation with Content, Item, Link, Previous, Next and Ellipsis on the public root; ordinary hrefs with native or Router-aware navigation by family.', ['Pagination'], '/ui/pagination'),
   entry('popover', 'Popover', 'Overlays & Feedback', 'Compound anchored overlay with Trigger, Content and Anchor on the root.', ['Popover'], '/ui/popover'),
   entry('progress', 'Progress', 'Data Display', 'Progress indicator for task completion and resource levels.', ['Progress'], '/ui/progress'),
   // The public compound root and Item alias both reach the handler's versioned option.
@@ -79,6 +103,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('system-notification', 'System Notification', 'Overlays & Feedback', 'Original framed status notice with tone, announcement and dismissal options.', ['SystemNotification'], '/ui/system', systemSource),
   entry('system-objective-list', 'System Objective List', 'Data Display', 'Read-only objective task list with explicit completion states.', ['SystemObjectiveList'], '/ui/system', systemSource),
   entry('system-panel', 'System Panel', 'Navigation & Layout', 'Original framed content section with heading and status slots.', ['SystemPanel'], '/ui/system', systemSource),
+  entry('system-quest-panel', 'System Quest Panel', 'Data Display', 'Read-only quest summary with derived status, progress, remaining tasks and objective list.', ['SystemQuestPanel'], '/ui/system', systemSource),
   entry('table', 'Table', 'Data Display', 'Compound table with header, row, cell and caption parts.', ['Table'], '/ui/table'),
   entry('tabs', 'Tabs', 'Navigation & Layout', 'Compound tab navigation with List, Trigger and Content parts.', ['Tabs'], '/ui/tabs'),
   entry('textarea', 'Textarea', 'Inputs & Actions', 'Multiline input from the default public source.', ['Textarea'], '/ui/textarea', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/textarea.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
@@ -90,6 +115,9 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
     showcaseSource: 'alternate-handler',
     sourcePath: 'src/ui/components/default/tooltip.tsx',
     sourceVersions: ['default'],
+  }),
+  entry('typography', 'Typography', 'Data Display', 'Named typography parts in five partial families; other parts may use fallback, but fallback does not count as named source. No complete named-part source family.', ['Typography'], '/ui/typography', {
+    sourceKind: 'partial-family-handler', sourceVersions: [], sourceParts: typographySourceParts,
   }),
 ]);
 
