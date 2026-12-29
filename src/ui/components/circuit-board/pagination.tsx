@@ -1,3 +1,4 @@
+import { paginationDomProps } from '../_shared/pagination-navigation';
 import { cn } from '@/lib/utils';
 import { PaginationBase, PaginationContentBase, PaginationEllipsisBase, PaginationItemBase } from '@/ui/components/_base/pagination';
 import { Button } from '@/ui/components/circuit-board/button';
@@ -46,7 +47,7 @@ const PaginationLink = ({
       className
     )}
   >
-    <a {...props} />
+    <a {...paginationDomProps(props)} />
   </Button>
 );
 PaginationLink.displayName = 'PaginationLink';

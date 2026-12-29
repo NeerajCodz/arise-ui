@@ -1,3 +1,4 @@
+import { paginationDomProps } from '../_shared/pagination-navigation';
 import { cn } from '@/lib/utils';
 import { PaginationBase, PaginationContentBase, PaginationEllipsisBase, PaginationItemBase } from '@/ui/components/_base/pagination';
 import { Button } from '@/ui/components/border/button';
@@ -42,7 +43,7 @@ const PaginationLink = ({
     size={size}
     className={cn('rounded-none font-mono', isActive && 'border-[var(--br-border-active)] bg-[var(--br-bg)]', className)}
   >
-    <a {...props} />
+    <a {...paginationDomProps(props)} />
   </Button>
 );
 PaginationLink.displayName = 'PaginationLink';

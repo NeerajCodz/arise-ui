@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+assert.ok(process.execArgv.includes('--experimental-import-meta-resolve'), 'run with --experimental-import-meta-resolve for parent-aware ESM checks');
+const fixture = path.dirname(fileURLToPath(import.meta.url));
+assert.equal(realpathSync(fixture), fixture, 'consumer fixture must not be a symlink');
+const dependencies = path.join(fixture, 'node_modules');
+assert.equal(realpathSync(dependencies), dependencies, 'consumer dependencies must be local, not a symlink');
+function local(candidate) {
+  const actual = realpathSync(candidate);
+  const relative = path.relative(dependencies, actual);
+  assert.ok(relative && !relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative),
+    'resolution escaped the consumer dependency tree: ' + actual);
+  assert.equal(actual, candidate, 'consumer module path uses a symlink: ' + candidate);
+  assert.ok(lstatSync(actual).isFile(), 'resolved consumer module is not regular: ' + actual);
+  return actual;
+}
+const lockFile = path.join(fixture, 'package-lock.json');
+assert.ok(lstatSync(lockFile).isFile(), 'fixture lock must be a regular file');
+const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
+assert.equal(lock.lockfileVersion, 3, 'expected a complete npm fixture lock');
+const lockedPeers = new Map([['react','19.2.4'], ['react-dom','19.2.4']]);
+const physical = new Map([...lockedPeers.keys()].map(name => [name, []]));
+
+// Traverse the verified local install's physical package tree. npm .bin shims
+// are deliberately excluded; nothing from there is used for these checks.
+// Inspect directory entries only (not package source contents) to reject
+// symlinked exports that Node resolution might have already canonicalized.
+function scanPackageContents(dir, packageRoot) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const candidate = path.join(dir, entry.name);
+    const stat = lstatSync(candidate);
+    assert.ok(!stat.isSymbolicLink(), 'symlink inside installed package: ' + candidate);
+    if (stat.isDirectory()) {
+      if (dir === packageRoot && entry.name === 'node_modules') scanNodeModules(candidate);
+      else scanPackageContents(candidate, packageRoot);
+    } else assert.ok(stat.isFile(), 'non-regular entry inside installed package: ' + candidate);
+  }
+}
+function scanNodeModules(dir) {
+  assert.ok(lstatSync(dir).isDirectory() && realpathSync(dir) === dir, 'unsafe dependency directory: ' + dir);
+  function packageDirectory(name, candidate) {
+    const stat = lstatSync(candidate);
+    assert.ok(stat.isDirectory() && realpathSync(candidate) === candidate, 'dependency package is not a regular directory: ' + candidate);
+    if (physical.has(name)) physical.get(name).push(candidate);
+    scanPackageContents(candidate, candidate);
+  }
+  for (const entry of readdirSync(dir)) {
+    if (entry.startsWith('.')) continue; // npm bookkeeping and .bin shims, not packages
+    const candidate = path.join(dir, entry);
+    if (entry.startsWith('@')) {
+      assert.ok(lstatSync(candidate).isDirectory() && realpathSync(candidate) === candidate, 'unsafe package scope');
+      for (const member of readdirSync(candidate)) packageDirectory(entry + '/' + member, path.join(candidate, member));
+    } else packageDirectory(entry, candidate);
+  }
+}
+scanNodeModules(dependencies);
+for (const [name, version] of lockedPeers) {
+  const rootKey = 'node_modules/' + name;
+  const paths = Object.keys(lock.packages).filter(key => key === rootKey || key.endsWith('/' + rootKey));
+  assert.deepEqual(paths, [rootKey], 'lock must contain exactly one top-level ' + name);
+  assert.equal(lock.packages[rootKey].version, version, 'locked peer version changed: ' + name);
+  assert.equal(lock.packages[rootKey].link, undefined, 'peer lock cannot be a symlink');
+  const rootPkg = path.join(dependencies, name);
+  assert.deepEqual(physical.get(name), [rootPkg], 'installed peer is duplicated: ' + name);
+  const manifest = path.join(rootPkg,'package.json');
+  assert.ok(lstatSync(manifest).isFile(), 'peer manifest must be a regular file');
+  const actual = JSON.parse(readFileSync(manifest,'utf8'));
+  assert.equal(actual.name, name);
+  assert.equal(actual.version, version, 'installed peer version changed: ' + name);
+}
+
+const esm = (name, parent) => local(fileURLToPath(import.meta.resolve(name, parent)));
+const fixtureUrl = import.meta.url;
+const sdkEntry = esm('@arise-ui/sdk-preview', fixtureUrl);
+const sdkUrl = pathToFileURL(sdkEntry).href;
+const common = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', 'react-router-dom'];
+for (const name of common) {
+  assert.equal(esm(name,fixtureUrl), esm(name,sdkUrl), 'duplicate ESM import resolution for ' + name);
+}
+const routerDomUrl = pathToFileURL(esm('react-router-dom',fixtureUrl)).href;
+const sdkRouterDomUrl = pathToFileURL(esm('react-router-dom',sdkUrl)).href;
+const routerCoreUrl = pathToFileURL(esm('react-router',routerDomUrl)).href;
+assert.equal(routerCoreUrl, pathToFileURL(esm('react-router',sdkRouterDomUrl)).href, 'SDK uses another Router core');
+const actualEsmAnchors = [
+  pathToFileURL(esm('react-dom',fixtureUrl)).href,
+  pathToFileURL(esm('react-dom/client',fixtureUrl)).href,
+  routerDomUrl,
+  routerCoreUrl,
+];
+for (const anchor of actualEsmAnchors) for (const name of ['react','react/jsx-runtime']) {
+  assert.equal(esm(name,fixtureUrl),esm(name,anchor), 'dependency uses another ESM React: ' + anchor);
+}
+
+// Supplemental require-condition resolution; never substitute it for the ESM branch.
+const appRequire = createRequire(fixtureUrl);
+const sdkRequire = createRequire(sdkUrl);
+for (const name of common) {
+  assert.equal(local(appRequire.resolve(name)), local(sdkRequire.resolve(name)), 'duplicate require resolution for ' + name);
+}
+const appRouterRequire = createRequire(local(appRequire.resolve('react-router-dom')));
+const sdkRouterRequire = createRequire(local(sdkRequire.resolve('react-router-dom')));
+assert.equal(local(appRouterRequire.resolve('react-router')), local(sdkRouterRequire.resolve('react-router')), 'duplicate require Router core');
+for (const anchor of [
+  local(appRequire.resolve('react-dom')), local(appRequire.resolve('react-dom/client')),
+  local(appRequire.resolve('react-router-dom')), local(appRouterRequire.resolve('react-router')),
+]) {
+  const fromAnchor = createRequire(anchor);
+  for (const name of ['react','react/jsx-runtime']) assert.equal(local(appRequire.resolve(name)), local(fromAnchor.resolve(name)), 'duplicate require React at ' + anchor);
+}
+console.log('Consumer/SDK/ReactDOM/Router share one locked local React and ReactDOM tree and matching ESM/require module paths. Runtime identity still requires browser canary.');

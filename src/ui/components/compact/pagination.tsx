@@ -1,7 +1,8 @@
+import { paginationDomProps } from '../_shared/pagination-navigation';
 import { cn } from '@/lib/utils';
 import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 import * as React from 'react';
-import { Link } from 'react-router-dom';
+import { PaginationAnchor } from '../_shared/pagination-anchor';
 import { ButtonProps, buttonVariants } from './button';
 
 const Pagination = ({ className, ...props }: React.ComponentProps<'nav'>) => (
@@ -9,7 +10,7 @@ const Pagination = ({ className, ...props }: React.ComponentProps<'nav'>) => (
     role="navigation"
     aria-label="pagination"
     className={cn('mx-auto flex w-full justify-center', className)}
-    {...props}
+    {...paginationDomProps(props)}
   />
 );
 Pagination.displayName = 'Pagination';
@@ -21,7 +22,7 @@ const PaginationContent = React.forwardRef<
   <ul
     ref={ref}
     className={cn('flex flex-row items-center gap-1', className)}
-    {...props}
+    {...paginationDomProps(props)}
   />
 ));
 PaginationContent.displayName = 'PaginationContent';
@@ -30,14 +31,14 @@ const PaginationItem = React.forwardRef<
   HTMLLIElement,
   React.ComponentProps<'li'>
 >(({ className, ...props }, ref) => (
-  <li ref={ref} className={cn('', className)} {...props} />
+  <li ref={ref} className={cn('', className)} {...paginationDomProps(props)} />
 ));
 PaginationItem.displayName = 'PaginationItem';
 
 type PaginationLinkProps = {
   isActive?: boolean;
 } & Pick<ButtonProps, 'size'> &
-  React.ComponentProps<typeof Link>;
+  React.ComponentProps<typeof PaginationAnchor>;
 
 const PaginationLink = ({
   className,
@@ -45,7 +46,7 @@ const PaginationLink = ({
   size = 'icon',
   ...props
 }: PaginationLinkProps) => (
-  <Link
+  <PaginationAnchor
     aria-current={isActive ? 'page' : undefined}
     className={cn(
       buttonVariants({
@@ -99,7 +100,7 @@ const PaginationEllipsis = ({
   <span
     aria-hidden
     className={cn('flex h-9 w-9 items-center justify-center', className)}
-    {...props}
+    {...paginationDomProps(props)}
   >
     <MoreHorizontal className="h-4 w-4" />
     <span className="sr-only">More pages</span>

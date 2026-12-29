@@ -1,5 +1,5 @@
 {
-  "name": "react-example",
+  "name": "arise-ui",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
+    "test:sdk-boundary": "node --test packages/ui/tests/sdk-boundary.test.mjs",
     "test:ui-colors": "node --import tsx --test src/ui/core/__tests__/color-rendering.test.tsx"
   },
   "dependencies": {

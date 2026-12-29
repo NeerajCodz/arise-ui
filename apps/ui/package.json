@@ -1,0 +1,7 @@
+{
+  "name": "@arise-ui/docs-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Private Arise UI documentation and component showcase source application."
+}

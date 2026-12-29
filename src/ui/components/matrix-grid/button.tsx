@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Slot } from '../_base/button';
+import { resolveNativeButtonType, type NativeButtonType } from '../_base/button-native-type';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
@@ -38,17 +39,20 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
+  htmlType?: NativeButtonType;
   asChild?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, type: nativeType, htmlType, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
+    // This legacy family wraps children; Slot does not receive a direct native button child.
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         {...props}
+        type={resolveNativeButtonType(asChild ? 'slot-other' : 'button', htmlType, nativeType)}
       >
         <span className="relative z-10">{props.children}</span>
         {variant === 'default' && (

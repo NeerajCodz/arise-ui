@@ -1,4 +1,13 @@
 export { CyberBorder } from './components/CyberBorder';
+export { SystemPanel, SystemNotification } from './compositions/system/system-surfaces';
+export type { SystemPanelProps, SystemNotificationProps, SystemTone, SystemEffects, SystemAnnouncement } from './compositions/system/system-surfaces';
+export { SystemObjectiveList } from './compositions/system/system-surfaces';
+export type { SystemObjectiveListProps } from './compositions/system/system-surfaces';
+export { summarizeSystemObjectives } from './compositions/system/system-objectives';
+export type { SystemObjectiveItem, SystemObjectiveState } from './compositions/system/system-objectives';
+export { SystemMetricList } from './compositions/system/system-surfaces';
+export type { SystemMetricListProps } from './compositions/system/system-surfaces';
+export type { SystemMetricItem } from './compositions/system/system-metrics';
 export { useColors,useColorValue,useCSSVariable,useTheme } from './hooks/useColorTheme';
 export * from './providers';
 
@@ -7,6 +16,7 @@ export { default as Alert,AlertDescription,AlertTitle } from './handlers/alert';
 export { default as AlertDialog } from './handlers/alert-dialog';
 export { default as AnalogClock } from './handlers/analog-clock';
 export { default as AspectRatio } from './handlers/aspect-ratio';
+export { ASPECT_RATIO_SOURCE_VERSIONS } from './handlers/aspect-ratio-version';
 export { default as Avatar,AvatarFallback,AvatarImage } from './handlers/avatar';
 export { default as Badge } from './handlers/badge';
 export { default as Breadcrumb } from './handlers/breadcrumb';
@@ -20,9 +30,14 @@ CardTitle
 export { default as Carousel } from './handlers/carousel';
 export { default as Checkbox } from './handlers/checkbox';
 export { default as Collapsible } from './handlers/collapsible';
-export { default as DataTable } from './handlers/data-table';
+export { default as DataTable, type DataTableProps, type LegacyDataTableProps } from './handlers/data-table';
+export {
+  DATA_TABLE_SOURCE_VERSIONS, getDataTableColumnSchema,
+  type DataTableDisplayColumn, type DataTableSimpleColumn, type DataTableTanStackColumn,
+} from './handlers/data-table-columns';
 export { default as Dialog } from './handlers/dialog';
 export { default as DigitalClock } from './handlers/digital-clock';
+export { CLOCK_SOURCE_VERSIONS } from './handlers/clock-version';
 export { default as Drawer } from './handlers/drawer';
 export { default as DropdownMenu } from './handlers/dropdown-menu';
 export { default as Input } from './handlers/input';
@@ -31,10 +46,13 @@ export { default as Pagination } from './handlers/pagination';
 export { default as Popover } from './handlers/popover';
 export { default as Progress } from './handlers/progress';
 export { default as Select } from './handlers/select';
+export type { SelectRootComponentProps, SelectItemComponentProps } from './handlers/select';
 export { default as Separator } from './handlers/separator';
 export { default as Sheet } from './handlers/sheet';
 export { default as Skeleton } from './handlers/skeleton';
 export { default as Sonner } from './handlers/sonner';
+export { SONNER_SOURCE_VERSIONS } from './handlers/sonner-version';
+export type { SonnerVersion, SonnerProps } from './types/components/sonner';
 export { default as Table } from './handlers/table';
 export { default as Tabs } from './handlers/tabs';
 export { RadioGroup };
@@ -72,6 +90,7 @@ export { Toggle } from './components/default/toggle';
 export { Tooltip,TooltipContent,TooltipProvider,TooltipTrigger } from './components/default/tooltip';
 export { default as Spinner } from './handlers/spinner';
 export { default as Typography } from './handlers/typography';
+export { getTypographySourceParts, type TypographyPartName } from './handlers/typography-parts';
 
 import { NavigationMenuContent, NavigationMenuIndicator, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenu as NavigationMenuRoot, NavigationMenuTrigger, NavigationMenuViewport } from './components/default/navigation-menu';
 
@@ -84,7 +103,7 @@ export { default as ScrollArea,ScrollBar } from './handlers/scroll-area';
 
 export { Toast,ToastAction,ToastClose,ToastDescription,ToastProvider,ToastTitle,ToastViewport } from './components/default/toast';
 
-export const RadioGroupItem = (RadioGroup as any).Item;
+export const RadioGroupItem = RadioGroup.Item;
 
 export const NavigationMenu = Object.assign(NavigationMenuRoot, {
   List: NavigationMenuList,

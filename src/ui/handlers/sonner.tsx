@@ -11,10 +11,10 @@
 "use client";
 
 import * as React from "react";
-import { Toaster as SonnerToaster } from "sonner";
+import { mergeSonnerToastOptions, type SonnerToastOptions } from "../components/_shared/sonner-style-props";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
-import { SonnerProps, SonnerVersion, SonnerType, SONNER_VERSION_CONFIGS } from "../types/components/sonner";
+import { getSonnerVersionConfig, type SonnerProps, type SonnerType } from "../types/components/sonner";
 
 // Use createHandler to load the version-specific implementation
 // We cast it to any because the internal props might differ slightly from the wrapper props
@@ -39,14 +39,14 @@ const calculateDuration = (duration?: number, type?: SonnerType): number => {
 const getToastOptions = (
   type?: SonnerType,
   duration?: number
-): Partial<typeof SonnerToaster> => {
+): SonnerToastOptions => {
   const toastDuration = calculateDuration(duration, type);
 
   const baseOptions = {
     duration: toastDuration,
   };
 
-  const typeConfigs: Record<SonnerType, any> = {
+  const typeConfigs: Record<SonnerType, SonnerToastOptions> = {
     default: {},
     filled: { className: "sonner-toast-filled" },
     outline: { className: "sonner-toast-outline" },
@@ -63,7 +63,7 @@ const getToastOptions = (
   };
 };
 
-export const SonnerHandler = React.forwardRef<HTMLDivElement, SonnerProps>(
+export const SonnerHandler = React.forwardRef<HTMLElement, SonnerProps>(
   (
     {
       version = "default",
@@ -74,6 +74,7 @@ export const SonnerHandler = React.forwardRef<HTMLDivElement, SonnerProps>(
       showLoader = true,
       max = 5,
       className = "",
+      toastOptions: callerToastOptions,
       effects,
       ...props
     },
@@ -81,13 +82,13 @@ export const SonnerHandler = React.forwardRef<HTMLDivElement, SonnerProps>(
   ) => {
     // Get version config
     const versionConfig = React.useMemo(() => {
-      return SONNER_VERSION_CONFIGS[version as SonnerVersion] || SONNER_VERSION_CONFIGS.default;
+      return getSonnerVersionConfig(version);
     }, [version]);
 
     // Get toast options
     const toastOptions = React.useMemo(() => {
-      return getToastOptions(type, duration);
-    }, [type, duration]);
+      return mergeSonnerToastOptions(getToastOptions(type, duration), callerToastOptions);
+    }, [type, duration, callerToastOptions]);
 
     return (
       <VersionedSonner

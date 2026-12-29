@@ -16,6 +16,8 @@
     "allowJs": true,
     "jsx": "react-jsx",
     "paths": {
+      "@arise-ui/ui": ["./packages/ui/src/index.ts"],
+      "@apps/ui/*": ["./apps/ui/src/*"],
       "@/*": [
         "./src/*"
       ]

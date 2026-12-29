@@ -12,6 +12,7 @@ import React, { lazy, Suspense, useMemo, ComponentType, forwardRef } from 'react
 import type { Version, Variant, Size, VariantColors } from '../types/common';
 import { useVersion } from './version-context';
 import { normalizeVariantColors } from './color-token-resolver';
+import { resolveHandlerTypeProps } from './handler-type-props';
 
 // ============================================================================
 // TYPES
@@ -32,9 +33,13 @@ export interface HandlerConfig {
   defaultVersion?: Version;
   defaultVariant?: Variant;
   defaultType?: string;
+  /** Optional classification for handlers that separate visual and native types. */
+  nativeTypeMatcher?: (value: unknown) => boolean;
   defaultSize?: Size;
   fallbackComponent?: ComponentType<any>;
   loadingComponent?: ComponentType<any>;
+  /** Opt into a coordinated parent boundary only inside its private context. */
+  parentSuspenseContext?: React.Context<boolean>;
   subComponents?: string[];
 }
 
@@ -176,6 +181,8 @@ function toCamelCase(str: string): string {
 // DEFAULT LOADING COMPONENT
 // ============================================================================
 
+const UncoordinatedSuspense = React.createContext(false);
+
 const DefaultLoading: React.FC<{ className?: string }> = ({ className }) => (
   <div className={`animate-pulse bg-muted/20 rounded ${className || 'h-10 w-24'}`} />
 );
@@ -204,8 +211,10 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
     defaultVersion = 'default',
     defaultVariant = 'default',
     defaultType = 'default',
+    nativeTypeMatcher,
     defaultSize = 'md',
     loadingComponent: LoadingComponent = DefaultLoading,
+    parentSuspenseContext = UncoordinatedSuspense,
   } = config;
 
   type HandlerPublicProps = P & HandlerParams & { className?: string; style?: React.CSSProperties; children?: React.ReactNode };
@@ -213,6 +222,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
     (props, ref) => {
       // Get global version from context
       const { version: globalVersion } = useVersion();
+      const coordinated = React.useContext(parentSuspenseContext);
       
       const {
         version = globalVersion || defaultVersion,
@@ -226,7 +236,7 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
       } = props as HandlerPublicProps;
 
       const explicitVisualType = (restProps as { visualType?: string }).visualType;
-      const resolvedVisualType = explicitVisualType ?? uiType ?? type ?? defaultType;
+      const { rawType, visualType: resolvedVisualType } = resolveHandlerTypeProps(type, uiType, explicitVisualType, defaultType, nativeTypeMatcher);
 
       // Get lazy component
       const LazyComponent = useMemo(
@@ -236,21 +246,20 @@ export function createHandler<P extends object = {}>(config: HandlerConfig) {
       const ResolvedComponent = LazyComponent as React.ComponentType<any>;
 
       // Load config and variant in parallel (handled by the component internally)
-      return (
-        <Suspense fallback={<LoadingComponent />}>
+      const component = (
           <ResolvedComponent
             ref={ref}
             version={version}
             variant={variant}
             size={size}
             effects={effects}
-            {...(type !== undefined ? { type } : {})}
+            {...(rawType !== undefined ? { type: rawType } : {})}
             {...(resolvedVisualType ? { uiType: resolvedVisualType, visualType: resolvedVisualType } : {})}
             style={style}
             {...restProps}
           />
-        </Suspense>
       );
+      return coordinated ? component : <Suspense fallback={<LoadingComponent />}>{component}</Suspense>;
     }
   );
 

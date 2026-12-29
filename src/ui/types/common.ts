@@ -7,31 +7,9 @@
 // VERSIONS - Design System Layers (Shape + Animation + Layout)
 // ============================================================================
 
-/**
- * All available UI versions (design system layers)
- * Total: 19 versions
- */
-export type Version =
-  | 'angular-corner'
-  | 'border'
-  | 'circuit-board'
-  | 'compact'
-  | 'data-panel'
-  | 'default'
-  | 'energy-shield'
-  | 'ghost'
-  | 'glass-morphism'
-  | 'holo-frame'
-  | 'large'
-  | 'matrix-grid'
-  | 'neon'
-  | 'padding'
-  | 'quantum-gate'
-  | 'pill'
-  | 'tactical-hud'
-  | 'tech-panel'
-  | 'terminal-window'
-  | (string & {});
+// Keep existing UI imports compatible while the canonical inventory lives in core.
+import type { Version } from '../../../packages/core/src/index.ts';
+export { VERSIONS, resolveKnownVersion, type KnownVersion, type Version } from '../../../packages/core/src/index.ts';
 
 /**
  * Cyber-futuristic versions (primary design system)
@@ -169,13 +147,6 @@ export interface BaseUIProps {
 // ============================================================================
 // CONSTANTS
 // ============================================================================
-
-export const VERSIONS: readonly Version[] = [
-  'angular-corner', 'border', 'circuit-board', 'compact', 'data-panel',
-  'default', 'energy-shield', 'ghost', 'glass-morphism', 'holo-frame',
-  'large', 'matrix-grid', 'neon', 'padding',
-  'quantum-gate', 'pill', 'tactical-hud', 'tech-panel', 'terminal-window',
-] as const;
 
 export const CYBER_VERSIONS: readonly CyberVersion[] = [
   'angular-corner', 'circuit-board', 'data-panel', 'energy-shield',

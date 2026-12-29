@@ -1,4 +1,4 @@
-import type { Version } from '../types/common';
+import { resolveKnownVersion, type KnownVersion, type Version } from '../types/common.ts';
 
 import angularCornerConfig from '../config/components/angular-corner.json';
 import borderConfig from '../config/components/border.json';
@@ -25,7 +25,7 @@ type RawComponentConfig =
   | { theme?: Record<string, string>; tokens?: { colors?: Record<string, string> } }
   | Record<string, string>;
 
-const VERSION_CONFIGS: Record<string, RawComponentConfig> = {
+const VERSION_CONFIGS: Record<KnownVersion, RawComponentConfig> = {
   'angular-corner': angularCornerConfig as RawComponentConfig,
   border: borderConfig as RawComponentConfig,
   'circuit-board': circuitBoardConfig as RawComponentConfig,
@@ -41,6 +41,8 @@ const VERSION_CONFIGS: Record<string, RawComponentConfig> = {
   'matrix-grid': matrixGridConfig as RawComponentConfig,
   neon: neonConfig as RawComponentConfig,
   padding: paddingConfig as RawComponentConfig,
+  // Pill components consume Angular Corner tokens.
+  pill: angularCornerConfig as RawComponentConfig,
   'quantum-gate': quantumGateConfig as RawComponentConfig,
   raised: raisedConfig as RawComponentConfig,
   'tactical-hud': tacticalHudConfig as RawComponentConfig,
@@ -84,7 +86,7 @@ function normalizeCssVariableValue(value: string): string {
 }
 
 export function getVersionTokenPrefix(version: string): string {
-  const prefixes: Record<string, string> = {
+  const prefixes: Record<KnownVersion, string> = {
     'angular-corner': 'ac',
     border: 'br',
     'circuit-board': 'cb',
@@ -100,13 +102,14 @@ export function getVersionTokenPrefix(version: string): string {
     'matrix-grid': 'mg',
     neon: 'ne',
     padding: 'pd',
+    pill: 'ac',
     'quantum-gate': 'qg',
     raised: 'ra',
     'tactical-hud': 'th',
     'tech-panel': 'tp',
     'terminal-window': 'tm',
   };
-  return prefixes[version] ?? 'df';
+  return prefixes[resolveKnownVersion(version)];
 }
 
 function mapUnprefixedToken(version: string, key: string): string {
@@ -150,12 +153,12 @@ function extractRawTokenMap(version: string, config: RawComponentConfig): Record
 }
 
 export function getVersionCssVariables(version: Version | string): Record<string, string> {
-  const key = String(version);
+  const key = resolveKnownVersion(String(version));
   if (resolvedCache.has(key)) {
     return resolvedCache.get(key)!;
   }
 
-  const config = VERSION_CONFIGS[key] ?? VERSION_CONFIGS.default;
+  const config = VERSION_CONFIGS[key];
   const extracted = extractRawTokenMap(key, config);
   resolvedCache.set(key, extracted);
   return extracted;

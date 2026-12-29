@@ -7,7 +7,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
-import type { Version, Variant } from '../types/common';
+import { resolveKnownVersion, type Version, type Variant } from '../types/common';
 
 interface UniversalHandlerProps extends Record<string, any> {
   component: string;
@@ -53,15 +53,7 @@ function useDynamicComponent(
   const [variantData, setVariantData] = useState<any>(null);
   const [error, setError] = useState<Error | null>(null);
 
-  // Define all available versions
-  const AVAILABLE_VERSIONS = [
-    'angular-corner', 'border', 'circuit-board', 'compact', 'data-panel',
-    'default', 'energy-shield', 'ghost', 'glass-morphism', 'holo-frame',
-    'large', 'matrix-grid', 'neon', 'padding', 'quantum-gate',
-    'pill', 'tactical-hud', 'tech-panel', 'terminal-window',
-  ];
-
-  const validVersion = AVAILABLE_VERSIONS.includes(version) ? version : 'default';
+  const validVersion = resolveKnownVersion(version);
 
   useEffect(() => {
     let mounted = true;

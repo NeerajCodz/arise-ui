@@ -1,0 +1,138 @@
+.arise-system-preview {
+  --preview-ink: var(--color-foreground, #e0e6ff);
+  --preview-accent: var(--color-accent, #00d9ff);
+  --preview-edge: var(--color-border, #1a3a52);
+  --preview-surface: var(--color-card, #0d1520);
+  --preview-success: var(--color-success, #44ff44);
+  --preview-warning: var(--color-warning, #ffaa00);
+  color: var(--preview-ink);
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 72rem);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-inline: auto;
+}
+
+.arise-system-preview__header {
+  display: grid;
+  gap: 0.65rem;
+  align-items: start;
+}
+.arise-system-preview__header h1 {
+  color: var(--preview-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-weight: 700;
+  font-size: clamp(1.875rem, 5vw, 3rem);
+  line-height: 1.15;
+}
+.arise-system-preview__header p {
+  max-width: 62ch;
+  line-height: 1.65;
+}
+.arise-system-preview__eyebrow {
+  color: var(--preview-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  font-size: 0.8rem;
+}
+.arise-system-preview__back {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--preview-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.arise-system-preview__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.arise-system-preview__controls button {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--preview-accent);
+  color: var(--preview-ink);
+  background: var(--preview-surface);
+  text-align: start;
+  cursor: pointer;
+}
+.arise-system-preview__controls button[aria-pressed='true'] {
+  border-width: 2px;
+  box-shadow: inset 0 -3px var(--preview-accent);
+}
+.arise-system-preview :where(button, a):focus-visible {
+  outline: 2px solid var(--preview-accent);
+  outline-offset: 3px;
+}
+
+.arise-system-preview__grid,
+.arise-system-preview__examples {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (min-width: 800px) {
+  .arise-system-preview__grid { grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.35fr); }
+  .arise-system-preview__reward { grid-column: 1 / -1; }
+  .arise-system-preview__examples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.arise-system-preview__tag {
+  display: inline-block;
+  border: 1px solid var(--preview-edge);
+  color: var(--preview-ink);
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.arise-system-preview__tag[data-state='complete'] {
+  border-color: var(--preview-success);
+}
+.arise-system-preview__tag[data-state='active'] {
+  border-color: var(--preview-warning);
+}
+
+.arise-system-preview__progress {
+  --tm-phosphor: var(--preview-accent);
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+.arise-system-preview__summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block-end: 0.5rem;
+}
+
+.arise-system-preview__rewards {
+  display: grid;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  gap: 0.65rem;
+}
+.arise-system-preview__rewards li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+.arise-system-preview__rewards svg {
+  flex: 0 0 auto;
+  color: var(--preview-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arise-system-preview__progress > * { transition: none; }
+}
+@media (forced-colors: active) {
+  .arise-system-preview__controls button { border-color: ButtonText; }
+  .arise-system-preview :where(button, a):focus-visible { outline-color: Highlight; }
+}

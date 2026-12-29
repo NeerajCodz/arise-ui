@@ -1,0 +1,291 @@
+// Run only after a separately verified isolated consumer install and build:
+// node scripts/sdk-consumer-browser-smoke.mjs /absolute/fixture <receipt-sha256>
+// No installs, builds, browser downloads, external requests or sandbox bypass.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertInitialConsumer,
+  assertRouterNavigation, verifyConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus } from './sdk-consumer-browser-contract.mjs';
+
+const origin = 'http://127.0.0.1:4174';
+function launch(command,args,cwd,env) {
+  const child = spawn(command,args,{ cwd,env,stdio:['ignore','pipe','pipe'] });
+  let stdout='', stderr='', error;
+  child.stdout.on('data', chunk=>{stdout=(stdout+String(chunk)).slice(-4000);});
+  child.stderr.on('data', chunk=>{stderr=(stderr+String(chunk)).slice(-4000);});
+  child.on('error', e=>{error=e;});
+  const exited=()=>child.exitCode!==null||child.signalCode!==null||(child.pid===undefined&&error);
+  return { stdout:()=>stdout, check() {
+    if (error||exited()) throw Error('Process failed: '+command+'\n'+(error||child.exitCode||child.signalCode)+'\n'+stderr);
+  }, async stop() {
+    if (!exited()) child.kill('SIGTERM');
+    for(let i=0;i<20&&!exited();i++) await delay(100);
+    if(!exited()) child.kill('SIGKILL');
+    for(let i=0;i<50&&!exited();i++) await delay(100);
+    if(!exited()) throw Error('Process exit unconfirmed: '+command);
+  }};
+}
+async function poll(label,fn,health=()=>{}) {
+  const deadline=Date.now()+20_000;
+  let last;
+  while(Date.now()<deadline) {
+    health();
+    try { const value=await fn(); if(value)return value; } catch(error){last=String(error);}
+    await delay(150);
+  }
+  throw Error('Timed out: '+label+(last?' ('+last+')':''));
+}
+function portFrom(text) {
+  const first=text.split(/\r?\n/,1)[0];
+  const port=Number(first);
+  assert.ok(/^\d{1,5}$/.test(first)&&port>=1&&port<=65535,'invalid allocated DevTools port');
+  return port;
+}
+function pageSocket(target,port) {
+  const url=new URL(target);
+  assert.ok(url.protocol==='ws:'&&url.hostname==='127.0.0.1'&&Number(url.port||'80')===port&&
+    !url.username&&!url.password&&!url.hash&&!url.search&&/^\/devtools\/page\/[a-zA-Z0-9_-]+$/.test(url.pathname),
+  'unexpected loopback DevTools page target');
+  return url.href;
+}
+async function connect(url,onEvent) {
+  const socket=new WebSocket(url);
+  const pending=new Map();
+  let id=0,error;
+  socket.addEventListener('error',()=>{error=Error('DevTools WebSocket error');});
+  socket.addEventListener('message',({data})=>{
+    try {
+      const message=JSON.parse(String(data));
+      if(!message.id){onEvent(message);return;}
+      const job=pending.get(message.id);if(!job)return;
+      pending.delete(message.id);
+      message.error?job.reject(Error(JSON.stringify(message.error))):job.resolve(message.result);
+    } catch(e){error=e;}
+  });
+  socket.addEventListener('close',()=>{for(const job of pending.values())job.reject(Error('DevTools closed'));pending.clear();});
+  const health=()=>{if(error||socket.readyState===WebSocket.CLOSED)throw error||Error('DevTools closed');};
+  try{await poll('DevTools connection',()=>socket.readyState===WebSocket.OPEN,health);}catch(e){socket.close();throw e;}
+  function send(method,params={}) {
+    health();
+    const request=++id;
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{pending.delete(request);reject(Error('DevTools timeout: '+method));},6000);
+      pending.set(request,{resolve(v){clearTimeout(timer);resolve(v);},reject(e){clearTimeout(timer);reject(e);}});
+      try{socket.send(JSON.stringify({id:request,method,params}));}
+      catch(e){pending.get(request)?.reject(e);pending.delete(request);}
+    });
+  }
+  return {send,health,close:()=>socket.close()};
+}
+
+// Runs inside actual Chromium; no synthetic React DOM or arbitrary page evaluation from caller.
+export function initialSnapshot(document=globalThis.document,location=globalThis.location,getComputedStyle=(element)=>globalThis.getComputedStyle(element)) {
+  const get=id=>document.getElementById(id);
+  const text=id=>get(id)?.textContent;
+  const attr=(id,name)=>get(id)?.getAttribute(name);
+  const button=id=>{
+    const el=get(id);if(!el)return null;
+    const style=getComputedStyle(el);
+    return {tag:el.tagName,type:el.getAttribute('type'),classes:[...el.classList],clipPath:style.clipPath,
+      background:style.backgroundColor,border:parseFloat(style.borderTopWidth),
+      borderStyle:style.borderTopStyle,borderColor:style.borderTopColor};
+  };
+  const panel=get('system-panel'),title=panel?.querySelector('h2'), notice=get('notice'), spinner=get('spinner')?.querySelector('[role=status]');
+  const live='[aria-live="polite" i],[aria-live="assertive" i]';
+  const liveRoles='[role="alert" i],[role="status" i]';
+  const noticeGroup=notice?.matches('[role="group"]')?notice:notice?.querySelector('[role="group"]');
+  const card=get('consumer-card'),cardTitle=get('consumer-card-title'),cardBody=get('consumer-card-body'),form=get('fixture-form');
+  const trigger=get('select-trigger');
+  const triggerStyle=trigger&&getComputedStyle(trigger);
+  return {
+    path:location.pathname,theme:text('theme-mode'),colorTheme:text('color-theme'),colorData:text('color-data'),
+    accent:text('accent-token'),version:text('current-version'),panelRef:text('panel-ref'),
+    panelTitle:title?.textContent,panelLabelMatches:!!title?.id&&panel.getAttribute('aria-labelledby')===title.id,
+    noticeRole:(notice?.matches(liveRoles)||notice?.querySelector(liveRoles))?'unexpected-live':noticeGroup?.getAttribute('role'),
+    noticeLive:!!(notice?.matches(live)||notice?.querySelector(live)),
+    defaultButton:button('default-button'),angularButton:button('angular-button'),inheritedButton:button('inherited-button'),
+    submitType:attr('submit-button','type'),resetType:attr('reset-button','type'),disabled:get('disabled-button')?.disabled,
+    customType:attr('custom-dialog-trigger','type'),customVisual:attr('custom-dialog-trigger','data-type'),customHasPopup:attr('custom-dialog-trigger','aria-haspopup'),
+    slotType:attr('slot-native','type'),slotAnchorType:attr('slot-anchor','type'),slotAnchorHref:attr('slot-anchor','href'),
+    input:get('consumer-input')?.value,selected:text('select-value'),selectLabel:trigger?.getBoundingClientRect().width>0&&triggerStyle?.visibility==='visible'?trigger.innerText.trim():null,
+    radio:text('radio-value'),submits:text('submits'),resets:text('resets'),
+    disabledClicks:text('disabled-clicks'),spinnerRole:spinner?.getAttribute('role'),spinnerLabel:spinner?.textContent,
+    namedTypographyTag:get('named-typography')?.tagName,namedTypographyMono:get('named-typography')?.classList.contains('font-mono'),
+    fallbackTypographyTag:get('fallback-typography')?.tagName,fallbackTypographyMono:get('fallback-typography')?.classList.contains('font-mono'),
+    typographyParts:text('typography-parts'),nativeHref:attr('native-pagination','href'),routerHref:attr('router-link','href'),
+    routerLocation:text('router-location'),
+    cardTitle:cardTitle?.textContent,cardTitleTag:cardTitle?.tagName,cardTag:card?.tagName,cardBodyTag:cardBody?.tagName,
+    cardContainsTitleAndBody:!!(card&&cardTitle&&cardBody&&card!==cardTitle&&card!==cardBody&&cardTitle!==cardBody&&card.contains(cardTitle)&&card.contains(cardBody)),
+    cardBodyContainsForm:!!(cardBody&&form&&form.tagName==='FORM'&&cardBody!==form&&cardBody.contains(form)),
+  };
+}
+function widthSnapshot(ids) {
+  const elements=ids.map(id=>document.getElementById(id)).filter(Boolean);
+  return {viewport:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
+    bounds:elements.map(el=>{const r=el.getBoundingClientRect();return [r.left,r.right];})};
+}
+
+async function main() {
+  if(process.argv.length!==4) throw Error('Usage: node scripts/sdk-consumer-browser-smoke.mjs /absolute/fixture <verified-receipt-sha256>');
+  const fixture=verifyConsumerFixture(process.argv[2],process.argv[3]);
+  const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/usr/bin/chromium-browser'].find(existsSync);
+  assert.ok(chrome,'No preinstalled Chrome/Chromium (no download fallback)');
+  const scratch=await mkdtemp(path.join(tmpdir(),'arise-consumer-browser-'));
+  const env={PATH:process.env.PATH,HOME:scratch,TMPDIR:scratch,XDG_CONFIG_HOME:scratch,XDG_CACHE_HOME:scratch,NODE_OPTIONS:''};
+  let server,browser,cdp,serverError;
+  const errors=[],external=[];
+  const localRequests=new Set();
+  const onlineLocal=url=>{try{return new URL(url).origin===origin;}catch{return false;}};
+  function event({method,params:p}) {
+    if(method==='Fetch.requestPaused') {
+      const local=onlineLocal(p.request.url);
+      if(!local)external.push(p.request.url);
+      void cdp.send(local?'Fetch.continueRequest':'Fetch.failRequest',local?{requestId:p.requestId}:{requestId:p.requestId,errorReason:'BlockedByClient'})
+        .catch(error=>errors.push('Request interception error: '+error));
+    } else if(method==='Runtime.exceptionThrown')errors.push(p.exceptionDetails.text+': '+(p.exceptionDetails.exception?.description||''));
+    else if(method==='Runtime.consoleAPICalled'&&['error','assert'].includes(p.type))errors.push('console.'+p.type+': '+p.args.map(a=>a.description||String(a.value)).join(' '));
+    else if(method==='Log.entryAdded'&&p.entry.level==='error')errors.push(p.entry.text);
+    else if(method==='Network.requestWillBeSent') {
+      if(onlineLocal(p.request.url))localRequests.add(p.requestId);
+      else if(/^https?:/i.test(p.request.url))external.push(p.request.url);
+    }
+    else if(method==='Network.webSocketCreated')external.push('Unexpected production WebSocket: '+p.url);
+    else if(method==='Network.responseReceived'&&onlineLocal(p.response.url)&&p.response.status>=400)errors.push('HTTP '+p.response.status+' '+p.response.url);
+    else if(method==='Network.loadingFailed'&&localRequests.has(p.requestId)&&!p.canceled)errors.push('Local resource failed: '+p.errorText);
+  }
+  try {
+    // No fixture-owned executable or config runs after the receipt. Serve only
+    // retained receipt-verified dist bytes from a reviewed loopback HTTP handler.
+    server=createServer((req,res)=>{
+      try {
+        const response=resolveConsumerStaticResponse(fixture.assets,{url:req.url,method:req.method,host:req.headers.host});
+        res.writeHead(response.status,response.headers);res.end(response.body);
+      }catch(error){errors.push('Static server handler: '+error);if(!res.headersSent)res.writeHead(500);res.end();}
+    });
+    await new Promise((resolve,reject)=>{
+      server.once('error',reject);server.listen({host:'127.0.0.1',port:4174,exclusive:true},()=>{server.off('error',reject);resolve();});
+    });
+    server.on('error',error=>{serverError=error;});
+    function checkServer(){if(serverError||!server.listening)throw serverError||Error('Consumer static server stopped');}
+    const preview=await fetch(origin+'/',{signal:AbortSignal.timeout(1000),redirect:'error'});
+    assert.equal(preview.status,200,'Consumer static server not serving verified index');
+    assert.deepEqual(Buffer.from(await preview.arrayBuffer()),fixture.assets.get('index.html'),'Consumer static index differs from receipt');
+    browser=launch(chrome,['--headless=new','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',
+      '--user-data-dir='+path.join(scratch,'profile'),'--no-first-run','--no-default-browser-check',
+      '--disable-background-networking','--disable-dev-shm-usage','about:blank'],fixture.root,env);
+    const port=await poll('allocated Chrome DevTools port',async()=>portFrom(await readFile(path.join(scratch,'profile','DevToolsActivePort'),'utf8')),browser.check);
+    const url=await poll('own about:blank target',async()=>{
+      const tabs=await(await fetch('http://127.0.0.1:'+port+'/json/list',{redirect:'error',signal:AbortSignal.timeout(1000)})).json();
+      const target=tabs.find(t=>t.type==='page'&&t.url==='about:blank');
+      return target&&pageSocket(target.webSocketDebuggerUrl,port);
+    },browser.check);
+    cdp=await connect(url,event);
+    const send=cdp.send;
+    const health=()=>{checkServer();browser.check();cdp.health();};
+    for(const domain of ['Runtime','Page','Network','Log'])await send(domain+'.enable');
+    // Page HTTP(S) may only contact our own preview. Block, record and fail
+    // attempted exterior requests instead of silently downloading fonts.
+    await send('Fetch.enable',{patterns:[{urlPattern:'http://*'},{urlPattern:'https://*'}]});
+    async function evaluate(expression) {
+      const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});
+      if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result?.value;
+    }
+    const text=id=>evaluate('document.getElementById('+JSON.stringify(id)+')?.textContent');
+    const waitText=(id,value)=>poll(id+' = '+value,async()=>await text(id)===value,health);
+    async function click(selector, byText) {
+      const point=await evaluate('(()=>{const nodes=[...document.querySelectorAll('+JSON.stringify(selector)+')];const el='+
+        (byText===undefined?'nodes[0]':'nodes.find(n=>n.textContent.trim()==='+JSON.stringify(byText)+')')+
+        ';if(!el)throw Error("Missing control");el.scrollIntoView({block:"center",inline:"center",behavior:"instant"});const r=el.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))};})()');
+      assert.equal(point.hit,true,'Obscured or non-interactive control: '+selector);
+      const {x,y}=point;
+      await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+      await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+    }
+    async function key(name,code,native) {
+      const params={key:name,code,windowsVirtualKeyCode:native,nativeVirtualKeyCode:native};
+      await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+    }
+    async function settle() {await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');}
+    async function viewport(width) {await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});await settle();}
+    await viewport(1440);
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    const nav=await send('Page.navigate',{url:origin+'/'});
+    assert.ok(!nav.errorText,nav.errorText);
+    await poll('actual packed SDK initial canaries',async()=>{assertInitialConsumer(await evaluate('('+initialSnapshot.toString()+')()'));return true;},health);
+    console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence');
+    await click('#switch-version');await waitText('current-version','angular-corner');
+    await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);
+    await click('#default-button');await click('#angular-button');await click('#slot-native');assert.equal(await text('submits'),'0');
+    // Disabled behavior is checked as actual HTML disabled state (pointer-events
+    // may intentionally suppress its hit target), without simulating a click on
+    // a potentially underlying control.
+    assert.equal(await evaluate('document.getElementById("disabled-button").disabled'),true);
+    assert.equal(await text('disabled-clicks'),'0');
+    await click('#consumer-input');await key('End','End',35);await send('Input.insertText',{text:'-edited'});
+    await waitText('input-value','initial-edited');
+    const beforeShadow=await evaluate('getComputedStyle(document.getElementById("default-button")).boxShadow');
+    await key('Tab','Tab',9);
+    await poll('visible keyboard focus on default button',async()=>{
+      const state=await evaluate('(()=>{const e=document.getElementById("default-button"),s=getComputedStyle(e);return {active:document.activeElement===e,visible:e.matches(":focus-visible"),outlineStyle:s.outlineStyle,outlineWidth:s.outlineWidth,outlineColor:s.outlineColor,boxShadow:s.boxShadow}})()');
+      assertVisibleKeyboardFocus({...state,beforeShadow});return true;
+    },health);
+    await click('#submit-button');await waitText('submits','1');
+    await click('#reset-button');await waitText('resets','1');await waitText('input-value','initial');
+    await click('#custom-dialog-trigger');
+    const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
+    // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
+    assert.deepEqual(opened,{title:'Consumer dialog',description:'Check Escape and focus return.',contained:true},'dialog accessible name and description must commit with content');
+    assert.equal(await text('submits'),'1','dialog trigger must not submit the form');
+    await key('Escape','Escape',27);
+    await poll('dialog dismissed and focus restored',()=>evaluate('!document.querySelector("[role=dialog]")&&document.activeElement?.id==="custom-dialog-trigger"'),health);
+    console.log('PASS: form, keyboard focus, native child and actual Radix custom Dialog Slot canaries');
+    await click('#select-trigger');await poll('Select option menu',()=>evaluate('!!document.querySelector("[role=option]")'),health);
+    await click('[role=option]','Beta');await waitText('select-value','beta');
+    await poll('visible Select trigger label Beta',()=>evaluate('(()=>{const e=document.getElementById("select-trigger");return e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility==="visible"&&e.innerText.trim()==="Beta"})()'),health);
+    await click('#radio-second');await waitText('radio-value','second');
+    assert.equal(await evaluate('document.getElementById("radio-second").getAttribute("aria-checked")'),'true');
+    await click('button[aria-label="Dismiss consumer notice"]');await poll('notice removal',()=>evaluate('!document.getElementById("notice")'),health);
+    await click('#slot-anchor');await poll('native Slot distinct fragment navigation',()=>evaluate('location.hash==="#slot-target"'),health);
+    assert.equal(await text('submits'),'1','Slot anchor must not submit enclosing form');
+    await click('#native-pagination');await poll('native fragment navigation',()=>evaluate('location.hash==="#target"'),health);
+    const before=await evaluate('location.href');
+    await click('#router-link');await waitText('router-location','/second');
+    assertRouterNavigation({before,after:await evaluate('location.href'),location:await text('router-location')});
+    console.log('PASS: Select/Radio, notification dismissal, native pagination and shared Router navigation');
+    const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
+    assertFrameEffect(await frame(),false);
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link'];
+    for(const width of [1440,768,320]) {
+      await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
+      assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
+      console.log('PASS: actual consumer width '+width);
+    }
+    assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
+    assert.deepEqual(external,[],'unexpected external requests (blocked)');
+    assert.deepEqual(errors,[],'consumer browser errors');
+    verifyConsumerFixture(fixture.root,fixture.receiptSha256); // Readback, never rebuild.
+    console.log('PASS: isolated consumer browser acceptance; receipt SHA256='+fixture.receiptSha256+' tarball SHA256='+fixture.tarballSha256);
+  } finally {
+    if(cdp){try{await cdp.send('Browser.close');}catch{} finally{cdp.close();}}
+    const results=await Promise.allSettled([browser?.stop(),(async()=>{
+      if(server?.listening) await new Promise((resolve,reject)=>{
+        server.close(error=>error?reject(error):resolve());server.closeAllConnections();
+      });
+    })()]);
+    if(results[0].status==='fulfilled') await rm(scratch,{recursive:true,force:true});
+    const failures=results.filter(r=>r.status==='rejected').map(r=>r.reason);
+    if(failures.length)throw new AggregateError(failures,'Consumer preview/browser cleanup failed');
+  }
+}
+if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url) {
+  main().catch(error=>{console.error(error);process.exitCode=1;});
+}

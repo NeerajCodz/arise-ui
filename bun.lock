@@ -3,7 +3,7 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "react-example",
+      "name": "arise-ui",
       "dependencies": {
         "@google/genai": "^1.29.0",
         "@radix-ui/react-accordion": "^1.2.12",

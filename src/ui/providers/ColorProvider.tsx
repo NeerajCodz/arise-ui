@@ -5,30 +5,15 @@
  */
 
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import type { ColorsConfigFile, ColorVariables, ThemeColors } from '../types/colors.d.js';
+import type { ColorContextValue, ColorsConfigFile, ColorVariables, ThemeColors } from '../types/colors.d.js';
 import colorsConfig from '../config/colors.json';
-import semanticConfig from '../config/semantic.json';
+import { generateSemanticCssVariables, toHslColor } from '../../../packages/tokens/src/index.ts';
 import { getVersionCssVariables } from '../core/version-token-loader';
-
-function toHslColor(value?: string, fallback = '0 0% 0%'): string {
-  if (!value) return `hsl(${fallback})`;
-  const trimmed = value.trim();
-  if (trimmed.startsWith('hsl(') || trimmed.startsWith('rgb(') || trimmed.startsWith('#')) {
-    return trimmed;
-  }
-  return `hsl(${trimmed})`;
-}
 
 /**
  * Color Context - Provides color data and setters to entire app
  */
-export const ColorContext = createContext<{
-  colors: ThemeColors | null;
-  variables: ColorVariables;
-  currentTheme: string;
-  setTheme: (themeId: string) => void;
-  config: ColorsConfigFile;
-} | null>(null);
+export const ColorContext = createContext<ColorContextValue | null>(null);
 
 interface ColorProviderProps {
   children: React.ReactNode;
@@ -150,26 +135,9 @@ export const ColorProvider: React.FC<ColorProviderProps> = ({
         });
       }
        
-      // Also inject semantic colors from semantic.json
-      const semanticColors = (semanticConfig as any).semantic;
-      if (semanticColors && Array.isArray(semanticColors)) {
-        semanticColors.forEach((sc: any) => {
-          if (sc.enabled && sc.colors) {
-            const states = ['base', 'background', 'foreground', 'hover', 'border', 'ring', 'active'] as const;
-            states.forEach((state) => {
-              vars[`--${sc.id}-${state}`] = sc.colors[state];
-            });
-            // Also mirror semantic colors to df aliases when available
-            if (sc.id === 'success') vars['--df-success'] = toHslColor(sc.colors.base);
-            if (sc.id === 'warning') vars['--df-warning'] = toHslColor(sc.colors.base);
-            if (sc.id === 'destructive') {
-              vars['--df-destructive'] = toHslColor(sc.colors.base);
-              vars['--df-error'] = toHslColor(sc.colors.base);
-            }
-          }
-        });
-      }
-      
+      // Apply semantic colors last so version maps cannot replace their aliases.
+      Object.assign(vars, generateSemanticCssVariables());
+
       setVariables(vars);
       injectCSSVariables(vars);
       

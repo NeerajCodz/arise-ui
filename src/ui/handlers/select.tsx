@@ -7,7 +7,7 @@
 
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
 
@@ -85,9 +85,6 @@ const SelectTrigger = React.forwardRef<
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDown className="h-4 w-4 opacity-50" />
-      </SelectPrimitive.Icon>
     </SelectTriggerHandler>
   );
 });
@@ -139,25 +136,17 @@ const SelectContent = React.forwardRef<
 >(({ className, children, position = "popper", ...props }, ref) => {
   const context = React.useContext(SelectContext);
   return (
-    <SelectPrimitive.Portal>
-      <SelectContentHandler
-        ref={ref}
-        className={className}
-        position={position}
-        version={context.version}
-        variant={context.variant}
-        effects={context.effects}
-        {...props}
-      >
-        <SelectScrollUpButton />
-        <SelectPrimitive.Viewport
-          className={`p-1 ${position === "popper" ? "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]" : ""}`}
-        >
-          {children}
-        </SelectPrimitive.Viewport>
-        <SelectScrollDownButton />
-      </SelectContentHandler>
-    </SelectPrimitive.Portal>
+    <SelectContentHandler
+      ref={ref}
+      className={className}
+      position={position}
+      version={context.version}
+      variant={context.variant}
+      effects={context.effects}
+      {...props}
+    >
+      {children}
+    </SelectContentHandler>
   );
 });
 SelectContent.displayName = SelectPrimitive.Content.displayName;
@@ -194,12 +183,7 @@ const SelectItem = React.forwardRef<
       effects={context.effects}
       {...props}
     >
-      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <Check className="h-4 w-4" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      {children}
     </SelectItemHandler>
   );
 });
@@ -234,6 +218,12 @@ const SelectExport = Object.assign(Select, {
   ScrollUpButton: SelectScrollUpButton,
   ScrollDownButton: SelectScrollDownButton,
 });
+
+/** Props accepted by the rendered compound Select root. The legacy SelectProps
+ * from the SDK types barrel remain available separately for compatibility. */
+export type SelectRootComponentProps = React.ComponentProps<typeof SelectExport>;
+/** Props accepted by the actual compound Select.Item including its ref. */
+export type SelectItemComponentProps = React.ComponentProps<typeof SelectExport.Item>;
 
 export {
   SelectExport as Select,

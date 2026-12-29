@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { Slot } from '../_base/button';
+import type { NativeButtonType } from '../_base/button-native-type';
+import { resolveButtonTarget } from '../_base/button-target';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
@@ -38,13 +40,15 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
+  htmlType?: NativeButtonType;
   asChild?: boolean;
   effects?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, effects = true, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, type: nativeType, htmlType, effects = true, children, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
+    const target = resolveButtonTarget(asChild, children, htmlType, nativeType);
     return (
       <Comp
         className={cn(
@@ -54,7 +58,10 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         ref={ref}
         {...props}
-      />
+        type={target.type}
+      >
+        {target.children}
+      </Comp>
     );
   }
 );

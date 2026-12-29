@@ -1,0 +1,321 @@
+name: CI
+
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        id: locked_install
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=$(pwd -P)
+          [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$runner_tmp" != "$repo" && "$runner_tmp" != "$repo/"* && "$repo" != "$runner_tmp/"* ]]
+          # Own a fresh runner-local cache, so the later private consumer never
+          # copies a personal/default npm cache or logs/configuration.
+          root_cache=$(mktemp -d "$runner_tmp/arise-root-npm-cache.XXXXXX")
+          [[ "$(realpath -e "$root_cache")" == "$runner_tmp/"arise-root-npm-cache.* ]]
+          npm ci --ignore-scripts --no-audit --no-fund --cache "$root_cache"
+          printf 'root_cache=%s\n' "$root_cache" >> "$GITHUB_OUTPUT"
+
+      - name: Typecheck
+        id: root_typecheck
+        run: npm run lint
+
+      - name: SDK boundary
+        run: npm run test:sdk-boundary
+
+      - name: Core version contract
+        run: node --test packages/core/tests/versions.test.mjs
+
+      - name: Semantic tokens
+        run: node --test packages/tokens/tests/semantic.test.ts
+
+      - name: Version catalog
+        run: node --test src/ui/core/__tests__/version-catalog.test.mjs
+
+      - name: Version discovery
+        run: node --test src/ui/utils/__tests__/version-loader.test.mjs
+
+      - name: AspectRatio source family contract
+        run: node --test src/ui/handlers/__tests__/aspect-ratio-version.test.mjs
+
+      - name: DataTable source and legacy column contract
+        run: node --test src/ui/handlers/__tests__/data-table-contract.test.mjs
+
+      - name: Sonner named-source family contract
+        run: node --test src/ui/handlers/__tests__/sonner-version.test.mjs
+
+      - name: Sonner family style props merge
+        run: node --test src/ui/handlers/__tests__/sonner-style-props.test.mjs
+
+      - name: Sonner family element style props
+        run: node --import tsx --test src/ui/handlers/__tests__/sonner-family-element-props.test.tsx
+
+      - name: Sonner idle SSR family rendering
+        run: node --import tsx --test src/ui/handlers/__tests__/sonner-ssr.test.tsx
+
+      - name: Clock source family contract
+        run: node --test src/ui/handlers/__tests__/clock-version.test.mjs
+
+      - name: Typography named-part source contract
+        run: node --test src/ui/handlers/__tests__/typography-parts.test.mjs
+
+      - name: Registry catalog
+        run: node --test packages/registry/tests/registry.test.ts
+
+      - name: Offline CLI
+        run: node --test packages/cli/tests/cli.test.ts
+
+      - name: System surface styles
+        run: node --test src/ui/compositions/system/__tests__/system-surfaces-css.test.mjs src/ui/compositions/system/__tests__/system-objectives.test.mjs src/ui/compositions/system/__tests__/system-metrics.test.mjs
+
+      - name: Private docs app source boundary
+        run: node --test apps/ui/tests/app-boundary.test.mjs
+
+      - name: System showcase integration
+        run: node --test packages/ui/tests/system-showcase.integration.test.mjs
+
+      - name: System surface rendering
+        run: node --import tsx --test src/ui/compositions/system/__tests__/system-surfaces.test.tsx
+
+      - name: Single-pipe SSR fixture lifecycle
+        run: node --test src/ui/core/__tests__/render-pipeable.test.mjs
+
+      - name: Pagination navigation contract
+        run: node --test src/ui/components/_shared/__tests__/pagination-navigation.test.mjs
+
+      - name: Pagination Router and routerless rendering
+        run: node --import tsx --test src/ui/components/_shared/__tests__/pagination-ssr.test.tsx
+
+      - name: Select and Dialog composition ownership
+        run: node --test src/ui/handlers/__tests__/overlay-composition.test.mjs src/ui/handlers/__tests__/dialog-suspense.test.mjs
+
+      - name: Native Button type contract
+        run: node --test src/ui/core/__tests__/button-native-type.test.mjs
+
+      - name: Native Button type rendering
+        run: node --import tsx --test src/ui/core/__tests__/button-native-rendering.test.tsx
+
+      - name: UI color rendering
+        run: npm run test:ui-colors
+
+      - name: Color context source contract
+        run: node --test packages/ui/tests/color-context-contract.test.mjs
+
+      # Collect independent real build evidence after typecheck even if an
+      # earlier fixture fails. There is no continue-on-error: that failure
+      # still fails this job. Cancellation and failed prerequisites stop work.
+      - name: Build showcase
+        id: showcase_build
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
+        run: npm run build
+
+      - name: Private SDK candidate contracts
+        id: sdk_contracts
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
+        run: node --test scripts/tests/sdk-candidate-contract.test.mjs scripts/tests/sdk-artifact-inspection.test.mjs scripts/tests/sdk-preview-manifest.test.mjs scripts/tests/sdk-declaration-contract.test.mjs scripts/tests/sdk-private-stage.test.mjs scripts/tests/sdk-consumer-fixture.test.mjs scripts/tests/sdk-consumer-lock.test.mjs scripts/tests/sdk-consumer-receipt.test.mjs scripts/tests/sdk-consumer-browser-contract.test.mjs
+
+      - name: Build private ESM SDK candidate
+        id: sdk_build
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
+        run: node node_modules/vite/bin/vite.js build --config vite.sdk.config.ts
+
+      - name: Inspect emitted SDK artifacts
+        id: sdk_artifacts
+        if: ${{ !cancelled() && steps.sdk_build.outcome == 'success' }}
+        run: node scripts/sdk-artifact-inspection.mjs
+
+      - name: Declaration compiler fixture
+        id: declaration_fixture
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' }}
+        run: node --test scripts/tests/sdk-declaration-compiler.test.mjs
+
+      - name: Emit private SDK declarations
+        id: sdk_declarations
+        if: ${{ !cancelled() && steps.root_typecheck.outcome == 'success' && steps.declaration_fixture.outcome == 'success' }}
+        run: node scripts/emit-sdk-declarations.mjs
+
+      - name: Verify local private SDK tarball
+        id: sdk_pack
+        if: ${{ !cancelled() && steps.sdk_contracts.outcome == 'success' && steps.sdk_artifacts.outcome == 'success' && steps.sdk_declarations.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          repo=$(pwd -P)
+          [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
+          [[ -d build && ! -L build && "$(realpath -e build)" == "$repo/build" ]]
+          prior=(build/arise-sdk-pack-*)
+          [[ ${#prior[@]} -eq 0 ]]
+          node scripts/stage-sdk-preview.mjs --pack
+          packs=(build/arise-sdk-pack-*)
+          [[ ${#packs[@]} -eq 1 ]]
+          [[ -d "${packs[0]}" && ! -L "${packs[0]}" ]]
+          pack_dir=$(realpath -e "${packs[0]}")
+          [[ "$pack_dir" == "$repo/build/arise-sdk-pack-"* ]]
+          [[ -f "$pack_dir/sdk-pack-receipt.json" && ! -L "$pack_dir/sdk-pack-receipt.json" ]]
+          [[ -f "$pack_dir/arise-ui-sdk-preview-0.0.0.tgz" && ! -L "$pack_dir/arise-ui-sdk-preview-0.0.0.tgz" ]]
+          printf 'pack_dir=%s\n' "$pack_dir" >> "$GITHUB_OUTPUT"
+
+      - name: Build isolated private SDK consumer offline
+        id: sdk_consumer_build
+        if: ${{ !cancelled() && steps.locked_install.outcome == 'success' && steps.sdk_pack.outcome == 'success' }}
+        shell: bash
+        env:
+          ARISE_PACK_DIR: ${{ steps.sdk_pack.outputs.pack_dir }}
+          ARISE_ROOT_CACHE: ${{ steps.locked_install.outputs.root_cache }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          export NODE_OPTIONS= NODE_PATH=
+          repo=$(pwd -P)
+          [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$runner_tmp" != "$repo" && "$runner_tmp" != "$repo/"* && "$repo" != "$runner_tmp/"* ]]
+          [[ -d "$ARISE_PACK_DIR" && ! -L "$ARISE_PACK_DIR" && "$(realpath -e "$ARISE_PACK_DIR")" == "$ARISE_PACK_DIR" ]]
+          [[ "$ARISE_PACK_DIR" == "$repo/build/arise-sdk-pack-"* && "$(dirname "$ARISE_PACK_DIR")" == "$repo/build" ]]
+          [[ -d "$ARISE_ROOT_CACHE" && ! -L "$ARISE_ROOT_CACHE" && "$(realpath -e "$ARISE_ROOT_CACHE")" == "$ARISE_ROOT_CACHE" ]]
+          [[ "$ARISE_ROOT_CACHE" == "$runner_tmp/"arise-root-npm-cache.* && "$(dirname "$ARISE_ROOT_CACHE")" == "$runner_tmp" ]]
+          [[ -d "$ARISE_ROOT_CACHE/_cacache" && ! -L "$ARISE_ROOT_CACHE/_cacache" ]]
+          [[ "$(realpath -e "$ARISE_ROOT_CACHE/_cacache")" == "$ARISE_ROOT_CACHE/_cacache" ]]
+          # Copy only the locked install's npm content/index cache, never
+          # user configuration or npm logs. Reject aliased/special entries.
+          unsafe=$(find -P "$ARISE_ROOT_CACHE/_cacache" -mindepth 1 \( ! -type d ! -type f -o -type f -links +1 \) -print -quit)
+          [[ -z "$unsafe" ]]
+          scratch=$(mktemp -d "$runner_tmp/arise-sdk-consumer-ci.XXXXXX")
+          [[ "$(realpath -e "$scratch")" == "$runner_tmp/"arise-sdk-consumer-ci.* ]]
+          mkdir -- "$scratch/cache" "$scratch/fixture-root" "$scratch/tmp"
+          cp -R -- "$ARISE_ROOT_CACHE/_cacache" "$scratch/cache/"
+          cache="$scratch/cache"
+          # --prepare validates the exact pack receipt/tarball plus root lock.
+          # Select its one new canonical fixture, never parse arbitrary stdout.
+          TMPDIR="$scratch/fixture-root" node scripts/sdk-consumer-fixture.mjs --prepare "$ARISE_PACK_DIR"
+          fixtures=("$scratch/fixture-root"/arise-sdk-consumer-*)
+          [[ ${#fixtures[@]} -eq 1 && -d "${fixtures[0]}" && ! -L "${fixtures[0]}" ]]
+          fixture=$(realpath -e "${fixtures[0]}")
+          [[ "$fixture" == "$scratch/fixture-root/arise-sdk-consumer-"* ]]
+          [[ "$fixture" == "${fixtures[0]}" && "$(dirname "$fixture")" == "$scratch/fixture-root" ]]
+          export TMPDIR="$scratch/tmp"
+          node scripts/sdk-consumer-fixture.mjs --project-lock "$fixture"
+          node scripts/sdk-consumer-fixture.mjs --verify "$fixture" "$cache"
+          # --run uses offline npm ci with isolated npm config, revalidates its
+          # exact cache/fixture, then strict typecheck and production build.
+          # Any missing metadata/bytes or build failure fails this step.
+          node scripts/sdk-consumer-fixture.mjs --run "$fixture" "$cache"
+          receipt="$fixture/consumer-build-receipt.json"
+          [[ -f "$receipt" && ! -L "$receipt" && "$(realpath -e "$receipt")" == "$receipt" ]]
+          receipt_sha=$(sha256sum -- "$receipt")
+          receipt_sha=${receipt_sha%% *}
+          [[ "$receipt_sha" =~ ^[0-9a-f]{64}$ ]]
+          printf 'fixture=%s\nreceipt_sha=%s\n' "$fixture" "$receipt_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Built packed SDK browser acceptance
+        if: ${{ !cancelled() && steps.sdk_consumer_build.outcome == 'success' }}
+        shell: bash
+        env:
+          ARISE_CONSUMER_FIXTURE: ${{ steps.sdk_consumer_build.outputs.fixture }}
+          ARISE_CONSUMER_RECEIPT_SHA: ${{ steps.sdk_consumer_build.outputs.receipt_sha }}
+        run: |
+          set -euo pipefail
+          export NODE_OPTIONS= NODE_PATH=
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$ARISE_CONSUMER_FIXTURE" == "$runner_tmp/"arise-sdk-consumer-ci.*/fixture-root/arise-sdk-consumer-* ]]
+          [[ -d "$ARISE_CONSUMER_FIXTURE" && ! -L "$ARISE_CONSUMER_FIXTURE" ]]
+          [[ "$(realpath -e "$ARISE_CONSUMER_FIXTURE")" == "$ARISE_CONSUMER_FIXTURE" ]]
+          [[ "$ARISE_CONSUMER_RECEIPT_SHA" =~ ^[0-9a-f]{64}$ ]]
+          # The receipt-bound loopback static server and preinstalled browser
+          # reverify the build bytes; no fixture Vite config or network fallback.
+          node scripts/sdk-consumer-browser-smoke.mjs "$ARISE_CONSUMER_FIXTURE" "$ARISE_CONSUMER_RECEIPT_SHA"
+
+      - name: Built System UI browser acceptance
+        if: ${{ !cancelled() && steps.showcase_build.outcome == 'success' }}
+        shell: bash
+        run: |
+          chrome=''
+          for candidate in /usr/bin/google-chrome /usr/bin/google-chrome-stable /usr/bin/chromium /usr/bin/chromium-browser; do
+            if [[ -e "$candidate" ]]; then
+              chrome="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$chrome" || ! -x "$chrome" ]]; then
+            echo 'No executable preinstalled Chrome/Chromium (no download fallback).' >&2
+            exit 1
+          fi
+          "$chrome" --version
+          node --test scripts/system-ui-smoke.test.mjs
+
+      - name: Compile and smoke private offline CLI
+        if: ${{ !cancelled() && steps.locked_install.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_OPTIONS= NODE_PATH=
+          repo=$(pwd -P)
+          [[ "$repo" == "$(realpath -e "$GITHUB_WORKSPACE")" ]]
+          node --test scripts/tests/cli-candidate-contract.test.mjs
+          node --input-type=module -e "import { readFileSync } from 'node:fs'; const lock=JSON.parse(readFileSync('package-lock.json','utf8')); const installed=JSON.parse(readFileSync('node_modules/typescript/package.json','utf8')); if (installed.version!==lock.packages['node_modules/typescript'].version) process.exit(1)"
+          if [[ -e build || -L build ]]; then
+            [[ -d build && ! -L build ]]
+          else
+            mkdir -- build
+          fi
+          [[ "$(realpath -e build)" == "$repo/build" ]]
+          [[ ! -e build/arise-cli-preview && ! -L build/arise-cli-preview ]]
+          mkdir -- build/arise-cli-preview
+          node node_modules/typescript/bin/tsc -p tsconfig.cli.candidate.json
+          node scripts/cli-candidate-contract.mjs
+          runner_tmp=$(realpath -e "$RUNNER_TEMP")
+          [[ "$runner_tmp" != "$repo" && "$runner_tmp" != "$repo/"* ]]
+          scratch=$(mktemp -d "$runner_tmp/arise-cli-smoke.XXXXXX")
+          [[ "$(realpath -e "$scratch")" == "$runner_tmp/"arise-cli-smoke.* ]]
+          trap 'rm -rf -- "$scratch"' EXIT
+          cp -R -- build/arise-cli-preview "$scratch/stage"
+          mkdir -- "$scratch/cwd"
+          bin="$scratch/stage/dist/cli/src/cli.js"
+          cd -- "$scratch/cwd"
+          node "$bin" doctor > "$scratch/doctor.txt"
+          grep -F 'Registry metadata valid' "$scratch/doctor.txt"
+          grep -F 'not SDK readiness' "$scratch/doctor.txt"
+          node "$bin" list --query System > "$scratch/list.txt"
+          grep -F 'system-panel' "$scratch/list.txt"
+          grep -F 'system-notification' "$scratch/list.txt"
+          node "$bin" plan button --target components/button.tsx --dry-run > "$scratch/plan.txt"
+          grep -Fx 'mode=source-inspection-only' "$scratch/plan.txt"
+          grep -Fx 'writes=0' "$scratch/plan.txt"
+          node "$bin" help > "$scratch/help.txt"
+          grep -F 'No install, consumer writes, or publishing' "$scratch/help.txt"
+          if node "$bin" init > "$scratch/negative.out" 2> "$scratch/negative.err"; then
+            echo 'Unsupported init unexpectedly succeeded' >&2
+            exit 1
+          else
+            [[ $? -eq 1 ]]
+          fi
+          [[ ! -s "$scratch/negative.out" ]]
+          grep -F 'Unknown or unsupported command: init' "$scratch/negative.err"
+          [[ -z "$(find . -mindepth 1 -print -quit)" ]]
+          echo 'Private compiled CLI copy smoke passed (not installed-bin acceptance).'

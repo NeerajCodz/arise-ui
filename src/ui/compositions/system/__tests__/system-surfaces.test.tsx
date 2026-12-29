@@ -1,0 +1,132 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel } from '../system-surfaces';
+import { getClipPath } from '../../../utils/clip-paths';
+
+test('SystemPanel is a named section with unclipped content and optional slots', () => {
+  const markup = renderToStaticMarkup(
+    <SystemPanel title="Diagnostics" description="Current state" eyebrow="Monitor" status="Ready" footer={<button>Refresh</button>} effects="off">
+      <input aria-label="Filter diagnostics" />
+    </SystemPanel>
+  );
+  const labelledBy = markup.match(/<section[^>]*aria-labelledby="([^"]+)"/)?.[1];
+  assert.ok(labelledBy);
+  assert.ok(markup.includes('id="' + labelledBy + '"'));
+  assert.match(markup, /Diagnostics/);
+  assert.match(markup, /Current state/);
+  assert.match(markup, /Monitor/);
+  assert.match(markup, /Ready/);
+  assert.match(markup, /<button>Refresh<\/button>/);
+  assert.match(markup, /<input[^>]*aria-label="Filter diagnostics"/);
+  assert.match(markup, /data-effects="off"/);
+  assert.ok(markup.includes(getClipPath('angular-corner', 'card')));
+  assert.match(markup, /aria-hidden="true"[^>]*class="arise-system-frame"|class="arise-system-frame"[^>]*aria-hidden="true"/);
+});
+
+test('SystemNotification uses a polite atomic status by default, and keeps dismissal outside it', () => {
+  const markup = renderToStaticMarkup(
+    <SystemNotification title="Update complete" tone="success" onDismiss={() => {}}>
+      Settings saved.
+    </SystemNotification>
+  );
+  assert.match(markup, /data-tone="success"/);
+  assert.match(markup, /role="status"/);
+  assert.match(markup, /aria-atomic="true"/);
+  assert.match(markup, /<div[^>]*role="status"[^>]*>.*Settings saved\.<\/div><\/div><\/div><button[^>]*aria-label="Dismiss notification"/);
+  assert.doesNotMatch(markup, /role="alert"/);
+  assert.match(markup, /<button[^>]*type="button"/);
+});
+
+test('SystemNotification can request assertive or no live announcement explicitly', () => {
+  const urgent = renderToStaticMarkup(<SystemNotification tone="destructive" title="Unable to save">Try again.</SystemNotification>);
+  assert.match(urgent, /role="alert"/);
+  assert.match(urgent, /aria-atomic="true"/);
+  assert.doesNotMatch(urgent, /aria-label="Dismiss notification"/);
+
+  const silent = renderToStaticMarkup(<SystemNotification tone="warning" announce="off" title="Sample notification">Preview only.</SystemNotification>);
+  assert.match(silent, /role="group"/);
+  assert.doesNotMatch(silent, /role="alert"|role="status"|aria-atomic="true"/);
+});
+
+test('repeated panel and notification instances receive independent accessible labels', () => {
+  const markup = renderToStaticMarkup(<>
+    <SystemPanel title="One">First</SystemPanel>
+    <SystemPanel title="Two">Second</SystemPanel>
+    <SystemNotification announce="off" title="Three">Third</SystemNotification>
+  </>);
+  const ids = [...markup.matchAll(/aria-labelledby="([^"]+)"/g)].map(([,id]) => id);
+  assert.equal(ids.length, 3);
+  assert.equal(new Set(ids).size, 3);
+  for (const id of ids) assert.ok(markup.includes('id="' + id + '"'));
+});
+
+test('SystemPanel description supports a block without invalid paragraph nesting', () => {
+  const markup = renderToStaticMarkup(
+    <SystemPanel title="Diagnostics" description={<div><p>Current state</p><ul><li>Ready</li></ul></div>} />
+  );
+  const descriptionId = markup.match(/<section[^>]*aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(descriptionId);
+  assert.ok(markup.includes('<div id="' + descriptionId + '"'));
+  assert.match(markup, /<div><p>Current state<\/p><ul><li>Ready<\/li><\/ul><\/div>/);
+  assert.doesNotMatch(markup, /<p[^>]*><div>/);
+});
+
+
+test('SystemObjectiveList renders ordered semantic list items with explicit state text', () => {
+  const markup = renderToStaticMarkup(
+    <SystemObjectiveList aria-label="Quest tasks" className="custom-list" items={[
+      { id: 'one', title: 'Check supply', state: 'complete' },
+      { id: 'two', title: 'Review notes', state: 'active' },
+      { id: 'three', title: 'Submit report', state: 'pending' },
+    ]} />
+  );
+  const list = markup.match(/^<ul\b[^>]*>/)?.[0];
+  assert.ok(list);
+  assert.match(list, /\saria-label="Quest tasks"/);
+  assert.match(list, /\srole="list"/);
+  assert.match(list, /\sclass="arise-system-objective-list custom-list"/);
+  const items = [...markup.matchAll(/<li[^>]*data-state="([^"]+)"[^>]*>(.*?)<\/li>/g)];
+  assert.deepEqual(items.map(([, state]) => state), ['complete', 'active', 'pending']);
+  for (const [index, title, label] of [[0, 'Check supply', 'Complete'], [1, 'Review notes', 'In progress'], [2, 'Submit report', 'Pending']] as const) {
+    const icon = items[index][2].match(/<svg\b[^>]*>/)?.[0];
+    assert.ok(icon);
+    assert.match(icon, /\saria-hidden="true"/);
+    assert.match(icon, /\sfocusable="false"/);
+    assert.ok(items[index][2].includes('<span class="arise-system-objective-list__title">' + title + '</span>'));
+    assert.ok(items[index][2].includes('<strong class="arise-system-objective-list__state">' + label + '</strong>'));
+  }
+  assert.doesNotMatch(markup, /aria-live=|role="alert"|role="status"|tabindex=/i);
+});
+
+test('SystemObjectiveList does not invent placeholder objectives for an empty list', () => {
+  const markup = renderToStaticMarkup(<SystemObjectiveList aria-label="Quest tasks" items={[]} />);
+  assert.match(markup, /^<ul[^>]*role="list"[^>]*><\/ul>$/);
+  assert.doesNotMatch(markup, /<li\b/);
+});
+
+
+test('SystemObjectiveList refuses duplicate IDs or blank visible titles before rendering', () => {
+  const item = { id: 'one', title: 'Objective one', state: 'pending' } as const;
+  assert.throws(() => renderToStaticMarkup(<SystemObjectiveList items={[item, item]} />), /unique/);
+  assert.throws(() => renderToStaticMarkup(<SystemObjectiveList items={[{ ...item, title: ' ' }]} />), /nonblank.*title/);
+});
+
+
+test('SystemMetricList exposes exact semantic terms and bounded progress values', () => {
+  const markup = renderToStaticMarkup(<SystemMetricList aria-label="Field state" items={[
+    { id: 'tier', label: 'Tier', kind: 'text', value: '02' },
+    { id: 'size', label: 'Capacity', kind: 'ratio', value: 8, max: 12 },
+    { id: 'readiness', label: 'Readiness', kind: 'progress', value: 72 },
+  ]} />);
+  assert.match(markup, /^<dl[^>]*aria-label="Field state"/);
+  assert.match(markup, /<dt>Tier<\/dt><dd>02<\/dd>/);
+  assert.match(markup, /<dt>Capacity<\/dt><dd>8 \/ 12<\/dd>/);
+  assert.match(markup, /<dt>Readiness<\/dt><dd>72%<\/dd><dd[^>]*arise-system-metric-list__meter/);
+  const progress = markup.match(/<div[^>]*role="progressbar"[^>]*>/)?.[0];
+  assert.ok(progress);
+  for (const [key, value] of [['aria-label','Readiness'],['aria-valuemin','0'],['aria-valuemax','100'],['aria-valuenow','72']]) assert.match(progress, new RegExp(`\\s${key}="${value}"`));
+  assert.equal((markup.match(/role="progressbar"/g) ?? []).length, 1);
+  assert.match(renderToStaticMarkup(<SystemMetricList items={[]} />), /^<dl[^>]*><\/dl>$/);
+  assert.throws(() => renderToStaticMarkup(<SystemMetricList items={[{id:'bad',label:'Bad',kind:'progress',value:101}]} />), /0–100/);
+});

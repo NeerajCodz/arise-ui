@@ -1,5 +1,7 @@
 # ✅ Cyberpunk UI System - Complete Setup Summary
 
+> **Historical snapshot:** This file preserves the earlier prototype notes. Its Bun setup, file paths, variant counts and verification claims are not current. Use the [Arise UI README](README.md) for current setup and checks.
+
 **Status:** All TypeScript errors fixed ✓ | Bun configured ✓ | Card components created ✓
 
 ---
@@ -170,7 +172,7 @@ export function UIYourComponentPage() {
 }
 ```
 
-### 5. Add Route (`src/router.tsx`)
+### 5. Add Route (`apps/ui/src/router.tsx`)
 ```typescript
 import { UIYourComponentPage } from './pages/ui/YourComponentPage';
 
@@ -231,7 +233,7 @@ These designs inspired the cyberpunk clip-path styles used in:
 | File | Purpose |
 |------|---------|
 | `src/App.tsx` | App entry point (minimal) |
-| `src/router.tsx` | All routes + layout |
+| `apps/ui/src/router.tsx` | All routes + layout (root `src/router.tsx` is a compatibility re-export) |
 | `src/components/ui/Card/index.tsx` | 🎨 Card component system |
 | `src/pages/ui/CardPage.tsx` | Card showcase page |
 | `src/layouts/ComponentShowcaseLayout.tsx` | Reusable showcase template |

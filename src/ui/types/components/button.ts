@@ -4,9 +4,11 @@
 
 import type { Version, Variant, VariantColors, Size } from '../common';
 import type React from 'react';
+import type { ButtonType as ButtonVisualType } from '../../components/_base/button';
+import type { NativeButtonType } from '../../components/_base/button-native-type';
 
 /**
- * All available versions for Button component (all 19 version names)
+ * All available versions for Button component
  */
 export type ButtonVersion = Version;
 
@@ -30,10 +32,14 @@ export interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonE
   version?: ButtonVersion;
   /** Color/semantic variant */
   variant?: ButtonVariant;
-  /** Visual treatment type */
+  /** Visual treatment type (legacy alias for visualType). */
   type?: ButtonType;
-  /** Native HTML button type */
-  htmlType?: React.ButtonHTMLAttributes<HTMLButtonElement>['type'];
+  /** Explicit visual treatment, independent of native form behavior. */
+  visualType?: ButtonVisualType;
+  /** Native HTML button type; actual button elements default to button. Custom Slot targets own their native type. */
+  htmlType?: NativeButtonType;
+  /** Render a child through Slot; some visual families wrap children and limit this option. */
+  asChild?: boolean;
   /** Size of the button */
   size?: Size;
   /** Variant color tokens injected by handlers */

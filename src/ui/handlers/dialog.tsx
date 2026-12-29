@@ -9,7 +9,6 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
 
@@ -19,29 +18,37 @@ export interface DialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
   effects?: string;
 }
 
+// The content boundary must wait for its lazy accessible title/description.
+const DialogContentBoundaryContext = React.createContext(false);
+
 const DialogContentHandler = createHandler<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogContent"
+  exportName: "DialogContent",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogHeaderHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogHeader"
+  exportName: "DialogHeader",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogFooterHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogFooter"
+  exportName: "DialogFooter",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogTitleHandler = createHandler<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogTitle"
+  exportName: "DialogTitle",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogDescriptionHandler = createHandler<React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description> & BaseUIProps>({
   componentName: "dialog",
-  exportName: "DialogDescription"
+  exportName: "DialogDescription",
+  parentSuspenseContext: DialogContentBoundaryContext
 });
 
 const DialogContext = React.createContext<{
@@ -83,23 +90,20 @@ const DialogContent = React.forwardRef<
   const context = React.useContext(DialogContext);
   
   return (
-    <DialogPortal>
-      <DialogOverlay />
-      <DialogContentHandler
-        ref={ref}
-        className={className}
-        version={context.version}
-        variant={context.variant}
-        effects={context.effects}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-          <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
-        </DialogPrimitive.Close>
-      </DialogContentHandler>
-    </DialogPortal>
+    <React.Suspense fallback={null}>
+      <DialogContentBoundaryContext.Provider value={true}>
+        <DialogContentHandler
+          ref={ref}
+          className={className}
+          version={context.version}
+          variant={context.variant}
+          effects={context.effects}
+          {...props}
+        >
+          {children}
+        </DialogContentHandler>
+      </DialogContentBoundaryContext.Provider>
+    </React.Suspense>
   );
 });
 DialogContent.displayName = DialogPrimitive.Content.displayName;

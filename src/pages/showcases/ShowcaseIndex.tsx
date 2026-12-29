@@ -14,6 +14,10 @@ interface ShowcaseCategory {
 
 const categories: ShowcaseCategory[] = [
   {
+    name: 'Compositions',
+    components: [{ name: 'System UI', slug: 'system' }],
+  },
+  {
     name: 'Buttons & Actions',
     components: [
       { name: 'Button', slug: 'button' },

@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import * as contract from '../sdk-consumer-browser-contract.mjs';
+import { assertInitialConsumer, assertConsumerWidth, assertRouterNavigation, assertFrameEffect, verifyConsumerFixture } from '../sdk-consumer-browser-contract.mjs';
+
+const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function fixture(t) {
+  const root = mkdtempSync(path.join(tmpdir(), 'arise-browser-contract-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const save = (relative, body) => {
+    const file = path.join(root, relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, body);
+    return { path: relative, sha256: sha(readFileSync(file)), size: Buffer.byteLength(body) };
+  };
+  const pkg = save('package.json', '{"name":"fixture","private":true}');
+  const lock = save('package-lock.json', '{"lockfileVersion":3}');
+  save('node_modules/@arise-ui/sdk-preview/package.json','{"name":"@arise-ui/sdk-preview","version":"0.0.0","private":true}');
+  save('node_modules/vite/bin/vite.js', '// fixture only');
+  const files = [save('dist/index.html','<html></html>'), save('dist/assets/index.js','export {}'), save('dist/assets/index.css','body{}')];
+  const document = {
+    version: 1, sdk: { name: '@arise-ui/sdk-preview', version: '0.0.0', tarballSha256: '1'.repeat(64) },
+    rootLockSha256: '2'.repeat(64), fixtureLockSha256: lock.sha256, fixtureManifestSha256: pkg.sha256,
+    typecheck: 'pass', build: 'pass', peers: { react: '19.2.4', 'react-dom': '19.2.4' },
+    distFiles: files.map(file => ({ ...file, path: file.path.slice(5) })),
+  };
+  function receipt(value = document) { return save('consumer-build-receipt.json', JSON.stringify(value)).sha256; }
+  return { root, save, document, receipt };
+}
+
+test('an explicitly bound receipt must describe the exact isolated dist, manifest and lock', t => {
+  const f = fixture(t);
+  const hash = f.receipt();
+  assert.equal(verifyConsumerFixture(f.root, hash).root, f.root);
+  assert.throws(() => verifyConsumerFixture(f.root, '0'.repeat(64)), /receipt digest/i);
+  assert.throws(() => verifyConsumerFixture(f.root, f.receipt({ ...f.document, typecheck: 'not-run' })), /typecheck/i);
+  assert.throws(() => verifyConsumerFixture(f.root, f.receipt({ ...f.document, distFiles: [{ path: '../outside.js', sha256: 'a'.repeat(64), size: 1 }] })), /inventory/i);
+  f.receipt();
+  f.save('package-lock.json','changed');
+  assert.throws(() => verifyConsumerFixture(f.root, hash), /fixture lock digest/i);
+});
+
+test('dist additions, modified bytes and links do not pass a previously verified receipt', t => {
+  const f = fixture(t);
+  const hash = f.receipt();
+  f.save('dist/extra.css','*{}');
+  assert.throws(() => verifyConsumerFixture(f.root, hash), /dist inventory/i);
+  rmSync(path.join(f.root,'dist/extra.css'));
+  f.save('dist/index.html','modified');
+  assert.throws(() => verifyConsumerFixture(f.root, hash), /dist inventory/i);
+  f.save('dist/index.html','<html></html>');
+  symlinkSync(path.join(f.root,'package.json'),path.join(f.root,'dist','outside.js'));
+  assert.throws(() => verifyConsumerFixture(f.root, hash), /regular|symlink/i);
+});
+
+const button = (kind, clipPath) => ({
+  tag: 'BUTTON', type: 'button', classes: kind === 'default' ? ['rounded-md','bg-[var(--df-surface)]'] : ['font-mono','bg-[var(--ac-bg)]'],
+  clipPath, background: 'rgb(12, 25, 36)', border: 1, borderStyle:'solid', borderColor:'rgb(5, 7, 9)',
+});
+function initial() {
+  return {
+    path: '/', theme: 'cyan', colorTheme: 'cyan', colorData: 'present', accent: 'rgb(0, 217, 255)', version: 'default',
+    panelRef: 'SECTION', panelTitle: 'Consumer System panel', panelLabelMatches: true, noticeRole: 'group',
+    defaultButton: button('default','none'), angularButton: button('angular','polygon(1px 0px, 0px 1px, 0px 0px)'),
+    inheritedButton: button('default','none'), submitType: 'submit', resetType: 'reset', disabled: true,
+    customType: 'button', customVisual: 'outline', customHasPopup: 'dialog', slotType: 'button', slotAnchorType: null,
+    slotAnchorHref: '#slot-target', noticeLive: false, input: 'initial', selected: 'alpha', selectLabel:'Alpha', radio: 'first', submits: '0', resets: '0', disabledClicks: '0',
+    spinnerRole: 'status', spinnerLabel: 'Consumer loading', namedTypographyTag: 'H2', namedTypographyMono: true,
+    fallbackTypographyTag: 'H2', fallbackTypographyMono: false, typographyParts: 'H2-present',
+    nativeHref: '#target', routerHref: '/second', routerLocation: '/first', cardTitle: 'Card from packed SDK', cardTitleTag:'H3', cardTag:'DIV', cardBodyTag:'DIV', cardContainsTitleAndBody:true, cardBodyContainsForm:true,
+  };
+}
+test('consumer canary requires actual styled family nodes and complete accessible controls', () => {
+  const good = initial();
+  assert.doesNotThrow(() => assertInitialConsumer(good));
+  for (const bad of [
+    {...good,colorData:'missing'}, {...good,accent:''}, {...good,panelLabelMatches:false},
+    {...good,angularButton:{...good.angularButton,clipPath:'none'}},
+    {...good,defaultButton:{...good.defaultButton,classes:[]}},
+    {...good,defaultButton:{...good.defaultButton,background:'rgba(0, 0, 0, 0)'}},
+    {...good,customType:null}, {...good,slotAnchorType:'submit'}, {...good,noticeLive:true}, {...good,selectLabel:''}, {...good,routerHref:'#target'},
+    {...good,spinnerRole:'div'}, {...good,namedTypographyMono:false}, {...good,cardTitle:null},
+    {...good,noticeRole:'unexpected-live'}, {...good,cardTitleTag:'DIV'}, {...good,cardTag:null},
+    {...good,cardBodyTag:null}, {...good,cardContainsTitleAndBody:false}, {...good,cardBodyContainsForm:false},
+  ]) assert.throws(() => assertInitialConsumer(bad));
+});
+
+test('width, Router context and effect assertions reject clipped controls, document navigation and fake glow', () => {
+  const good = { viewport: 320, client: 320, scroll: 320, bounds: [[5,315],[20,110],[12,200]] };
+  assert.doesNotThrow(() => assertConsumerWidth(good,320,3));
+  assert.throws(() => assertConsumerWidth({...good,scroll:350},320,3));
+  assert.throws(() => assertConsumerWidth({...good,bounds:[[5,330],[20,110],[12,200]]},320,3));
+  assert.throws(() => assertConsumerWidth({...good,bounds:[]},320,3));
+  assert.doesNotThrow(() => assertRouterNavigation({ before:'http://127.0.0.1:4174/#target', after:'http://127.0.0.1:4174/#target', location:'/second' }));
+  assert.throws(() => assertRouterNavigation({ before:'http://127.0.0.1:4174/#target', after:'http://127.0.0.1:4174/second', location:'/second' }));
+  assert.throws(() => assertRouterNavigation({ before:'same', after:'same', location:'/first' }));
+  assert.doesNotThrow(() => assertFrameEffect({ reduced:false, filter:'drop-shadow(rgb(1, 2, 3) 0px 0px 5px)' },false));
+  assert.doesNotThrow(() => assertFrameEffect({ reduced:true, filter:'none' },true));
+  assert.throws(() => assertFrameEffect({ reduced:false, filter:'none' },false));
+  assert.throws(() => assertFrameEffect({ reduced:false, filter:'none' },true));
+});
+
+
+test('consumer static server contract serves exact verified bytes only and enforces local host/CSP', t => {
+  const f = fixture(t);
+  const receipt = f.receipt();
+  const verified = verifyConsumerFixture(f.root, receipt);
+  assert.equal(typeof contract.resolveConsumerStaticResponse, 'function');
+  const response = (url, method='GET', host='127.0.0.1:4174') => contract.resolveConsumerStaticResponse(verified.assets, { url, method, host });
+  const html = response('/');
+  assert.equal(html.status, 200);
+  assert.equal(html.body.toString(), '<html></html>');
+  assert.match(html.headers['content-type'], /^text\/html/);
+  const css = response('/assets/index.css');
+  assert.equal(css.body.toString(), 'body{}');
+  assert.match(css.headers['content-type'], /^text\/css/);
+  assert.match(response('/assets/index.js').headers['content-type'], /javascript/);
+  assert.match(html.headers['content-security-policy'], /connect-src 'self'/);
+  assert.match(html.headers['content-security-policy'], /frame-src 'none'/);
+  assert.match(html.headers['content-security-policy'], /worker-src 'none'/);
+  assert.equal(response('/assets/index.js','HEAD').body.length, 0);
+  for (const url of ['/package.json','/../package.json','/assets/../index.html','/%69ndex.html','/index.html?x=1','http://evil.test/index.html','//index.html','/missing.js']) {
+    assert.notEqual(response(url).status, 200, url);
+  }
+  assert.notEqual(response('/','POST').status,200);
+  assert.notEqual(response('/','GET','evil.test').status,200);
+  // Serving reads retained receipt-verified bytes, not a file that could change
+  // after verification; final recheck will reject the changed fixture.
+  f.save('dist/assets/index.js','changed after verification');
+  assert.equal(response('/assets/index.js').body.toString(),'export {}');
+  assert.throws(()=>verifyConsumerFixture(f.root,receipt),/dist inventory/i);
+});
+
+test('a receipt without actual JS or CSS cannot admit a browser run', t => {
+  const f = fixture(t);
+  rmSync(path.join(f.root,'dist/assets/index.css'));
+  const noCss = {...f.document,distFiles:f.document.distFiles.filter(x=>!x.path.endsWith('.css'))};
+  assert.throws(()=>verifyConsumerFixture(f.root,f.receipt(noCss)),/styles|CSS/i);
+});
+
+
+test('focus witness rejects lost focus, invisible or zero-width outlines and unchanged/transparent rings', () => {
+  const flag={active:true,visible:true,outlineStyle:'solid',outlineWidth:'0px',outlineColor:'rgba(0, 0, 0, 0)',beforeShadow:'none',boxShadow:'none'};
+  assert.throws(()=>contract.assertVisibleKeyboardFocus(flag));
+  const outline={...flag,outlineWidth:'2px',outlineColor:'rgb(0, 255, 255)'};
+  assert.doesNotThrow(()=>contract.assertVisibleKeyboardFocus(outline));
+  assert.throws(()=>contract.assertVisibleKeyboardFocus({...outline,visible:false}));
+  const ring={...flag,boxShadow:'rgb(1, 2, 3) 0px 0px 0px 2px'};
+  assert.doesNotThrow(()=>contract.assertVisibleKeyboardFocus(ring));
+  assert.throws(()=>contract.assertVisibleKeyboardFocus({...ring,beforeShadow:ring.boxShadow}));
+  assert.throws(()=>contract.assertVisibleKeyboardFocus({...ring,boxShadow:'rgba(0, 0, 0, 0) 0px 0px 0px 2px'}));
+});
+
+test('computed family background, focus and decorative glow reject modern zero-alpha and zero-radius witnesses', () => {
+  const transparentColors = [
+    'transparent', 'rgba(1, 2, 3, 0)', 'rgba(1, 2, 3, 0.000)',
+    'rgb(1 2 3 / 0)', 'rgba(1 2 3 / 0%)', 'oklch(0.5 0.2 120 / 0.0%)',
+    'color(srgb 1 0 0 / 0e0)', 'color(display-p3 1 0 0 / -0)',
+    'hsl(0 100% 50% / .0)', 'not-a-color',
+  ];
+  const focus = {active:true,visible:true,outlineStyle:'solid',outlineWidth:'2px',beforeShadow:'none',boxShadow:'none'};
+  const enabled = filter => assertFrameEffect({reduced:false,filter},false);
+  for (const color of transparentColors) {
+    assert.throws(()=>contract.assertFamilyButton({...button('default','none'),background:color},'default'), undefined, color);
+    assert.throws(()=>contract.assertFamilyButton({...button('default','none'),borderColor:color},'default'), undefined, color);
+    assert.throws(()=>contract.assertVisibleKeyboardFocus({...focus,outlineWidth:'0px',boxShadow:color+' 0px 0px 0px 2px'}), undefined, color);
+    assert.throws(()=>contract.assertVisibleKeyboardFocus({...focus,outlineColor:color}), undefined, color);
+    assert.throws(()=>enabled(`drop-shadow(${color} 0px 0px 5px)`), undefined, color);
+  }
+  for (const filter of ['drop-shadow(rgb(1, 2, 3) 0px 0px 0px)','drop-shadow(rgb(1, 2, 3) 1px 1px 0px)',
+    'drop-shadow(rgb(1, 2, 3) 0px 0px -1px)','drop-shadow(rgb(1, 2, 3) 0px 0px)',
+    'drop-shadow(rgb(1, 2, 3) invalid 0px 5px)','drop-shadow(rgb(1, 2, 3) 0px 0px 5px) blur(3px)']) {
+    assert.throws(()=>enabled(filter), undefined, filter);
+  }
+  for (const color of ['rgb(1, 2, 3)', 'rgba(1, 2, 3, 0.01)', 'rgb(1 2 3 / 10%)',
+    'oklch(0.5 0.2 120 / .5)', 'color(display-p3 1 0 0 / 25%)']) {
+    assert.doesNotThrow(()=>contract.assertFamilyButton({...button('default','none'),background:color},'default'));
+    assert.doesNotThrow(()=>contract.assertVisibleKeyboardFocus({...focus,outlineColor:color}));
+    assert.doesNotThrow(()=>enabled(`drop-shadow(${color} 0px 0px 5px)`));
+    assert.doesNotThrow(()=>enabled(`drop-shadow(0px 0px 5px ${color})`));
+  }
+});
+
+test('browser snapshot reads live role on the actual notice root and Card containment, not globally matching text', async () => {
+  const {initialSnapshot}=await import('../sdk-consumer-browser-smoke.mjs');
+  const roleSelector='[role="alert" i],[role="status" i]';
+  const group={getAttribute:name=>name==='role'?'group':null};
+  const notice={role:'group',liveChild:false,
+    matches(selector){return selector===roleSelector&&['alert','status'].includes(this.role)||selector==='[role="group"]'&&this.role==='group';},
+    querySelector(selector){return selector===roleSelector&&this.liveChild?{}:selector==='[role="group"]'?group:null;},
+    getAttribute(name){return name==='role'?this.role:null;}};
+  const title={tagName:'H3',textContent:'Card from packed SDK'};
+  const form={tagName:'FORM'};
+  const body={tagName:'DIV',contains:element=>element===form};
+  const card={tagName:'DIV',contains:element=>element===title||element===body};
+  const nodes={'notice':notice,'consumer-card':card,'consumer-card-title':title,'consumer-card-body':body,'fixture-form':form};
+  const document={getElementById:id=>nodes[id]};
+  const snapshot=()=>initialSnapshot(document,{pathname:'/'},()=>{throw Error('unexpected style request');});
+  assert.equal(snapshot().noticeRole,'group');
+  assert.equal(snapshot().cardContainsTitleAndBody,true);
+  assert.equal(snapshot().cardBodyContainsForm,true);
+  for (const role of ['alert','status']) {
+    notice.role=role;
+    assert.equal(snapshot().noticeRole,'unexpected-live');
+  }
+  notice.role='group';notice.liveChild=true;
+  assert.equal(snapshot().noticeRole,'unexpected-live');
+  card.contains=element=>element===body;
+  assert.equal(snapshot().cardTitle,'Card from packed SDK');
+  assert.equal(snapshot().cardContainsTitleAndBody,false);
+  body.contains=()=>false;
+  assert.equal(snapshot().cardBodyContainsForm,false);
+});

@@ -1,5 +1,7 @@
 import { Slot } from '@radix-ui/react-slot';
 import * as React from 'react';
+import type { NativeButtonType } from './button-native-type';
+import { resolveButtonTarget } from './button-target';
 /**
  * Component type defines the structural visual treatment
  * All 15 types as defined in _base.md
@@ -32,7 +34,7 @@ export type ButtonType =
  */
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon';
 
-export interface ButtonBaseProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
+export interface ButtonBaseProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   /**
    * Render as a different element using Radix Slot
    * Useful for link buttons: <Button asChild><a href="/path">Link</a></Button>
@@ -49,7 +51,7 @@ export interface ButtonBaseProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
    * HTML button type attribute
    * @default 'button'
    */
-  htmlType?: 'button' | 'submit' | 'reset';
+  htmlType?: NativeButtonType;
   
   /**
    * Semantic color variant (primary, destructive, success, etc.)
@@ -96,7 +98,8 @@ export const ButtonBase = React.forwardRef<HTMLButtonElement, ButtonBaseProps>(
     {
       asChild = false,
       visualType = 'default',
-      htmlType = 'button',
+      type: nativeType,
+      htmlType,
       variant,
       size = 'md',
       loading = false,
@@ -109,6 +112,7 @@ export const ButtonBase = React.forwardRef<HTMLButtonElement, ButtonBaseProps>(
     ref
   ) => {
     const Comp = asChild ? Slot : 'button';
+    const target = resolveButtonTarget(asChild, children, htmlType, nativeType);
     
     // Compute disabled state - loading implies disabled interaction
     const isDisabled = disabled || loading;
@@ -116,8 +120,6 @@ export const ButtonBase = React.forwardRef<HTMLButtonElement, ButtonBaseProps>(
     return (
       <Comp
         ref={ref}
-        // Default to type="button" to prevent form submission
-        type={asChild ? undefined : htmlType}
         disabled={isDisabled}
         aria-disabled={loading ? true : ariaDisabled}
         aria-busy={loading ? true : undefined}
@@ -127,8 +129,9 @@ export const ButtonBase = React.forwardRef<HTMLButtonElement, ButtonBaseProps>(
         data-loading={loading ? '' : undefined}
         data-full-width={fullWidth ? '' : undefined}
         {...props}
+        type={target.type}
       >
-        {children}
+        {target.children}
       </Comp>
     );
   }

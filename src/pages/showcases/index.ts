@@ -3,6 +3,9 @@
  * Central export file for all component showcases
  */
 
+// Compositions
+export { SystemShowcase } from './compositions/SystemShowcase';
+
 // Buttons & Actions
 export { ButtonGroupShowcase } from './buttons/ButtonGroupShowcase';
 export { ButtonShowcase } from './buttons/ButtonShowcase';
@@ -69,6 +72,8 @@ export { SonnerShowcase } from './feedback/SonnerShowcase';
  * Maps component slug to showcase component
  */
 export const showcaseRegistry = {
+  // Compositions
+  'system': () => import('./compositions/SystemShowcase'),
   // Buttons & Actions
   'button': () => import('./buttons/ButtonShowcase'),
   'button-group': () => import('./buttons/ButtonGroupShowcase'),

@@ -3,7 +3,7 @@
  * Dynamically loads components, configs, and variants based on version
  */
 
-import type { Version, Variant, VariantConfig, VariantColors } from '../types/common';
+import { VERSIONS, type Version, type Variant, type VariantConfig, type VariantColors } from '../types/common.ts';
 
 // ============================================================================
 // CACHES
@@ -133,15 +133,9 @@ export function mergeStyles(
  * Get all available versions for a component
  */
 export async function getAvailableVersions(componentName: string): Promise<Version[]> {
-  const versions: Version[] = [
-    'angular-corner', 'circuit-board', 'data-panel', 'default',
-    'energy-shield', 'holo-frame', 'matrix-grid', 'neon',
-    'quantum-gate', 'tactical-hud', 'tech-panel', 'terminal-window',
-  ];
-
   const available: Version[] = [];
   
-  for (const version of versions) {
+  for (const version of VERSIONS) {
     try {
       await import(`../components/${version}/${componentName}.tsx`);
       available.push(version);

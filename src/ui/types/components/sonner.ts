@@ -1,43 +1,19 @@
-/**
- * Sonner Component Type Definitions & Version Declaration
- * Type-first implementation: versions declared before components exist
- * 
- * Sonner is a toast/notification library with 19 different design system versions
- * and 5 distinct toast type styles.
- */
-
-import React from 'react';
+/** Sonner selector and historical descriptive metadata. */
+import type React from 'react';
 import type { ColorType } from '../colors.d.js';
+import type { Version } from '../common';
+import type { SonnerToastOptions } from '../../components/_shared/sonner-style-props';
 
 /**
- * Sonner Toast Versions - 19 futuristic/themed toast notification styles
- * 
- * Basic Versions (3):
- * - default: Standard system toast
- * - compact: Smaller, minimal toast
- * - floating: Floating action style
- * 
- * Cyber/Futuristic Versions (10):
- * - angular-corner: Beveled corners with tech notches
- * - holo-frame: Octagonal holographic style
- * - data-panel: Asymmetric data display
- * - circuit-board: Circuit trace patterns
- * - quantum-gate: Hexagonal quantum aesthetic
- * - tactical-hud: Military HUD style
- * - energy-shield: Force field effect
- * - terminal-window: Command line aesthetic
- * - matrix-grid: Digital grid pattern
- * - neon: Intense neon glow
- * 
- * Specialized Versions (6):
- * - tech-panel: Modern tech dashboard
- * - glass-morphism: Frosted glass effect
- * - minimalist: Ultra-clean minimal design
- * - gradient-wave: Flowing gradient animation
- * - pixel-art: Retro pixel aesthetic
- * - hologram: 3D holographic projection
+ * Public selector accepts canonical UI families and open custom strings.
+ * Legacy floating, minimalist, gradient-wave, pixel-art and hologram names
+ * are preserved as strings/metadata, not named implementations. Missing
+ * source modules keep the generic handler's existing load-error fallback.
  */
-export type SonnerVersion =
+export type SonnerVersion = Version;
+
+/** Exact historical metadata keys (not a source availability list). */
+export type SonnerConfiguredVersion =
   | 'default'
   | 'compact'
   | 'floating'
@@ -87,11 +63,11 @@ export type SonnerPosition =
   | 'bottom-right';
 
 /**
- * Metadata for each Sonner version
+ * Historical descriptive metadata for configured Sonner versions
  */
 export interface SonnerVersionConfig {
   /** Unique version ID */
-  version: SonnerVersion;
+  version: SonnerConfiguredVersion;
   
   /** Human-readable name */
   name: string;
@@ -128,9 +104,9 @@ export interface SonnerVersionConfig {
 }
 
 /**
- * All Sonner versions and their configurations
+ * Historical 19 records, including five names without Toaster source modules.
  */
-export const SONNER_VERSION_CONFIGS: Record<SonnerVersion, SonnerVersionConfig> = {
+export const SONNER_VERSION_CONFIGS: Record<SonnerConfiguredVersion, SonnerVersionConfig> = {
   default: {
     version: 'default',
     name: 'Default Toast',
@@ -398,6 +374,13 @@ export const SONNER_VERSION_CONFIGS: Record<SonnerVersion, SonnerVersionConfig> 
   },
 };
 
+/** Missing metadata uses default metadata only, not a default component. */
+export function getSonnerVersionConfig(version: SonnerVersion): SonnerVersionConfig {
+  return (Object.hasOwn(SONNER_VERSION_CONFIGS, version)
+    ? SONNER_VERSION_CONFIGS[version as SonnerConfiguredVersion]
+    : undefined) || SONNER_VERSION_CONFIGS.default;
+}
+
 /**
  * Sonner Component Props
  */
@@ -417,6 +400,9 @@ export interface SonnerProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Duration in seconds before auto-dismiss */
   duration?: number;
   
+  /** Optional native Sonner toast options; supplied fields override defaults. */
+  toastOptions?: SonnerToastOptions;
+
   /** Show progress loader animation */
   showLoader?: boolean;
   
