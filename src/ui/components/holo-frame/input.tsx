@@ -9,7 +9,7 @@ export interface InputProps extends InputBaseProps {
 
 const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = false) => {
   if (invalid) {
-    return 'border-[var(--hf-chromatic-r)] text-[var(--hf-chromatic-r)] placeholder:text-[var(--hf-chromatic-r)]/50 focus:border-[var(--hf-chromatic-r)] focus:ring-[var(--hf-chromatic-r)]/20 bg-[var(--hf-chromatic-r)]/5';
+    return 'border-[var(--hf-chromatic-r)] text-[var(--hf-chromatic-r)] placeholder:text-[var(--hf-chromatic-r)]/50 focus:border-[var(--hf-chromatic-r)] bg-[var(--hf-chromatic-r)]/5';
   }
 
   switch (visualType) {
@@ -18,9 +18,9 @@ const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = 
     case 'outline':
       return 'bg-transparent border border-[var(--hf-border-main)] text-[var(--hf-border-main)] placeholder:text-[var(--hf-border-main)]/50 focus:bg-[var(--hf-surface)]';
     case 'ghost':
-      return 'bg-transparent border-none text-[var(--hf-text)] placeholder:text-[var(--hf-text)] focus:bg-[var(--hf-surface)] focus:border focus:border-[var(--hf-border-main)]';
+      return 'bg-transparent border-none text-[var(--hf-text)] placeholder:text-[var(--hf-text)] focus:bg-[var(--hf-surface)]';
     case 'soft':
-      return 'bg-[var(--hf-border-main)]/10 border-none text-[var(--hf-border-main)] placeholder:text-[var(--hf-border-main)]/50 focus:bg-[var(--hf-border-main)]/20 focus:border focus:border-[var(--hf-border-main)]';
+      return 'bg-[var(--hf-border-main)]/10 border-none text-[var(--hf-border-main)] placeholder:text-[var(--hf-border-main)]/50 focus:bg-[var(--hf-border-main)]/20';
     case 'subtle':
       return 'bg-[var(--hf-surface)]/50 border-none text-[var(--hf-text)] placeholder:text-[var(--hf-text)] focus:bg-[var(--hf-surface)] focus:text-[var(--hf-text)]';
     case 'flat':
@@ -28,7 +28,7 @@ const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = 
     case 'neutral':
       return 'bg-[var(--hf-surface)] border border-[var(--hf-border-dim)] text-[var(--hf-text)] placeholder:text-[var(--hf-text)] focus:border-[var(--hf-text)]';
     case 'elevated':
-      return 'bg-[var(--hf-surface)] border-none text-[var(--hf-text)] shadow-[0_4px_20px_rgba(0,0,0,0.5)] focus:shadow-[0_4px_20px_rgba(0,200,255,0.1)] focus:border focus:border-[var(--hf-border-main)]';
+      return 'bg-[var(--hf-surface)] border-none text-[var(--hf-text)] shadow-[0_4px_20px_rgba(0,0,0,0.5)] focus:shadow-[0_4px_20px_rgba(0,200,255,0.1)]';
     case 'unstyled':
       return '';
     default:
@@ -57,9 +57,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         style={style}
         className={cn(holoFrameEffectsClass(effects), 
           'w-full font-mono font-medium',
-          'transition-all duration-200 outline-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--hf-text)]',
+          'transition-all duration-200 motion-reduce:transition-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--hf-text)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
-          'focus:ring-2 focus:ring-offset-2 focus:ring-offset-[var(--hf-bg)] focus:ring-transparent', // Hide default ring, use border
+          visualType !== 'unstyled' && 'focus-visible:outline-2 focus-visible:outline-offset-2',
+          visualType !== 'unstyled' && (invalid ? 'focus-visible:outline-[var(--hf-chromatic-r)]' : 'focus-visible:outline-[var(--hf-border-main)]'),
           getVisualTypeStyles(visualType, invalid),
           getSizeStyles(inputSize),
           className
