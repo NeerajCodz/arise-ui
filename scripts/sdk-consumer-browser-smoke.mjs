@@ -464,6 +464,10 @@ async function main() {
     await checkProgressSlots(true);
     console.log('PASS: packed Progress caller SECTION and inline SPAN, both refs/events, retained content and determinate/indeterminate range paint');
 
+    const { assertPackedProgressMotion } = await import('./progress-motion-browser.mjs');
+    await assertPackedProgressMotion({ send, evaluate, click, poll, settle, health });
+    console.log('PASS: packed real Progress transform transition, immediate unknown/null and reduced/forced numeric ranges');
+
 
     // Exercise the public ColorProvider in the already isolated installed SDK
     // and generated-wrapper fixture; restore Cyan before any later work.
