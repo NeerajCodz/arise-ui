@@ -159,3 +159,24 @@ test('Quantum selected checkbox, tab and gallery toggle ink contrasts against it
     for(const id of ['checkbox-inline','tab-child-caller','toggle-child-caller','group-child-caller']) assert.match(button(id),/color:#abcdef/,'actual host inline color preserved: '+id);
   } finally { await loader.unregister(); }
 });
+
+test('packed Quantum iris witness rejects missing native state, unrelated ink, translucency and historical low contrast', async () => {
+  const { assertQuantumIrisPaint } = await import('../../../scripts/quantum-selection-browser-contract.mjs');
+  const iris=[102,0,255,255],white=[255,255,255,255],oldDark=[6,5,16,255];
+  const good={tag:'BUTTON',type:'button',ref:'BUTTON',role:'checkbox',state:'checked',checked:'true',
+    focused:true,focusVisible:true,forced:false,opacity:'1',background:iris,fillToken:iris,ink:white,inkToken:white,
+    indicator:{stroke:white,opacity:'1',strokeOpacity:'1'}};
+  assert.ok(assertQuantumIrisPaint(good,'checkbox',{focused:true,focusVisible:true})>=3);
+  for(const bad of [
+    {...good,ref:undefined},{...good,checked:'false'},{...good,focused:false},
+    {...good,inkToken:oldDark,ink:oldDark,indicator:{...good.indicator,stroke:oldDark}},
+    {...good,background:[0,0,0,255]},
+    {...good,indicator:{...good.indicator,stroke:[230,230,230,255]}},
+    {...good,indicator:{...good.indicator,strokeOpacity:'.5'}},
+    {...good,inkToken:[255,255,255,180],ink:[255,255,255,180]},
+  ]) assert.throws(()=>assertQuantumIrisPaint(bad,'checkbox',{focused:true,focusVisible:true}));
+  const tab={...good,role:'tab',state:'active',selected:'true',hover:true,active:true,indicator:null};
+  assert.ok(assertQuantumIrisPaint(tab,'tab',{hover:true,active:true})>=4.5);
+  assert.throws(()=>assertQuantumIrisPaint({...tab,ink:[0,0,0,255],inkToken:[0,0,0,255]},'tab'));
+  assert.throws(()=>assertQuantumIrisPaint({...tab,active:false},'tab',{hover:true,active:true}));
+});

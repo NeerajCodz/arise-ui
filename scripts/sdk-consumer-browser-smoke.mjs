@@ -16,6 +16,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
 
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
+import { runPackedQuantumIrisCanary } from './quantum-selection-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -778,6 +779,7 @@ async function main() {
       }
       console.log('PASS: actual consumer width '+width);
     }
+    await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
