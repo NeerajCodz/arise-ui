@@ -60,6 +60,63 @@ function VersionColorLeaseCanary() {
   </section>;
 }
 
+// The ordinary Holo host may add/remove its decorative ring, never remount
+// either of two keyed, stateful caller children or lose their native refs.
+type HoloFixtureRef<T extends HTMLElement> = (node: T | null) => void | (() => void);
+
+function HoloFixtureInput({ bind }: { bind: HoloFixtureRef<HTMLInputElement> }) {
+  const [value,setValue] = useState('initial');
+  return <input id="holo-reconcile-input" aria-label="Holo caller edit" ref={bind}
+    value={value} style={{maxWidth:'100%'}} onChange={event=>setValue(event.target.value)}/>;
+}
+
+function HoloFixtureAction({ bind }: { bind: HoloFixtureRef<HTMLButtonElement> }) {
+  const [count,setCount] = useState(0);
+  return <button id="holo-reconcile-action" type="button" ref={bind} onClick={()=>setCount(value=>value+1)}>Count {count}</button>;
+}
+
+function HoloReconciliationCanary() {
+  const [fallback,setFallback] = useState(false);
+  const report = useRef<HTMLOutputElement>(null);
+  const life = useRef({ nodes:[null,null,null] as (HTMLElement|null)[], attach:[0,0,0], cleanup:[0,0,0] });
+  const publish = () => {
+    const out = report.current, state = life.current;
+    if(out) out.textContent=JSON.stringify({attach:state.attach,cleanup:state.cleanup,refs:state.nodes.map(node=>node?.id??null)});
+  };
+  const [bindings] = useState(() => {
+    const track = <T extends HTMLElement,>(index:number):HoloFixtureRef<T> => node => {
+      if(!node)return;
+      life.current.nodes[index]=node;life.current.attach[index]++;publish();
+      return () => {
+        life.current.cleanup[index]++;
+        if(life.current.nodes[index]===node)life.current.nodes[index]=null;
+        publish();
+      };
+    };
+    return {host:track<HTMLDivElement>(0),input:track<HTMLInputElement>(1),action:track<HTMLButtonElement>(2)};
+  });
+  useEffect(publish,[fallback]);
+  return <section id="holo-reconcile-fixture" aria-label="Holo caller child reconciliation" style={{minWidth:0}}>
+    <button id="holo-reconcile-toggle" type="button" aria-pressed={fallback}
+      onPointerDown={event=>{
+        event.currentTarget.dataset.holoTrustedDown=String(event.isTrusted);
+        // The fixture's focus-preserving toggle lets real trusted pointer
+        // events expose an unintended input unmount rather than focus handoff.
+        event.preventDefault();
+      }}
+      onClick={event=>{
+        event.currentTarget.dataset.holoTrustedClick=String(event.isTrusted);
+        setFallback(value=>!value);
+      }}>Toggle caller padding</button>
+    <output id="holo-reconcile-refs" ref={report} hidden/>
+    <Card id="consumer-holo-reconcile" version="holo-frame" type="default"
+      ref={bindings.host} style={fallback?{padding:8}:undefined}>
+      <HoloFixtureInput key="edit" bind={bindings.input}/>
+      <HoloFixtureAction key="action" bind={bindings.action}/>
+    </Card>
+  </section>;
+}
+
 const consumerQuest = [
   {id:'a',title:'Read checklist',state:'complete'},
   {id:'b',title:'Confirm sample',state:'active'},
@@ -184,6 +241,8 @@ function Consumer() {
         <p>Ordinary Tech content</p>
       </Card>
     ))}
+
+    <HoloReconciliationCanary/>
 
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>

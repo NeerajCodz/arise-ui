@@ -86,7 +86,13 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         )}
         {...props}
       >
-        {shape ? <>{children}<span aria-hidden="true" className="arise-holo-card-frame__ring" /></> : children}
+        {/* Preserve one caller-child reconciliation boundary while only the
+            optional paint child enters/leaves the ordinary host. Native Slot
+            and raw HTML must still receive their original bare children. */}
+        {asChild || props.dangerouslySetInnerHTML ? children : <>
+          {children}
+          {shape && <span aria-hidden="true" className="arise-holo-card-frame__ring" />}
+        </>}
       </CardBase>
     );
   }

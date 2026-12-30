@@ -179,3 +179,28 @@ test('actual Holo gallery witness derives all slanted edges, joins and normal th
   const restored=structuredClone(visible);restored[slant][0][1]-=1;
   assert.throws(()=>assertHoloNaturalPixels(probes,visible,samples,restored,ink),/restored.*pixels/);
 });
+
+test('ordinary Holo Card keeps the same React caller-child tree across both contour eligibility transitions',()=>{
+  // This structural React element check pins the reconciliation boundary.
+  // The packed/wrapper Chromium canary independently mounts and edits two
+  // keyed stateful caller children to verify the observable runtime behavior.
+  const keyed=[<input key="input" defaultValue="caller"/>,<button key="button">Caller action</button>];
+  type ChildProps={children?:React.ReactNode};
+  const render=(Card as unknown as {render(props:React.ComponentProps<typeof Card>,ref:React.ForwardedRef<HTMLDivElement>):React.ReactElement<ChildProps>}).render;
+  const shaped=render({children:keyed},null);
+  const native=render({children:keyed,style:{padding:8}},null);
+  const again=render({children:keyed},null);
+  assert.equal(shaped.type,native.type);
+  for(const element of [shaped,native,again]){
+    const body=element.props.children;
+    assert.ok(React.isValidElement<ChildProps>(body),'ordinary body must retain its stable React Fragment boundary');
+    assert.equal(body.type,React.Fragment);
+    assert.ok(Array.isArray(body.props.children));
+    assert.equal(body.props.children[0],keyed,'original caller array must occupy the same first fragment position');
+  }
+  const slotChild=<section key="slot">{keyed}</section>;
+  const slot=render({asChild:true,children:slotChild},null);
+  assert.equal(slot.props.children,slotChild,'Slot must receive its single original child directly');
+  const raw=render({dangerouslySetInnerHTML:{__html:'<p>Caller markup</p>'}},null);
+  assert.equal(raw.props.children,undefined,'raw HTML host must not receive a Fragment child');
+});
