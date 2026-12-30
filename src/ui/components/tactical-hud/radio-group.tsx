@@ -31,9 +31,9 @@ const RadioGroupItem = React.forwardRef<
       style={{ ...bracketsStyle, '--corner': '4px', '--width': '1px', '--pip': '0px', ...style } as React.CSSProperties}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
+      {props.asChild ? props.children : <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
         <div className="h-2.5 w-2.5 bg-current" style={{ clipPath: 'polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%)' } as React.CSSProperties} />
-      </RadioGroupPrimitive.Indicator>
+      </RadioGroupPrimitive.Indicator>}
     </RadioGroupPrimitive.Item>
   );
 });

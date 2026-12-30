@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './radio-group-slot-ssr.test.tsx';
 import './textarea-autogrow.test.tsx';
 import type { CSSProperties } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
