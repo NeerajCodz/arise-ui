@@ -3,6 +3,7 @@ import * as React from 'react';
 import { ToggleGroupPrimitive } from '../_base/toggle-group';
 import { type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
+import { preserveSelectedIrisCallerInk } from './_selected-iris-ink';
 import { quantumGateEffectsClass, type QuantumGateEffects } from './_effects';
 import { toggleVariants } from './toggle';
 
@@ -43,10 +44,10 @@ const ToggleGroupItem = React.forwardRef<
     <ToggleGroupPrimitive.Item
       ref={ref}
       className={cn(quantumGateEffectsClass(effects), 
-        toggleVariants({
+        preserveSelectedIrisCallerInk(toggleVariants({
           variant: resolveToggleStructure(context.visualType ?? visualType, context.variant || variant),
           size: context.size || size,
-        }),
+        }), className, props.asChild ? children : undefined),
         className
       )}
       style={{ } as React.CSSProperties}

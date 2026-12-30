@@ -99,7 +99,10 @@ test('width, Router context and effect assertions reject clipped controls, docum
   const good = { viewport: 320, client: 320, scroll: 320, bounds: [[5,315],[20,110],[12,200]] };
   assert.doesNotThrow(() => assertConsumerWidth(good,320,3));
   assert.throws(() => assertConsumerWidth({...good,scroll:350},320,3));
-  assert.throws(() => assertConsumerWidth({...good,bounds:[[5,330],[20,110],[12,200]]},320,3));
+  assert.throws(() => assertConsumerWidth({...good,scroll:350,offenders:[{id:'quantum-iris-list',right:350}]},320,3), /consumer horizontal overflow: .*"scroll":350.*quantum-iris-list/);
+  assert.doesNotThrow(() => assertConsumerWidth({...good,scroll:321},320,3));
+  assert.throws(() => assertConsumerWidth({...good,scroll:322},320,3));
+  assert.throws(() => assertConsumerWidth({...good,boundIds:['quantum-iris-list','b','c'],bounds:[[5,330],[20,110],[12,200]]},320,3),/consumer control outside viewport: .*quantum-iris-list.*330/);
   assert.throws(() => assertConsumerWidth({...good,bounds:[]},320,3));
   assert.doesNotThrow(() => assertRouterNavigation({ before:'http://127.0.0.1:4174/#target', after:'http://127.0.0.1:4174/#target', location:'/second' }));
   assert.throws(() => assertRouterNavigation({ before:'http://127.0.0.1:4174/#target', after:'http://127.0.0.1:4174/second', location:'/second' }));
@@ -432,4 +435,45 @@ test('packed width diagnostics retain the original strict thresholds for page an
     /consumer horizontal overflow[\s\S]*"scroll":770/);
   assert.throws(()=>assertConsumerWidth({...good,bounds:[[5,770]]},768,1),
     /consumer control outside viewport[\s\S]*actual-control/);
+});
+
+
+test('combined width snapshot preserves first bounds and independently ranks native overflow witnesses', async () => {
+  const { widthSnapshot } = await import('../sdk-consumer-browser-smoke.mjs');
+  const node=(id,right,clientWidth=right,scrollWidth=clientWidth,parentElement=null)=>({
+    id,tagName:'DIV',clientWidth,scrollWidth,parentElement,
+    getBoundingClientRect:()=>({left:0,right,top:0,bottom:44,width:right,height:44}),
+    getAttribute:()=>null,
+  });
+  const body=node('body',920,768,920);
+  const shallow=node('shallow',900,900,900,body);
+  const deep=node('deep',900,900,900,shallow);
+  const own=node('own-overflow',750,750,1500,body);
+  const fillers=Array.from({length:15},(_,i)=>node('spill-'+i,780+i,780+i,780+i,body));
+  let reads=0, scroll=920;
+  const control={...node('control',760,755,755,body),
+    getBoundingClientRect:()=>({left:5,right:++reads===1?760:950,top:0,bottom:44,width:755,height:44})};
+  const descendants=[control,shallow,deep,own,...fillers];
+  const doc={documentElement:{clientWidth:768,get scrollWidth(){return scroll;}},body,
+    getElementById:id=>id==='control'?control:null,querySelector:()=>null,
+    querySelectorAll:selector=>selector==='.arise-segmented-control'?[]:
+      selector==='body, body *'?[body,...descendants]:descendants};
+  const view={innerWidth:768,scrollX:0,scrollY:0};
+  const getStyle=()=>({position:'static',display:'block',overflowX:'visible',overflowY:'visible'});
+  const state=widthSnapshot(['control'],doc,view,getStyle);
+  assert.deepEqual(state.boundIds,['control']);
+  assert.deepEqual(state.bounds,[[5,760]]);
+  assert.equal(reads,1,'diagnostic passes must reuse the first synchronous control rect');
+  assert.equal(state.offenders.length,12);
+  assert.deepEqual(state.offenders.slice(0,3).map(entry=>entry.id),['body','deep','shallow']);
+  assert.equal(state.diagnostics.offenders.length,6);
+  assert.equal(state.diagnostics.offenders[0].id,'own-overflow','retain the original detailed excess ranking');
+  assert.ok(!state.diagnostics.offenders.some(entry=>entry.id==='body'));
+  assert.throws(()=>assertConsumerWidth(state,768,1),error=>error.message.includes('body')&&error.message.includes('own-overflow'));
+  scroll=769; reads=0;
+  const good=widthSnapshot(['control'],doc,view,getStyle);
+  assert.deepEqual(good.offenders,[],'native offender records must only be collected on page overflow');
+  assert.equal(good.diagnostics.offenders.length,6,'preserve detailed measurements independently');
+  assert.equal(reads,1);
+  assert.doesNotThrow(()=>assertConsumerWidth(good,768,1));
 });

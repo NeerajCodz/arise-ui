@@ -17,6 +17,8 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { assertPackedSegmentedControls } from './segmented-control-browser-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
+import { runPackedQuantumIrisCanary, quantumTabsLayoutSnapshot, assertQuantumTabsLayout } from './quantum-selection-browser-contract.mjs';
+import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -292,13 +294,17 @@ export function widthSnapshot(ids, doc=globalThis.document, view=globalThis.wind
   // transition or repair layout before the strict width assertion.
   const measuredAt=view.performance?.now?.()??null;
   const viewport=view.innerWidth,client=doc.documentElement.clientWidth,scroll=doc.documentElement.scrollWidth;
-  const bounds=elements.map(element=>{const r=element.getBoundingClientRect();return [r.left,r.right];});
+  const rects=new Map();
+  const rectOf=element=>{
+    if(!rects.has(element)){
+      const {left,right,top,bottom,width,height}=element.getBoundingClientRect();
+      rects.set(element,{left,right,top,bottom,width,height});
+    }
+    return rects.get(element);
+  };
+  const bounds=elements.map(element=>{const r=rectOf(element);return [r.left,r.right];});
   const page={innerWidth:viewport,clientWidth:client,scrollWidth:scroll,scrollX:view.scrollX,scrollY:view.scrollY,
     bodyClientWidth:doc.body.clientWidth,bodyScrollWidth:doc.body.scrollWidth};
-  const rectOf=element=>{
-    const {left,right,top,bottom,width,height}=element.getBoundingClientRect();
-    return {left,right,top,bottom,width,height};
-  };
   const box=(element,rect=rectOf(element),style=getStyle(element),sizes={clientWidth:element.clientWidth,scrollWidth:element.scrollWidth})=>({
     id:element.id||null,tag:element.tagName,slot:element.getAttribute('data-slot'),
     parentId:element.parentElement?.id||null,classes:(element.getAttribute('class')||'').slice(0,100),
@@ -332,19 +338,40 @@ export function widthSnapshot(ids, doc=globalThis.document, view=globalThis.wind
         easing:style.transitionTimingFunction},activeAnimations,
     }};
   });
-  // Measure rects and scroll sizes before sorting. Read computed styles
-  // only for the six largest observed excursions, not every DOM node.
-  const offenders=[...doc.querySelectorAll('body *')].map(element=>{
+  // Reuse the first synchronous rect for the controls and observed owners.
+  // Keep the six detailed descendant excursions; on actual page overflow
+  // also report at most twelve native, body-inclusive records ranked by
+  // viewport excess, overall excess and depth. Only rank/style candidates.
+  const overflowing=scroll>client+1;
+  const records=[...doc.querySelectorAll(overflowing?'body, body *':'body *')].map(element=>{
     const rect=rectOf(element),sizes={clientWidth:element.clientWidth,scrollWidth:element.scrollWidth};
-    const excess=Math.max(0,-rect.left,rect.right-client,sizes.clientWidth>0?sizes.scrollWidth-sizes.clientWidth:0);
-    return {element,rect,sizes,excess};
-  }).filter(({rect,excess})=>rect.width>0&&rect.height>0&&excess>1)
+    const viewportExcess=Math.max(0,-rect.left,rect.right-client);
+    const excess=Math.max(viewportExcess,sizes.clientWidth>0?sizes.scrollWidth-sizes.clientWidth:0);
+    return {element,rect,sizes,viewportExcess,excess};
+  }).filter(({rect})=>rect.width>0&&rect.height>0);
+  const detailed=records.filter(({element,excess})=>element!==doc.body&&excess>1)
     .sort((a,b)=>b.excess-a.excess).slice(0,6)
     .map(({element,rect,sizes,excess})=>({...box(element,rect,getStyle(element),sizes),excess}));
+  const round=value=>Math.round(value*10)/10;
+  const offenders=overflowing?records.flatMap(({element,rect,sizes,viewportExcess})=>{
+    const ownOverflow=Number.isFinite(sizes.scrollWidth)&&Number.isFinite(sizes.clientWidth)?
+      sizes.scrollWidth-sizes.clientWidth:0;
+    const excess=Math.max(viewportExcess,ownOverflow);
+    if(excess<=1)return [];
+    let depth=0;for(let p=element.parentElement;p;p=p.parentElement)depth++;
+    return [{element,rect,sizes,viewportExcess:round(viewportExcess),excess:round(excess),depth}];
+  }).sort((a,b)=>b.viewportExcess-a.viewportExcess||b.excess-a.excess||b.depth-a.depth).slice(0,12)
+    .map(({element,rect,sizes,viewportExcess,excess,depth})=>{
+      const s=getStyle(element);
+      return {tag:element.tagName,id:element.id||null,role:element.getAttribute('role'),
+        className:element.getAttribute('class')?.slice(0,120),left:round(rect.left),right:round(rect.right),
+        client:sizes.clientWidth,scroll:sizes.scrollWidth,display:s.display,flexWrap:s.flexWrap,minWidth:s.minWidth,maxWidth:s.maxWidth,
+        whiteSpace:s.whiteSpace,overflowWrap:s.overflowWrap,overflowX:s.overflowX,viewportExcess,excess,depth};
+    }):[];
   const provider=doc.getElementById('root'),main=doc.querySelector('main');
-  return {viewport,client,scroll,bounds,diagnostics:{measuredAt,page,
+  return {viewport,client,scroll,bounds,boundIds:elements.map(element=>element.id),offenders,diagnostics:{measuredAt,page,
     provider:provider?box(provider):null,main:main?box(main):null,
-    controls:elements.map((element,index)=>({id:element.id,bounds:bounds[index]})),segmented,offenders}};
+    controls:elements.map((element,index)=>({id:element.id,bounds:bounds[index]})),segmented,offenders:detailed}};
 }
 
 async function main() {
@@ -896,10 +923,11 @@ async function main() {
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical','quantum-iris-region','quantum-iris-before','quantum-iris-check','quantum-iris-list','quantum-iris-tab-a','quantum-iris-tab-b','quantum-caller-region','quantum-caller-before','quantum-caller-list','quantum-caller-a','quantum-caller-disabled','quantum-caller-b'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
+      assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
       if(width!==768) {
         for(const id of ['consumer-angular-frame','consumer-quantum-frame']){
@@ -933,6 +961,8 @@ async function main() {
       }
       console.log('PASS: actual consumer width '+width);
     }
+    await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
+    await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
