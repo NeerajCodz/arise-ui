@@ -1,0 +1,83 @@
+/* Native border/radius and shadow remain the fallback. The paint child cannot
+ * intercept input or affect layout, and unsupported geometry is never clipped. */
+.arise-holo-card-frame__ring {
+  display: none;
+}
+
+@supports (clip-path: polygon(evenodd, 0 0, 100% 0, 0 100%)) and
+          (container-type: size) and (width: min(16px, 25cqw)) and
+          (width: calc(1px * tan(calc(atan2(100cqh, 16px) / 2)))) and
+          (width: calc(1px / tan(calc(atan2(100cqh, 16px) / 2)))) {
+  .arise-holo-card-frame {
+    --arise-holo-skew: min(16px, 25%);
+    --_holo-frame-color: var(--hf-border-main);
+    /* The flat plane is clipped as one host, not a transformed child. Its old
+     * rectangular external shadow is clipped with it, while native callers
+     * retain the original border, rounding, and shadow. */
+    border-width: 0;
+    border-radius: 0;
+    clip-path: polygon(var(--arise-holo-skew) 0, 100% 0, calc(100% - var(--arise-holo-skew)) 100%, 0 100%);
+  }
+
+  .arise-holo-card-frame[data-type="default"] {
+    --_holo-frame-color: var(--hf-border-dim);
+  }
+
+  .arise-holo-card-frame[data-clickable]:hover {
+    --_holo-frame-color: var(--hf-border-main);
+  }
+
+  .arise-holo-card-frame > .arise-holo-card-frame__ring {
+    display: block;
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .arise-holo-card-frame > .arise-holo-card-frame__ring::before {
+    --_holo-skew: min(16px, 25cqw);
+    --_holo-line: min(1px, 5cqw, 20cqh);
+    --_holo-angle: atan2(max(1px, 100cqh), var(--_holo-skew));
+    /* Exact inward intersections of the original slant's normal line and
+     * the horizontal inset: acute and obtuse corners need reciprocal offsets. */
+    --_holo-near: calc(var(--_holo-line) * tan(calc(var(--_holo-angle) / 2)));
+    --_holo-far: calc(var(--_holo-line) / tan(calc(var(--_holo-angle) / 2)));
+    --_holo-bottom: calc(100% - var(--_holo-line));
+    --_holo-outer:
+      var(--_holo-skew) 0, 100% 0, calc(100% - var(--_holo-skew)) 100%, 0 100%, var(--_holo-skew) 0;
+    --_holo-inner:
+      calc(var(--_holo-skew) + var(--_holo-near)) var(--_holo-line),
+      var(--_holo-far) var(--_holo-bottom),
+      calc(100% - var(--_holo-skew) - var(--_holo-near)) var(--_holo-bottom),
+      calc(100% - var(--_holo-far)) var(--_holo-line),
+      calc(var(--_holo-skew) + var(--_holo-near)) var(--_holo-line);
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-color: var(--_holo-frame-color);
+    clip-path: polygon(evenodd, var(--_holo-outer), var(--_holo-inner));
+  }
+
+  .arise-holo-card-frame:focus-visible {
+    outline: none;
+  }
+
+  .arise-holo-card-frame:focus-visible > .arise-holo-card-frame__ring::before {
+    --_holo-line: min(3px, 5cqw, 20cqh);
+    background-color: var(--df-ring, var(--hf-border-main));
+  }
+
+  @media (forced-colors: active) {
+    .arise-holo-card-frame > .arise-holo-card-frame__ring::before {
+      forced-color-adjust: none;
+      background-color: CanvasText;
+    }
+
+    .arise-holo-card-frame:focus-visible > .arise-holo-card-frame__ring::before {
+      background-color: Highlight;
+    }
+  }
+}

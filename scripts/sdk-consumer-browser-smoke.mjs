@@ -962,6 +962,7 @@ async function main() {
           count:1,child:'Only caller Tech content',hidden:0},ordinary:{tag:'DIV',frameRef:'DIV',count:showLights?2:1,
           child:'Ordinary Tech content',lights:showLights?3:0}})));
         console.log('PASS: actual packed Tech Panel sole caller SECTION and both refs; explicit ordinary lights retained at '+width+'px');
+        if(width===1440)await (await import('./holo-card-reconciliation-browser.mjs')).assertHoloCardReconciliation({send,evaluate,click,key,poll,health});
       }
       console.log('PASS: actual consumer width '+width);
     }
