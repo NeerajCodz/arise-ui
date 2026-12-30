@@ -1128,3 +1128,23 @@ test('focus ring sample geometry stays within paint at fractional rects and reje
   assert.throws(() => focusRingSamplePositions({ ...data, frame: [90, 48, 160, 103] }), /visible interior gallery backing/);
   assert.throws(() => focusRingSamplePositions({ ...data, viewport: [240, 95] }), /visible interior gallery backing/);
 });
+
+test('focus ring witness accepts high-coverage antialias paint from the real Slider receipt, not unrelated colors', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [226, 232, 240], backing = [28, 28, 34];
+  const sample = actual => ({ actual, before: backing, adjacent: backing });
+  const controlSide = Array(3).fill(sample(ink));
+  // Chrome job 163079839152's actual failed circular Slider edge. These are
+  // normal paint over the unchanged backing, not fabricated full-token RGB.
+  const measured = [[217,223,230], [217,223,230], [198,204,212]].map(sample);
+  const ratios = assertFocusRingPixels([controlSide, measured], ink, 'actual antialiased Slider side');
+  assert.ok(ratios.every(value => value >= 3));
+  for (const bad of [
+    sample([157,161,168]), // high contrast but only about 65% token coverage
+    sample([217,223,214]), // high contrast but not a shared-alpha token composite
+    { ...sample([217,223,230]), before: [217,223,230] }, // pre-existing paint
+    { ...sample([217,223,230]), adjacent: [217,223,230] }, // adjacent fill, not a distinct ring
+  ]) {
+    assert.throws(() => assertFocusRingPixels([controlSide, Array(3).fill(bad)], ink, 'wrong paint'), /focus ring/);
+  }
+});

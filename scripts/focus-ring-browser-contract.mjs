@@ -8,14 +8,29 @@ export function assertFocusRingPixels(sides, ink, label) {
   assert.equal(sides.length, 2, label + ' missing focus ring sides');
   return sides.map((samples, side) => {
     assert.equal(samples.length, 3, label + ' missing focus ring samples');
-    const matching = samples.filter(({ actual }) => {
+    const evidence = samples.map(({ actual, before, adjacent }) => {
+      // Keep the 3:1 requirement on the displayed pixel itself. A 2px
+      // rounded box shadow may cover less than all of a pixel even at its
+      // centerline. Require the observed sRGB pixel to be a shared-alpha
+      // composite of the resolved ring ink over its actual un-focused peer,
+      // with at least 80% ink coverage and at most two channel levels of
+      // residual (8-bit screenshot rounding). No independent channel
+      // tolerance or inferred unpainted color can satisfy the contrast gate.
       relativePixelContrast(actual, ink); // validate both RGB triples
-      return actual.every((channel, i) => Math.abs(channel - ink[i]) <= 5);
-    }).map(({ actual, before, adjacent }) =>
-      Math.min(relativePixelContrast(actual, before), relativePixelContrast(actual, adjacent)));
-    const contrast = Math.max(...matching, 0);
+      const contrast = Math.min(relativePixelContrast(actual, before), relativePixelContrast(actual, adjacent));
+      const delta = ink.map((channel, i) => channel - before[i]);
+      const denominator = delta.reduce((sum, channel) => sum + channel ** 2, 0);
+      const projection = denominator ? delta.reduce((sum, channel, i) =>
+        sum + channel * (actual[i] - before[i]), 0) / denominator : 0;
+      const coverage = Math.min(1, Math.max(0, projection));
+      const residual = Math.max(...actual.map((channel, i) =>
+        Math.abs(channel - (before[i] + coverage * delta[i]))));
+      return { coverage, residual, contrast };
+    });
+    const contrast = Math.max(0, ...evidence.filter(p => p.coverage >= 0.8 && p.residual <= 2)
+      .map(p => p.contrast));
     assert.ok(contrast >= 3, label + ' focus ring side ' + side +
-      ' lacks actual provider ink or 3:1 contrast; evidence ' + JSON.stringify({ ink, samples, contrast }));
+      ' lacks actual provider ink or 3:1 contrast; evidence ' + JSON.stringify({ ink, samples, evidence, contrast }));
     return contrast;
   });
 }
@@ -32,10 +47,16 @@ function snapshot(selector, variantField, stateField) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d');
-  if (!CSS.supports('color', token)) throw Error('Invalid computed focus ring color: ' + token);
-  ctx.fillStyle = token;
-  ctx.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+  const decodeColor = color => {
+    if (!color || !CSS.supports('color', color)) return null;
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  };
+  const providerInk = decodeColor(token);
+  if (!providerInk) throw Error('Invalid computed focus ring color: ' + token);
+  const [r, g, b, a] = providerInk;
   let provider = null;
   // The variant scope must own this token, not a sibling provider's global
   // compatibility effect or a diagnostic CSS replacement.
@@ -54,6 +75,8 @@ function snapshot(selector, variantField, stateField) {
     tag: target.tagName,
     role: target.getAttribute('role'),
     provider, token, ink: [r, g, b], alpha: a,
+    appliedRingInk: decodeColor(style.getPropertyValue('--tw-ring-color').trim()),
+    ringOffset: style.getPropertyValue('--tw-ring-offset-width').trim(),
     focus: target === document.activeElement, visible: target.matches(':focus-visible'),
     shadow: style.boxShadow, forced: matchMedia('(forced-colors: active)').matches,
     viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
@@ -158,6 +181,11 @@ export async function runFocusRingCanary({ visit, send, evaluate, poll, settle, 
     assert.equal(focused.token, before.token);
     assert.equal(focused.token, focused.provider);
     assert.equal(focused.alpha, 255, route + ' focus ring is translucent');
+    // The actual locked Tailwind ring utilities set --tw-ring-color from
+    // --df-ring on :focus-visible. Check the applied property, not just the
+    // outer provider token; another decorative paint cannot replace it.
+    assert.deepEqual(focused.appliedRingInk, [...focused.ink, 255], route + ' active ring ink does not resolve to the provider token');
+    assert.equal(focused.ringOffset, '2px', route + ' actual ring offset differs from the sampled geometry');
     assert.equal(focused.forced, false);
     assert.deepEqual(focused.viewport, before.viewport);
     assert.deepEqual(focused.box, before.box, route + ' focus changed geometry');
