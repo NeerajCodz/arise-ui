@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
-import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { energyShieldEffectsClass, type EnergyShieldEffects } from './_effects';
 
 const Progress = React.forwardRef<
@@ -10,15 +10,17 @@ const Progress = React.forwardRef<
   <ProgressRoot
     ref={ref}
     className={cn(energyShieldEffectsClass(effects), 
-      'relative h-4 w-full overflow-hidden bg-[var(--es-bg)] border border-[var(--es-hex-line)] ',
+      progressFamilyTrackClasses(props.asChild, 'relative h-4 w-full overflow-hidden bg-[var(--es-bg)] border border-[var(--es-hex-line)] '),
       className
     )}
     style={{ } as React.CSSProperties}
     {...props}
   >
-    <ProgressIndicatorBase
-      className="h-full w-full flex-1 bg-[var(--es-plasma-1)] transition-all"
-    />
+    {progressFamilyChildren(props, (
+      <ProgressIndicatorBase
+        className="h-full w-full flex-1 bg-[var(--es-plasma-1)] transition-all"
+      />
+    ))}
   </ProgressRoot>
 ));
 Progress.displayName = ProgressRoot.displayName;

@@ -120,6 +120,84 @@ export const ProgressIndicatorBase = React.forwardRef<
 });
 ProgressIndicatorBase.displayName = 'ProgressIndicatorBase';
 
+// Family paint is usually the only child. For slotted tracks, only lower
+// the generated geometry defaults; the caller still owns layout and styles.
+const SLOT_TRACK_DEFAULTS: Readonly<Record<string, string>> = {
+  relative: '[:where(&)]:relative',
+  'overflow-hidden': '[:where(&)]:overflow-hidden',
+  'w-full': '[:where(&)]:w-full',
+  'h-1': '[:where(&)]:h-1',
+  'h-2': '[:where(&)]:h-2',
+  'h-3': '[:where(&)]:h-3',
+  'h-4': '[:where(&)]:h-4',
+  'h-6': '[:where(&)]:h-6',
+};
+
+export function progressFamilyTrackClasses(asChild: boolean | undefined, classes: string): string {
+  return asChild
+    ? classes.split(/\s+/).map(token => SLOT_TRACK_DEFAULTS[token] ?? token).join(' ')
+    : classes;
+}
+
+// Only inject a library layer into ordinary HTML containers. Native controls,
+// void nodes, and special-content parents retain standard Radix projection.
+const TRACK_CONTAINER_TAGS = new Set([
+  'a', 'abbr', 'address', 'article', 'aside', 'b', 'blockquote', 'button',
+  'caption', 'cite', 'code', 'data', 'dd', 'div', 'dt', 'em',
+  'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'header', 'i', 'kbd', 'label', 'legend', 'li', 'main', 'mark', 'nav',
+  'output', 'p', 'q', 's', 'samp', 'section', 'small', 'span', 'strong',
+  'sub', 'sup', 'td', 'th', 'time', 'u', 'var',
+]);
+
+function inlineProgressPaint(paint: React.ReactNode): React.ReactNode {
+  return React.Children.map(paint, node => {
+    if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return node;
+    if (node.type === React.Fragment) {
+      return React.cloneElement(node, undefined, inlineProgressPaint(node.props.children));
+    }
+    // Slot the actual Radix Indicator onto phrasing content: a caller span
+    // or paragraph must not contain generated block-level DIVs.
+    if (node.type === ProgressIndicatorBase) {
+      return React.cloneElement(node as React.ReactElement<ProgressIndicatorBaseProps>,
+        { asChild: true }, <span className="block" />);
+    }
+    // Matrix Grid's decorative segment overlay is a native DIV.
+    return node.type === 'div' ? React.createElement('span', node.props) : node;
+  });
+}
+
+type ProgressSlotHostProps = {
+  className?: string;
+  children?: React.ReactNode;
+  dangerouslySetInnerHTML?: unknown;
+};
+
+/** Retain the single caller-owned Slot host; Radix composes its refs/events. */
+export function progressFamilyChildren(
+  { asChild, children }: Pick<ProgressRootProps, 'asChild' | 'children'>,
+  paint: React.ReactNode,
+): React.ReactNode {
+  if (!asChild) return paint;
+  if (!React.isValidElement<ProgressSlotHostProps>(children) || children.type === React.Fragment) return children;
+  if (children.props.dangerouslySetInnerHTML != null) return children;
+  if (typeof children.type === 'string'
+    && !TRACK_CONTAINER_TAGS.has(children.type)
+    && !children.type.includes('-')) return children;
+
+  // The family fill is a behind-content, noninteractive sibling of the original
+  // caller children. A local stacking context is a low-priority default, so
+  // arbitrary caller class/style choices still win.
+  return React.cloneElement(children, {
+    className: ['[:where(&)]:block', '[:where(&)]:isolate', children.props.className].filter(Boolean).join(' '),
+  },
+    <span aria-hidden="true" className="absolute inset-0 -z-10 block pointer-events-none">
+      {inlineProgressPaint(paint)}
+    </span>,
+    children.props.children,
+  );
+}
+
 // Alias for clarity
 export { ProgressIndicatorBase as ProgressFillBase };
 

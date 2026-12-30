@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
-import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 
 const Progress = React.forwardRef<
   React.ComponentRef<typeof ProgressRoot>,
@@ -9,15 +9,17 @@ const Progress = React.forwardRef<
   <ProgressRoot
     ref={ref}
     className={cn(
-      'relative h-4 w-full overflow-hidden bg-[var(--cp-bg)] border border-[var(--cp-border)] ',
+      progressFamilyTrackClasses(props.asChild, 'relative h-4 w-full overflow-hidden bg-[var(--cp-bg)] border border-[var(--cp-border)] '),
       className
     )}
     style={{ borderRadius: '2px' } as React.CSSProperties}
     {...props}
   >
-    <ProgressIndicatorBase
-      className="h-full w-full flex-1 bg-[var(--cp-accent)] transition-all"
-    />
+    {progressFamilyChildren(props, (
+      <ProgressIndicatorBase
+        className="h-full w-full flex-1 bg-[var(--cp-accent)] transition-all"
+      />
+    ))}
   </ProgressRoot>
 ));
 Progress.displayName = ProgressRoot.displayName;

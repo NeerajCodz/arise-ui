@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import * as React from "react";
-import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { ghostEffectsClass, type GhostEffects } from "./_effects";
 
 const Progress = React.forwardRef<
@@ -10,14 +10,16 @@ const Progress = React.forwardRef<
   <ProgressRoot
     ref={ref}
     className={cn(ghostEffectsClass(effects),
-      "relative h-2 w-full overflow-hidden rounded-full bg-[var(--gh-surface)]/50",
+      progressFamilyTrackClasses(props.asChild, "relative h-2 w-full overflow-hidden rounded-full bg-[var(--gh-surface)]/50"),
       className
     )}
     {...props}
   >
-    <ProgressIndicatorBase
-      className="h-full w-full flex-1 bg-[var(--gh-text)] transition-all"
-    />
+    {progressFamilyChildren(props, (
+      <ProgressIndicatorBase
+        className="h-full w-full flex-1 bg-[var(--gh-text)] transition-all"
+      />
+    ))}
   </ProgressRoot>
 ))
 Progress.displayName = ProgressRoot.displayName
