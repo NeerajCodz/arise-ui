@@ -523,3 +523,25 @@ test('Quantum re-entry defers to native dispatch, caller prevention and intentio
   handleQuantumTabListFocus(native.event());native.list.dispatchEntry();await Promise.resolve();
   assert.equal(nativeEvents,1,'do not duplicate an actual native entry event');assert.equal(native.doc.activeElement,native.list);
 });
+
+test('separate caller-owned manual tab witness distinguishes intentional prevention and true native activation', async () => {
+  const { assertQuantumCallerTabs }=await import('../../../scripts/quantum-caller-tabs-browser-contract.mjs');
+  const id='quantum-caller-list',base={tag:'BUTTON',role:'tab',registered:true,nearest:id,selected:'false',disabled:false,panel:null};
+  const list={id,tag:'SECTION',role:'tablist',orientation:'horizontal',listRef:'SECTION',callerRef:'SECTION',order:'child|parent',parentPrevented:'true',parentTrusted:'true',childTrusted:'true',keys:[]};
+  const a={...base,id:'quantum-caller-a',selected:'true',panel:{role:'tabpanel',text:'First manual panel'}};
+  const disabled={...base,id:'quantum-caller-disabled',disabled:true},b={...base,id:'quantum-caller-b'};
+  const good={list,active:{id,tag:'SECTION',role:'tablist',visible:true},tabs:[a,disabled,b]};
+  const blocked={selected:0,focus:id,keyboard:true,prevented:true};
+  assert.doesNotThrow(()=>assertQuantumCallerTabs(good,blocked));
+  for(const bad of [
+    {...good,list:{...list,order:'parent|child'}},{...good,list:{...list,parentPrevented:'false'}},
+    {...good,list:{...list,callerRef:'DIV'}},{...good,active:{...good.active,id:a.id,role:'tab',tag:'BUTTON'}},
+    {...good,tabs:[a,{...disabled,disabled:false},b]},{...good,tabs:[{...a,panel:null},disabled,b]},
+  ])assert.throws(()=>assertQuantumCallerTabs(bad,blocked));
+  const keys=[{key:'ArrowRight',id:a.id,trusted:true,shift:false}];
+  const manual={...good,list:{...list,keys},active:{id:b.id,tag:'BUTTON',role:'tab',visible:true}};
+  const moved={selected:0,focus:b.id,keyboard:true,prevented:true,keys};
+  assert.doesNotThrow(()=>assertQuantumCallerTabs(manual,moved));
+  assert.throws(()=>assertQuantumCallerTabs({...manual,list:{...manual.list,keys:[{...keys[0],trusted:false}]}},moved));
+  assert.throws(()=>assertQuantumCallerTabs({...manual,tabs:[{...a,selected:'false',panel:null},disabled,{...b,selected:'true',panel:{role:'tabpanel',text:'Second manual panel'}}]},moved));
+});

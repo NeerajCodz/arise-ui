@@ -17,6 +17,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 import { runPackedQuantumIrisCanary, quantumTabsLayoutSnapshot, assertQuantumTabsLayout } from './quantum-selection-browser-contract.mjs';
+import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -857,7 +858,7 @@ async function main() {
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical','quantum-iris-region','quantum-iris-before','quantum-iris-check','quantum-iris-list','quantum-iris-tab-a','quantum-iris-tab-b'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical','quantum-iris-region','quantum-iris-before','quantum-iris-check','quantum-iris-list','quantum-iris-tab-a','quantum-iris-tab-b','quantum-caller-region','quantum-caller-before','quantum-caller-list','quantum-caller-a','quantum-caller-disabled','quantum-caller-b'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
@@ -896,6 +897,7 @@ async function main() {
       console.log('PASS: actual consumer width '+width);
     }
     await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
+    await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
