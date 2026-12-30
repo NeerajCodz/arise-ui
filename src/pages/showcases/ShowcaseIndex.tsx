@@ -100,6 +100,11 @@ const categories: ShowcaseCategory[] = [
   },
 ];
 
+// Search metadata is keyed by a real directory route, not another entry.
+const showcaseSearchAliases: ReadonlyMap<string, readonly string[]> = new Map([
+  ['toggle-group', ['Vercel UI SDK', 'Field Controls Lab']],
+]);
+
 const totalCount = categories.reduce((total, category) => total + category.components.length, 0);
 
 export function ShowcaseIndex() {
@@ -111,7 +116,7 @@ export function ShowcaseIndex() {
   const reducedMotion = useReducedMotion();
   const skipEntryMotion = hasFiltered || Boolean(query) || Boolean(reducedMotion);
   const pendingSearch = useRef<string | null>(null);
-  const visibleCategories = filterShowcaseCategories(categories, query);
+  const visibleCategories = filterShowcaseCategories(categories, query, showcaseSearchAliases);
   const resultCount = visibleCategories.reduce((total, category) => total + category.components.length, 0);
   const searchId = useId();
   const resultsId = useId();
@@ -192,22 +197,30 @@ export function ShowcaseIndex() {
 
             {/* Component Links */}
             <div className="relative space-y-2">
-              {category.components.map((component) => (
-                <Link
-                  key={component.slug}
-                  to={`/ui/${component.slug}`}
-                  className="arise-docs-index-link cyber-shape-frame group flex items-center justify-between gap-2 p-3"
-                >
-                  <span className="min-w-0 text-sm font-bold uppercase tracking-wider [overflow-wrap:anywhere]">
-                    {component.name}
-                  </span>
-                  <ArrowRight
-                    size={16}
-                    aria-hidden="true"
-                    className="shrink-0 text-[color:var(--docs-visible-accent)]"
-                  />
-                </Link>
-              ))}
+              {category.components.map((component) => {
+                const aliases = showcaseSearchAliases.get(component.slug);
+                return (
+                  <Link
+                    key={component.slug}
+                    to={`/ui/${component.slug}`}
+                    className="arise-docs-index-link cyber-shape-frame group flex items-center justify-between gap-2 p-3"
+                  >
+                    <span className="min-w-0 text-sm font-bold uppercase tracking-wider [overflow-wrap:anywhere]">
+                      {component.name}
+                      {!!aliases?.length && (
+                        <span className="mt-1 block text-xs font-medium normal-case tracking-normal leading-snug">
+                          Includes {aliases.join(' · ')}
+                        </span>
+                      )}
+                    </span>
+                    <ArrowRight
+                      size={16}
+                      aria-hidden="true"
+                      className="shrink-0 text-[color:var(--docs-visible-accent)]"
+                    />
+                  </Link>
+                );
+              })}
             </div>
           </motion.div>
         ))}
