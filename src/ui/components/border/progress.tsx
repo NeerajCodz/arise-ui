@@ -6,11 +6,16 @@ const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, Progr
   ({ className, ...props }, ref) => (
     <ProgressBase
       ref={ref}
-      className={cn('relative w-full overflow-hidden rounded-none bg-[var(--br-surface)]', className)}
+      className={cn(
+        // A definite resting height for the empty indicator, below caller utilities.
+        '[:where(&)]:h-4 relative w-full overflow-hidden rounded-none bg-[var(--br-surface)] border border-[var(--br-border-bright)]',
+        'forced-colors:border-[CanvasText] forced-colors:bg-[Canvas]',
+        className
+      )}
       {...props}
     >
       <ProgressIndicatorBase
-        className="h-full w-full flex-1 bg-[var(--br-accent)] transition-all"
+        className="h-full w-full flex-1 bg-[var(--br-accent)] transition-transform motion-reduce:transition-none forced-colors:bg-[Highlight] forced-colors:[forced-color-adjust:none]"
       />
     </ProgressBase>
   )
