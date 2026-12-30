@@ -254,6 +254,31 @@ test('all Arise AlertDialog families use a single isolated real Dialog facade',(
  assert.match(facade,/<DialogPrimitive.WarningProvider contentName="AlertDialogContent" titleName="AlertDialogTitle" docsSlug="alert-dialog">/);
  assert.match(facade,/<DialogPrimitive.Content\s+role="alertdialog"\s+\{\.\.\.scope\}\s+\{\.\.\.props\}[\s\S]*?>\s*\{children\}\s*<\/DialogPrimitive.Content>/);
  assert.match(facade,/onOpenAutoFocus=\{event => \{\s*onOpenAutoFocus\?\.\(event\);\s*if \(!event.defaultPrevented\) \{\s*event.preventDefault\(\);\s*cancelRef.current\?\.focus\(\{ preventScroll: true \}\)/);
- assert.match(facade,/onPointerDownOutside=\{event => event.preventDefault\(\)\}/);assert.match(facade,/onInteractOutside=\{event => event.preventDefault\(\)\}/);assert.doesNotMatch(facade,/onEscapeKeyDown=|onCloseAutoFocus=|<Slottable\b/);
+ assert.match(facade,/import \{ preventAlertOutsidePointer \} from '\.\/alert-outside-pointer'/);
+ assert.match(facade,/onPointerDownOutside=\{preventAlertOutsidePointer\}/);
+ assert.match(facade,/onInteractOutside=\{event => event.preventDefault\(\)\}/);assert.doesNotMatch(facade,/onEscapeKeyDown=|onCloseAutoFocus=|<Slottable\b/);
  assert.match(facade,/<DialogPrimitive.Close \{\.\.\.scope\} \{\.\.\.props\} ref=\{ref\} \/>/);assert.match(facade,/<DialogPrimitive.Close \{\.\.\.scope\} \{\.\.\.props\} ref=\{composedRef\} \/>/);
+});
+test('Alert outside pointer always prevents dismissal and only cancels native primary mouse or pen down',async()=>{
+ const {preventAlertOutsidePointer}=await import('../../components/_base/alert-outside-pointer.ts');
+ const primary={pointerType:'mouse',isPrimary:true,button:0,ctrlKey:false,cancelable:true};
+ const cases=[
+  ['primary mouse',{},true],
+  ['primary pen',{pointerType:'pen'},true],
+  ['touch',{pointerType:'touch'},false],
+  ['unknown pointer',{pointerType:''},false],
+  ['nonprimary mouse',{isPrimary:false},false],
+  ['nonprimary pen',{pointerType:'pen',isPrimary:false},false],
+  ['right button',{button:2},false],
+  ['middle button',{button:1},false],
+  ['Control-left',{ctrlKey:true},false],
+  ['not cancelable',{cancelable:false},false],
+ ];
+ for(const [label,changes,native] of cases){
+  const calls=[];
+  const originalEvent={...primary,...changes,preventDefault(){calls.push('native');}};
+  const event={detail:{originalEvent},preventDefault(){calls.push('custom');}};
+  preventAlertOutsidePointer(event);
+  assert.deepEqual(calls,native?['custom','native']:['custom'],label);
+ }
 });

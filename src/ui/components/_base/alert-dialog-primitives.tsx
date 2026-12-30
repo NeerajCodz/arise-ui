@@ -2,6 +2,7 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import type * as RadixAlert from '@radix-ui/react-alert-dialog';
 import { registerAlertCancelRef } from './alert-cancel-ref';
+import { preventAlertOutsidePointer } from './alert-outside-pointer';
 
 // Locked Radix AlertDialog 1.1.15 wraps its Content in its own Slottable.
 // Slot 1.2.3 uses a module-local marker; the lock legitimately contains
@@ -68,7 +69,7 @@ export const Content = React.forwardRef<
               cancelRef.current?.focus({ preventScroll: true });
             }
           }}
-          onPointerDownOutside={event => event.preventDefault()}
+          onPointerDownOutside={preventAlertOutsidePointer}
           onInteractOutside={event => event.preventDefault()}
         >
           {children}
