@@ -135,8 +135,8 @@ export function initialSnapshot(document=globalThis.document,location=globalThis
 // whichever root paint happened to be returned by the browser.
 export function assertConsumerSelectedPalette(state, theme, baseline) {
   const expected = {
-    cyan: { bg:'hsl(240 10% 8%)', surface:'hsl(240 10% 12%)', text:'hsl(190 100% 90%)', accent:'hsl(190 100% 50%)', rawAccent:'190 100% 50%' },
-    dark: { bg:'hsl(0 0% 9%)', surface:'hsl(0 0% 13%)', text:'hsl(0 0% 91%)', accent:'hsl(0 0% 80%)', rawAccent:'0 0% 80%' },
+    cyan: { bg:'hsl(240 10% 8%)', surface:'hsl(240 10% 12%)', text:'hsl(190 100% 90%)', accent:'hsl(190 100% 50%)', accentInk:'hsl(0 0% 0%)', rawAccent:'190 100% 50%' },
+    dark: { bg:'hsl(0 0% 9%)', surface:'hsl(0 0% 13%)', text:'hsl(0 0% 91%)', accent:'hsl(0 0% 80%)', accentInk:'hsl(0 0% 0%)', rawAccent:'0 0% 80%' },
   }[theme];
   const label = 'mounted palette ' + theme;
   assert.ok(expected, label + ' unknown selected theme');
@@ -162,6 +162,7 @@ export function assertConsumerSelectedPalette(state, theme, baseline) {
   assert.deepEqual(state.thumb.ring, state.paints.ring, label + ' applied Slider focus ring color');
   for (const [paint, background, min] of [
     [state.paints.text, state.button.background, 4.5],
+    [state.paints.accentInk, state.paints.accent, 4.5],
     [state.paints.muted, state.button.background, 4.5],
     [state.button.border, state.button.background, 3],
     [state.thumb.ring, state.thumb.background, 3],
@@ -185,7 +186,7 @@ function selectedPaletteSnapshot() {
   const styles = getComputedStyle(button), slider = getComputedStyle(thumb);
   const own = {
     bg:raw('--df-bg'), surface:raw('--df-surface'), text:raw('--df-text'), accent:raw('--df-accent'),
-    rawAccent:raw('--accent-base'), oldBackground:raw('--background'), oldForeground:raw('--foreground'), oldMuted:raw('--text-muted'),
+    accentInk:raw('--df-accent-foreground'), rawAccent:raw('--accent-base'), oldBackground:raw('--background'), oldForeground:raw('--foreground'), oldMuted:raw('--text-muted'),
   };
   const selected = ['cyan','dark'].filter(theme => get('select-'+theme+'-palette')?.getAttribute('aria-pressed') === 'true');
   return {
@@ -194,7 +195,7 @@ function selectedPaletteSnapshot() {
     modeStorage:localStorage.getItem('theme-mode'), paletteStorage:localStorage.getItem('color-theme'),
     selected:selected.length === 1 ? selected[0] : null,
     family:{ angular:raw('--ac-accent'), border:raw('--br-accent') }, root:own,
-    paints:{ bg:rgb(own.bg), surface:rgb(own.surface), text:rgb(own.text), accent:rgb(own.accent),
+    paints:{ bg:rgb(own.bg), surface:rgb(own.surface), text:rgb(own.text), accent:rgb(own.accent), accentInk:rgb(own.accentInk),
       ring:rgb(raw('--df-ring')), border:rgb(raw('--df-border')), muted:rgb(own.oldMuted) },
     button:{ background:rgb(styles.backgroundColor),border:rgb(styles.borderTopColor) },
     thumb:{ background:rgb(slider.backgroundColor), border:rgb(slider.borderTopColor),

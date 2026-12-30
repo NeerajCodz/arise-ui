@@ -173,6 +173,23 @@ test('real ColorProvider and useColors expose the selected palette on first rend
       }
       assert.equal(vars['--df-muted-foreground'], vars['--df-muted-text']);
       assertContrast(vars['--df-input'], expected.input.background, 3, theme.id + ' input edge');
+      // Compact and DataPanel switches consume the shared accent ink on
+      // their own family fills. Keep previously readable direct family
+      // colors readable when the document's selected palette changes.
+      for (const [family, token] of [
+        ['compact','--cp-accent'], ['data-panel','--dp-accent'], ['energy-shield','--es-plasma-1'],
+      ]) assertContrast(vars['--df-accent-foreground'],
+        getVersionCssVariables(family)[token], 4.5, theme.id + ' shared ink on ' + family);
+      // Both current bundled solid palettes are bright. Preserve the
+      // effective neutral shared ink, previously provided by Terminal.
+      // Quantum's dark iris historically gives black only about 3:1;
+      // preserving black does not claim that arbitrary family pair passes.
+      assert.equal(vars['--df-accent-foreground'],
+        getVersionCssVariables('terminal-window')['--df-accent-foreground'],
+        theme.id + ' no degradation of the historical neutral shared ink');
+      const oldQuantumInk = getVersionCssVariables('quantum-gate')['--df-accent-foreground'];
+      assert.equal(vars['--df-accent-foreground'], oldQuantumInk,
+        'Quantum historical generic ink unchanged; dark iris needs a family-owned contrast role');
       assert.ok(markup.includes(hsl(expected.accent.base)), 'SSR output should show the actual selected accent');
       assert.equal(render(), markup, 'same props must render the same initial palette without DOM effects');
     }
@@ -189,15 +206,16 @@ test('mounted palette witness rejects stale family globals, wrong paint, incompl
     theme: 'cyan', paletteStorage: 'cyan', ...baseline, selected: 'cyan',
     contextAccent: 'hsl(190 100% 50%)',
     root: { bg:'hsl(240 10% 8%)', surface:'hsl(240 10% 12%)', text:'hsl(190 100% 90%)',
-      accent:'hsl(190 100% 50%)', rawAccent:'190 100% 50%', oldBackground:'hsl(240 10% 8%)',
+      accent:'hsl(190 100% 50%)', accentInk:'hsl(0 0% 0%)', rawAccent:'190 100% 50%', oldBackground:'hsl(240 10% 8%)',
       oldForeground:'hsl(190 100% 90%)', oldMuted:'hsl(240 5% 64.9%)' },
-    paints: { bg: [18,18,22], surface, text, accent, ring, border, muted:[161,161,170] },
+    paints: { bg: [18,18,22], surface, text, accent, accentInk:[0,0,0], ring, border, muted:[161,161,170] },
     button: { background:surface, border },
     thumb: { background:surface, border:accent, ring, focus:true, focusVisible:true, shadow:'rgb(0, 170, 204) 0px 0px 0px 4px', value:'20' },
   };
   assert.doesNotThrow(() => assertConsumerSelectedPalette(good,'cyan',baseline));
   for (const bad of [
     { ...good, root:{ ...good.root, accent:'hsl(135 100% 60%)' } },
+    { ...good, root:{ ...good.root, accentInk:'hsl(190 100% 15%)' } },
     { ...good, root:{ ...good.root, oldMuted:'240 5% 64.9%' } },
     { ...good, paletteStorage:'dark' }, { ...good, contextAccent:'hsl(135 100% 60%)' },
     { ...good, family:{ ...baseline.family, angular:'hsl(0 0% 80%)' } },

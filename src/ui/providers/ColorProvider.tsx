@@ -99,7 +99,7 @@ function generateColorVariables(themeColors: ThemeColors): ColorVariables {
   ];
   const paint = (candidates: readonly string[], backgrounds: readonly string[], minimum: number) =>
     toHslColor(selectPalettePaint(candidates, backgrounds, minimum));
-  const solidInk = (type: 'primary' | 'secondary' | 'accent') => paint(
+  const solidInk = (type: 'primary' | 'secondary') => paint(
     [themeColors[type].foreground, themeColors.text.inverse.heading, themeColors.surface.foreground],
     [themeColors[type].base, themeColors[type].hover, themeColors[type].active], 4.5);
 
@@ -120,7 +120,12 @@ function generateColorVariables(themeColors: ThemeColors): ColorVariables {
   vars['--df-secondary-foreground'] = solidInk('secondary');
   vars['--df-accent'] = toHslColor(themeColors.accent.base);
   vars['--df-accent-hover'] = toHslColor(themeColors.accent.hover);
-  vars['--df-accent-foreground'] = solidInk('accent');
+  // Several direct family controls also use this generic foreground over
+  // their own accent, not just the selected document accent. Keep neutral
+  // filled ink rather than tinting it and breaking those existing roles.
+  vars['--df-accent-foreground'] = paint(
+    ['0 0% 0%', '0 0% 100%'],
+    [themeColors.accent.base, themeColors.accent.hover, themeColors.accent.active], 4.5);
   vars['--df-muted'] = toHslColor(themeColors.muted.background);
   vars['--df-muted-text'] = paint(
     [themeColors.text.roles.secondary, themeColors.muted.foreground, themeColors.surface.foreground],
