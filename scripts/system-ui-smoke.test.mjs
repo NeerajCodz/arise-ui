@@ -1764,6 +1764,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     }
     console.log('PASS: real Border and Circuit Board Progress tracks retain a visible 65% fill, caller sizing, native edges and forced-color geometry');
 
+    const { assertDigitalClockMotion } = await import('./digital-clock-motion-browser.mjs');
+    await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
+    console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));
