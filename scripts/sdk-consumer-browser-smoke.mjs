@@ -937,6 +937,10 @@ async function main() {
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed controlled default native Switch form/ref, keyboard and explicit static/reduced/forced state');
 
+    const { assertPackedCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
+    await assertPackedCollapsibleMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed native Collapsible one-shot measured entry, focus/media cancellation, immediate close and caller ownership');
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
@@ -968,6 +972,9 @@ async function main() {
     console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
     await (await import('./native-select-placeholder-browser.mjs')).assertNativeSelectPlaceholder({evaluate,key,click,poll,health,text,waitText});
     console.log('PASS: native required Select placeholder, actual keyboard selection, preserved explicit values and native reset');
+    const { assertCheckboxSlot } = await import('./checkbox-slot-browser.mjs');
+    await assertCheckboxSlot({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: packed Checkbox caller buttons and both refs, trusted label/Space and Enter semantics, mixed/disabled required form, submission and reset');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');

@@ -7,7 +7,7 @@ import {
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
-  Progress, Switch,
+  Progress, Switch, Collapsible,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -591,6 +591,8 @@ function Consumer() {
 
     <SwitchMotionFixture />
 
+    <CollapsibleMotionFixture />
+
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>
     <output id="typography-parts">{getTypographySourceParts('border').includes('H2') ? 'H2-present' : 'H2-missing'}</output>
@@ -657,6 +659,7 @@ function Consumer() {
     </section>
     <NativeSelectPlaceholderCanary />
     <SelectTriggerSlotCanary />
+    <CheckboxSlotCanary />
   </main>;
 }
 
@@ -691,6 +694,60 @@ function NeonChoiceControls() {
   </section>;
 }
 
+function CheckboxSlotCanary() {
+  const [changes,setChanges]=useState<{name:string;checked:boolean|'indeterminate'}[]>([]);
+  const [submits,setSubmits]=useState(0);
+  const [submitted,setSubmitted]=useState('');
+  const [resets,setResets]=useState(0);
+  const [labelTrusted,setLabelTrusted]=useState(false);
+  const [keys,setKeys]=useState<{key:string;id:string;trusted:boolean}[]>([]);
+  const record=(name:string)=>(checked:boolean|'indeterminate')=>setChanges(values=>[...values,{name,checked}]);
+  const controlRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.checkboxControlRef=node.tagName;};
+  const childRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.checkboxCallerRef=node.tagName;};
+  const callerMark=<span aria-hidden="true" data-checkbox-decoration>+</span>;
+  const callerStyle={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'.25rem'};
+  return <form id="checkbox-slot-form" aria-label="Caller checkbox form" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem',minWidth:0,overflowWrap:'anywhere'}}
+    onSubmit={event=>{event.preventDefault();setSubmits(n=>n+1);setSubmitted(JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())));}}
+    onReset={()=>setResets(n=>n+1)}
+    onKeyDownCapture={event=>setKeys(values=>[...values,{key:event.key,id:(event.target as HTMLElement).id,trusted:event.nativeEvent.isTrusted}])}>
+    <button id="checkbox-slot-before" type="button">Before caller checkboxes</button>
+    <div>
+      <label id="checkbox-slot-label-required" htmlFor="checkbox-slot-required">Accept required choice</label>
+      <Checkbox version="default" asChild name="agreement" value="accepted" required defaultChecked={false}
+        className="h-10 w-24" ref={controlRef} onCheckedChange={record('agreement')}>
+        <ForwardedButton id="checkbox-slot-required" type="button" style={callerStyle} ref={childRef} data-checkbox-caller="agreement"
+          onClick={event=>setLabelTrusted(event.nativeEvent.isTrusted)}>{callerMark}<span>Accept</span></ForwardedButton>
+      </Checkbox>
+    </div>
+    <div>
+      <label id="checkbox-slot-label-disabled" htmlFor="checkbox-slot-disabled">Disabled choice</label>
+      <Checkbox version="compact" asChild name="disabled" value="blocked" disabled defaultChecked
+        className="h-10 w-24" ref={controlRef} onCheckedChange={record('disabled')}>
+        <ForwardedButton id="checkbox-slot-disabled" type="button" style={callerStyle} ref={childRef} data-checkbox-caller="disabled">
+          {callerMark}<span>Blocked</span>
+        </ForwardedButton>
+      </Checkbox>
+    </div>
+    <div>
+      <label id="checkbox-slot-label-mixed" htmlFor="checkbox-slot-mixed">Mixed choice</label>
+      <Checkbox version="angular-corner" asChild name="mixed" value="armed" defaultChecked="indeterminate"
+        className="h-10 w-24" ref={controlRef} onCheckedChange={record('mixed')}>
+        <ForwardedButton id="checkbox-slot-mixed" type="button" style={callerStyle} ref={childRef} data-checkbox-caller="mixed">
+          {callerMark}<span>Mixed</span>
+        </ForwardedButton>
+      </Checkbox>
+    </div>
+    <button id="checkbox-slot-submit" type="submit">Submit caller choices</button>
+    <button id="checkbox-slot-reset" type="reset">Reset caller choices</button>
+    <output id="checkbox-slot-changes">{JSON.stringify(changes)}</output>
+    <output id="checkbox-slot-submits">{submits}</output>
+    <output id="checkbox-slot-submitted">{submitted}</output>
+    <output id="checkbox-slot-resets">{resets}</output>
+    <output id="checkbox-slot-label-trusted">{String(labelTrusted)}</output>
+    <output id="checkbox-slot-keys">{JSON.stringify(keys)}</output>
+  </form>;
+}
+
 function TerminalMutedControls() {
   return <section aria-label="Terminal text contrast">
     <button id="terminal-keyboard-origin" type="button">Terminal controls</button>
@@ -718,6 +775,69 @@ function TerminalMutedControls() {
         </section>
       </Tabs.List>
     </Tabs>
+  </section>;
+}
+
+function CollapsibleMotionFixture() {
+  const [mounted,setMounted]=useState(true);
+  const [open,setOpen]=useState(false);
+  const [changes,setChanges]=useState(0);
+  const [attached,setAttached]=useState(0),[cleaned,setCleaned]=useState(0);
+  const [initialOpen,setInitialOpen]=useState(false);
+  const [paused,setPaused]=useState(false),[slow,setSlow]=useState(false);
+  const rootRef=useRef<HTMLDivElement>(null),triggerRef=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(rootRef.current) rootRef.current.dataset.motionRef=rootRef.current.tagName;
+    if(triggerRef.current) triggerRef.current.dataset.motionRef=triggerRef.current.tagName;
+  },[mounted,attached]);
+  const contentRef=useCallback((node:HTMLDivElement|null)=>{
+    if(node) {
+      node.dataset.motionRef=node.tagName;
+      setAttached(count=>count+1);
+      return ()=>setCleaned(count=>count+1);
+    }
+  },[]);
+  return <section id="collapsible-motion-fixture" aria-label="Native disclosure entry fixture" style={{display:'grid',gap:'.5rem'}}>
+    <button id="collapsible-motion-mount" type="button" onClick={()=>{setOpen(false);setMounted(value=>!value);}}>Toggle native mount</button>
+    <output id="collapsible-motion-ref-count">{attached}:{cleaned}</output>
+    <output id="collapsible-motion-state">{String(open)}:{changes}</output>
+    {mounted && <Collapsible ref={rootRef} open={open} onOpenChange={value=>{setOpen(value);setChanges(count=>count+1);}}>
+      <Collapsible.Trigger id="collapsible-motion-trigger" ref={triggerRef}>Toggle native content</Collapsible.Trigger>
+      <Collapsible.Content data-collapsible-motion-case="normal" ref={contentRef}
+        className={slow? "p-3 border fixture-caller-slow":"p-3 border"} style={paused?{animationPlayState:"paused"}:undefined}>
+        <input id="collapsible-motion-child" aria-label="Native disclosure editable child" defaultValue="editable" />
+        <p>Measured native disclosure body</p>
+      </Collapsible.Content>
+    </Collapsible>}
+    <button id="collapsible-motion-after" type="button">After disclosure</button>
+    <style>{'#collapsible-motion-fixture .fixture-caller-slow { animation-duration: 2s; }'}</style>
+    <button id="collapsible-motion-pause" type="button" aria-pressed={paused} onClick={()=>setPaused(value=>!value)}>Caller inline pause</button>
+    <button id="collapsible-motion-slow" type="button" aria-pressed={slow} onClick={()=>setSlow(value=>!value)}>Caller class timing</button>
+    <button id="collapsible-motion-mount-open" type="button" onClick={()=>setInitialOpen(value=>!value)}>Mount initially open</button>
+    {initialOpen && <Collapsible defaultOpen>
+      <Collapsible.Trigger id="collapsible-motion-initial-trigger">Initially open content</Collapsible.Trigger>
+      <Collapsible.Content data-collapsible-motion-case="initial-open" className="p-2">Initially open native body</Collapsible.Content>
+    </Collapsible>}
+    <Collapsible>
+      <Collapsible.Trigger id="collapsible-motion-class-trigger">Caller motion class</Collapsible.Trigger>
+      <Collapsible.Content data-collapsible-motion-case="class" className="animate-none p-2">Caller class remains</Collapsible.Content>
+    </Collapsible>
+    <Collapsible>
+      <Collapsible.Trigger id="collapsible-motion-inline-trigger">Caller motion style</Collapsible.Trigger>
+      <Collapsible.Content data-collapsible-motion-case="inline" style={{animation:'none',color:'rebeccapurple'}}>Caller inline style remains</Collapsible.Content>
+    </Collapsible>
+    <Collapsible defaultOpen>
+      <Collapsible.Trigger id="collapsible-motion-slot-trigger">Caller content host</Collapsible.Trigger>
+      <Collapsible.Content asChild ref={node=>{if(node)node.dataset.motionRef=node.tagName;}}>
+        <section data-collapsible-motion-case="slot" style={{color:'rebeccapurple'}}>Caller section remains</section>
+      </Collapsible.Content>
+    </Collapsible>
+    <Collapsible>
+      <Collapsible.Trigger id="collapsible-motion-force-trigger">Caller force mount</Collapsible.Trigger>
+      <Collapsible.Content forceMount data-collapsible-motion-case="force" ref={node=>{if(node)node.dataset.motionRef=node.tagName;}}>
+        <span>Force-mounted content remains caller owned</span>
+      </Collapsible.Content>
+    </Collapsible>
   </section>;
 }
 

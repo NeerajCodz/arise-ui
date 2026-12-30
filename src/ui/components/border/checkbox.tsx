@@ -41,9 +41,9 @@ const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxBase>, Check
       className={cn(checkboxVariants({ visualType, size, className }))}
       {...props}
     >
-      <CheckboxIndicatorBase className={cn('flex items-center justify-center text-current')}>
+      {props.asChild ? props.children : <CheckboxIndicatorBase className={cn('flex items-center justify-center text-current')}>
         <Check className="h-3 w-3 stroke-[3]" />
-      </CheckboxIndicatorBase>
+      </CheckboxIndicatorBase>}
     </CheckboxBase>
   )
 );

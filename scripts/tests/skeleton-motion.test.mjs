@@ -6,6 +6,9 @@ import test from 'node:test';
 // separate acceptance gates.
 import './progress-motion.test.mjs';
 import './progress-motion-browser.test.mjs';
+import './collapsible-motion.test.mjs';
+import './collapsible-entry-gate.test.mjs';
+import './collapsible-motion-browser.test.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');

@@ -9,6 +9,7 @@ import * as React from "react";
 import * as CollapsiblePrimitive from "@radix-ui/react-collapsible";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
+import { attachCollapsibleNativeRef, observeCollapsibleEntry } from "../components/_shared/collapsible-entry";
 
 export interface CollapsibleProps extends React.ComponentPropsWithoutRef<typeof CollapsiblePrimitive.Root> {
   version?: BaseUIProps["version"];
@@ -58,8 +59,23 @@ CollapsibleTrigger.displayName = CollapsiblePrimitive.Trigger.displayName;
 const CollapsibleContent = React.forwardRef<
   React.ElementRef<typeof CollapsiblePrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof CollapsiblePrimitive.Content>
->((props, ref) => {
-  return <CollapsiblePrimitive.Content ref={ref} {...props} />;
+>(({ asChild, forceMount, ...props }, ref) => {
+  const eligible = !asChild && !forceMount;
+  const nativeContent = React.useRef<HTMLDivElement>(null);
+  const nativeRef = React.useCallback(
+    (node: HTMLDivElement | null) => attachCollapsibleNativeRef(nativeContent, ref, node),
+    [ref],
+  );
+  React.useLayoutEffect(() => {
+    if (eligible && nativeContent.current) return observeCollapsibleEntry(nativeContent.current);
+  }, [eligible]);
+  return <CollapsiblePrimitive.Content
+    {...props}
+    asChild={asChild}
+    forceMount={forceMount}
+    ref={eligible ? nativeRef : ref}
+    {...(eligible ? { 'data-arise-collapsible-motion': 'entry' } : {})}
+  />;
 });
 CollapsibleContent.displayName = CollapsiblePrimitive.Content.displayName;
 
