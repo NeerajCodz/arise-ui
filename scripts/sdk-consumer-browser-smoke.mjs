@@ -972,6 +972,9 @@ async function main() {
     console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
     await (await import('./native-select-placeholder-browser.mjs')).assertNativeSelectPlaceholder({evaluate,key,click,poll,health,text,waitText});
     console.log('PASS: native required Select placeholder, actual keyboard selection, preserved explicit values and native reset');
+    const { assertCheckboxSlot } = await import('./checkbox-slot-browser.mjs');
+    await assertCheckboxSlot({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: packed Checkbox caller buttons and both refs, trusted label/Space and Enter semantics, mixed/disabled required form, submission and reset');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
