@@ -11,6 +11,7 @@ import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './o
 import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus, svgStrokeWitnesses, assertBrowserSvgStroke } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
+import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -894,6 +895,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await headerKeyboard(true);
     await setMedia(false,false);
     console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
+
+    await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
