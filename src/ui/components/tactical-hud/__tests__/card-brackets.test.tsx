@@ -233,29 +233,67 @@ test('Tactical receipt permits only A-local distant paired extent while B/A-prim
   assert.throws(()=>assertTacticalPeerState(a,b,a),/raw paint-only peer and restored context differ/);
 });
 
-test('Tactical powered outline diagnostic is narrowly gated to the actual clear-L failure and only changes its verified wrapper filter',async()=>{
-  const {tacticalMarkProbes,tacticalHaloGrid,shouldDiagnoseTacticalHalo,assertTacticalFilterOnly}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
-  const state={type:'outline',variant:'default',pressed:'true',forced:false,reduced:false,viewport:[1440,900],box:[20,30,276,170] as [number,number,number,number]};
-  const error=new assert.AssertionError({message:'Tactical tl open L interior unexpected paint {"a":[[28,31,38]],"b":[[28,28,34]]}'});
-  const label='1440 outline without pips';
-  assert.equal(shouldDiagnoseTacticalHalo(label,state,error),true);
-  for(const variant of [{...state,pressed:'false'},{...state,type:'default'},{...state,forced:true},{...state,viewport:[320,900]}])
-    assert.equal(shouldDiagnoseTacticalHalo(label,variant,error),false);
-  assert.equal(shouldDiagnoseTacticalHalo('1440 default effects on',state,error),false);
-  assert.equal(shouldDiagnoseTacticalHalo(label,state,new Error(error.message)),false);
-  assert.equal(shouldDiagnoseTacticalHalo(label,state,new assert.AssertionError({message:'Tactical other open L interior unexpected paint'})),false);
-  const probe=tacticalMarkProbes(state.box,false).find(p=>p.label==='tl open L interior')!;
-  const grid=tacticalHaloGrid(probe,state.box);
+test('Tactical powered halo grid keeps the exact fixed clear-L point',async()=>{
+  const {tacticalMarkProbes,tacticalHaloGrid}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
+  const box:[number,number,number,number]=[20,30,276,170];
+  const probe=tacticalMarkProbes(box,false).find(p=>p.label==='tl open L interior')!;
+  const grid=tacticalHaloGrid(probe,box);
   assert.deepEqual(probe.points,[[25,35]]);assert.equal(grid.points.length,25);
   assert.deepEqual(grid.points[0],[23,33]);assert.deepEqual(grid.points[12],[25,35]);assert.deepEqual(grid.points[24],[27,37]);
-  const filter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
-  const before={...state,ancestors:[{nodeId:1,filter,box:[20,30,276,170]},{nodeId:2,filter:'none',box:[0,0,1440,900]}],
-    marks:[{box:[20,30,35,45],rgba:[0,255,170,255]}],focus:{active:3},motion:{finite:[],fonts:'loaded'}};
-  const after=structuredClone(before);after.ancestors[0].filter='none';
-  assert.doesNotThrow(()=>assertTacticalFilterOnly(before,after,0,filter,'none'));
-  const moved=structuredClone(after);moved.marks[0].box[0]++;
-  assert.throws(()=>assertTacticalFilterOnly(before,moved,0,filter,'none'),/only the verified wrapper filter/);
-  const wrong=structuredClone(after);wrong.ancestors[1].filter='brightness(1.1)';
-  assert.throws(()=>assertTacticalFilterOnly(before,wrong,0,filter,'none'),/only the verified wrapper filter/);
-  assert.throws(()=>assertTacticalFilterOnly(before,after,1,filter,'none'),/actual wrapper filter/);
+});
+
+test('powered Tactical outline keeps strict physical L coverage with equal-alpha RGB peer and actual natural contrast',async()=>{
+  const {tacticalMarkProbes,assertTacticalPoweredOutlinePixels}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
+  const probes=tacticalMarkProbes([20,30,276,170],false);
+  // The historical observed clear sample was [28,31,38] vs hidden
+  // [28,28,34]. Only those RGB values are historical; the color-replacement
+  // peer and all marked samples here are controlled synthetic test inputs.
+  const quiet=[28,28,34],halo=[28,31,38],ink=[0,255,170,255],replacement=[255,0,255,255];
+  const fixture=(base:number[],ambient:number[],original:number[],alternate:number[])=>{
+    const blend=(color:number[])=>color.slice(0,3).map((v,j)=>Math.round(v*color[3]/255+ambient[j]*(1-color[3]/255)));
+    const visible=(p:typeof probes[number],j:number)=>p.kind==='mark'||(p.kind==='thickness'&&j>=2&&j<2+p.width);
+    const hidden=probes.map(p=>p.points.map(()=>base.slice()));
+    const natural=probes.map(p=>p.points.map((_,j)=>visible(p,j)?blend(original):ambient.slice()));
+    const colorPeer=probes.map(p=>p.points.map((_,j)=>visible(p,j)?blend(alternate):ambient.slice()));
+    return {hidden,natural,colorPeer};
+  };
+  const f=fixture(quiet,halo,ink,replacement);
+  const result=assertTacticalPoweredOutlinePixels(probes,f.natural,f.colorPeer,f.hidden,structuredClone(f.natural),ink,replacement);
+  assert.equal(result.physicalClearMax,0);assert.equal(result.ambientClearMax,4);
+  const clear=probes.findIndex(p=>p.kind==='clear'),wrongClear=structuredClone(f.colorPeer);
+  wrongClear[clear][0][0]+=3;
+  assert.throws(()=>assertTacticalPoweredOutlinePixels(probes,f.natural,wrongClear,f.hidden,structuredClone(f.natural),ink,replacement),/unexpected physical paint/);
+  assert.throws(()=>assertTacticalPoweredOutlinePixels(probes,f.natural,f.colorPeer,f.hidden,structuredClone(f.natural),ink,[255,0,255,204]),/same positive alpha/);
+  const arm=probes.findIndex(p=>p.kind==='mark'),missing=structuredClone(f.natural),missingPeer=structuredClone(f.colorPeer);
+  missing[arm]=missing[arm].map(()=>halo.slice());missingPeer[arm]=missingPeer[arm].map(()=>halo.slice());
+  assert.throws(()=>assertTacticalPoweredOutlinePixels(probes,missing,missingPeer,f.hidden,structuredClone(missing),ink,replacement),/gap/);
+  const lowContrast=structuredClone(f.hidden);lowContrast[arm]=f.natural[arm].map(v=>v.slice());
+  assert.throws(()=>assertTacticalPoweredOutlinePixels(probes,f.natural,f.colorPeer,lowContrast,structuredClone(f.natural),ink,replacement),/contrast/);
+  const restored=structuredClone(f.natural);restored[arm][0][0]+=1;
+  assert.throws(()=>assertTacticalPoweredOutlinePixels(probes,f.natural,f.colorPeer,f.hidden,restored,ink,replacement),/restored/);
+  const forcedInk=[5,0,72,204],forcedReplacement=[255,0,255,204],system=fixture([255,255,255],[250,250,250],forcedInk,forcedReplacement);
+  assert.doesNotThrow(()=>assertTacticalPoweredOutlinePixels(probes,system.natural,system.colorPeer,system.hidden,structuredClone(system.natural),forcedInk,forcedReplacement));
+});
+
+test('powered Tactical color peer changes only actual mark RGB with identical alpha and raw B/C/A-prime context',async()=>{
+  const {assertTacticalPoweredPeerState}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
+  const ink=[0,255,170,255],replacement=[255,0,255,255];
+  const a={
+    type:'outline',viewport:[1440,900],scroll:[0,1917,1425,2817],box:[80,600,336,788],
+    layer:{nodeId:1,visibility:'visible',box:[80,600,336,788]},
+    marks:[{nodeId:2,kind:'corner',color:'rgb(0,255,170)',rgba:ink,paintedSides:[{side:'Top',rgba:ink},{side:'Left',rgba:ink}],box:[80,600,95,615],widths:['2px','0px','0px','2px']}],
+    host:{nodeId:3,fill:'rgba(0,0,0,0)'},ancestors:[],motion:{finite:[],fonts:'loaded'},
+  };
+  const color=structuredClone(a);color.marks[0].color='rgb(255,0,255)';color.marks[0].rgba=replacement;
+  for(const side of color.marks[0].paintedSides)side.rgba=replacement;
+  const hidden=structuredClone(a);hidden.layer.visibility='hidden';
+  assert.doesNotThrow(()=>assertTacticalPoweredPeerState(a,color,hidden,a,replacement));
+  const wrongAlpha=structuredClone(color);wrongAlpha.marks[0].rgba=[255,0,255,204];
+  assert.throws(()=>assertTacticalPoweredPeerState(a,wrongAlpha,hidden,a,replacement),/alpha|RGBA/);
+  const wrongSide=structuredClone(color);wrongSide.marks[0].paintedSides[1].rgba=[255,0,255,204];
+  assert.throws(()=>assertTacticalPoweredPeerState(a,wrongSide,hidden,a,replacement),/painted-side alpha/);
+  const wrongBox=structuredClone(color);wrongBox.marks[0].box[0]++;
+  assert.throws(()=>assertTacticalPoweredPeerState(a,wrongBox,hidden,a,replacement),/other local|raw/);
+  const wrongHidden=structuredClone(hidden);wrongHidden.host.nodeId=999;
+  assert.throws(()=>assertTacticalPoweredPeerState(a,color,wrongHidden,a,replacement),/other local|raw/);
 });

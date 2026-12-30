@@ -81,6 +81,42 @@ export function assertTacticalNaturalPixels(probes,on,quiet,restored,inks) {
   return {minContrast:Math.min(...contrast),minThickness:Math.min(...thickness),maxThickness:Math.max(...thickness)};
 }
 
+// A color-only peer preserves the actual corner alpha silhouette, so its
+// ancestor drop-shadow is unchanged. Physical coverage comes from the two
+// observed ink colors, not from a guessed quiet background under the halo.
+// Separately compare natural A against the marks-hidden C for real contrast.
+export function assertTacticalPoweredOutlinePixels(probes,natural,colorPeer,hiddenPeer,restored,ink,replacement) {
+  assert.ok(ink.length===4&&replacement.length===4&&ink[3]>0&&ink[3]===replacement[3],'Tactical powered peer must have the same positive alpha');
+  const target=ink.slice(0,3).map((v,j)=>(v-replacement[j])*ink[3]/255),norm=target.reduce((sum,v)=>sum+v*v,0);
+  assert.ok(Math.max(...target.map(Math.abs))>=12&&norm>0,'Tactical powered color peer must have distinct measured RGB');
+  assert.equal(natural.length,probes.length);assert.equal(colorPeer.length,probes.length);assert.equal(hiddenPeer.length,probes.length);
+  assert.deepEqual(restored,natural,'Tactical powered restored RGB samples differ from natural paint');
+  const contrast=[],thickness=[];let physicalClearMax=0,ambientClearMax=0;
+  for(const [i,p] of probes.entries()){
+    const a=natural[i],b=colorPeer[i],c=hiddenPeer[i];
+    assert.equal(a.length,p.points.length);assert.equal(b.length,p.points.length);assert.equal(c.length,p.points.length);
+    const physical=a.map((rgb,j)=>Math.max(...rgb.map((v,k)=>Math.abs(v-b[j][k]))));
+    if(p.kind==='clear'){
+      physicalClearMax=Math.max(physicalClearMax,...physical);
+      ambientClearMax=Math.max(ambientClearMax,...a.map((rgb,j)=>Math.max(...rgb.map((v,k)=>Math.abs(v-c[j][k])))));
+      assert.ok(Math.max(...physical)<=2,'Tactical '+p.label+' unexpected physical paint '+JSON.stringify({a,b,c}));
+      continue;
+    }
+    assert.equal(p.ink,'corner','powered outline must have no pip paint');
+    const values=a.map((rgb,j)=>Math.max(0,Math.min(1,rgb.reduce((sum,v,k)=>sum+(v-b[j][k])*target[k],0)/norm)));
+    if(p.kind==='thickness'){
+      const width=values.reduce((sum,v)=>sum+v,0);thickness.push(width);
+      assert.ok(Math.abs(width-p.width)<=.55,'Tactical powered '+p.label+' wrong physical thickness '+width+' expected '+p.width+' '+JSON.stringify({a,b,values}));
+    }else{
+      assert.ok(Math.max(...values)>=56/255&&Math.max(...physical)>=12,'Tactical powered '+p.label+' has a physical paint gap '+JSON.stringify({a,b,values}));
+      const ratio=Math.max(...a.map((rgb,j)=>relativePixelContrast(rgb,c[j])));
+      assert.ok(ratio>=3,'Tactical powered '+p.label+' actual natural contrast '+ratio+' below 3:1');
+      contrast.push(ratio);
+    }
+  }
+  return {minContrast:Math.min(...contrast),minThickness:Math.min(...thickness),maxThickness:Math.max(...thickness),physicalClearMax,ambientClearMax};
+}
+
 function snapshot(selector,effectsButton) {
   const host=document.querySelector(selector),button=document.querySelector(effectsButton);
   if(!host||!button)return null;
@@ -102,9 +138,10 @@ function snapshot(selector,effectsButton) {
     const c=css(el),corner=el.dataset.tacticalCorner,pip=el.dataset.tacticalPip;
     const paintedSide=corner?.startsWith('t')?'Top':'Bottom';
     const color=corner?c['border'+paintedSide+'Color']:c.backgroundColor;
-    return {nodeId:nodeId(el),name:corner||pip,kind:corner?'corner':'pip',box:rect(el),pointer:c.pointerEvents,
+    const paintedSides=corner?sides.filter(side=>parseFloat(c['border'+side+'Width'])>0).map(side=>({side,rgba:rgba(c['border'+side+'Color'])})):[];
+    return {nodeId:nodeId(el),name:corner||pip,kind:corner?'corner':'pip',box:rect(el),pointer:c.pointerEvents,paintedSides,
       widths:sides.map(side=>c['border'+side+'Width']),styles:sides.map(side=>c['border'+side+'Style']),
-      color,rgba:rgba(color),adjust:c.forcedColorAdjust,animation:c.animationName};
+      color,rgba:rgba(color),adjust:c.forcedColorAdjust,animation:c.animationName,opacity:c.opacity,filter:c.filter,mixBlendMode:c.mixBlendMode};
   });
   const ancestors=[],animations=new Set(host.getAnimations({subtree:true}));
   // Layout changes in sibling family Cards can change offscreen grid geometry.
@@ -136,9 +173,9 @@ function snapshot(selector,effectsButton) {
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     visualViewport:view?[view.offsetLeft,view.offsetTop,view.pageLeft,view.pageTop,view.width,view.height,view.scale]:null,
     focus:{active:nodeId(active),visible:!!active&&active.matches(':focus-visible'),within:host.matches(':focus-within')},
-    host:{nodeId:nodeId(host),position:s.position,fill:s.backgroundColor,ink:s.color,backgrounds:[s.backgroundImage,s.backgroundSize,s.backgroundPosition,s.backgroundRepeat],
+    host:{nodeId:nodeId(host),position:s.position,opacity:s.opacity,filter:s.filter,mixBlendMode:s.mixBlendMode,fill:s.backgroundColor,ink:s.color,backgrounds:[s.backgroundImage,s.backgroundSize,s.backgroundPosition,s.backgroundRepeat],
       widths:sides.map(side=>s['border'+side+'Width']),clip:s.clipPath,shadow:s.boxShadow,role:host.getAttribute('role'),tabIndex:host.getAttribute('tabindex')},
-    layer:{nodeId:nodeId(layer),box:rect(layer),pointer:l.pointerEvents,visibility:l.visibility,aria:layer.getAttribute('aria-hidden')},
+    layer:{nodeId:nodeId(layer),box:rect(layer),pointer:l.pointerEvents,visibility:l.visibility,aria:layer.getAttribute('aria-hidden'),opacity:l.opacity,filter:l.filter,mixBlendMode:l.mixBlendMode},
     content:[...host.querySelectorAll('h3,p')].map(el=>({nodeId:nodeId(el),box:rect(el),text:el.textContent})),
     marks,ancestors,motion:{finite,fonts:document.fonts.status},
   };
@@ -150,27 +187,12 @@ function withoutMarkVisibility(s) {
   return {...visualState(s),layer};
 }
 
-function isHaloTarget(label,state) {
-  return label==='1440 outline without pips'&&state.type==='outline'&&state.variant==='default'
-    &&state.pressed==='true'&&!state.forced&&!state.reduced&&state.viewport[0]===1440;
-}
-export function shouldDiagnoseTacticalHalo(label,state,error) {
-  return isHaloTarget(label,state)&&error instanceof assert.AssertionError
-    &&error.message.startsWith('Tactical tl open L interior unexpected paint ');
-}
 export function tacticalHaloGrid(probe,box) {
   assert.equal(probe.label,'tl open L interior');
   const point=[Math.floor(box[0]+5),Math.floor(box[1]+5)];
   assert.deepEqual(probe.points,[point],'actual failed Tactical sample coordinate');
   return {kind:'diagnostic-grid',label:'tl open L interior 5x5',points:Array.from({length:25},(_,i)=>[point[0]+i%5-2,point[1]+Math.floor(i/5)-2])};
 }
-export function assertTacticalFilterOnly(before,after,index,from,to) {
-  assert.equal(before.ancestors[index]?.filter,from,'Tactical diagnostic actual wrapper filter before');
-  assert.equal(after.ancestors[index]?.filter,to,'Tactical diagnostic actual wrapper filter after');
-  const aligned=structuredClone(visualState(after));aligned.ancestors[index].filter=from;
-  assert.deepEqual(aligned,visualState(before),'Tactical diagnostic must change only the verified wrapper filter');
-}
-
 export function assertTacticalCaptureState(kind,before,after,label=kind) {
   assert.ok(['A','B','A-prime'].includes(kind),'invalid Tactical capture stage');
   for(const frame of [before,after])
@@ -191,6 +213,34 @@ export function assertTacticalPeerState(painted,peer,restored) {
   assert.deepEqual(localVisibleBottomReceipt(visualState(painted),visualState(restored),'flat-scroll'),visualState(painted),'Tactical restored local state changed');
   assert.deepEqual(aPrime,b,'Tactical raw paint-only peer and restored context differ');
 }
+function assertTacticalColorContext(painted,colorPeer,restored) {
+  assert.equal(colorPeer.layer.visibility,'visible');
+  assert.equal(colorPeer.marks.length,painted.marks.length);
+  const normalized={...visualState(colorPeer),marks:colorPeer.marks.map((mark,i)=>{
+    const original=painted.marks[i];
+    assert.deepEqual(mark.paintedSides.map(side=>side.side),original.paintedSides.map(side=>side.side),
+      'Tactical powered color peer changed painted sides');
+    return {...mark,color:original.color,rgba:original.rgba,paintedSides:original.paintedSides};
+  })};
+  const a=visualState(painted),aPrime=visualState(restored);
+  assert.deepEqual(localVisibleBottomReceipt(a,normalized,'flat-scroll'),a,'Tactical powered color peer changed other local context');
+  assert.deepEqual(normalized,aPrime,'Tactical powered raw color peer and restored context differ');
+}
+
+export function assertTacticalPoweredPeerState(painted,colorPeer,hiddenPeer,restored,replacement) {
+  assertTacticalPeerState(painted,hiddenPeer,restored);
+  assertTacticalColorContext(painted,colorPeer,restored);
+  for(const [i,mark] of colorPeer.marks.entries()){
+    assert.equal(mark.rgba[3],painted.marks[i].rgba[3],'Tactical powered color peer alpha changed');
+    assert.deepEqual(mark.rgba,replacement,'Tactical powered measured color peer RGBA differs');
+    assert.equal(mark.paintedSides.length,2);
+    for(const side of mark.paintedSides){
+      assert.equal(side.rgba[3],painted.marks[i].rgba[3],'Tactical powered painted-side alpha changed');
+      assert.deepEqual(side.rgba,replacement,'Tactical powered painted-side RGBA differs');
+    }
+  }
+}
+
 async function observeFrame(selector,button,read,key,timeout) {
   const deadline=performance.now()+timeout;let last=null,previous='',streak=0,frames=0;
   while(performance.now()<deadline) {
@@ -260,102 +310,30 @@ export async function assertTacticalCardBrackets({send,evaluate,setMedia,click,p
     if((await read()).pressed!==value)await click(effectsButton);
     await poll('Tactical effects '+value,async()=>(await read())?.pressed===value);
   }
-  const capture=async(kind,label,probes,state,rawOnly=false)=>{
+  const capture=async(kind,label,probes,state)=>{
     const observed=state??await observe(label),before=await read();
     assertTacticalCaptureState(kind,observed,before,label+' since three stable RAFs');
-    if(rawOnly)assert.deepEqual(visualState(before),visualState(observed),'Tactical diagnostic raw state moved since observation');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);
     const after=await read();
     const pixels=await evaluate('('+screenshotPixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(before.viewport)+')');
     assertTacticalCaptureState(kind,before,after,label);
-    if(rawOnly)assert.deepEqual(visualState(after),visualState(before),'Tactical diagnostic raw capture state moved');
     return {state:before,pixels};
   };
-  async function triplet(label,probes,state,rawOnly=false){
-    const a=await capture('A',label+' A',probes,state,rawOnly);let b;
-    try {
+  async function withPeerPaint(rule,body){
+    try{
       await evaluate(`(() => {if(document.getElementById(${JSON.stringify(marker)}))throw Error('Tactical marker exists');
-        const style=document.createElement('style');style.id=${JSON.stringify(marker)};
-        style.textContent=${JSON.stringify(tactical+' > .arise-tactical-card-markings{visibility:hidden!important}')};document.head.append(style);})()`);
-      b=await capture('B',label+' B',probes,undefined,rawOnly);assert.equal(b.state.layer.visibility,'hidden');
-    } finally {await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');}
-    const restored=await capture('A-prime',label+" A-prime",probes,undefined,rawOnly);
-    assertTacticalPeerState(a.state,b.state,restored.state);
-    if(rawOnly){
-      assert.deepEqual(withoutMarkVisibility(b.state),withoutMarkVisibility(a.state),'Tactical diagnostic raw peer state drifted');
-      assert.deepEqual(visualState(restored.state),visualState(a.state),'Tactical diagnostic raw restored state drifted');
-    }
-    assert.deepEqual(restored.pixels,a.pixels,'Tactical restored mark and diagnostic grid RGB changed');
-    return {a,b,restored};
+        const style=document.createElement('style');style.id=${JSON.stringify(marker)};style.textContent=${JSON.stringify(rule)};document.head.append(style);})()`);
+      return await body();
+    }finally{await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');}
   }
-  const gridReceipt=(triplet,index)=>({
-    A:triplet.a.pixels[index],B:triplet.b.pixels[index],restored:triplet.restored.pixels[index],
-    signedAB:triplet.a.pixels[index].map((rgb,i)=>rgb.map((v,j)=>v-triplet.b.pixels[index][i][j])),
-  });
-  async function diagnoseHalo(label,originalProbes,allProbes,natural,inks){
-    const state=natural.restored.state,grid=allProbes.at(-1),gridIndex=allProbes.length-1;
-    const failed=originalProbes.findIndex(p=>p.label==='tl open L interior');
-    assert.ok(failed>=0&&grid.kind==='diagnostic-grid');
-    const wrapper=await evaluate(`(() => {
-      const host=document.querySelector(${JSON.stringify(tactical)}),e=host?.parentElement;
-      if(!e)throw Error('Missing actual immediate Tactical gallery wrapper');
-      const test=document.createElement('span');test.hidden=true;test.style.filter='drop-shadow(0px 0px 12px rgba(34, 211, 238, 0.35))';document.body.append(test);
-      try{const r=e.getBoundingClientRect();return {
-        tag:e.tagName,classes:[...e.classList],style:e.getAttribute('style'),inlineFilter:e.style.getPropertyValue('filter'),priority:e.style.getPropertyPriority('filter'),
-        filter:getComputedStyle(e).filter,expected:getComputedStyle(test).filter,box:[r.left,r.top,r.right,r.bottom],
-        nodeId:window.__ariseTacticalPaintIdentities?.nodes.get(e)
-      };}finally{test.remove();}
-    })()`);
-    console.log('TACTICAL DIAGNOSTIC original powered outline clear-L failure '+JSON.stringify({
-      label,point:originalProbes[failed].points[0],naturalPoint:gridReceipt(natural,failed),grid:grid.points,naturalGrid:gridReceipt(natural,gridIndex),
-      host:state.host,hostBox:state.box,layer:state.layer,marks:state.marks,focus:state.focus,scroll:state.scroll,viewport:state.viewport,
-      wrapper,ancestorFilters:state.ancestors.map(e=>({nodeId:e.nodeId,filter:e.filter,box:e.box}))
-    }));
-    assert.ok(wrapper.classes.includes('drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]'),'Tactical actual immediate gallery wrapper does not have expected cyan drop-shadow class');
-    assert.notEqual(wrapper.expected,'none');assert.equal(wrapper.filter,wrapper.expected,'Tactical actual computed wrapper filter differs from the documented cyan drop-shadow');
-    assert.equal(wrapper.nodeId,state.ancestors[0].nodeId);
-    assert.deepEqual(wrapper.box,state.ancestors[0].box);assert.equal(wrapper.filter,state.ancestors[0].filter);
-    const setFilter=async remove=>evaluate(`(() => {
-      const e=document.querySelector(${JSON.stringify(tactical)})?.parentElement,original=${JSON.stringify(wrapper)};
-      if(!e||window.__ariseTacticalPaintIdentities?.nodes.get(e)!==original.nodeId)throw Error('Tactical diagnostic wrapper changed identity');
-      if(${remove?'true':'false'})e.style.setProperty('filter','none','important');
-      else{if(original.style===null)e.removeAttribute('style');else e.setAttribute('style',original.style);}
-      return {style:e.getAttribute('style'),filter:e.style.getPropertyValue('filter'),priority:e.style.getPropertyPriority('filter')};
-    })()`);
-    try {
-      const override=await setFilter(true);assert.equal(override.filter,'none');assert.equal(override.priority,'important');
-      const filtered=await observe(label+' diagnostic wrapper filter none');assertGeometry(filtered);
-      assertTacticalFilterOnly(state,filtered,0,wrapper.filter,'none');
-      const noFilter=await triplet(label+' diagnostic wrapper filter none',allProbes,filtered,true);
-      assertTacticalFilterOnly(state,noFilter.a.state,0,wrapper.filter,'none');
-      console.log('TACTICAL DIAGNOSTIC single-filter-none paired samples '+JSON.stringify({
-        point:originalProbes[failed].points[0],noFilterPoint:gridReceipt(noFilter,failed),
-        grid:grid.points,noFilterGrid:gridReceipt(noFilter,gridIndex),actualFilter:noFilter.a.state.ancestors[0].filter
-      }));
-      // The exact original strict physical/contrast/clear assertions operate
-      // on the same fixed coordinates; this is diagnostic evidence, never a
-      // substitute PASS or a retry that alters the original gallery failure.
-      const observed=assertTacticalNaturalPixels(originalProbes,noFilter.a.pixels.slice(0,originalProbes.length),
-        noFilter.b.pixels.slice(0,originalProbes.length),noFilter.restored.pixels.slice(0,originalProbes.length),inks);
-      console.log('TACTICAL DIAGNOSTIC strict physical oracle under only wrapper filter:none '+JSON.stringify(observed));
-    } finally {
-      const restoredStyle=await setFilter(false);
-      assert.deepEqual(restoredStyle,{style:wrapper.style,filter:wrapper.inlineFilter,priority:wrapper.priority},'Tactical diagnostic did not restore owner inline filter');
-      const restoredState=await observe(label+' diagnostic natural filter restored');
-      assert.deepEqual(visualState(restoredState),visualState(state),'Tactical diagnostic natural filter/local context did not restore exactly');
-      const restored=await capture('A-prime',label+' diagnostic restored natural A-prime',allProbes,restoredState,true);
-      assert.deepEqual(restored.pixels,natural.a.pixels,'Tactical diagnostic restored natural RGB did not return exactly');
-      console.log('TACTICAL DIAGNOSTIC owner filter and exact original natural RGB restored '+JSON.stringify({filter:restored.state.ancestors[0].filter,grid:restored.pixels[gridIndex]}));
-    }
-  }
-  async function measure(label){
-    await scroll();const state=await observe(label+' A');assertGeometry(state);assert.equal(state.dpr,1);
-    const probes=tacticalMarkProbes(state.box,state.type==='default');
-    const allProbes=isHaloTarget(label,state)?[...probes,tacticalHaloGrid(probes.find(p=>p.label==='tl open L interior'),state.box)]:probes;
-    assert.ok(allProbes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<state.viewport[0]&&y<state.viewport[1])),'Tactical sample outside the visible viewport');
-    const natural=await triplet(label,allProbes,state);
+  const hideMarks=tactical+' > .arise-tactical-card-markings{visibility:hidden!important}';
+  async function naturalInks(state){
     const inks={corner:state.marks.find(m=>m.kind==='corner').rgba,pip:state.marks.find(m=>m.kind==='pip')?.rgba};
     assert.ok(state.marks.every(m=>m.rgba.every((v,i)=>v===inks[m.kind][i])),'Tactical marks unexpectedly disagree on ink');
+    for(const mark of state.marks.filter(m=>m.kind==='corner')){
+      assert.equal(mark.paintedSides.length,2);
+      for(const side of mark.paintedSides)assert.deepEqual(side.rgba,inks.corner,'Tactical actual corner arms disagree on ink');
+    }
     if(state.forced) {
       const system=await evaluate(`(() => {const e=document.createElement('span');e.style.forcedColorAdjust='none';e.style.backgroundColor='CanvasText';e.hidden=true;document.body.append(e);
         try{const color=getComputedStyle(e).backgroundColor,canvas=document.createElement('canvas');canvas.width=canvas.height=1;
@@ -368,16 +346,93 @@ export async function assertTacticalCardBrackets({send,evaluate,setMedia,click,p
         assert.deepEqual(mark.rgba,system.rgba,'Tactical forced system-color RGBA mismatch');
       }
     }
-    try {
-      return assertTacticalNaturalPixels(probes,natural.a.pixels.slice(0,probes.length),natural.b.pixels.slice(0,probes.length),
-        natural.restored.pixels.slice(0,probes.length),inks);
-    } catch(error) {
-      if(shouldDiagnoseTacticalHalo(label,state,error)){
-        try{await diagnoseHalo(label,probes,allProbes,natural,inks);}
-        catch(diagnostic){console.log('TACTICAL DIAGNOSTIC inconclusive '+String(diagnostic));}
-      }
-      throw error;
+    return inks;
+  }
+  async function measure(label){
+    await scroll();const state=await observe(label+' A');assertGeometry(state);assert.equal(state.dpr,1);
+    const probes=tacticalMarkProbes(state.box,state.type==='default');
+    assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<state.viewport[0]&&y<state.viewport[1])),'Tactical sample outside the visible viewport');
+    const a=await capture('A',label+' A',probes,state);
+    const b=await withPeerPaint(hideMarks,()=>capture('B',label+' B',probes));
+    const restored=await capture('A-prime',label+" A-prime",probes);
+    assertTacticalPeerState(a.state,b.state,restored.state);
+    return assertTacticalNaturalPixels(probes,a.pixels,b.pixels,restored.pixels,await naturalInks(state));
+  }
+  async function verifyPoweredContext(state){
+    const wrapper=await evaluate(`(() => {
+      const host=document.querySelector(${JSON.stringify(tactical)}),e=host?.parentElement;if(!e)throw Error('Missing powered Tactical wrapper');
+      const p=document.createElement('span');p.hidden=true;p.style.filter='drop-shadow(0px 0px 12px rgba(34,211,238,0.35))';document.body.append(p);
+      try{const r=e.getBoundingClientRect();return {classes:[...e.classList],filter:getComputedStyle(e).filter,
+        expected:getComputedStyle(p).filter,box:[r.left,r.top,r.right,r.bottom],nodeId:window.__ariseTacticalPaintIdentities?.nodes.get(e)};}
+      finally{p.remove();}
+    })()`);
+    assert.ok(wrapper.classes.includes('drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]'),'Tactical powered gallery wrapper missing its original glow');
+    assert.equal(wrapper.nodeId,state.ancestors[0].nodeId);assert.deepEqual(wrapper.box,state.ancestors[0].box);
+    assert.equal(wrapper.filter,state.ancestors[0].filter);if(!state.forced)assert.notEqual(wrapper.expected,'none');
+    assert.ok(wrapper.filter===wrapper.expected||(state.forced&&wrapper.filter==='none'),'Tactical actual powered wrapper filter is not verified cyan drop-shadow');
+    assert.ok([state.host,state.layer,...state.marks,...state.ancestors.slice(1)].every(el=>el.opacity==='1'&&el.filter==='none'&&el.mixBlendMode==='normal'),
+      'Tactical alpha-preserving witness has an unverified other opacity/filter/blend context');
+    assert.equal(state.ancestors[0].opacity,'1');assert.equal(state.ancestors[0].mixBlendMode,'normal');
+    return wrapper.filter;
+  }
+  async function diagnosticColor(ink,forced){
+    const rgb=[[255,0,255],[0,255,0],[255,255,255],[0,0,0]].sort((a,b)=>b.reduce((n,v,i)=>n+(v-ink[i])**2,0)-a.reduce((n,v,i)=>n+(v-ink[i])**2,0))[0];
+    const desired='rgba('+rgb.join(',')+','+ink[3]/255+')';
+    return evaluate(`(() => {const e=document.createElement('span');e.hidden=true;
+      if(${forced?'true':'false'})e.style.forcedColorAdjust='none';e.style.borderTopStyle='solid';e.style.borderTopColor=${JSON.stringify(desired)};document.body.append(e);
+      try{const color=getComputedStyle(e).borderTopColor,canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+        const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return {color,rgba:Array.from(ctx.getImageData(0,0,1,1).data)};}
+      finally{e.remove();}})()`);
+  }
+  function forcedVisibleOnly(probes,a,hidden,restored,reason,filter){
+    assertTacticalPeerState(a.state,hidden.state,restored.state);
+    assert.deepEqual(restored.pixels,a.pixels,'Tactical forced powered actual natural paint did not restore');
+    let ambientClearMax=0;const ratios=[];
+    for(const [i,p] of probes.entries()){
+      const natural=a.pixels[i],peer=hidden.pixels[i];
+      if(p.kind==='clear'){ambientClearMax=Math.max(ambientClearMax,...natural.map((rgb,j)=>Math.max(...rgb.map((v,k)=>Math.abs(v-peer[j][k])))));continue;}
+      if(p.kind!=='mark')continue;
+      const ratio=Math.max(...natural.map((rgb,j)=>relativePixelContrast(rgb,peer[j])));
+      const maxDelta=Math.max(...natural.map((rgb,j)=>Math.max(...rgb.map((v,k)=>Math.abs(v-peer[j][k])))));
+      assert.ok(maxDelta>=12,p.label+' forced powered natural ink not visible');
+      assert.ok(ratio>=3,p.label+' forced powered natural mark contrast below 3:1');ratios.push(ratio);
     }
+    const grid=probes.at(-1),center=12;
+    return {mode:'forced-powered-visible-only',reason,filter,minContrast:Math.min(...ratios),ambientClearMax,
+      center:{point:grid.points[center],natural:a.pixels.at(-1)[center],marksHidden:hidden.pixels.at(-1)[center],restored:restored.pixels.at(-1)[center]}};
+  }
+  async function measurePoweredOutline(label){
+    await scroll();const state=await observe(label+' A');assertGeometry(state);assert.equal(state.type,'outline');assert.equal(state.pressed,'true');assert.equal(state.dpr,1);
+    const filter=await verifyPoweredContext(state);
+    const ink=(await naturalInks(state)).corner;
+    const original=tacticalMarkProbes(state.box,false),grid={...tacticalHaloGrid(original.find(p=>p.label==='tl open L interior'),state.box),kind:'clear'};
+    const probes=[...original,grid];
+    assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<state.viewport[0]&&y<state.viewport[1])),'Tactical powered sample outside the visible viewport');
+    const a=await capture('A',label+' A natural',probes,state);
+    const replacement=await diagnosticColor(ink,state.forced);
+    const eligible=replacement.rgba[3]===ink[3]&&Math.max(...replacement.rgba.slice(0,3).map((v,i)=>Math.abs(v-ink[i])*ink[3]/255))>=12;
+    if(!eligible&&!state.forced)throw Error('Tactical ordinary powered color peer lacks verified equal-alpha distinct RGB '+JSON.stringify({ink,replacement}));
+    let colorPeer;
+    if(eligible)colorPeer=await withPeerPaint(tactical+' > .arise-tactical-card-markings > [data-tactical-corner]{border-color:'+replacement.color+'!important}',
+      ()=>capture('B',label+' B equal-alpha color',probes));
+    const actualEligible=!!colorPeer&&colorPeer.state.marks.every(m=>m.rgba.every((v,i)=>v===replacement.rgba[i])&&m.rgba[3]===ink[3]&&
+      m.paintedSides.length===2&&m.paintedSides.every(side=>side.rgba.every((v,i)=>v===replacement.rgba[i])));
+    if(!actualEligible&&!state.forced)throw Error('Tactical ordinary powered actual marks refused equal-alpha color peer');
+    const hidden=await withPeerPaint(hideMarks,()=>capture('B',label+' C marks hidden',probes));
+    const restored=await capture('A-prime',label+" A-prime",probes);
+    if(!actualEligible){
+      // UA did not permit an independently measured and actual equal-alpha
+      // RGB peer. The separate forced-off strict physical witness remains
+      // required; this case reports only real powered structure/visible ink.
+      if(colorPeer)assertTacticalColorContext(a.state,colorPeer.state,restored.state);
+      return forcedVisibleOnly(probes,a,hidden,restored,{independent:replacement,actual:colorPeer?.state.marks.map(m=>m.rgba)??null},filter);
+    }
+    assertTacticalPoweredPeerState(a.state,colorPeer.state,hidden.state,restored.state,replacement.rgba);
+    const result=assertTacticalPoweredOutlinePixels(probes,a.pixels,colorPeer.pixels,hidden.pixels,restored.pixels,ink,replacement.rgba);
+    const i=probes.length-1,center=12;
+    console.log('Tactical powered outline actual equal-alpha receipt '+JSON.stringify({label,filter,ink,replacement:replacement.rgba,
+      point:grid.points[center],natural:a.pixels[i][center],colorPeer:colorPeer.pixels[i][center],marksHidden:hidden.pixels[i][center],restored:restored.pixels[i][center],result}));
+    return {...result,filter,mode:'equal-alpha-physical-and-natural-contrast'};
   }
   async function callerBackground(){
     const original=await evaluate(`(() => {const e=document.querySelector(${JSON.stringify(tactical)});return {classes:e.getAttribute('class'),style:e.getAttribute('style')};})()`);
@@ -436,11 +491,13 @@ export async function assertTacticalCardBrackets({send,evaluate,setMedia,click,p
     await viewport(1440);await setMedia(false,false);await choose('default','default');await effects('false');
     result.defaultOff=await measure('1440 default effects off');await rememberNativeNodes();await callerBackground();
     await effects('true');result.defaultOn=await measure('1440 default effects on');await trustedHit();
-    await choose('outline','default');result.outline=await measure('1440 outline without pips');await assertNativeNodes();
+    await effects('false');await choose('outline','default');result.outlineOff=await measure('1440 outline effects off');await assertNativeNodes();
+    await effects('true');result.outlinePowered=await measurePoweredOutline('1440 outline effects on');await assertNativeNodes();
     await verifyNativeSolid();await choose('default','default');await assertNativeNodes();
     await viewport(320);await effects('false');result.narrow=await measure('320 default');
     await setMedia(true,true);await effects('true');result.forcedDefault=await measure('320 forced default');
-    await choose('outline','default');result.forcedOutline=await measure('320 forced outline');
+    await effects('false');await choose('outline','default');result.forcedOutlineOff=await measure('320 forced outline effects off');
+    await effects('true');result.forcedOutlinePowered=await measurePoweredOutline('320 forced outline effects on');
     const originalTab=await evaluate('document.querySelector('+JSON.stringify(tactical)+').getAttribute("tabindex")');
     try {
       await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(tactical)});c.tabIndex=-1;document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
