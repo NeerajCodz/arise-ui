@@ -6,7 +6,7 @@ import {
   type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
-  Card, type CardProps, type CardComponentProps, type Version,
+  Card, type CardProps, type CardComponentProps, type Version, Input,
 } from '@arise-ui/sdk-preview';
 
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
@@ -116,3 +116,15 @@ export const multipleSlot = <Card version="tech-panel" asChild><section /><secti
 export const missingSlot = <Card version="tech-panel" asChild />;
 // @ts-expect-error Null is not a caller-owned element.
 export const nullSlot = <Card version="tech-panel" asChild>{null}</Card>;
+
+export const typedInput = <Input type="outline" htmlType="email" ref={createRef<HTMLInputElement>()}
+  name="contact" inputMode="email" required />;
+export const typedLegacyVisualAlias = <Input uiType="outline" htmlType="number" min={1} max={9} defaultValue={2} />;
+// @ts-expect-error Public type remains visual; native types go in htmlType.
+export const invalidInputVisual = <Input type="email" />;
+// @ts-expect-error Input does not advertise arbitrary native action types.
+export const invalidInputNative = <Input htmlType="submit" />;
+// @ts-expect-error Input always renders its native input rather than a Slot.
+export const invalidInputSlot = <Input asChild />;
+// @ts-expect-error Input ref must target the actual HTMLInputElement.
+export const invalidInputRef = <Input ref={createRef<HTMLDivElement>()} />;
