@@ -54,6 +54,21 @@ export function createPrivateSdkPreviewManifest({
     }
   }
   if (refused.length) throw new Error('Unapproved or invalid SDK imports: ' + [...new Set(refused)].sort().join('; '));
+  // The Vercel React adapter imports core as a required peer. When the
+  // adapter is retained, declare both exact reviewed runtime pins in the
+  // standalone package instead of relying on a transitively satisfied peer.
+  if (dependencies.has('@ui-sdk/react')) {
+    const pin = dependencies.get('@ui-sdk/react');
+    const core = lockedVersion(lock, '@ui-sdk/core');
+    const adapter = lock.packages['node_modules/@ui-sdk/react'];
+    if (packageJson.dependencies['@ui-sdk/react'] !== pin
+        || packageJson.dependencies['@ui-sdk/core'] !== core || core !== pin
+        || adapter.peerDependencies?.['@ui-sdk/core'] !== '^' + pin
+        || adapter.peerDependenciesMeta?.['@ui-sdk/core']?.optional === true) {
+      throw new Error('Vercel UI SDK peer requires exact matching direct runtime pins');
+    }
+    dependencies.set('@ui-sdk/core', core);
+  }
   for (const name of peers) {
     const version = lockedVersion(lock, name);
     if (!version.startsWith('19.') || packageJson.dependencies[name] !== '^19.0.0') {
