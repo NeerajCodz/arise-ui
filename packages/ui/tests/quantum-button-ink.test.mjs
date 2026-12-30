@@ -237,6 +237,12 @@ test('public Quantum tabs retain native full labels with wrapping, auto-height l
       h(Tabs,{version,defaultValue:'a',orientation:'vertical'},h(Tabs.List,{id:'vertical-list'},tab('vertical-active','a','Vertical selection'))),
       h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id:'caller-list',className:'h-8 flex-nowrap max-w-none min-w-fit'},
         tab('caller-tab','a','Caller label',{className:'whitespace-nowrap wrap-normal max-w-none min-w-fit'}))),
+      ...[
+        ['responsive-height-list','sm:h-8'],
+        ['state-height-list','data-[orientation=horizontal]:h-8'],
+        ['important-height-list','sm:h-8!'],
+      ].map(([id,className])=>h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id,className},tab(id+'-tab','a','Explicit height caller')))),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{asChild:true},h('div',{id:'slotted-height-list',className:'data-[orientation=horizontal]:h-8'},tab('slotted-height-tab','a','Slotted height caller')))),
       h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id:'inline-list',style:{height:'32px'}},tab('inline-tab','a','Inline caller'))),
       h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{asChild:true},h('div',{id:'slotted-list',style:{height:'32px'},className:'flex-nowrap'},
         h(Tabs.Trigger,{value:'a',asChild:true},h('button',{id:'slotted-tab',className:'whitespace-nowrap wrap-normal'},'Slotted label')))))
@@ -273,20 +279,44 @@ test('public Quantum tabs retain native full labels with wrapping, auto-height l
     }
     assert.match(markup,/>First option<\/button>/);assert.match(markup,/>Second option<\/button>/);
     assert.match(markup,/>AnUnbrokenQuantumLabelLongerThanItsContainer<\/button>/);
+    // Explicit scoped height declarations were still constrained by the old
+    // independent min-h-12 even though their CSS height and native orientation
+    // were correct. Verify actual SSR classes and the locked generated rules.
+    for(const [id,utility,condition,important] of [
+      ['responsive-height-list','sm:h-8','@media (width >= 40rem)',false],
+      ['state-height-list','data-[orientation=horizontal]:h-8','&[data-orientation="horizontal"]',false],
+      ['important-height-list','sm:h-8!','@media (width >= 40rem)',true],
+      ['slotted-height-list','data-[orientation=horizontal]:h-8','&[data-orientation="horizontal"]',false],
+    ]) {
+      assert.match(tag(id),/role="tablist"/);assert.match(tag(id),/data-orientation="horizontal"/);
+      assert.ok(classes(id).includes(utility),id+' preserves caller height class');
+      const css=await compileHost(id);
+      rule(css,'height',important?'calc(var(--spacing) * 8) !important':'calc(var(--spacing) * 8)');
+      assert.ok(css.includes(condition),id+' retains actual width/state condition');
+      assert.doesNotMatch(css,/\bmin-height:/,id+' scoped caller height must not be constrained by a separate minimum');
+    }
     const list=await compileHost('responsive-list');
     rule(list,'display','inline-flex');rule(list,'flex-wrap','wrap',true);
     rule(list,'min-width','calc(var(--spacing) * 0)',true);rule(list,'max-width','100%',true);
-    rule(list,'height','auto',true);rule(list,'min-height','calc(var(--spacing) * 12)',true);
-    assert.ok(!classes('responsive-list').includes('h-12'),'single-line visual floor is min-height, never fixed height');
+    rule(list,'height','auto',true);rule(list,'padding-inline','calc(var(--spacing) * 1)',true);rule(list,'padding-block','5px',true);
+    rule(list,'border-width','1px');assert.doesNotMatch(list,/\bmin-height:/,'natural auto-sized list has no independent minimum');
+    assert.ok(!classes('responsive-list').includes('h-12'),'single-line height is intrinsic, never fixed');
+    const trigger=await compileHost('responsive-first');
+    assert.match(trigger,/--spacing: 0\.25rem;/);assert.match(trigger,/--text-sm: 0\.875rem;/);
+    assert.match(trigger,/--text-sm--line-height: calc\(1\.25 \/ 0\.875\);/);
+    rule(trigger,'line-height','var(--tw-leading, var(--text-sm--line-height))');rule(trigger,'padding-block','calc(var(--spacing) * 2)');
+    // At the fixture's default 16px rem, actual compiled geometry is
+    // 20px line height + 16px trigger padding + 10px list padding + 2px border.
+    assert.equal(1.25*16 + 2*2*.25*16 + 2*5 + 2*1,48);
     assert.doesNotMatch(list,/overflow:\s*(?:hidden|clip)/);
     const caller=await compileHost('caller-list');
     for(const [name,value] of [['height','calc(var(--spacing) * 8)'],['flex-wrap','nowrap'],['max-width','none'],['min-width','fit-content']])rule(caller,name,value);
-    assert.doesNotMatch(caller,/min-height: calc\(var\(--spacing\) \* 12\)/,'explicit height may shrink below default 48px floor');
+    assert.doesNotMatch(caller,/\bmin-height:/,'explicit base height may shrink below natural 48px');
     const callerTab=await compileHost('caller-tab');
     for(const [name,value] of [['white-space','nowrap'],['overflow-wrap','normal'],['max-width','none'],['min-width','fit-content']])rule(callerTab,name,value);
     for(const id of ['inline-list','slotted-list']) {
       assert.match(tag(id),/style="[^"]*\bheight:32px(?:;|")/);
-      assert.doesNotMatch(await compileHost(id),/min-height: calc\(var\(--spacing\) \* 12\)/,id+' honors inline caller height');
+      assert.doesNotMatch(await compileHost(id),/\bmin-height:/,id+' honors inline caller height');
       assert.match(tag(id),/role="tablist"/);
     }
     const slotted=await compileHost('slotted-tab');

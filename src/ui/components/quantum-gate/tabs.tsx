@@ -1,31 +1,15 @@
 import * as React from 'react';
 import { TabsPrimitive } from '../_base/tabs';
 import { cn } from '@/lib/utils';
-import { twMerge } from 'tailwind-merge';
 import { preserveSelectedIrisCallerInk } from './_selected-iris-ink';
 import { quantumGateEffectsClass, type QuantumGateEffects } from './_effects';
 
 
 const Tabs = TabsPrimitive.Root;
 
-type QuantumListHostProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>;
-
-function defaultListMinimumHeight(className: string | undefined, props: QuantumListHostProps) {
-  // A caller's explicit height must not be silently constrained by our new
-  // 48px floor. Inspect only the actual list/Slot host, not nested children.
-  const child = props.asChild && React.isValidElement<{ className?: string; style?: React.CSSProperties }>(props.children)
-    ? props.children.props : undefined;
-  if (props.style?.height != null || child?.style?.height != null) return undefined;
-  const caller = cn(className, child?.className);
-  // Infer base matching height/sizing utilities, including explicit important
-  // and arbitrary height declarations, without reordering caller classes.
-  const probes = ['h-[0.125px]', 'h-[0.125px]!', '[height:0.125px]', '[height:0.125px]!'];
-  const tokens = caller.split(/\s+/);
-  if (probes.some(probe => tokens.includes(probe) || !twMerge(probe, caller).split(/\s+/).includes(probe))) return undefined;
-  return '[:where(&)]:min-h-12';
-}
-
-
+// Each default row is naturally 48px (36px trigger + 10px block padding +
+// 2px border). No separate minimum may constrain a caller's chosen height,
+// including responsive, state-driven, important and slotted host styles.
 const TabsList = React.forwardRef<
   React.ComponentRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> & { effects?: QuantumGateEffects }
@@ -33,8 +17,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'inline-flex [:where(&)]:h-auto [:where(&)]:min-w-0 [:where(&)]:max-w-full [:where(&)]:flex-wrap items-center justify-center bg-[var(--qg-surface)] p-1 text-[var(--text-muted)] border border-[var(--qg-border)] ',
-      defaultListMinimumHeight(className, props),
+      'inline-flex [:where(&)]:h-auto [:where(&)]:min-w-0 [:where(&)]:max-w-full [:where(&)]:flex-wrap items-center justify-center bg-[var(--qg-surface)] [:where(&)]:px-1 [:where(&)]:py-[5px] text-[var(--text-muted)] border border-[var(--qg-border)] ',
       className
     )}
     style={{ } as React.CSSProperties}
