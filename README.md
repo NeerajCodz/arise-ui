@@ -19,9 +19,56 @@ Only start the dev server after installation succeeds. If npm reports an integri
 
 Open [the gallery](http://localhost:3000/ui) or [System UI](http://localhost:3000/ui/system). The existing `dev` script listens on all interfaces on port 3000, so use it on a trusted network.
 
-## Private SDK and registry
+To preview the production build over loopback, use the same route exercised by the browser check:
 
-`@arise-ui/ui` is an in-repo source entry configured by the TypeScript and Vite aliases. The System UI showcase uses that entry. It is not a published package.
+```sh
+npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
+
+## Verified private web SDK
+
+The showcase uses the `@arise-ui/ui` source alias. Separately, the unpublished
+`@arise-ui/sdk-preview` was built, packed, installed, typechecked, and exercised
+in Chromium outside this checkout. See the [passing CI job](https://github.com/NeerajCodz/arise-ui/actions/runs/52657049851/job/162955926935),
+[exact staging workflow](https://github.com/NeerajCodz/arise-ui/blob/b073639b8f5b9613f6f26edab187616fb1e57ef9/.github/workflows/ci.yml#L150-L247),
+and [consumer fixture guide](scripts/fixtures/sdk-consumer/README.md). The
+workflow builds the tarball in its runner; this run does not provide a
+downloadable artifact or a public npm install.
+
+The isolated consumer uses a separately verified lock and explicitly imports
+`@arise-ui/sdk-preview/styles.css`. This is a web preview for apps that own the
+document, not a scoped embed: the stylesheet and providers affect document-wide
+styles and theme preferences.
+
+### Optional SystemPanel wrapper
+
+Use the installed private `arise-ui-preview` CLI only in a canonical, stable,
+exclusively owner-controlled Linux project, not a shared or concurrently changed
+tree. The project's `package.json` must have `"private": true` and declare
+`"@arise-ui/sdk-preview": "file:./arise-ui-sdk-preview-0.0.0.tgz"` in
+`dependencies`. Keep that reviewed archive at the project root and install it
+under the verified consumer lock before running the wrapper command.
+
+The CLI is [staged and verified separately](https://github.com/NeerajCodz/arise-ui/blob/b073639b8f5b9613f6f26edab187616fb1e57ef9/.github/workflows/ci.yml#L290-L425).
+Set `ARISE_PREVIEW_BIN` to the absolute path of that installed
+`arise-ui-preview` executable. From the SDK project's root, dry-run the single
+SystemPanel re-export:
+
+```sh
+"$ARISE_PREVIEW_BIN" generate-wrapper system-panel --project . --target src/components/SystemPanel.tsx --acknowledge-stable-project
+```
+
+Create the target's parent directory first; it must be inside the same project,
+not a symlink or nested package. Add `--write` to create the file; an existing
+target is refused. This re-exports the installed SDK. It does not copy component
+source or install packages. It checks local SDK identity only, not provenance
+or build compatibility, and is not designed for hostile concurrent changes.
+The [generated-wrapper fixture](scripts/fixtures/sdk-consumer/README.md#separate-generated-wrapper-fixture)
+builds and tests this case separately.
+
+## Registry source inspection
 
 Inspect the starter registry from the repository root with Node.js 24, without starting the app:
 
