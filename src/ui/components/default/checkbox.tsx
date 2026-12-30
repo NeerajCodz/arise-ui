@@ -63,11 +63,11 @@ export const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxBase>
         )}
         {...props}
       >
-        <CheckboxIndicatorBase className={cn("group/choice-indicator flex items-center justify-center text-current")}>
+        {props.asChild ? children : <CheckboxIndicatorBase className={cn("group/choice-indicator flex items-center justify-center text-current")}>
             {/* Show Check for checked, Minus for mixed/indeterminate */}
             <Check className={cn(getIconSize(size), "hidden group-data-[state=checked]/choice-indicator:block")} />
             <Minus className={cn(getIconSize(size), "hidden group-data-[state=indeterminate]/choice-indicator:block")} />
-        </CheckboxIndicatorBase>
+        </CheckboxIndicatorBase>}
       </CheckboxBase>
     );
   }

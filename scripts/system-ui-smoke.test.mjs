@@ -1446,6 +1446,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     // Restore the original route settings before other independent witnesses.
     await chooseCard('outline','default');
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+    await (await import('./tactical-card-brackets-browser.mjs')).assertTacticalCardBrackets({send,evaluate,setMedia,click,poll,tab,viewport,typeField,variantField,effectsButton});
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./holo-frame-card-browser.mjs')).assertHoloFrameCard({send,evaluate,setMedia,click,poll,settle,tab,viewport,typeField,variantField,effectsButton});
@@ -1740,6 +1741,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     const { assertGallerySwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertGallerySwitchMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
     console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
+
+    const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
+    await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
+    console.log('PASS: real native gallery Collapsible measured entry, immediate close and preference/cancellation lifecycle');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { CardBase, CardHeaderBase, CardTitleBase, CardDescriptionBase, CardContentBase, CardFooterBase, type CardBaseProps } from '../_base/card';
 import { cn } from '@/lib/utils';
 import { tacticalHudEffectsClass, type TacticalHudEffects, bracketsStyle } from './_effects';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 
 export interface CardProps extends CardBaseProps {
   effects?: TacticalHudEffects;
@@ -55,11 +56,25 @@ const getSizeStyles = (size: string = 'md') => {
   }
 };
 
+// The standard Card has at least 16px content padding and owns its local
+// positioning. Preserve caller geometry, unknown classes and Slot hosts on
+// their legacy path rather than inserting a paint child into an unknown box.
+const safeBracketUtility = /^(?:(?:[\w-]+):)*!?(?:(?:relative|block|inline-block|flex|inline-flex|grid|inline-grid)!?$|(?:w|min-w|max-w|h|min-h|max-h|m[xytrblse]?|bg|from|via|to|text|font|leading|tracking|opacity|gap|z|cursor|items|justify|self|flex|grid|col|row)-)/;
+const callerMarkerGeometry = /^(?:padding|outline|overflow|mask|WebkitMask|filter|WebkitFilter|position|display|clip)/;
+const corners = ['tl', 'tr', 'bl', 'br'] as const;
+const pips = ['top', 'right', 'bottom', 'left'] as const;
+
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, effects = 'on', type = 'default', size = 'md', clickable, style, ...props }, ref) => {
-    // Apply brackets style for default and outline types
+  ({ className, effects = 'on', type = 'default', size = 'md', clickable, style, asChild, children, ...props }, ref) => {
     const useBrackets = ['default', 'outline', 'destructive', 'secondary'].includes(type || '');
-    const componentStyle = useBrackets ? { ...bracketsStyle, ...style } : style;
+    const separateMarks = (type === 'default' || type === 'outline')
+      && shouldUseShapeFrame(style, asChild)
+      && !props.dangerouslySetInnerHTML
+      && !Object.keys(style ?? {}).some(key => callerMarkerGeometry.test(key))
+      && (!className?.trim() || className.trim().split(/\s+/).every(token => safeBracketUtility.test(token)));
+    // Only the legacy fallback claims background longhands. Standard hosts
+    // own their supplied backgrounds; the physical marks are independent.
+    const componentStyle = useBrackets && !separateMarks ? { ...bracketsStyle, ...style } : style;
 
     return (
       <CardBase
@@ -67,16 +82,28 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         type={type}
         size={size}
         clickable={clickable}
+        asChild={asChild}
         style={componentStyle}
-        className={cn(tacticalHudEffectsClass(effects), 
+        className={cn(tacticalHudEffectsClass(effects),
           'transition-all duration-400 relative font-sans',
           getVisualTypeStyles(type),
           getSizeStyles(size),
           clickable && 'cursor-pointer hover:bg-[var(--th-primary)]/5 active:scale-[0.99]',
+          separateMarks && 'arise-tactical-card-brackets motion-reduce:transition-none motion-reduce:active:scale-100',
           className
         )}
         {...props}
-      />
+      >
+        {/* Keep the caller's keyed children in one stable ordinary host
+            boundary; the optional decorations alone may enter or leave. */}
+        {asChild || props.dangerouslySetInnerHTML ? children : <>
+          {children}
+          {separateMarks && <span aria-hidden="true" className="arise-tactical-card-markings">
+            {corners.map(corner => <span key={corner} data-tactical-corner={corner} />)}
+            {type === 'default' && pips.map(pip => <span key={pip} data-tactical-pip={pip} />)}
+          </span>}
+        </>}
+      </CardBase>
     );
   }
 );
