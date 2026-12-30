@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { compile } from 'tailwindcss';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { forwardRef, type ComponentPropsWithoutRef, type ReactElement } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from '../../handlers/button';
 import { VERSIONS } from '../../types/common';
 import { ButtonBase } from '../../components/_base/button';
+import { Button as DefaultButton } from '../../components/default/button';
+import { VariantStyleProvider } from '../variant-style-provider';
+import { VARIANT_OPTIONS } from '../../config/variants';
 import { Button as GhostButton } from '../../components/ghost/button';
 import { renderPipeableToString } from './render-pipeable.ts';
 
@@ -157,4 +163,128 @@ test('Radix Dialog Trigger injects a native button type through the public Butto
   assertNativeType(trigger, 'button');
   assert.match(trigger, /\sdata-type="outline"/);
   assert.match(trigger, /\saria-haspopup="dialog"/);
+});
+
+function buttonClasses(tag: string): string[] {
+  const classes = tag.match(/\sclass="([^"]+)"/)?.[1];
+  assert.ok(classes, 'expected rendered Button classes');
+  return classes.split(' ');
+}
+
+function opaqueContrast(foreground: string, background: string): number {
+  const luminance = (hex: string) => {
+    assert.match(hex, /^#[0-9a-f]{6}$/i);
+    const channels = [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16) / 255);
+    return channels.reduce((sum, c, i) => sum + [0.2126, 0.7152, 0.0722][i] *
+      (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), 0);
+  };
+  const [dark, light] = [luminance(foreground), luminance(background)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+async function compileButtonClasses(classes: string[]) {
+  const require = createRequire(import.meta.url);
+  const baseTheme = readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8');
+  const source = readFileSync(new URL('../../../index.css', import.meta.url), 'utf8');
+  const galleryTheme = source.match(/@theme\s*\{[^}]*\}/)?.[0];
+  assert.ok(galleryTheme, 'expected the actual Arise semantic theme');
+  const compiler = await compile(baseTheme + '\n' + galleryTheme + '\n@tailwind utilities;');
+  return compiler.build(classes);
+}
+
+test('solid Default Button consumes paired semantic ink on every supported opaque variant', async () => {
+  let renderedClasses: string[] | undefined;
+  const translucent: string[] = [];
+  const contrasts: number[] = [];
+  for (const variant of VARIANT_OPTIONS) {
+    const markup = renderToStaticMarkup(
+      <VariantStyleProvider variant={variant} version="default">
+        <DefaultButton visualType="solid" variant={variant} data-case="tone">Action</DefaultButton>
+      </VariantStyleProvider>
+    );
+    const tag = tagFor(markup, 'button', 'tone');
+    const classes = buttonClasses(tag);
+    if (!renderedClasses) renderedClasses = classes;
+    else assert.deepEqual(classes, renderedClasses, variant);
+
+    const surface = markup.match(/--df-accent:([^;"]+)/)?.[1];
+    const ink = markup.match(/--df-accent-foreground:([^;"]+)/)?.[1];
+    assert.ok(surface && ink, variant);
+    // Translucent soft accents depend on the actual backdrop. Never assert
+    // backdrop-independent contrast from a nominal RGB channel alone.
+    if (!/^#[0-9a-f]{6}$/i.test(surface)) {
+      assert.match(surface, /^rgba\(/, variant);
+      translucent.push(variant);
+    } else {
+      const contrast = opaqueContrast(ink, surface);
+      assert.ok(contrast >= 4.5, variant + ' opaque semantic pair');
+      contrasts.push(contrast);
+    }
+  }
+  assert.equal(contrasts.length, 10);
+  assert.deepEqual(translucent, ['danger-soft', 'warning-soft', 'success-soft']);
+  assert.ok(renderedClasses);
+  const css = await compileButtonClasses(renderedClasses);
+  // Compile the actual emitted utility candidates to guard against text-color
+  // class ambiguity or a nominal token whose CSS never sets the color.
+  assert.match(css, /background-color:\s*var\(--df-accent,var\(--color-accent\)\)/);
+  assert.match(css, /(?:^|\s)color:\s*var\(--df-accent-foreground,var\(--color-accent-foreground\)\)/);
+  assert.doesNotMatch(css, /(?:^|\s)color:\s*var\(--color-white\)/);
+  const fallbackFill = css.match(/--color-accent:\s*(#[0-9a-f]{6});/i)?.[1];
+  const fallbackInk = css.match(/--color-accent-foreground:\s*(#[0-9a-f]{6});/i)?.[1];
+  assert.ok(fallbackFill && fallbackInk, 'generated fallback semantic pair must exist');
+  assert.ok(opaqueContrast(fallbackInk, fallbackFill) >= 4.5);
+});
+
+test('solid Default Button keeps its semantic pair unchanged through hover/press and retains focus paint', async () => {
+  const tag = tagFor(renderToStaticMarkup(
+    <DefaultButton visualType="solid" data-case="feedback">Action</DefaultButton>
+  ), 'button', 'feedback');
+  const classes = buttonClasses(tag);
+  const css = await compileButtonClasses(classes);
+  assert.match(css, /&:hover\s*\{[\s\S]*?--tw-shadow:\s*inset 0 0 0 1px var\(--tw-shadow-color, currentColor\)/i);
+  assert.match(css, /&:active\s*\{[\s\S]*?--tw-shadow:\s*inset 0 0 0 2px var\(--tw-shadow-color, currentColor\)/i);
+  assert.doesNotMatch(css, /--tw-brightness|opacity:\s*(?:0\.9|90%);/);
+  assert.equal(css.match(/(?:^|\n)\s*background-color:/g)?.length, 1);
+  assert.equal(css.match(/(?:^|\n)\s*color:/g)?.length, 1);
+  assert.match(css, /transition-property:\s*box-shadow;/);
+  assert.doesNotMatch(css, /transition-property:\s*all;/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?transition-property:\s*none;/);
+
+  assert.ok(classes.includes('arise-forced-focus'));
+  assert.ok(classes.includes('focus-visible:ring-2'));
+  assert.match(css, /&:focus-visible\s*\{[\s\S]*?--tw-ring-shadow/);
+});
+
+test('solid Default Button preserves public native type, Slot identity, caller colors and state overrides', async () => {
+  const markup = await renderLazy(<form>
+    <Button version="default" type="solid" htmlType="submit" data-case="solid-native"
+      className="text-[#123456] bg-[#abcdef] hover:shadow-none active:shadow-none">Save</Button>
+    <Button version="default" type="solid" asChild data-case="solid-anchor">
+      <a href="/details" className="caller-link" style={{ color: '#123456' }}>Details</a>
+    </Button>
+    <Button version="default" type="solid" loading data-case="solid-loading">Saving</Button>
+  </form>);
+  const native = tagFor(markup, 'button', 'solid-native');
+  assertNativeType(native, 'submit');
+  assert.match(native, /\sdata-type="solid"/);
+  const classes = buttonClasses(native);
+  assert.ok(classes.includes('hover:shadow-none'));
+  assert.ok(classes.includes('active:shadow-none'));
+  const css = await compileButtonClasses(classes);
+  assert.match(css, /(?:^|\s)color:\s*#123456;/);
+  assert.match(css, /background-color:\s*#abcdef;/);
+  assert.doesNotMatch(css, /(?:^|\s)color:\s*var\(--df-accent-foreground/);
+  assert.doesNotMatch(css, /background-color:\s*var\(--df-accent/);
+  assert.doesNotMatch(css, /--tw-shadow:\s*inset 0 0 0 [12]px /);
+  const anchor = tagFor(markup, 'a', 'solid-anchor');
+  assertNativeType(anchor);
+  assert.match(anchor, /href="\/details"/);
+  assert.match(anchor, /style="color:#123456"/);
+  assert.ok(buttonClasses(anchor).includes('caller-link'));
+  assert.ok(buttonClasses(anchor).includes('arise-forced-focus'));
+  const loading = tagFor(markup, 'button', 'solid-loading');
+  assertNativeType(loading, 'button');
+  assert.match(loading, /\sdisabled=""/);
+  assert.match(loading, /\saria-busy="true"/);
 });
