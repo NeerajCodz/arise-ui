@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { outlinePoints, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { localVisibleBottomReceipt } from './viewport-paint-receipt.mjs';
+import { withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
 
 const holo='[data-showcase-family="holo-frame"] .arise-holo-card-frame';
 const rootCard='[data-showcase-family="holo-frame"] [data-type][data-size]';
@@ -352,21 +353,11 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
     await setMedia(true,true);const forced=await observe('forced narrow Holo');actualShape(forced);
     assert.equal(forced.forced,true);assert.equal(forced.ring.adjust,'none');assertHoloSystemPaint(forced.ring,await systemPaint('CanvasText'));
     observations.forced=await physicalWitness(1,'320 forced CanvasText');
-    const originalTab=await evaluate('document.querySelector('+JSON.stringify(holo)+').getAttribute("tabindex")');
-    try {
-      // The actual gallery Card is static. Establish real keyboard modality,
-      // then exercise a caller's native focus opt-in on this same host.
-      await evaluate(`(() => {const host=document.querySelector(${JSON.stringify(holo)});host.tabIndex=-1;
-        document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
-      await tab();await evaluate('document.querySelector('+JSON.stringify(holo)+').focus({preventScroll:true})');
+    await withCardSequentialTab({evaluate,tab,selector:holo,effectsButton,verify:async()=>{
       await scroll();const focus=await observe('forced Holo keyboard focus');assert.equal(focus.focused,true);
       assertHoloSystemPaint(focus.ring,await systemPaint('Highlight'));
       observations.focus=await physicalWitness(3,'320 forced Highlight focus');
-    } finally {
-      await evaluate(`(() => {const host=document.querySelector(${JSON.stringify(holo)}),value=${JSON.stringify(originalTab)};
-        if(value===null)host.removeAttribute('tabindex');else host.setAttribute('tabindex',value);
-        document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
-    }
+    }});
     await effects('true');await scroll();const forcedOn=await observe('forced Holo effects on');actualShape(forcedOn);
     assert.equal(forcedOn.pressed,'true');assertHoloSystemPaint(forcedOn.ring,await systemPaint('CanvasText'));
     console.log('PASS: actual Holo Frame Card physical parallelogram with natural continuous slants/joins, true-normal 1px and 3px focus pixels, native fallback, trusted content hit and forced system ink '+JSON.stringify(observations));
