@@ -384,6 +384,10 @@ async function main() {
     await assertBrowserFont(evaluate,'#fallback-typography','body');
     console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence and offline font stack');
 
+    const { assertPackedSpinnerMotion } = await import('./spinner-motion-browser.mjs');
+    await assertPackedSpinnerMotion({ evaluate, poll, health });
+    console.log('PASS: packed Spinner explicit animated=false is still and named without changing loading geometry');
+
     const checkPackedSystem=(selected,changes)=>poll('actual packed System compositions '+selected,async()=>{
       assertPackedSystemCompositions(await evaluate('('+packedSystemSnapshot.toString()+')()'),selected,changes);
       return true;
