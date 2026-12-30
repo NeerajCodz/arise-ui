@@ -31,11 +31,13 @@ Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
 
 In the running local gallery, search for `Vercel` or `Field Controls`, open
 **Toggle Group**, then select **Jump to Vercel UI SDK Field Controls** to reach
-the Field Controls Lab. The lab uses `@ui-sdk/react` at its locked beta version
-(`0.1.0-beta.26`) for the segmented control's behavior; Arise supplies its
-visual treatment. This gallery behavior preview is separate from the unpublished
-`@arise-ui/sdk-preview` and does not establish a published package or a general
-SDK component export.
+the Field Controls Lab. The lab uses Arise's default-only
+`SegmentedControl` source export, with behavior from `@ui-sdk/react` and its
+required `@ui-sdk/core` peer, both at locked beta `0.1.0-beta.26`. Arise
+supplies its visual treatment. This source export targets the unpublished
+`@arise-ui/sdk-preview`; rely on a private artifact only after its full
+isolated consumer and browser verification passes. This does not establish a
+published package or general SDK component/family parity.
 
 ## Verified private web SDK
 
