@@ -797,6 +797,8 @@ async function main() {
     const selectListId=await poll('actual linked Select option menu',()=>evaluate(`(()=>{const trigger=document.getElementById('select-trigger');const id=trigger?.getAttribute('aria-controls');const list=id&&document.getElementById(id);return list?.getAttribute('role')==='listbox'&&list.getAttribute('data-state')==='open'&&[...list.querySelectorAll('[role=option]')].some(option=>option.textContent.trim()==='Beta')?id:null;})()`),health);
     await click('[id='+JSON.stringify(selectListId)+'][role=listbox] [role=option]','Beta');await waitText('select-value','beta');
     await poll('visible Select trigger label Beta',()=>evaluate('(()=>{const e=document.getElementById("select-trigger");return e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility==="visible"&&e.innerText.trim()==="Beta"})()'),health);
+    await (await import('./select-trigger-slot-browser.mjs')).assertSelectTriggerSlots({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: caller-owned native Select triggers, actual keyboard open/selection/close, label/ref/focus, disabled and FormData');
     await click('#radio-second');await waitText('radio-value','second');
     assert.equal(await evaluate('document.getElementById("radio-second").getAttribute("aria-checked")'),'true');
     await click('button[aria-label="Dismiss consumer notice"]');await poll('notice removal',()=>evaluate('!document.getElementById("notice")'),health);

@@ -25,6 +25,7 @@ const SelectTrigger = React.forwardRef<
     )}
     {...props}
   >
+    {props.asChild ? children : <>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown className={cn(
@@ -32,6 +33,7 @@ const SelectTrigger = React.forwardRef<
         getNeonGlow(effects, 'text')
       )} />
     </SelectPrimitive.Icon>
+    </>}
   </SelectPrimitive.Trigger>
 ));
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
