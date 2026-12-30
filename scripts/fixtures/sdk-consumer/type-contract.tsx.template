@@ -7,6 +7,7 @@ import {
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
 } from '@arise-ui/sdk-preview';
+import { Card, type CardProps, type CardComponentProps, type Version } from '@arise-ui/sdk-preview';
 
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
 type Assert<T extends true> = T;
@@ -55,3 +56,63 @@ export const invalidMetric: SystemMetricItem = {id:'slots',label:'Capacity',kind
 export const invalidInventory: SystemInventoryItem = {id:'map',name:'Map',description:'Preview',quantity:'2'};
 // @ts-expect-error Inventory requires controlled selection and callback.
 export const missingInventoryControl = <SystemInventory label="Items" items={[inventoryItem]} />;
+
+// Verify the genuine installed Card declaration, not a structural-spread escape hatch.
+export type ActualCardProps = Assert<Same<CardComponentProps, ComponentPropsWithoutRef<typeof Card>>>;
+interface ExtendedCardProps extends CardProps { auditLabel?: string }
+export function ordinaryCard(version: Version, props: ExtendedCardProps) {
+  return <Card {...props} version={version} ref={createRef<HTMLDivElement>()} />;
+}
+export const customOrdinaryCard = ordinaryCard('custom-card', { children: 'Legacy content' });
+const slotFamilies = [
+  'angular-corner', 'border', 'circuit-board', 'compact', 'data-panel',
+  'default', 'energy-shield', 'holo-frame', 'large', 'pill', 'quantum-gate',
+  'raised', 'tactical-hud', 'tech-panel', 'terminal-window',
+] as const;
+export const typedFamilySlots = slotFamilies.map(version =>
+  <Card key={version} version={version} asChild><section aria-label={version} /></Card>,
+);
+export const typedDefaultSlot = <Card asChild><section /></Card>;
+export const techSlotProps = {
+  version: 'tech-panel', asChild: true, showLights: true,
+  children: <section ref={createRef<HTMLElement>()} />,
+} satisfies CardComponentProps;
+export const typedTechSlot = <Card {...techSlotProps} />;
+export const typedTechLights = <Card version="tech-panel" showLights>Lights</Card>;
+export const typedTechOrdinary = <Card version="tech-panel" asChild={false} showLights={false}>Ordinary</Card>;
+export function conditionalCardSlot(asChild: boolean) {
+  return <Card version="angular-corner" asChild={asChild}><section /></Card>;
+}
+
+// @ts-expect-error Direct DIV families do not own a native Slot implementation.
+export const ghostSlot = <Card version="ghost" asChild><section /></Card>;
+// @ts-expect-error Direct DIV families do not own a native Slot implementation.
+export const glassSlot = <Card version="glass-morphism" asChild><section /></Card>;
+// @ts-expect-error Direct DIV families do not own a native Slot implementation.
+export const honeySlot = <Card version="honey-comb" asChild><section /></Card>;
+// @ts-expect-error Direct DIV families do not own a native Slot implementation.
+export const matrixSlot = <Card version="matrix-grid" asChild><section /></Card>;
+// @ts-expect-error Direct DIV families do not own a native Slot implementation.
+export const neonSlot = <Card version="neon" asChild><section /></Card>;
+// @ts-expect-error Direct DIV families do not own a native Slot implementation.
+export const paddingSlot = <Card version="padding" asChild><section /></Card>;
+// @ts-expect-error Unknown versions cannot promise native host delegation.
+export const customSlot = <Card version="custom-card" asChild><section /></Card>;
+export function invalidDynamicCardSlot(version: Version) {
+  // @ts-expect-error Narrow an open version to a verified Slot family first.
+  return <Card version={version} asChild><section /></Card>;
+}
+// @ts-expect-error showLights is Tech Panel-only.
+export const unsupportedLights = <Card version="angular-corner" showLights={false} />;
+// @ts-expect-error Omitted version resolves to ordinary default, not Tech Panel.
+export const defaultLights = <Card showLights />;
+// @ts-expect-error Tech Panel lights are boolean.
+export const invalidLightsType = <Card version="tech-panel" showLights="yes" />;
+// @ts-expect-error Slot mode requires a single React element.
+export const textSlot = <Card version="tech-panel" asChild>Text</Card>;
+// @ts-expect-error Slot mode requires one element, not siblings.
+export const multipleSlot = <Card version="tech-panel" asChild><section /><section /></Card>;
+// @ts-expect-error Slot mode requires a caller element.
+export const missingSlot = <Card version="tech-panel" asChild />;
+// @ts-expect-error Null is not a caller-owned element.
+export const nullSlot = <Card version="tech-panel" asChild>{null}</Card>;

@@ -13,7 +13,7 @@ import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';
 import { Alert as HoneyAlert } from '../../honey-comb/alert';
 import { Item, ItemBadge, ItemAction } from '../../angular-corner/item';
-import { Card as PublicCard } from '@arise-ui/ui';
+import { Card as PublicCard, VersionProvider } from '@arise-ui/ui';
 import { renderPipeableToString } from '../../../core/__tests__/render-pipeable.ts';
 
 const frame = /cyber-shape-frame-after/;
@@ -185,4 +185,45 @@ test('PCB trace background longhands belong exclusively to pointerless decorativ
   assert.doesNotMatch(css, /forced-color-adjust/);
   assert.match(read('../../../../index.css'), /@import "\.\/ui\/components\/circuit-board\/card-frame\.css";/);
   assert.match(read('../../../../../packages/ui/src/sdk-entry.ts'), /src\/index\.css/);
+});
+
+// Every advertised family must actually replace its root with the caller host.
+test('public Card asChild keeps one caller section in all 15 native Slot families', { timeout: 30_000 }, async () => {
+  const families = [
+    'angular-corner', 'border', 'circuit-board', 'compact', 'data-panel',
+    'default', 'energy-shield', 'holo-frame', 'large', 'pill', 'quantum-gate',
+    'raised', 'tactical-hud', 'tech-panel', 'terminal-window',
+  ] as const;
+  for (const version of families) {
+    const html = await renderPipeableToString(
+      <PublicCard version={version} asChild data-card-slot-root="yes" className="card-slot-root">
+        <section aria-label={version} data-card-slot-child="yes" className="card-slot-child"><span>Caller content</span></section>
+      </PublicCard>, renderToPipeableStream,
+    );
+    assert.match(html, /^<!--\$--><section\b/, version);
+    assert.match(html, /data-card-slot-root="yes"/, version);
+    assert.match(html, /data-card-slot-child="yes"/, version);
+    assert.ok(html.includes(`aria-label="${version}"`), version);
+    assert.match(html, /\bcard-slot-root\b/, version);
+    assert.match(html, /\bcard-slot-child\b/, version);
+    assert.match(html, /<span>Caller content<\/span><\/section><!--\/\$-->$/, version);
+    assert.doesNotMatch(html, /Failed to load card/, version);
+  }
+});
+
+test('omitted public Card version is native default even under a non-Slot Matrix provider', { timeout: 30_000 }, async () => {
+  const html = await renderPipeableToString(
+    <VersionProvider defaultVersion="matrix-grid">
+      <PublicCard asChild data-card-slot-root="yes">
+        <section data-card-slot-child="yes"><span>Default caller content</span></section>
+      </PublicCard>
+    </VersionProvider>, renderToPipeableStream,
+  );
+  assert.match(html, /^<!--\$--><section\b/);
+  assert.match(html, /data-card-slot-root="yes"/);
+  assert.match(html, /data-card-slot-child="yes"/);
+  assert.match(html, /version="default"/);
+  assert.match(html, /\brounded-lg\b/);
+  assert.match(html, /<span>Default caller content<\/span><\/section><!--\/\$-->$/);
+  assert.doesNotMatch(html, /Failed to load card/);
 });
