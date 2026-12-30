@@ -100,7 +100,7 @@ function assertFixedHosts(html:string) {
   for (const [slot,tag] of [['meter','div'],['meter-label','span'],['meter-value','span'],['meter-track','div'],['meter-indicator','div']]) {
     const match=html.match(new RegExp('<([a-z]+)(?=[^>]*data-slot="'+slot+'")[^>]*>'));
     assert.equal(match?.[1],tag,slot+' actual fixed host');
-    assert.doesNotMatch(match?.[0]??'',/tabindex=/i,slot+' must not become focusable');
+    assert.doesNotMatch(match?.[0]??'',/\s(?:tabindex|contenteditable)=/i,slot+' must not become focusable or editable');
   }
   assert.doesNotMatch(html,/data-meter-imposter|<button|role="slider"/);
 }
@@ -112,6 +112,19 @@ test('all five Meter parts discard structural render and tabIndex to preserve fi
       (props: object)=>React.createElement('button',{...props,role:'slider','data-meter-imposter':slot});
     attacks[slot]={render,tabIndex:0};
     assertFixedHosts(reservedMarkup(attacks));
+  }
+});
+
+test('all Meter hosts discard explicit and case-folded native focus and editing attributes', () => {
+  const attacks = [
+    { contentEditable: true },
+    { tabindex: 0 },
+    { TaBiNdEx: -1 },
+    { contenteditable: 'plaintext-only' },
+    { CoNtEnTeDiTaBlE: 'true' },
+  ];
+  for (const attack of attacks) {
+    assertFixedHosts(reservedMarkup([attack, attack, attack, attack, attack]));
   }
 });
 

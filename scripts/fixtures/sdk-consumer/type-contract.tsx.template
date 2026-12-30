@@ -232,6 +232,39 @@ export const reservedMeterIndicatorRaw=<MeterIndicator {...meterRawSpread} />;
 export const reservedMeterValueText=<Meter {...meterValueTextSpread} value={5} />;
 // @ts-expect-error The label ID is owned by the vendor's generated linkage.
 export const reservedMeterLabelId=<MeterLabel {...meterLabelIdSpread}>Label</MeterLabel>;
+const meterEditableSpread={className:'caller',contentEditable:true};
+// @ts-expect-error Meter does not accept the native contentEditable focus/editing route.
+export const reservedMeterEditable=<Meter {...meterEditableSpread} value={5} />;
+// @ts-expect-error MeterLabel does not accept the native contentEditable focus/editing route.
+export const reservedMeterLabelEditable=<MeterLabel {...meterEditableSpread} />;
+// @ts-expect-error MeterValue does not accept the native contentEditable focus/editing route.
+export const reservedMeterValueEditable=<MeterValue {...meterEditableSpread} />;
+// @ts-expect-error MeterTrack does not accept the native contentEditable focus/editing route.
+export const reservedMeterTrackEditable=<MeterTrack {...meterEditableSpread} />;
+// @ts-expect-error MeterIndicator does not accept the native contentEditable focus/editing route.
+export const reservedMeterIndicatorEditable=<MeterIndicator {...meterEditableSpread} />;
+const meterTabAttributeSpread={className:'caller',tabindex:0};
+// @ts-expect-error Meter does not accept the native tabindex focus/editing route.
+export const reservedMeterTabAttribute=<Meter {...meterTabAttributeSpread} value={5} />;
+// @ts-expect-error MeterLabel does not accept the native tabindex focus/editing route.
+export const reservedMeterLabelTabAttribute=<MeterLabel {...meterTabAttributeSpread} />;
+// @ts-expect-error MeterValue does not accept the native tabindex focus/editing route.
+export const reservedMeterValueTabAttribute=<MeterValue {...meterTabAttributeSpread} />;
+// @ts-expect-error MeterTrack does not accept the native tabindex focus/editing route.
+export const reservedMeterTrackTabAttribute=<MeterTrack {...meterTabAttributeSpread} />;
+// @ts-expect-error MeterIndicator does not accept the native tabindex focus/editing route.
+export const reservedMeterIndicatorTabAttribute=<MeterIndicator {...meterTabAttributeSpread} />;
+const meterEditableAttributeSpread={className:'caller',contenteditable:'plaintext-only'};
+// @ts-expect-error Meter does not accept the native contenteditable focus/editing route.
+export const reservedMeterEditableAttribute=<Meter {...meterEditableAttributeSpread} value={5} />;
+// @ts-expect-error MeterLabel does not accept the native contenteditable focus/editing route.
+export const reservedMeterLabelEditableAttribute=<MeterLabel {...meterEditableAttributeSpread} />;
+// @ts-expect-error MeterValue does not accept the native contenteditable focus/editing route.
+export const reservedMeterValueEditableAttribute=<MeterValue {...meterEditableAttributeSpread} />;
+// @ts-expect-error MeterTrack does not accept the native contenteditable focus/editing route.
+export const reservedMeterTrackEditableAttribute=<MeterTrack {...meterEditableAttributeSpread} />;
+// @ts-expect-error MeterIndicator does not accept the native contenteditable focus/editing route.
+export const reservedMeterIndicatorEditableAttribute=<MeterIndicator {...meterEditableAttributeSpread} />;
 // Ordinary raw HTML policies for the root, visible label and track remain.
 export const meterRawRoot=<Meter value={5} aria-label="Caller reading" {...meterRawSpread} />;
 export const meterRawLabel=<MeterLabel {...meterRawSpread} />;

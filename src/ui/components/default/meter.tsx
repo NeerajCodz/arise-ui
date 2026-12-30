@@ -19,7 +19,13 @@ export interface MeterValueLabelDetails {
 
 // Explicit never also rejects ordinary typed structural spreads, which
 // omission alone would otherwise allow. The native hosts are fixed.
-type FixedMeterHost = { render?: never; tabIndex?: never };
+type FixedMeterHost = {
+  render?: never;
+  tabIndex?: never;
+  tabindex?: never;
+  contentEditable?: never;
+  contenteditable?: never;
+};
 type VendorOwnedContent = { children?: never; dangerouslySetInnerHTML?: never };
 
 type MeterHostProps = Omit<ComponentPropsWithRef<'div'>,
@@ -47,6 +53,16 @@ function classes(base: string, extra?: string) {
   return extra ? base + ' ' + extra : base;
 }
 
+// DOM attributes are case-insensitive even if unchecked JS prop keys are not.
+function fixedFocusProps<T extends object>(rest: T): T {
+  // The rest object is already a copy; only the native focus/editing routes are reserved.
+  for (const key of Object.keys(rest)) {
+    const attribute = key.toLowerCase();
+    if (attribute === 'tabindex' || attribute === 'contenteditable') delete rest[key as keyof T];
+  }
+  return rest;
+}
+
 function MeterRoot({ value, min = 0, max = 100, className, ...props }: MeterProps) {
   // Vendor clamping can otherwise leave the visible formatted value and the
   // accessible range out of agreement. Never invent a different reading.
@@ -55,29 +71,29 @@ function MeterRoot({ value, min = 0, max = 100, className, ...props }: MeterProp
     throw new RangeError('Meter requires a finite value within a finite, increasing range');
   }
   // Also guard unchecked JavaScript and spreads at runtime, after props.
-  return <VendorMeter {...props} value={value} min={min} max={max}
+  return <VendorMeter {...fixedFocusProps(props)} value={value} min={min} max={max}
     render={undefined} tabIndex={undefined} aria-valuetext={undefined}
     className={classes('arise-meter', className)} />;
 }
 
 /** Visible name, linked to the real meter by the vendor. */
 export function MeterLabel({ className, ...props }: MeterLabelProps) {
-  return <VendorMeterLabel {...props} render={undefined} tabIndex={undefined} id={undefined} className={classes('arise-meter__label', className)} />;
+  return <VendorMeterLabel {...fixedFocusProps(props)} render={undefined} tabIndex={undefined} id={undefined} className={classes('arise-meter__label', className)} />;
 }
 
 /** The same formatted reading; hidden from assistive tech to avoid duplicate announcements. */
 export function MeterValue({ className, ...props }: MeterValueProps) {
-  return <VendorMeterValue {...props} render={undefined} tabIndex={undefined}
+  return <VendorMeterValue {...fixedFocusProps(props)} render={undefined} tabIndex={undefined}
     children={undefined} dangerouslySetInnerHTML={undefined} aria-hidden={true} className={classes('arise-meter__value', className)} />;
 }
 
 export function MeterTrack({ className, ...props }: MeterTrackProps) {
-  return <VendorMeterTrack {...props} render={undefined} tabIndex={undefined} className={classes('arise-meter__track cyber-shape-frame', className)} />;
+  return <VendorMeterTrack {...fixedFocusProps(props)} render={undefined} tabIndex={undefined} className={classes('arise-meter__track cyber-shape-frame', className)} />;
 }
 
 /** Decorative fill with vendor-owned percentage geometry. */
 export function MeterIndicator({ className, ...props }: MeterIndicatorProps) {
-  return <VendorMeterIndicator {...props} render={undefined} tabIndex={undefined}
+  return <VendorMeterIndicator {...fixedFocusProps(props)} render={undefined} tabIndex={undefined}
     children={undefined} dangerouslySetInnerHTML={undefined} aria-hidden={true} className={classes('arise-meter__indicator', className)} />;
 }
 
