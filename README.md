@@ -19,9 +19,45 @@ Only start the dev server after installation succeeds. If npm reports an integri
 
 Open [the gallery](http://localhost:3000/ui) or [System UI](http://localhost:3000/ui/system). The existing `dev` script listens on all interfaces on port 3000, so use it on a trusted network.
 
-## Private SDK and registry
+To preview the production build over loopback, use the same route exercised by the browser check:
 
-`@arise-ui/ui` is an in-repo source entry configured by the TypeScript and Vite aliases. The System UI showcase uses that entry. It is not a published package.
+```sh
+npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
+```
+
+Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
+
+## Verified private web SDK
+
+The showcase uses the `@arise-ui/ui` source alias. Separately, the unpublished
+`@arise-ui/sdk-preview` was built, packed, installed, typechecked, and exercised
+in Chromium outside this checkout. See the [passing CI job](https://github.com/NeerajCodz/arise-ui/actions/runs/52657049851/job/162955926935),
+[exact staging workflow](https://github.com/NeerajCodz/arise-ui/blob/b073639b8f5b9613f6f26edab187616fb1e57ef9/.github/workflows/ci.yml#L150-L247),
+and [consumer fixture guide](scripts/fixtures/sdk-consumer/README.md). The
+workflow builds the tarball in its runner; this run does not provide a
+downloadable artifact or a public npm install.
+
+The isolated consumer uses a separately verified lock and explicitly imports
+`@arise-ui/sdk-preview/styles.css`. This is a web preview for apps that own the
+document, not a scoped embed: the stylesheet and providers affect document-wide
+styles and theme preferences.
+
+### Optional SystemPanel wrapper
+
+The verified, installed private `arise-ui-preview` CLI can dry-run the one
+SystemPanel re-export in an existing project with the private SDK already installed:
+
+```sh
+./node_modules/.bin/arise-ui-preview generate-wrapper system-panel --project . --target src/components/SystemPanel.tsx --acknowledge-stable-project
+```
+
+Run it only in a stable, owner-controlled project with the target's parent
+directory already present. Add `--write` to create the file; an existing target
+is refused. It re-exports the installed SDK, rather than copying source or
+installing packages. The [generated-wrapper fixture](scripts/fixtures/sdk-consumer/README.md#separate-generated-wrapper-fixture)
+builds and tests this case separately.
+
+## Registry source inspection
 
 Inspect the starter registry from the repository root with Node.js 24, without starting the app:
 

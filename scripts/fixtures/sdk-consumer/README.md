@@ -1,4 +1,11 @@
-# Private SDK consumer fixture (proposed, not executed)
+# Private SDK consumer fixture
+
+The [passing CI job](https://github.com/NeerajCodz/arise-ui/actions/runs/52657049851/job/162955926935)
+built and installed the private web SDK outside the checkout and passed separate
+Chromium checks for both the direct import and a generated SystemPanel wrapper.
+Follow the [pinned staging workflow](https://github.com/NeerajCodz/arise-ui/blob/b073639b8f5b9613f6f26edab187616fb1e57ef9/.github/workflows/ci.yml#L150-L247)
+for the reviewed pack and isolated install. The run does not expose a
+downloadable tarball, and the host sentinel below has not been run.
 
 These are fixture templates, not an in-repository app, installable package, or browser acceptance receipt. Copy each `.template` file to a **fresh directory outside the repository**, stripping only that final suffix. The staging workflow must supply its own verified `package.json` and lock; do not copy repository `node_modules` or use aliases, Vite source mappings, symlinks, or ancestor dependency resolution.
 
