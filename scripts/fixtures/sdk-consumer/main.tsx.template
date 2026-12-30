@@ -8,6 +8,7 @@ import {
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Progress, Switch,
+  Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -188,6 +189,41 @@ const consumerInventory = [
   {id:'markers',name:'sample markers',quantity:2,description:'Markers preview only.'},
 ] as const satisfies readonly SystemInventoryItem[];
 
+function MeterCanary() {
+  const [reading,setReading] = useState(40);
+  const [refs,setRefs] = useState('');
+  const root=useRef<HTMLDivElement>(null),label=useRef<HTMLSpanElement>(null),value=useRef<HTMLSpanElement>(null);
+  const track=useRef<HTMLDivElement>(null),indicator=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const nodes=[root.current,label.current,value.current,track.current,indicator.current];
+    if(root.current&&nodes.every(node=>node&&root.current!.contains(node))){
+      setRefs(nodes.map(node=>node!.tagName).join('/'));
+    }
+  },[]);
+  return <section id="meter-resource-lab" aria-label="Packed resource meter" style={{
+    display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'1rem',minWidth:0,maxWidth:'42rem',width:'100%'
+  }}>
+    <Meter id="meter-resource" value={reading} ref={root}>
+      <MeterLabel ref={label}>Mana reserve</MeterLabel>
+      <MeterValue ref={value} />
+      <MeterTrack ref={track}><MeterIndicator ref={indicator} /></MeterTrack>
+    </Meter>
+    <div style={{display:'flex',flexWrap:'wrap',gap:8,minWidth:0}}>
+      {([[0,'Deplete'],[68,'Recover'],[100,'Restore']] as const).map(([next,text])=>
+        <button key={next} id={'meter-set-'+next} type="button" onClick={()=>setReading(next)}
+          style={{minHeight:44,minWidth:44,padding:'0 12px',border:'1px solid currentColor'}}>{text}</button>
+      )}
+    </div>
+    <Meter id="meter-sensor" value={12.5} min={-20} max={45} locale="de-DE" format={{maximumFractionDigits:1}}
+      getValueLabel={(_,detail)=>'Temperature '+detail.formatted+' °C'}>
+      <Meter.Label>Sensor temperature</Meter.Label>
+      <Meter.Value />
+      <Meter.Track><Meter.Indicator /></Meter.Track>
+    </Meter>
+    <output id="meter-ref-tags" hidden>{refs}</output>
+  </section>;
+}
+
 function SegmentedControlCanary() {
   type Mode = 'scan' | 'blocked' | 'hold';
   const [mode, setMode] = useState<Mode | null>(null);
@@ -342,6 +378,7 @@ function Consumer() {
       <SystemMetricList id="consumer-metrics" aria-label="Consumer metrics" items={consumerMetrics} />
     </SystemPanel>
     <SegmentedControlCanary />
+    <MeterCanary />
     <SystemQuestPanel id="consumer-quest" title="Consumer quest" items={consumerQuest} />
     <form id="consumer-inventory-form" onSubmit={event=>event.preventDefault()}>
       <SystemInventory id="consumer-inventory" label="Consumer inventory preview" name="consumer-inventory-item"

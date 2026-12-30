@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { assertBrowserOutline, assertForcedFocus } from './outline-pixel-contract.mjs';
+
+export function meterLabSnapshot() {
+  const section=document.getElementById('meter-resource-lab');
+  if(!section)return null;
+  const rect=element=>{
+    const {left,right,top,bottom,width,height}=element.getBoundingClientRect();
+    return {left,right,top,bottom,width,height};
+  };
+  const read=(id)=>{
+    const root=document.getElementById(id);
+    const label=root?.querySelector('[data-slot="meter-label"]');
+    const value=root?.querySelector('[data-slot="meter-value"]');
+    const track=root?.querySelector('[data-slot="meter-track"]');
+    const indicator=root?.querySelector('[data-slot="meter-indicator"]');
+    if(!root||!label||!value||!track||!indicator)return null;
+    const style=getComputedStyle(indicator),trackStyle=getComputedStyle(track),rootStyle=getComputedStyle(root);
+    const labelId=root.getAttribute('aria-labelledby');
+    return {root:{...rect(root),tag:root.tagName,role:root.getAttribute('role'),tab:root.tabIndex,
+      now:root.getAttribute('aria-valuenow'),min:root.getAttribute('aria-valuemin'),max:root.getAttribute('aria-valuemax'),
+      valueText:root.getAttribute('aria-valuetext'),labelId,name:label.textContent.trim(),
+      computedPercentage:parseFloat(rootStyle.getPropertyValue('--meter-value')),clientWidth:root.clientWidth,scrollWidth:root.scrollWidth,
+      interactive:root.querySelectorAll('button,input,select,[tabindex="0"],[role="slider"]').length,direction:rootStyle.direction},
+      label:{tag:label.tagName,id:label.id,name:label.textContent.trim(),linked:document.getElementById(labelId)===label},
+      value:{tag:value.tagName,text:value.textContent.trim(),hidden:value.getAttribute('aria-hidden')},
+      track:{...rect(track),tag:track.tagName,clip:trackStyle.clipPath,background:trackStyle.backgroundColor},
+      indicator:{...rect(indicator),tag:indicator.tagName,hidden:indicator.getAttribute('aria-hidden'),
+        display:style.display,visibility:style.visibility,inlinePercent:parseFloat(indicator.style.width),
+        background:style.backgroundColor,duration:style.transitionDuration.split(',').map(parseFloat),
+        properties:style.transitionProperty.split(',').map(s=>s.trim()),
+        animations:indicator.getAnimations().filter(a=>!['finished','idle'].includes(a.playState)&&a.transitionProperty==='width').map(a=>a.transitionProperty)},
+    };
+  };
+  const forced=matchMedia('(forced-colors: active)').matches;
+  let systemColors=null;
+  if(forced){
+    const probe=document.createElement('span');
+    probe.hidden=true;probe.style.forcedColorAdjust='none';probe.style.color='Highlight';probe.style.backgroundColor='Canvas';
+    document.body.append(probe);
+    try{const style=getComputedStyle(probe);systemColors={highlight:style.color,canvas:style.backgroundColor};}finally{probe.remove();}
+  }
+  return {viewport:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
+    scrollX,forced,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,systemColors,
+    section:rect(section),refs:document.getElementById('meter-ref-tags')?.textContent,
+    controls:[...section.querySelectorAll('button[id^=meter-set-]')].map(el=>({...rect(el),id:el.id,type:el.type,tag:el.tagName})),
+    resource:read('meter-resource'),sensor:read('meter-sensor')};
+}
+
+function assertReading(state,{name,value,min,max,text,visible,percent},{reduced,forced,systemColors,client}) {
+  assert.ok(state,'actual public Meter is missing');
+  const {root,label,value:display,track,indicator}=state;
+  const geometry=JSON.stringify({name,root,track,indicator});
+  assert.deepEqual([root.tag,root.role,root.tab,root.interactive],['DIV','meter',-1,0],name+' is a read-only measurement');
+  assert.deepEqual([root.now,root.min,root.max,root.valueText],[String(value),String(min),String(max),text],name+' accessible value');
+  assert.equal(root.name,name);
+  assert.deepEqual([label.tag,label.id,label.name,label.linked],['SPAN',root.labelId,name,true],name+' accessible label linkage');
+  assert.ok(root.labelId);
+  assert.deepEqual([display.tag,display.text,display.hidden],['SPAN',visible,'true'],name+' formatted visible value is not read twice');
+  assert.equal(root.computedPercentage,percent);
+  assert.ok(root.left>=-1&&root.right<=client+1&&root.width>0&&root.scrollWidth<=root.clientWidth+1,'meter root overflow: '+geometry);
+  assert.equal(track.tag,'DIV');assert.ok(track.clip.startsWith('polygon('),'cut-corner track missing');
+  assert.ok(track.width>0&&track.height>=12&&track.left>=root.left-1&&track.right<=root.right+1,'track outside root: '+geometry);
+  assert.deepEqual([indicator.tag,indicator.hidden,indicator.display,indicator.visibility],['DIV','true','block','visible']);
+  assert.equal(indicator.inlinePercent,percent,'vendor percentage');
+  assert.ok(Math.abs(indicator.width-track.width*percent/100)<1.5,'actual measured fill width: '+geometry);
+  assert.ok(indicator.left>=track.left-1&&indicator.right<=track.right+1&&
+    Math.abs(indicator.height-track.height)<1.5,'fill outside its track: '+geometry);
+  assert.ok(Math.abs((root.direction==='rtl'?indicator.right-track.right:indicator.left-track.left))<1.5,'fill is not at logical start: '+geometry);
+  assert.deepEqual(indicator.animations,[],'width transition did not settle');
+  assert.ok(indicator.background&&!['rgba(0, 0, 0, 0)','transparent'].includes(indicator.background)&&indicator.background!==track.background,
+    'reading fill lost visible contrast');
+  if(reduced)assert.ok(indicator.duration.every(n=>n===0),'reduced-motion meter still transitions');
+  else assert.ok(indicator.properties.includes('width')&&indicator.duration.some(n=>n>0&&n<=.3),'finite width motion missing');
+  if(forced){
+    assert.ok(systemColors,'missing actual forced system colors');
+    assert.equal(indicator.background,systemColors.highlight,'forced fill must remain Highlight');
+    assert.equal(track.background,systemColors.canvas,'forced track must remain Canvas');
+  }
+}
+
+/** The same pure oracle guards the actual isolated direct, generated-wrapper and gallery apps. */
+export function assertMeterLabSnapshot(state,value,{width=1440,reduced=false,forced=false}={}) {
+  assert.ok(state,'missing Meter resource lab');
+  assert.equal(state.viewport,width);
+  assert.equal(state.reduced,reduced);
+  assert.equal(state.forced,forced);
+  assert.ok(Number.isFinite(state.client)&&state.client>0&&state.client<=width+1&&state.scroll<=state.client+1&&Math.abs(state.scrollX)<=1,
+    'resource lab document overflow: '+JSON.stringify({width,client:state.client,scroll:state.scroll,scrollX:state.scrollX}));
+  assert.ok(state.section.width>0&&state.section.left>=-1&&state.section.right<=state.client+1,'resource lab host outside viewport');
+  assert.equal(state.refs,'DIV/SPAN/SPAN/DIV/DIV','actual public native ref hosts');
+  assert.deepEqual(state.controls.map(({id,type,tag})=>[id,type,tag]),[0,68,100].map(n=>['meter-set-'+n,'button','BUTTON']));
+  assert.ok(state.controls.every(box=>box.width>=44&&box.height>=44&&box.left>=-1&&box.right<=state.client+1),'meter reading control below 44px or outside viewport');
+  const options={reduced,forced,systemColors:state.systemColors,client:state.client};
+  assertReading(state.resource,{name:'Mana reserve',value,min:0,max:100,text:value+'%',visible:value+'%',percent:value},options);
+  assertReading(state.sensor,{name:'Sensor temperature',value:12.5,min:-20,max:45,text:'Temperature 12,5 °C',visible:'12,5',percent:50},options);
+}
+
+export async function assertMeterBrowser({send,evaluate,click,settle,viewport,poll,health}) {
+  const read=()=>evaluate('('+meterLabSnapshot.toString()+')()');
+  const check=(label,value,options)=>poll(label,async()=>{
+    assertMeterLabSnapshot(await read(),value,options);return true;
+  },health);
+  const media=async(forced,reduced)=>{
+    await send('Emulation.setEmulatedMedia',{features:[
+      {name:'forced-colors',value:forced?'active':'none'},
+      {name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'},
+    ]});
+    await settle();
+  };
+  const runs=()=>evaluate('window.__ariseMeterWitness?.runs??0');
+  const track='#meter-resource [data-slot="meter-track"]';
+  try {
+    await media(false,false);await viewport(1440);
+    await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
+    await check('actual Vercel Meter initial resource and localized sensor',40);
+    await evaluate(`(() => {
+      const indicator=document.querySelector('#meter-resource [data-slot="meter-indicator"]');
+      const controller=new AbortController();
+      const state={runs:0,stop:()=>controller.abort()};
+      indicator.addEventListener('transitionrun',event=>{
+        if(event.isTrusted&&event.target===indicator&&event.propertyName==='width')state.runs++;
+      },{signal:controller.signal});
+      window.__ariseMeterWitness=state;
+    })()`);
+    for(const value of [0,68,100]){
+      const before=await runs();await click('#meter-set-'+value);
+      await check('actual Vercel Meter measured reading '+value,value);
+      assert.ok(await runs()>before,'ordinary reading did not run a real width transition');
+    }
+    await assertBrowserOutline(send,evaluate,{selector:track,cuts:[6,0,6,0],stroke:1});
+    await viewport(320);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
+    await check('actual bounded Meter at 320px',100,{width:320});
+    await assertBrowserOutline(send,evaluate,{selector:track,cuts:[6,0,6,0],stroke:1});
+    await media(false,true);
+    const before=await runs();await click('#meter-set-68');
+    await check('actual reduced-motion Meter reading',68,{width:320,reduced:true});
+    assert.equal(await runs(),before,'reduced-motion reading unexpectedly animated');
+    await media(true,true);
+    await check('actual forced-color Meter reading',68,{width:320,reduced:true,forced:true});
+    await assertForcedFocus(evaluate,{selector:track,pseudo:'::before',minWidth:1,focused:false});
+    console.log('PASS: actual Vercel UI SDK Arise Meter linked label, localized formatted/ARIA values, native host refs, measured zero/partial/full widths, cut perimeter, real width transitions, 320px reduced/forced colors');
+  } finally {
+    await evaluate('window.__ariseMeterWitness?.stop(); delete window.__ariseMeterWitness');
+    await media(false,false);await viewport(1440);
+  }
+}

@@ -7,6 +7,7 @@ import {
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
   Card, type CardProps, type CardComponentProps, type Version, Input, Switch,
+  Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue, type MeterProps, type MeterValueLabelDetails,
 } from '@arise-ui/sdk-preview';
 
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
@@ -161,3 +162,32 @@ export const invalidSegmentType = <SegmentedControl.Item value="scan" type="subm
 export const invalidSegmentVersion = <SegmentedControl version="quantum-gate" />;
 // @ts-expect-error Visible choices accept a button ref, not a div ref.
 export const invalidSegmentRef = <SegmentedControlItem value="scan" ref={createRef<HTMLDivElement>()} />;
+
+
+// A Meter always has a numeric reading and preserves the actual DOM hosts.
+export type MeterValueIsNumeric = Assert<Same<MeterProps['value'], number>>;
+export type MeterRootIsTyped = Assert<IsAny<typeof Meter> extends false ? true : false>;
+export const measurement = <Meter value={12.5} min={-20} max={45} locale="de-DE" ref={createRef<HTMLDivElement>()}
+  format={{maximumFractionDigits:1}} getValueLabel={(value,detail:MeterValueLabelDetails)=>`${value}: ${detail.formatted}`}>
+  <MeterLabel ref={createRef<HTMLSpanElement>()}>Resource</MeterLabel>
+  <MeterValue ref={createRef<HTMLSpanElement>()} />
+  <MeterTrack ref={createRef<HTMLDivElement>()}><MeterIndicator ref={createRef<HTMLDivElement>()} /></MeterTrack>
+</Meter>;
+export const compoundMeasurement = <Meter aria-label="Charge" value={75}>
+  <Meter.Label>Charge</Meter.Label><Meter.Value />
+  <Meter.Track><Meter.Indicator /></Meter.Track>
+</Meter>;
+// @ts-expect-error A reading must be present.
+export const missingReading=<Meter />;
+// @ts-expect-error An indeterminate measurement is not a meter.
+export const invalidReading=<Meter value={null} />;
+// @ts-expect-error A measurement is not a default/uncontrolled input.
+export const invalidMeterDefault=<Meter value={10} defaultValue={20} />;
+// @ts-expect-error The adapter does not claim version-family dispatch.
+export const invalidMeterVersion=<Meter value={10} version="angular-corner" />;
+// @ts-expect-error The vendor owns this read-only value, not arbitrary content.
+export const invalidMeterDisplay=<MeterValue>Fake value</MeterValue>;
+// @ts-expect-error The actual Indicator host is a DIV, not SVG.
+export const invalidMeterRef=<MeterIndicator ref={createRef<SVGSVGElement>()} />;
+// @ts-expect-error The measurement width is vendor-owned.
+export const invalidMeterIndicatorWidth=<MeterIndicator style={{width:'99%'}} />;

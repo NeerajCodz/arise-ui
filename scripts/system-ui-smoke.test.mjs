@@ -13,6 +13,7 @@ import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
+import { assertMeterBrowser } from './meter-browser-contract.mjs';
 import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 
@@ -1071,6 +1072,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
 
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
+    await visit('/ui/progress','!!document.querySelector("#meter-resource-lab [role=meter]")');
+    await assertMeterBrowser({send,evaluate,click,settle,viewport,poll});
 
     const { assertDefaultFieldPlaceholderPaint } = await import('./default-field-placeholder-browser.mjs');
     const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
