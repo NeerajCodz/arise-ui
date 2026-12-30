@@ -73,22 +73,26 @@ export function observeCollapsibleEntry(node: HTMLDivElement): (() => void) | un
   const eligible = () => node.isConnected && !node.hidden && !reduced.matches && !forced.matches && !node.matches(':focus-within');
 
   const observer = new view.MutationObserver(records => {
-    const armed = gate.update(node.dataset.state === 'open',
-      records.some(record => record.oldValue === 'closed'), eligible());
-    paint(armed);
-    // Caller utility/inline CSS and unstyled consumers retain their own
-    // presentation. An unavailable or overridden animation must not arm late.
-    if (armed) {
+    const stateRecords = records.filter(record => record.attributeName === 'data-state');
+    if (stateRecords.length) {
+      const armed = gate.update(node.dataset.state === 'open',
+        stateRecords.some(record => record.oldValue === 'closed'), eligible());
+      paint(armed);
+    }
+    // Class/style changes may pause or change the already-running animation
+    // without an end/cancel event. Revalidate only an armed entry: restoring
+    // caller styling on the same open host can never re-arm it.
+    if (node.hasAttribute(ACTIVE_ENTRY)) {
       const style = view.getComputedStyle(node);
       // An explicit caller animation (including duration, iteration or paused
       // overrides) is not the library's promised finite native entry.
       const duration = parseFloat(style.animationDuration) * (style.animationDuration.endsWith('ms') ? 1 : 1000);
-      if (style.animationName !== ENTRY_ANIMATION || !Number.isFinite(duration) || Math.abs(duration - 180) > 0.001 ||
+      if (!eligible() || style.animationName !== ENTRY_ANIMATION || !Number.isFinite(duration) || Math.abs(duration - 180) > 0.001 ||
         style.animationIterationCount !== '1' || style.animationPlayState !== 'running' ||
         parseFloat(style.animationDelay) !== 0 || style.animationFillMode !== 'none') consume();
     }
   });
-  observer.observe(node, { attributes: true, attributeOldValue: true, attributeFilter: ['data-state'] });
+  observer.observe(node, { attributes: true, attributeOldValue: true, attributeFilter: ['data-state', 'class', 'style'] });
   const preference = (event: MediaQueryListEvent) => { if (event.matches) consume(); };
   const finish = (event: AnimationEvent) => {
     if (event.target !== node || event.animationName !== ENTRY_ANIMATION) return;

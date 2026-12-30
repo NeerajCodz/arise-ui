@@ -12,7 +12,8 @@ test('the actual public and gallery Collapsible source share only the generated 
   assert.match(handler,/asChild|forceMount/);
   assert.doesNotMatch(handler.slice(handler.indexOf('export interface CollapsibleProps'),handler.indexOf('const CollapsibleHandler')), /animated/);
   const gate=read('src/ui/components/_shared/collapsible-entry.ts');
-  assert.match(gate,/attributeFilter: \['data-state'\]/);
+  assert.match(gate,/attributeFilter: \['data-state', 'class', 'style'\]/);
+  assert.match(gate,/record\.attributeName === 'data-state'/);
   assert.doesNotMatch(gate,/setTimeout|setInterval|requestAnimationFrame|useState/);
 });
 

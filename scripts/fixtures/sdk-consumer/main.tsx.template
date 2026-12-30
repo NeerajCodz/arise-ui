@@ -660,11 +660,12 @@ function CollapsibleMotionFixture() {
   const [changes,setChanges]=useState(0);
   const [attached,setAttached]=useState(0),[cleaned,setCleaned]=useState(0);
   const [initialOpen,setInitialOpen]=useState(false);
+  const [paused,setPaused]=useState(false),[slow,setSlow]=useState(false);
   const rootRef=useRef<HTMLDivElement>(null),triggerRef=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     if(rootRef.current) rootRef.current.dataset.motionRef=rootRef.current.tagName;
     if(triggerRef.current) triggerRef.current.dataset.motionRef=triggerRef.current.tagName;
-  },[mounted]);
+  },[mounted,attached]);
   const contentRef=useCallback((node:HTMLDivElement|null)=>{
     if(node) {
       node.dataset.motionRef=node.tagName;
@@ -678,12 +679,16 @@ function CollapsibleMotionFixture() {
     <output id="collapsible-motion-state">{String(open)}:{changes}</output>
     {mounted && <Collapsible ref={rootRef} open={open} onOpenChange={value=>{setOpen(value);setChanges(count=>count+1);}}>
       <Collapsible.Trigger id="collapsible-motion-trigger" ref={triggerRef}>Toggle native content</Collapsible.Trigger>
-      <Collapsible.Content data-collapsible-motion-case="normal" ref={contentRef} className="p-3 border">
+      <Collapsible.Content data-collapsible-motion-case="normal" ref={contentRef}
+        className={slow? "p-3 border fixture-caller-slow":"p-3 border"} style={paused?{animationPlayState:"paused"}:undefined}>
         <input id="collapsible-motion-child" aria-label="Native disclosure editable child" defaultValue="editable" />
         <p>Measured native disclosure body</p>
       </Collapsible.Content>
     </Collapsible>}
     <button id="collapsible-motion-after" type="button">After disclosure</button>
+    <style>{'#collapsible-motion-fixture .fixture-caller-slow { animation-duration: 2s; }'}</style>
+    <button id="collapsible-motion-pause" type="button" aria-pressed={paused} onClick={()=>setPaused(value=>!value)}>Caller inline pause</button>
+    <button id="collapsible-motion-slow" type="button" aria-pressed={slow} onClick={()=>setSlow(value=>!value)}>Caller class timing</button>
     <button id="collapsible-motion-mount-open" type="button" onClick={()=>setInitialOpen(value=>!value)}>Mount initially open</button>
     {initialOpen && <Collapsible defaultOpen>
       <Collapsible.Trigger id="collapsible-motion-initial-trigger">Initially open content</Collapsible.Trigger>

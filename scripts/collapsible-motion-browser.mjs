@@ -61,6 +61,7 @@ function disclosureSnapshot() {
       triggerFocused:document.activeElement===trigger, rootRef:trigger.parentElement?.dataset.motionRef,
       triggerRef:trigger.dataset.motionRef,contentRef:content.dataset.motionRef,
       className:content.className,inlineAnimation:content.style.animationName,inlineColor:content.style.color,
+      inlinePlayState:content.style.animationPlayState,animationPlayState:style.animationPlayState,animationDuration:style.animationDuration,
       events:[...events],clicks:[...clicks],
     };
   };
@@ -74,6 +75,8 @@ function disclosureSnapshot() {
     focus:document.activeElement?.id,focusVisible:document.activeElement?.matches(':focus-visible'),
     refCount:document.getElementById('collapsible-motion-ref-count')?.textContent,
     controlled:document.getElementById('collapsible-motion-state')?.textContent,
+    callerPause:document.getElementById('collapsible-motion-pause')?.getAttribute('aria-pressed'),
+    callerSlow:document.getElementById('collapsible-motion-slow')?.getAttribute('aria-pressed'),
   };
 }
 
@@ -288,7 +291,10 @@ export async function assertPackedCollapsibleMotion({ send,evaluate,click,key,po
   try {
     await media(false,false);
     await poll('actual packed native disclosure controls',watch.install,health);
-    const initial=await watch.snapshot();
+    const initial=await poll('actual packed native disclosure object and callback refs attached',async()=>{
+      const state=await watch.snapshot(),row=state?.rows.find(value=>value.name==='normal');
+      return state?.refCount==='1:0'&&row?.rootRef==='DIV'&&row.triggerRef==='BUTTON'&&row.contentRef==='DIV'?state:null;
+    },health);
     mode(initial,false,false);
     assertDisclosureSample(initial.rows[0],{open:false,packed:true});
     assert.equal(initial.controlled,'false:0','initial actual controlled state');
@@ -344,6 +350,35 @@ export async function assertPackedCollapsibleMotion({ send,evaluate,click,key,po
     assert.ok(cancelled.clicks.slice(rapid.clicks.length).every(event=>event.trusted),'real native rapid toggles');
     await normalOpen(shared);
     await closeNow(shared);
+
+    // Real caller React updates can change animation ownership while a CSS
+    // animation is already active. Pausing need not emit an end/cancel until
+    // the library consumes its marker; verify the override and same-open restore.
+    for(const owner of ['pause','slow']){
+      const opening=await startEntry(shared);
+      const control='#collapsible-motion-'+owner;
+      await click(control);
+      const stopped=await interrupted({...shared,before:opening,open:true});
+      const receipt=await watch.snapshot();
+      assert.equal(owner==='pause'?receipt.callerPause:receipt.callerSlow,'true','actual caller owner toggle applied');
+      assert.equal(stopped.clicks.length,opening.clicks.length+1,'caller styling must not activate native disclosure again');
+      if(owner==='pause')assert.deepEqual([stopped.inlinePlayState,stopped.animationPlayState],['paused','paused'],'actual caller inline pause retained');
+      else {
+        assert.ok(stopped.className.split(/\s+/).includes('fixture-caller-slow'),'actual caller timing class retained');
+        assert.equal(stopped.animationDuration,'2s','actual caller class timing retained');
+      }
+      await click(control);
+      await settle();
+      const restored=await watch.snapshot(),row=restored.rows.find(value=>value.name==='normal');
+      assert.equal(owner==='pause'?restored.callerPause:restored.callerSlow,'false','actual caller owner toggle restored');
+      if(owner==='pause')assert.deepEqual([row.inlinePlayState,row.animationPlayState],['','running'],'caller play state restored');
+      else {
+        assert.ok(!row.className.split(/\s+/).includes('fixture-caller-slow'),'caller timing class removed');
+        assert.equal(row.animationDuration,'0s','no entry duration restarted from restored caller class');
+      }
+      assertNoDisclosureReplay(stopped,row);
+      await closeNow(shared);
+    }
 
     for(const name of ['class','inline']){
       const caller=await openStatic({...shared,name,packed:false});
