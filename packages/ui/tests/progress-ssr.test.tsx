@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ReactElement } from 'react';
+import { createElement, type ComponentPropsWithoutRef, type ReactElement } from 'react';
+import { Root as RadixProgressRoot } from '@radix-ui/react-progress';
+import { Progress as DefaultProgress } from '../../../src/ui/components/default/progress';
+import { Progress as MatrixProgress } from '../../../src/ui/components/matrix-grid/progress';
 import { renderToPipeableStream } from 'react-dom/server';
 import { Progress } from '../src';
 import { VERSIONS } from '../../../src/ui/types/common';
@@ -130,5 +133,183 @@ for (const family of ['border', 'circuit-board'] as const) {
     assert.match(railCss, /@media \(forced-colors: active\)\s*\{\s*background-color: Highlight;/);
     assert.match(railCss, /@media \(forced-colors: active\)\s*\{\s*forced-color-adjust: none;/);
     assert.match(railCss, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*transition-property: none;/);
+  });
+}
+
+test('public Progress asChild keeps the caller native host, content and normalized fill in every family', async () => {
+  // Matrix Grid used to throw before the remaining families could be inspected.
+  // Keep that path in its own assertion so the lost native hosts also fail RED.
+  const families = VERSIONS.filter(family => family !== 'matrix-grid');
+  const markup = await renderProgress(<main>{families.map(family =>
+    <Progress key={family} version={family} asChild value={13} max={20}
+      aria-label={`slot-${family}`} getValueLabel={(value, max) => `${value} of ${max}`}
+      style={{ width: 171, height: 11 }} className="outer-track">
+      <section id={`host-${family}`} className="caller-track" style={{ height: 25 }}>
+        Original text <span data-slot-label={family}>Caller label</span>
+      </section>
+    </Progress>)}</main>);
+  for (const family of families) {
+    const match = markup.match(new RegExp(`(<section[^>]*id="host-${family}"[^>]*>)(.*?)</section>`));
+    assert.ok(match, `missing caller-owned SECTION for ${family}`);
+    const [, root, body] = match;
+    assert.match(root, /role="progressbar"/);
+    assert.match(root, /aria-valuenow="13"/);
+    assert.match(root, /aria-valuemax="20"/);
+    assert.match(root, /aria-valuemin="0"/);
+    assert.match(root, /aria-valuetext="13 of 20"/);
+    assert.match(root, /width:171px/);
+    assert.match(root, /height:25px/);
+    assert.doesNotMatch(root, /translateX/);
+    assert.match(root, /class="[^"]*outer-track[^"]*caller-track/);
+    assert.match(body, /<span[^>]*aria-hidden="true"[^>]*>/);
+    assert.match(body, /<span[^>]*data-value="13"[^>]*style="transform:translateX\(-35%\)"/);
+    assert.match(body, new RegExp(`Original text <span data-slot-label="${family}">Caller label</span>`));
+    assert.equal((body.match(/translateX\(-35%\)/g) ?? []).length, 1);
+  }
+});
+
+test('Matrix Grid asChild retains its native inline host, original children and both generated paints in a valid phrasing layer', async () => {
+  const markup = await renderProgress(<Progress version="matrix-grid" asChild value={12.5} max={50} aria-label="matrix-slot">
+    <span id="matrix-inline" className="block" style={{ height: 28 }}><span id="matrix-caller-label">Caller text</span></span>
+  </Progress>);
+  const root = markup.match(/<span[^>]*id="matrix-inline"[^>]*>/)?.[0];
+  assert.ok(root, 'Matrix must project the caller span, not Radix indicator or decoration');
+  assert.match(root, /role="progressbar"/);
+  assert.match(root, /aria-valuenow="12.5"/);
+  assert.match(root, /aria-valuemax="50"/);
+  assert.doesNotMatch(root, /translateX/);
+  assert.doesNotMatch(markup, /<div\b/, 'inline Slot must not introduce a block-level div into the span');
+  assert.match(markup, /<span[^>]*aria-hidden="true"[^>]*>/);
+  assert.match(markup, /<span[^>]*data-value="12.5"[^>]*style="transform:translateX\(-75%\)"/);
+  assert.match(markup, /<span[^>]*bg-\[linear-gradient[^>]*pointer-events-none[^>]*><\/span>/);
+  assert.match(markup, /<span id="matrix-caller-label">Caller text<\/span>/);
+});
+
+test('Progress asChild preserves caller-owned void and raw HTML hosts without injecting library children', async () => {
+  const markup = await renderProgress(<main>
+    <Progress version="default" asChild max={20} value={null} aria-label="image-slot">
+      <img id="progress-image" alt="Caller artwork" />
+    </Progress>
+    <Progress version="border" asChild max={20} value={7} aria-label="raw-slot">
+      <span id="raw-progress" dangerouslySetInnerHTML={{ __html: '<em>Caller raw content</em>' }} />
+    </Progress>
+  </main>);
+  const image = markup.match(/<img[^>]*id="progress-image"[^>]*>/)?.[0];
+  assert.ok(image, 'void host preserved');
+  assert.match(image, /role="progressbar"/);
+  assert.match(image, /data-state="indeterminate"/);
+  assert.doesNotMatch(image, /aria-valuenow|translateX/);
+  assert.match(markup, /<span[^>]*id="raw-progress"[^>]*><em>Caller raw content<\/em><\/span>/);
+  assert.doesNotMatch(markup, /aria-hidden="true"|translateX/);
+});
+
+test('indeterminate container Slot retains caller content and an empty generated range, not an invented value', async () => {
+  const markup = await renderProgress(<Progress version="circuit-board" asChild max={80} value={34} indeterminate aria-label="unknown-slot">
+    <section id="unknown-progress"><span>Unknown</span></section>
+  </Progress>);
+  const root = markup.match(/<section[^>]*id="unknown-progress"[^>]*>/)?.[0];
+  assert.ok(root);
+  assert.match(root, /data-state="indeterminate"/);
+  assert.match(root, /aria-valuemax="80"/);
+  assert.doesNotMatch(root, /aria-valuenow|aria-valuetext|translateX/);
+  assert.match(markup, /<span[^>]*data-state="indeterminate"[^>]*style="transform:translateX\(-100%\)"/);
+  assert.match(markup, /<span>Unknown<\/span>/);
+});
+
+test('generated Slot geometry stays below caller classes even when family effects add positioning', async () => {
+  const markup = await renderProgress(<main>{['glass-morphism', 'terminal-window'].map(family =>
+    <Progress key={family} version={family} asChild value={13} max={20} effects="on">
+      <section id={`sizing-${family}`} className="absolute inline-flex h-7 w-36 overflow-visible" />
+    </Progress>)}</main>);
+  for (const family of ['glass-morphism', 'terminal-window']) {
+    const root = markup.match(new RegExp(`<section[^>]*id="sizing-${family}"[^>]*>`))?.[0];
+    assert.ok(root);
+    const classes = root.match(/class="([^"]*)"/)?.[1].replaceAll('&amp;', '&').split(/\s+/) ?? [];
+    for (const builtin of ['relative', 'h-4', 'w-full', 'overflow-hidden', 'block', 'isolate']) {
+      assert.ok(classes.includes(`[:where(&)]:${builtin}`), `${family}: missing low-priority ${builtin}`);
+      assert.ok(!classes.includes(builtin), `${family}: generated ${builtin} may override the caller`);
+    }
+    for (const caller of ['absolute','inline-flex','h-7','w-36','overflow-visible']) {
+      assert.ok(classes.includes(caller), `${family}: caller ${caller} lost`);
+    }
+    const { compile } = await import('tailwindcss');
+    const compiler = await compile('@theme { --spacing: .25rem; } @tailwind utilities;');
+    const css = compiler.build(classes);
+    assert.match(css, /:where\(&\)\s*\{\s*position: relative;/);
+    assert.match(css, /:where\(&\)\s*\{\s*display: block;/);
+    assert.match(css, /:where\(&\)\s*\{\s*height: calc\(var\(--spacing\) \* 4\);/);
+    assert.match(css, /\.absolute \{\s*position: absolute;/);
+    assert.match(css, /\.h-7 \{\s*height: calc\(var\(--spacing\) \* 7\);/);
+    assert.match(css, /\.overflow-visible \{\s*overflow: visible;/);
+  }
+});
+
+// A React component can forward Slot props to an intrinsically different host.
+// In particular it can render a void node or supply raw HTML itself, neither
+// of which may accept children inserted by the library.
+function CustomLeaf(props: ComponentPropsWithoutRef<'img'>) {
+  return <img {...props} alt="Caller artwork" />;
+}
+function CustomRaw(props: ComponentPropsWithoutRef<'span'>) {
+  return <span {...props} dangerouslySetInnerHTML={{ __html: '<em>Caller raw content</em>' }} />;
+}
+function CustomSection(props: ComponentPropsWithoutRef<'section'>) {
+  return <section {...props} />;
+}
+
+const opaqueHostProps = (id: string) => ({
+  id, className: 'opaque-caller', style: { height: 25 },
+});
+const opaqueSlotCases = [
+  { name: 'custom void component', tag: 'img', content: null,
+    child: (id: string) => <CustomLeaf {...opaqueHostProps(id)} /> },
+  { name: 'custom raw HTML component', tag: 'span', content: '<em>Caller raw content</em>',
+    child: (id: string) => <CustomRaw {...opaqueHostProps(id)} /> },
+  { name: 'custom SECTION component', tag: 'section', content: '<em>Caller section content</em>',
+    child: (id: string) => <CustomSection {...opaqueHostProps(id)}><em>Caller section content</em></CustomSection> },
+  { name: 'custom-element host', tag: 'arise-custom-track', content: '<em>Custom element content</em>',
+    child: (id: string) => createElement('arise-custom-track', { id }, <em>Custom element content</em>) },
+];
+const opaqueSlotRootProps = {
+  asChild: true, value: 13, max: 20, getValueLabel: (value: number, max: number) => `${value} of ${max}`,
+  className: 'opaque-root', style: { width: 171, height: 11 },
+};
+
+function assertOpaqueSlot(markup: string, id: string, sample: typeof opaqueSlotCases[number]) {
+  const match = markup.match(new RegExp(`<${sample.tag}[^>]*id="${id}"[^>]*>`));
+  assert.ok(match, `missing caller-owned ${sample.tag} for ${id}`);
+  const root = match[0];
+  assert.match(root, /role="progressbar"/);
+  assert.match(root, /aria-valuenow="13"/);
+  assert.match(root, /aria-valuemin="0"/);
+  assert.match(root, /aria-valuemax="20"/);
+  assert.match(root, /aria-valuetext="13 of 20"/);
+  assert.match(root, /data-state="loading"/);
+  assert.doesNotMatch(root, /translateX|:isolate/);
+  if (sample.tag !== 'arise-custom-track') {
+    assert.match(root, /class="[^"]*opaque-root[^"]*opaque-caller/);
+    assert.match(root, /width:171px/);
+    assert.match(root, /height:25px/);
+    if (sample.tag === 'img') assert.match(root, /alt="Caller artwork"/);
+  }
+  if (sample.content) assert.ok(markup.slice(markup.indexOf(root) + root.length).startsWith(sample.content),
+    `caller content lost or displaced for ${id}`);
+  assert.doesNotMatch(markup, /aria-hidden="true"|translateX\(/, 'opaque hosts must not acquire library children');
+}
+
+for (const sample of opaqueSlotCases) {
+  test(`direct family Progress preserves a ${sample.name} through standard Radix projection`, async () => {
+    const raw = await renderProgress(<RadixProgressRoot {...opaqueSlotRootProps}>{sample.child('raw-control')}</RadixProgressRoot>);
+    assertOpaqueSlot(raw, 'raw-control', sample);
+    for (const [name, Family] of [['default', DefaultProgress], ['matrix-grid', MatrixProgress]] as const) {
+      const markup = await renderProgress(<Family {...opaqueSlotRootProps}>{sample.child(name)}</Family>);
+      assertOpaqueSlot(markup, name, sample);
+    }
+  });
+  test(`public Progress preserves a ${sample.name} in every theme without assuming its children are safe`, async () => {
+    const markup = await renderProgress(<main>{VERSIONS.map(family =>
+      <Progress key={family} version={family} {...opaqueSlotRootProps}>{sample.child(family)}</Progress>
+    )}</main>);
+    for (const family of VERSIONS) assertOpaqueSlot(markup, family, sample);
   });
 }

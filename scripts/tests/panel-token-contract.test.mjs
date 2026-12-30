@@ -25,3 +25,19 @@ test('panel families only read declared or provider-generated family tokens', ()
   }
   assert.equal(count,399);
 });
+
+test('Matrix Card preserves two-level cell geometry, native border and guarded static decoration', () => {
+  const card=read('src/ui/components/matrix-grid/card.tsx');
+  assert.match(card,/border border-\[var\(--mg-border\)\] relative isolate overflow-hidden/);
+  assert.equal((card.match(/linear-gradient\(to_(?:right|bottom),var\(--mg-grid-bright\)_0_1px/g)||[]).length,2);
+  for(const offset of [20,40,60])
+    assert.equal((card.match(new RegExp('var\\(--mg-grid\\)_'+offset+'px_'+(offset+1)+'px','g'))||[]).length,2);
+  assert.match(card,/before:bg-\[size:80px_80px\]/);
+  assert.match(card,/before:pointer-events-none before:opacity-\[\.08\] forced-colors:before:hidden/);
+  assert.match(card,/before:z-\[-1\]/);
+  for(const [actual,expected] of [['surface','surface'],['text','ink'],['grid','grid'],['grid-bright','grid-bright']])
+    assert.ok(card.includes('style(--mg-'+actual+':_var(--arise-matrix-lattice-'+expected+'))'));
+  assert.match(card,/verifiedVariants.has\(props.variant\)/);
+  assert.match(card,/createVariantCssVariables\(props.variant, 'matrix-grid'\)/);
+  assert.doesNotMatch(card,/clipPath\s*:|clipPath=|cyber-shape-frame/);
+});

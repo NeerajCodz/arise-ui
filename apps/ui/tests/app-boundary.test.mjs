@@ -265,7 +265,7 @@ test('gallery search is a local URL-controlled native field with stable focus an
   assert.match(page, /const \[query, setQuery\] = useState\(\(\) => getShowcaseQuery\(location\.search\)\)/);
   assert.match(page, /function changeQuery\(value: string\)\s*\{\s*setQuery\(value\);/);
   assert.match(page, /shouldSyncShowcaseQuery\(location\.search, pendingSearch\.current, navigationType\)/);
-  assert.match(page, /filterShowcaseCategories\(categories, query\)/);
+  assert.match(page, /filterShowcaseCategories\(categories, query, showcaseSearchAliases\)/);
   assert.match(page, /navigate\(\{ pathname: location\.pathname, search, hash: location\.hash \},\s*\{ replace: true, state: location\.state, preventScrollReset: true \}\)/);
   assert.match(page, /role="search" aria-label="Filter component showcases"/);
   assert.match(page, /<label htmlFor=\{searchId\}>Find a showcase<\/label>/);
@@ -304,4 +304,56 @@ test('gallery search results do not restart entrance motion while editing or cle
   assert.match(page, /function changeQuery\(value: string\)\s*\{\s*setQuery\(value\);\s*setHasFiltered\(true\);/);
   assert.match(page, /initial=\{skipEntryMotion \? false : \{ opacity: 0, y: 20 \}\}/);
   assert.match(page, /transition=\{skipEntryMotion \? \{ duration: 0 \} : \{ duration: 0\.3, delay: idx \* 0\.1 \}\}/);
+});
+
+test('gallery aliases discover the real Toggle Group lab without creating a new route or duplicate results', () => {
+  assert.ok(showcaseFilter);
+  const labDirectory = [{ name: 'Buttons & Actions', components: [
+    { name: 'Toggle', slug: 'toggle' },
+    { name: 'Toggle Group', slug: 'toggle-group' },
+    { name: 'Button Group', slug: 'button-group' },
+  ] }];
+  const aliases = new Map([
+    ['toggle-group', ['Vercel UI SDK', 'Field Controls Lab']],
+    ['not-a-real-route', ['Vercel UI SDK']],
+  ]);
+  const slugs = query => showcaseFilter.filterShowcaseCategories(labDirectory, query, aliases)
+    .flatMap(category => category.components.map(component => component.slug));
+  for (const query of ['Vercel', 'VERCEL UI SDK', 'Field Controls', 'field controls lab', 'Vercel field', 'Toggle Group']) {
+    assert.deepEqual(slugs(query), ['toggle-group']);
+  }
+  assert.deepEqual(slugs('not-a-real-route'), []);
+  assert.deepEqual(slugs(''), ['toggle','toggle-group','button-group']);
+  assert.deepEqual(slugs('buttons & actions'), ['toggle','toggle-group','button-group']);
+  assert.deepEqual(labDirectory[0].components.map(item => item.slug), ['toggle','toggle-group','button-group']);
+});
+
+test('the Vercel discovery alias is grounded in the original canonical directory and existing Field Controls jump', () => {
+  const index = read('src/pages/showcases/ShowcaseIndex.tsx');
+  const router = read('apps/ui/src/router.tsx');
+  const togglePage = read('src/pages/showcases/buttons/ToggleGroupShowcase.tsx');
+  const lab = read('apps/ui/src/vercel-field-controls/FieldControlsShowcase.tsx');
+  const control = read('apps/ui/src/vercel-field-controls/FieldModeControl.tsx');
+  const slugs = [...index.matchAll(/\{ name: '[^']+', slug: '([^']+)' \}/g)].map(row => row[1]);
+  const routed = [...router.matchAll(/\{ slug: '([^']+)', element: <[A-Za-z]+\s*\/>/g)].map(row => row[1]);
+  assert.equal(new Set(slugs).size, slugs.length);
+  assert.deepEqual([...slugs].sort(), [...routed].sort());
+  const aliases = index.slice(index.indexOf('const showcaseSearchAliases'), index.indexOf('const totalCount'));
+  assert.deepEqual([...aliases.matchAll(/\['([^']+)',\s*\[/g)].map(row => row[1]), ['toggle-group']);
+  assert.match(aliases, /\['toggle-group', \['Vercel UI SDK', 'Field Controls Lab'\]\]/);
+  assert.match(index, /filterShowcaseCategories\(categories, query, showcaseSearchAliases\)/);
+  assert.match(index, /showcaseSearchAliases\.get\(component\.slug\)/);
+  assert.match(index, /Includes \{aliases\.join\(' · '\)\}/);
+  assert.match(togglePage, /<a href="#field-controls-lab">Jump to Vercel UI SDK Field Controls<\/a>/);
+  assert.match(togglePage, /<div id="field-controls-lab"[^>]*>[\s\S]*?<FieldControlsLab\s*\/>/);
+  assert.match(lab, /<SystemPanel title="Field Controls Lab"/);
+  assert.match(control, /from '@ui-sdk\/react\/segmented-control'/);
+  const readme = read('README.md');
+  const instructions = readme.slice(readme.indexOf('### Find the Vercel UI SDK field controls'), readme.indexOf('## Verified private web SDK'));
+  assert.match(instructions, /\x60Vercel\x60 or \x60Field Controls\x60/);
+  assert.match(instructions, /\*\*Toggle Group\*\*/);
+  assert.match(instructions, /\*\*Jump to Vercel UI SDK Field Controls\*\*/);
+  assert.match(instructions, /\x60@ui-sdk\/react\x60[^.]*beta/);
+  assert.match(instructions, /(?:not part of|separate from) the unpublished[^.]*\x60@arise-ui\/sdk-preview\x60/);
+  assert.doesNotMatch(instructions, /\]\([^)]*#field-controls-lab\)/);
 });

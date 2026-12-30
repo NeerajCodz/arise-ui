@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { ProgressBase, ProgressIndicatorBase, type ProgressBaseProps } from '@/ui/components/_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressBase, ProgressIndicatorBase, type ProgressBaseProps } from '@/ui/components/_base/progress';
 import * as React from 'react';
 
 const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, ProgressBaseProps>(
@@ -8,15 +8,17 @@ const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, Progr
       ref={ref}
       className={cn(
         // A definite resting height for the empty indicator, below caller utilities.
-        '[:where(&)]:h-4 relative w-full overflow-hidden rounded-none bg-[var(--br-surface)] border border-[var(--br-border-bright)]',
+        progressFamilyTrackClasses(props.asChild, '[:where(&)]:h-4 relative w-full overflow-hidden rounded-none bg-[var(--br-surface)] border border-[var(--br-border-bright)]'),
         'forced-colors:border-[CanvasText] forced-colors:bg-[Canvas]',
         className
       )}
       {...props}
     >
-      <ProgressIndicatorBase
-        className="h-full w-full flex-1 bg-[var(--br-accent)] transition-transform motion-reduce:transition-none forced-colors:bg-[Highlight] forced-colors:[forced-color-adjust:none]"
-      />
+      {progressFamilyChildren(props, (
+        <ProgressIndicatorBase
+          className="h-full w-full flex-1 bg-[var(--br-accent)] transition-transform motion-reduce:transition-none forced-colors:bg-[Highlight] forced-colors:[forced-color-adjust:none]"
+        />
+      ))}
     </ProgressBase>
   )
 );

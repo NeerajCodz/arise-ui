@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { cn } from '@/lib/utils';
 import { tacticalHudEffectsClass, type TacticalHudEffects, bracketsStyle } from './_effects';
 
@@ -11,15 +11,17 @@ const Progress = React.forwardRef<
   <ProgressRoot
     ref={ref}
     className={cn(tacticalHudEffectsClass(effects), 
-      'relative h-4 w-full overflow-hidden bg-[var(--th-surface)]/50',
+      progressFamilyTrackClasses(props.asChild, 'relative h-4 w-full overflow-hidden bg-[var(--th-surface)]/50'),
       className
     )}
     style={{ ...bracketsStyle, '--corner': '4px', '--width': '1px', '--pip': '0px', ...style } as React.CSSProperties}
     {...props}
   >
-    <ProgressIndicatorBase
-      className="h-full w-full flex-1 bg-[var(--th-primary)] transition-all"
-    />
+    {progressFamilyChildren(props, (
+      <ProgressIndicatorBase
+        className="h-full w-full flex-1 bg-[var(--th-primary)] transition-all"
+      />
+    ))}
   </ProgressRoot>
 ));
 Progress.displayName = ProgressRoot.displayName;

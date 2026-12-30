@@ -8,6 +8,7 @@
 @import "./ui/styles/skeleton-motion.css";
 @import "./ui/components/default/segmented-control.css";
 @import "./ui/styles/handler-loading-motion.css";
+@import "./ui/styles/digital-clock-motion.css";
 @import "./ui/compositions/system/system-surfaces.css";
 
 @theme {
