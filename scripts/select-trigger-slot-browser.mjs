@@ -15,6 +15,7 @@ function callerSnapshot() {
         })) : [];
     choices[name]={
       tag:host.tagName,type:host.type,role:host.getAttribute('role'),popup:host.getAttribute('aria-haspopup'),
+      controls:listId,linked:list?{id:list.id,role:list.getAttribute('role'),state:list.getAttribute('data-state')}:null,
       expanded:host.getAttribute('aria-expanded'),required:host.getAttribute('aria-required'),
       ariaLabel:host.getAttribute('aria-label'),disabled:host.disabled,associated:host.form===form,
       labelled:host.labels?.length===1&&host.labels[0].htmlFor===host.id,focused:document.activeElement===host,
@@ -27,14 +28,26 @@ function callerSnapshot() {
   return {choices,data:Object.fromEntries(new FormData(form).entries()),active:document.activeElement?.id};
 }
 
+export function assertSelectTriggerPopup(host,name,open=false) {
+  assert.equal(host.role,'combobox',name+': native trigger must expose the combobox role');
+  // A combobox with a listbox popup has an implicit aria-haspopup=listbox.
+  assert.ok(host.popup===null||host.popup==='listbox',name+': combobox popup type must be implicit or listbox');
+  assert.match(host.controls??'',/^\S+$/,name+': combobox must name one popup ID in aria-controls');
+  if(open){
+    assert.deepEqual([host.expanded,host.linked],['true',{id:host.controls,role:'listbox',state:'open'}],
+      name+': keyboard-open combobox must own its linked open listbox');
+  }
+}
+
 function assertHosts(state) {
   assert.ok(state,'mounted caller-owned Select fixture missing');
   for(const [name,host] of Object.entries(state.choices)){
+    assertSelectTriggerPopup(host,name);
     assert.deepEqual([
-      host.tag,host.type,host.role,host.popup,host.required,host.ariaLabel,host.disabled,host.associated,host.labelled,
+      host.tag,host.type,host.required,host.ariaLabel,host.disabled,host.associated,host.labelled,
       host.caller,host.triggerRef,host.callerRef,host.decoration,host.chevrons,host.callerClass,
     ],[
-      'BUTTON','button','combobox','listbox','true','Choose '+name,name==='disabled',true,true,
+      'BUTTON','button','true','Choose '+name,name==='disabled',true,true,
       name,'BUTTON','BUTTON',1,0,true,
     ],name+': caller-native host, ref, label or disabled semantics changed');
   }
@@ -54,10 +67,11 @@ export async function assertSelectTriggerSlots({evaluate,key,click,poll,health,t
     await key('Tab','Tab',9);
     assert.equal((await read()).choices[name].focused,true,name+': actual Tab must land on caller button');
     await key('Enter','Enter',13);
-    await poll(name+' actual keyboard-open Select listbox',async()=>{
+    const opened=await poll(name+' actual keyboard-open Select listbox',async()=>{
       const state=await read(), host=state?.choices[name];
       return host?.expanded==='true'&&host.listOpen&&host.options.some(option=>option.label==='Alpha'&&option.focused)&&state;
     },health);
+    assertSelectTriggerPopup(opened.choices[name],name,true);
     assert.equal(await text('select-slot-submits'),'0',name+': trigger opening must not submit parent form');
     await key('ArrowDown','ArrowDown',40);
     await poll(name+' actual option focus',async()=>{
