@@ -239,3 +239,75 @@ test('Neon native browser oracle rejects equal-fill invisible text, missing mark
   const tooLow=make([5,150,180]);
   assert.throws(()=>assertNeonUnderlinePixels(tooLow,b,tooLow,foreground,backing,'too little coverage'),/underline pixels/);
 });
+
+test('forced Neon state preserves actual system ink/focus and permits only decoration-line hide, not computed decoration-color equality',async()=>{
+  const {assertNeonForcedState,assertNeonForcedMarkerPeer}=await import('../../../../scripts/neon-choice-ink-browser.mjs');
+  const black=[0,0,0,255],authored=[5,5,8,255],highlight=[5,0,72,204];
+  const a={tag:'BUTTON',type:'button',role:'tab',state:'active',selected:'true',visible:true,disabled:false,ref:'BUTTON',
+    focus:true,focusVisible:true,forced:true,forcedAdjust:'auto',opacity:'1',color:black,
+    decoration:{line:'underline',thickness:'2px',offset:'4px',color:authored},
+    forcedWitness:{sameHost:true,systemInk:black,systemHighlight:highlight,
+      outline:{style:'solid',width:'2px',offset:'2px',color:highlight},
+      raw:{filter:'none',textDecorationStyle:'solid'},styleAttribute:null,inline:[]},
+    box:[4,4,100,32],textBox:[18,10,86,25]};
+  // Actual Chrome receipt: authored CSSOM decorationColor is not its forced
+  // used-value. It must not stand in for the physical marker comparison.
+  assert.doesNotThrow(()=>assertNeonForcedState(a,true));
+  const inactive={...a,state:'inactive',selected:'false',focus:false,focusVisible:false,
+    decoration:{...a.decoration,line:'none'}};
+  assert.doesNotThrow(()=>assertNeonForcedState(inactive,false));
+  assert.throws(()=>assertNeonForcedState({...inactive,decoration:a.decoration},false));
+  assert.throws(()=>assertNeonForcedState({...a,focusVisible:false},true));
+  assert.throws(()=>assertNeonForcedState({...a,forcedWitness:{...a.forcedWitness,sameHost:false}},true));
+  assert.throws(()=>assertNeonForcedState({...a,forcedWitness:{...a.forcedWitness,systemInk:[255,255,255,255]}},true));
+  assert.throws(()=>assertNeonForcedState({...a,forcedWitness:{...a.forcedWitness,outline:{...a.forcedWitness.outline,color:authored}}},true));
+  assert.throws(()=>assertNeonForcedState({...a,decoration:{...a.decoration,color:[5,5,8,0]}},true));
+  const b={...a,decoration:{...a.decoration,line:'none'},forcedWitness:{...a.forcedWitness,
+    styleAttribute:'text-decoration-line: none !important;',inline:[['text-decoration-line','none','important']]}};
+  assert.doesNotThrow(()=>assertNeonForcedMarkerPeer(a,b));
+  assert.throws(()=>assertNeonForcedMarkerPeer(a,a));
+  assert.throws(()=>assertNeonForcedMarkerPeer(a,{...b,color:authored}));
+  assert.throws(()=>assertNeonForcedMarkerPeer(a,{...b,box:[5,4,100,32]}));
+  assert.throws(()=>assertNeonForcedMarkerPeer(a,{...b,focus:false}));
+  assert.throws(()=>assertNeonForcedMarkerPeer(a,{...b,decoration:{...b.decoration,color:black}}));
+  assert.throws(()=>assertNeonForcedMarkerPeer(a,{...b,forcedWitness:{...b.forcedWitness,inline:[...b.forcedWitness.inline,['color','red','important']]}}));
+});
+
+test('forced Neon underline physical oracle uses actual quiet button backing and independent system ink',async()=>{
+  const {assertForcedNeonUnderlinePixels}=await import('../../../../scripts/neon-choice-ink-browser.mjs');
+  const width=14,height=5,systemInk=[0,0,0,255],backing=[255,255,255];
+  const bounds={left:0,right:13,start:2,end:12};
+  const make=(marker:number[]|null,span=10)=>({width,height,pixels:Array.from({length:width*height},(_,i)=>
+    [...(marker&&Math.floor(i/width)===2&&i%width>=2&&i%width<2+span?marker:backing),255]).flat()});
+  const a=make(systemInk.slice(0,3)),b=make(null);
+  const valid=assertForcedNeonUnderlinePixels(a,b,a,systemInk,bounds,'system used paint');
+  assert.ok(valid.count>=6&&valid.longest>=4&&valid.min>=3);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(a,a,a,systemInk,bounds,'unchanged marker'),/underline pixels/);
+  const unrelated=make([255,0,255]);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(unrelated,b,unrelated,systemInk,bounds,'wrong ink'),/underline pixels/);
+  const narrow=make([0,0,0],3);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(narrow,b,narrow,systemInk,bounds,'short run'),/underline pixels/);
+  const faint=make([90,90,90]);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(faint,b,faint,systemInk,bounds,'low coverage'),/underline pixels/);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(a,b,make([255,0,255]),systemInk,bounds,'A prime drift'),/drift/);
+  const quietChanged={...b,pixels:[...b.pixels]};quietChanged.pixels[(2*width)*4]=0;
+  assert.throws(()=>assertForcedNeonUnderlinePixels(a,quietChanged,a,systemInk,bounds,'quiet peer changed'),/quiet backing/);
+  const fakeBacking=make([200,200,200]);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(a,fakeBacking,a,systemInk,bounds,'not actual quiet backing'),/underline pixels/);
+  assert.throws(()=>assertForcedNeonUnderlinePixels(a,b,a,[0,0,0,0],bounds,'transparent system ink'));
+  // A real OS alpha can be nonopaque. Coverage is relative to the expected
+  // system color composited over the actual backing, not impossible full ink.
+  const alphaInk=[0,0,0,204],alphaPaint=make([51,51,51]);
+  assert.ok(assertForcedNeonUnderlinePixels(alphaPaint,b,alphaPaint,alphaInk,bounds,'system alpha').min>=3);
+});
+
+test('real Neon gallery uses only offered default/primary/secondary choices, with accent retained only in opaque source coverage',async()=>{
+  const {NEON_GALLERY_CHOICES}=await import('../../../../scripts/neon-choice-ink-browser.mjs');
+  assert.deepEqual(NEON_GALLERY_CHOICES.map(([variant]:[string,number[],number[]])=>variant),['default','primary','secondary']);
+  const secondary=createVariantCssVariables('secondary','neon');
+  assert.equal(secondary['--ne-primary'],'#475569');
+  assert.equal(secondary['--ne-bg'],'#475569');
+  assert.ok((contrast(secondary['--ne-choice-selected-foreground'],secondary['--ne-primary'])??0)>=4.5);
+  assert.ok((contrast(secondary['--ne-choice-surface-foreground'],secondary['--ne-bg'])??0)>=4.5);
+  assert.ok(opaqueVariants.includes('accent'));
+});
