@@ -63,6 +63,8 @@ function neonFrameContext(selector,effectsButton,snapshot,points=[]) {
     const style=getComputedStyle(element);
     return {
       filter:style.filter,backdropFilter:style.backdropFilter,transform:style.transform,opacity:style.opacity,
+      translate:style.translate,rotate:style.rotate,scale:style.scale,offsetPath:style.offsetPath,
+      contentVisibility:style.contentVisibility,
       transitionProperty:style.transitionProperty,transitionDuration:style.transitionDuration,
       transitionDelay:style.transitionDelay,animationName:style.animationName,
       clipPath:style.clipPath,clip:style.clip,maskImage:style.maskImage,perspective:style.perspective,contain:style.contain,
@@ -164,30 +166,32 @@ function assertSettled(frame,label) {
     'Neon '+label+' finite motion or unknown animation remained: '+JSON.stringify(frame.motion));
 }
 
-function localAEqual(expected,actual,stateMessage,hitMessage,ignoreShadow=false) {
+function localAEqual(expected,actual,stateMessage,hitMessage,ignoreShadow=false,shape='context-client-scroll') {
   const before={...paintState(expected,ignoreShadow),hits:expected.hits};
   const after={...paintState(actual,ignoreShadow),hits:actual.hits};
   const {hits:expectedHits,...expectedPaint}=before;
-  const {hits:actualHits,...actualPaint}=localVisibleBottomReceipt(before,after);
+  const {hits:actualHits,...actualPaint}=localVisibleBottomReceipt(before,after,shape);
   assert.deepEqual(actualPaint,expectedPaint,stateMessage);
   assert.deepEqual(actualHits,expectedHits,hitMessage);
 }
 
-export function assertNeonStableCapture(label,capture) {
+export function assertNeonStableCapture(label,capture,{historicalFixture=false}={}) {
   for(const frame of [capture.before,capture.after]) assertSettled(frame,label);
   const stateMessage='Neon '+label+' capture state changed: '+JSON.stringify(capture);
   const hitMessage='Neon '+label+' capture hit stack changed: '+JSON.stringify(capture);
-  if(label==='A') localAEqual(capture.before,capture.after,stateMessage,hitMessage);
+  if(label==='A') localAEqual(capture.before,capture.after,stateMessage,hitMessage,false,
+    historicalFixture===true?'legacy-context-client-scroll':'context-client-scroll');
   else {
     assert.deepEqual(paintState(capture.after),paintState(capture.before),stateMessage);
     assert.deepEqual(capture.after.hits,capture.before.hits,hitMessage);
   }
 }
 
-export function compareNeonPaintReceipt(receipt) {
+export function compareNeonPaintReceipt(receipt,{historicalFixture=false}={}) {
   const {painted,peer,restored}=receipt;
+  const shape=historicalFixture===true?'legacy-context-client-scroll':'context-client-scroll';
   for(const [label,capture] of [['A',painted],['B',peer],["A-prime",restored]]) {
-    assertNeonStableCapture(label,capture);
+    assertNeonStableCapture(label,capture,{historicalFixture});
     assert.ok(Array.isArray(capture.samples)&&capture.samples.length===12&&capture.samples.every(sample=>
       Array.isArray(sample)&&sample.length===36&&sample.every(byte=>Number.isInteger(byte)&&byte>=0&&byte<=255)),
       'Neon '+label+' must provide all 12 raw 3x3 RGBA samples: '+JSON.stringify(capture));
@@ -196,10 +200,10 @@ export function compareNeonPaintReceipt(receipt) {
   assert.equal(peer.before.state.layers.length,0,'Neon paint-only peer did not hide the actual Card shadow');
   localAEqual(painted.before,peer.before,
     'Neon paint-only peer changed non-shadow state: '+JSON.stringify(receipt),
-    'Neon paint-only peer changed hit stacks: '+JSON.stringify(receipt),true);
+    'Neon paint-only peer changed hit stacks: '+JSON.stringify(receipt),true,shape);
   localAEqual(painted.before,restored.before,
     'Neon restored paint state changed: '+JSON.stringify(receipt),
-    'Neon restored paint hit stacks changed: '+JSON.stringify(receipt));
+    'Neon restored paint hit stacks changed: '+JSON.stringify(receipt),false,shape);
   // A may span an unrelated below-viewport layout extent change. B and A'
   // must individually be raw-stable and match each other's complete raw
   // context, including geometry-dependent background paint (e.g. gradients).

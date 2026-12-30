@@ -5,8 +5,12 @@ import { isDeepStrictEqual as equal } from 'node:util';
 // shadow/effect-only peer and restored capture, and require exact A/A' pixels.
 // Two deliberately narrow layouts cover full browser context and compact
 // root snapshots. No selectors, approximate tolerances or paint thresholds.
+const contextLayout = { scope: frame => frame.context, viewport: frame => frame.state?.viewport, rootLength: 6, ancestorLength: 6, heights: [3, 5], bottom: 5, paint: entry => entry.paint };
 const layouts = {
-  'context-client-scroll': { scope: frame => frame.context, viewport: frame => frame.state?.viewport, rootLength: 6, ancestorLength: 6, heights: [3, 5], bottom: 5, paint: entry => entry.paint },
+  'context-client-scroll': contextLayout,
+  // Explicit historical replay only. Real captures and compact callers may
+  // never infer a legacy schema from missing DOM identity or CSS properties.
+  'legacy-context-client-scroll': {...contextLayout, historical:true},
   'flat-scroll': { scope: frame => frame, viewport: frame => frame.viewport, rootLength: 4, ancestorLength: 4, heights: [3], bottom: 3, paint: entry => entry },
 };
 const vector = (value, n) => Array.isArray(value) && value.length === n && value.every(Number.isFinite);
@@ -17,16 +21,19 @@ function unclipped(entry, layout) {
   if(!p) return false;
   const visible=p.overflowX!==undefined||p.overflowY!==undefined
     ? p.overflowX==='visible'&&p.overflowY==='visible' : p.overflow==='visible';
-  // The preserved pre-change Neon receipt has clipPath/backdropFilter but
-  // no node identity or additional clip fields. New DOM-identified captures
-  // and all compact callers must supply the complete guard set, fail-closed.
-  const detailed=layout.rootLength===4||entry.label?.nodeId!==undefined;
-  const guard=key=>p[key]==='none'||(!detailed&&p[key]===undefined);
+  // Computed transform does not include independently active individual
+  // transforms or motion paths. Content visibility can imply containment.
+  // New captures must measure every guard and prove it inactive. A legacy
+  // replay may omit fields only because the recorded schema lacked them;
+  // any measured active value still rejects projection.
+  const historical=layout.historical===true;
+  const guard=(key,inactive='none')=>p[key]===inactive||(historical&&p[key]===undefined);
   return visible && p.filter==='none' && p.transform==='none' && String(p.opacity)==='1'
     && p.clipPath==='none'&&p.backdropFilter==='none'
-    && ['maskImage','perspective','contain'].every(guard)
-    && (p.clip==='auto'||(!detailed&&p.clip===undefined))
-    && (p.position==='static'||p.position==='relative'||(!detailed&&p.position===undefined));
+    && ['maskImage','perspective','contain','translate','rotate','scale','offsetPath'].every(key=>guard(key))
+    && guard('contentVisibility','visible')
+    && guard('clip','auto')
+    && (p.position==='static'||p.position==='relative'||(historical&&p.position===undefined));
 }
 
 // Return an aligned *copy* only when every changed extent is the same signed
@@ -55,7 +62,8 @@ export function localVisibleBottomReceipt(before, after, shape='context-client-s
     const sameIdentity=layout.rootLength===4
       ? Number.isInteger(old.nodeId)&&old.nodeId>0&&old.nodeId===next.nodeId&&old.tag===next.tag
       : old.label!==undefined&&next.label!==undefined&&equal(old.label,next.label)
-        && (old.label.nodeId===undefined||(Number.isInteger(old.label.nodeId)&&old.label.nodeId>0));
+        && (layout.historical===true ? old.label.nodeId===undefined
+          : Number.isInteger(old.label.nodeId)&&old.label.nodeId>0);
     if(!sameIdentity||!unclipped(old,layout)||!unclipped(next,layout)
       ||!equalExcept(old.box,next.box,[3])||old.box[1]>=height
       ||old.box[3]<=height||next.box[3]<=height||next.box[3]-old.box[3]!==delta

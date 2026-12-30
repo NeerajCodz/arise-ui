@@ -111,12 +111,13 @@ test('Neon natural-pixel gate keeps every original inward, exterior and attenuat
 // and their document/ancestor extent and hit-stack repetitions moved by -2px.
 const actualOutlineA = JSON.parse(readFileSync(new URL('./fixtures/neon-outline-a-52713093837.json', import.meta.url), 'utf8')).receipt;
 const actualCapture = () => clone(actualOutlineA);
+const legacyReplay={historicalFixture:true};
 
 test('actual outline A admits only paired offscreen-bottom extent drift, retaining its complete raw receipt', () => {
   const actual=actualCapture(), unchanged=clone(actual);
   assert.deepEqual(actual.before.state.box,actual.after.state.box);
   assert.deepEqual([actual.before.context.scroll[5],actual.after.context.scroll[5]],[2819,2817]);
-  assert.doesNotThrow(()=>witness.assertNeonStableCapture('A',actual));
+  assert.doesNotThrow(()=>witness.assertNeonStableCapture('A',actual,legacyReplay));
   assert.deepEqual(actual,unchanged,'normalization must never mutate the evidence');
   assert.throws(()=>witness.assertNeonStableCapture('B',actual),/Neon.*capture.*state/i);
   assert.throws(()=>witness.assertNeonStableCapture("A-prime",actual),/Neon.*capture.*state/i);
@@ -125,7 +126,7 @@ test('actual outline A admits only paired offscreen-bottom extent drift, retaini
 test('scope rejects visible, clipped, transformed, width, scroll, paint, focus, motion, or unpaired drift in actual A', () => {
   const reject=mutate=>{
     const r=actualCapture();mutate(r);
-    assert.throws(()=>witness.assertNeonStableCapture('A',r),/Neon.*(?:capture|finite motion|fonts)/i);
+    assert.throws(()=>witness.assertNeonStableCapture('A',r,legacyReplay),/Neon.*(?:capture|finite motion|fonts)/i);
   };
   reject(r=>{r.after.state.box[0]++;});
   reject(r=>{r.after.context.content[0].box[3]++;});
@@ -170,23 +171,24 @@ function actualAWithSyntheticPeers() {
 
 test('A-local exception cannot weaken raw B/A-prime geometry, actual backdrop, hits, or exact restored pixels', () => {
   const local=actualAWithSyntheticPeers();
-  assert.doesNotThrow(()=>witness.compareNeonPaintReceipt(local));
+  assert.doesNotThrow(()=>witness.compareNeonPaintReceipt(local,legacyReplay));
   const gradient=actualAWithSyntheticPeers();gradient.restored.before=clone(gradient.painted.before);
   gradient.restored.after=clone(gradient.restored.before);
-  assert.throws(()=>witness.compareNeonPaintReceipt(gradient),/Neon.*raw.*peer.*restored/i);
+  assert.throws(()=>witness.compareNeonPaintReceipt(gradient,legacyReplay),/Neon.*raw.*peer.*restored/i);
   const altered=actualAWithSyntheticPeers();altered.restored.samples[3][32]^=1;
-  assert.throws(()=>witness.compareNeonPaintReceipt(altered),/Neon.*restored.*pixels/i);
+  assert.throws(()=>witness.compareNeonPaintReceipt(altered,legacyReplay),/Neon.*restored.*pixels/i);
   const background=actualAWithSyntheticPeers();background.peer.before.context.ancestors[11].paint.backgroundImage='none';
   background.peer.after=clone(background.peer.before);
-  assert.throws(()=>witness.compareNeonPaintReceipt(background),/Neon.*paint-only peer/i);
+  assert.throws(()=>witness.compareNeonPaintReceipt(background,legacyReplay),/Neon.*paint-only peer/i);
 });
 
 
-test('compact receipt adapter shares only the paired far ancestor bottom exception', () => {
+function compactPair() {
   // Holo's reported compact schema, exercised without modifying its witness.
   let id=0;
   const outer=(tag,box,scroll)=>({tag,nodeId:++id,box,scroll,filter:'none',transform:'none',opacity:'1',overflow:'visible',
-    clipPath:'none',maskImage:'none',backdropFilter:'none',perspective:'none',contain:'none',clip:'auto',position:'static'});
+    clipPath:'none',maskImage:'none',backdropFilter:'none',perspective:'none',contain:'none',clip:'auto',position:'static',
+    translate:'none',rotate:'none',scale:'none',offsetPath:'none',contentVisibility:'visible'});
   const before={viewport:[1440,900],scroll:[0,1093,1425,2819],target:[80,412,336,600],focus:{active:'Effects'},
     ancestors:[
       {...outer('DIV',[48,380,475,632],[0,0,427,252]),overflow:'hidden'},
@@ -196,6 +198,11 @@ test('compact receipt adapter shares only the paired far ancestor bottom excepti
     ]};
   const after=clone(before);after.scroll[3]-=2;
   for(const a of after.ancestors.slice(1)){a.box[3]-=2;a.scroll[3]-=2;}
+  return {before,after};
+}
+
+test('compact receipt adapter shares only the paired far ancestor bottom exception', () => {
+  const {before,after}=compactPair();
   const raw=clone(after);
   assert.deepEqual(localVisibleBottomReceipt(before,after,'flat-scroll'),before);
   assert.deepEqual(after,raw);
@@ -219,4 +226,68 @@ test('compact receipt adapter shares only the paired far ancestor bottom excepti
   reject((a,b)=>{b.scroll[1]++;});
   reject((a,b)=>{b.scroll[2]--;});
   reject((a,b)=>{b.focus.active='other';});
+});
+
+
+const longhandNone={translate:'none',rotate:'none',scale:'none',offsetPath:'none',contentVisibility:'visible'};
+const activeLonghands={translate:'1px',rotate:'1deg',scale:'1.01',offsetPath:'path("M 0 0 L 1 1")',contentVisibility:'auto'};
+
+// A modern-shape UNIT fixture, derived from the captured geometry (not a
+// new browser receipt): give actual-schema identity and longhand fields to
+// all ancestor descriptors and the corresponding repeated hit descriptors.
+function modernA() {
+  const r=actualCapture();
+  for(const f of [r.before,r.after]){
+    const slots=f.context.ancestors.map((a,index)=>({index,label:clone(a.label),box:clone(a.box)}));
+    for(const [i,a] of f.context.ancestors.entries()){
+      a.label.nodeId=i+1;
+      Object.assign(a.paint,{clip:'auto',maskImage:'none',perspective:'none',contain:'none',...longhandNone});
+    }
+    for(const h of f.hits)for(const stack of h.unique)for(const item of stack){
+      const slot=slots.find(x=>JSON.stringify(x.label)===JSON.stringify(item.label)&&JSON.stringify(x.box)===JSON.stringify(item.box));
+      if(slot)item.label.nodeId=slot.index+1;
+    }
+    f.context.focus={active:{nodeId:99,tag:'BUTTON',ariaLabel:'Effects'},activeInCard:false,activeVisible:false,
+      hostFocused:false,hostVisible:false,within:false};
+  }
+  return r;
+}
+
+test('modern nested viewport receipt requires complete measured guards and explicit old-fixture opt-in only', () => {
+  const modern=modernA();
+  assert.doesNotThrow(()=>witness.assertNeonStableCapture('A',modern));
+  assert.throws(()=>witness.assertNeonStableCapture('A',modern,legacyReplay),/Neon.*capture.*state/i);
+  assert.throws(()=>witness.assertNeonStableCapture('A',actualCapture()),/Neon.*capture.*state/i);
+});
+
+for(const [key,active] of Object.entries(activeLonghands)){
+  test('modern nested receipt rejects active or missing '+key+' before projecting A', () => {
+    for(const value of [active,...(key==='contentVisibility'?['hidden']:[]),undefined]){
+      const r=modernA();
+      for(const f of [r.before,r.after]){
+        const p=f.context.ancestors[7].paint;
+        if(value===undefined)delete p[key];else p[key]=value;
+      }
+      assert.throws(()=>witness.assertNeonStableCapture('A',r),/Neon.*capture.*state/i);
+    }
+    // Legacy opt-in never permits a measured active longhand.
+    const old=actualCapture();
+    for(const f of [old.before,old.after])f.context.ancestors[7].paint[key]=active;
+    assert.throws(()=>witness.assertNeonStableCapture('A',old,legacyReplay),/Neon.*capture.*state/i);
+  });
+  test('compact receipt rejects active or missing '+key+' before projecting A', () => {
+    for(const value of [active,...(key==='contentVisibility'?['hidden']:[]),undefined]){
+      const {before,after}=compactPair();
+      if(value===undefined){delete before.ancestors[1][key];delete after.ancestors[1][key];}
+      else before.ancestors[1][key]=after.ancestors[1][key]=value;
+      assert.notDeepEqual(localVisibleBottomReceipt(before,after,'flat-scroll'),before);
+    }
+  });
+}
+
+test('live Neon frame records the actual computed longhands without historical replay', () => {
+  const source=readFileSync(new URL('../neon-card-tube-browser.mjs', import.meta.url),'utf8');
+  for(const key of Object.keys(longhandNone))assert.match(source,new RegExp(key+':style\\.'+key+'\\b'));
+  assert.match(source,/assertNeonStableCapture\(label,receipt\)/);
+  assert.match(source,/compareNeonPaintReceipt\(receipt\)/);
 });
