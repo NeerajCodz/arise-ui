@@ -922,6 +922,138 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await poll('actual quantum card effects off',async()=>{const s=await qgState();return s.pressed==='false'&&s.fold==='none'&&s.ring===off.ring&&s.color===off.color});
     console.log('PASS: actual Quantum Card optional shimmer toggles without losing the structural contour');
 
+
+    // Circuit Board: actual gallery hosts must own their background longhands;
+    // the optional routed paint is a separate, noninteractive layer.
+    const circuitCard='[data-showcase-family="circuit-board"] [data-type][data-size]';
+    const callerUtility='bg-[linear-gradient(45deg,transparent_25%,rgba(0,255,85,0.05)_50%,transparent_75%)]';
+    const circuitState = (custom = false) => evaluate(`(() => {
+      const card=document.querySelector(${JSON.stringify(circuitCard)});
+      const effects=document.querySelector(${JSON.stringify(effectsButton)});
+      if(!card||!effects) return null;
+      const style=getComputedStyle(card),paint=getComputedStyle(card,'::before'),child=card.querySelector('h3');
+      const box=card.getBoundingClientRect(),childBox=child.getBoundingClientRect();
+      const background=()=>['backgroundImage','backgroundSize','backgroundPosition','backgroundRepeat','backgroundOrigin',
+        'backgroundClip','backgroundAttachment','backgroundColor'].map(key=>getComputedStyle(card)[key]);
+      const edges=['Top','Right','Bottom','Left'].map(side=>[style['border'+side+'Width'],style['border'+side+'Style'],style['border'+side+'Color']]);
+      const normal=background(),originalStyle=card.getAttribute('style'),originalClass=card.getAttribute('class');
+      let inline,utility;
+      if(${custom}) {
+        try {
+          // Supply only an image, exactly as an ordinary Card caller can.
+          card.style.backgroundImage='linear-gradient(55deg, rgb(13,43,113), rgb(240,220,60))';
+          inline=background();
+          if(originalStyle===null) card.removeAttribute('style');else card.setAttribute('style',originalStyle);
+          card.classList.add(${JSON.stringify(callerUtility)});
+          utility=background();
+        } finally {
+          if(originalStyle===null) card.removeAttribute('style');else card.setAttribute('style',originalStyle);
+          card.setAttribute('class',originalClass);
+        }
+      }
+      return {type:card.dataset.type,pressed:effects.getAttribute('aria-pressed'),edges,normal,inline,utility,
+        content:paint.content,display:paint.display,image:paint.backgroundImage,pointer:paint.pointerEvents,
+        position:paint.position,z:paint.zIndex,isolation:style.isolation,
+        hostPosition:style.position,hostOverflow:[style.overflowX,style.overflowY],
+        size:[box.width,box.height],childBox:[childBox.left-box.left,childBox.top-box.top,childBox.width,childBox.height]};
+    })()`);
+    const noCircuitPaint=s=>s.image==='none'&&(s.content==='none'||s.content==='normal'||s.display==='none');
+    const circuitEdges=s=>assert.ok(s.edges.every(([width,line,color])=>width==='2px'&&line==='solid'&&opaqueColor(color)),
+      'Circuit Card native perimeter must remain visible: '+JSON.stringify(s.edges));
+
+    // Compare visible natural pixels to the same frame with only its optional
+    // pseudo hidden, at each pad and each leg of both L traces (DPR=1).
+    async function circuitPixels() {
+      await evaluate('document.querySelector('+JSON.stringify(circuitCard)+').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const geometry=await evaluate(`(() => {
+        const r=document.querySelector(${JSON.stringify(circuitCard)}).getBoundingClientRect();
+        return {box:[r.left,r.top,r.right,r.bottom],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio};
+      })()`);
+      assert.equal(geometry.dpr,1);
+      const [left,top,right,bottom]=geometry.box;
+      const points=[[right-9.5,top+9.5],[right-22,top+9.5],[right-32.5,top+12.5],
+        [left+9.5,bottom-9.5],[left+22,bottom-9.5],[left+32.5,bottom-12.5]];
+      assert.ok(points.every(([x,y])=>x>=2&&y>=2&&x<geometry.viewport[0]-2&&y<geometry.viewport[1]-2));
+      const screenshot=async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);return data;};
+      const actual=await screenshot();
+      const marker='arise-circuit-probe-style';
+      try {
+        await evaluate(`(() => { const s=document.createElement('style');s.id=${JSON.stringify(marker)};
+          s.textContent=${JSON.stringify(circuitCard+'::before{visibility:hidden!important}')};document.head.append(s); })()`);
+        await settle();
+        const peer=await screenshot();
+        const deltas=await evaluate(`(async () => {
+          const points=${JSON.stringify(points)},viewport=${JSON.stringify(geometry.viewport)};
+          async function sample(png) {
+            const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
+            try {
+              if(bitmap.width!==viewport[0]||bitmap.height!==viewport[1]) throw Error('Circuit screenshot viewport mismatch');
+              const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+              const context=canvas.getContext('2d');context.drawImage(bitmap,0,0);
+              return points.map(([x,y])=>Array.from(context.getImageData(Math.floor(x)-1,Math.floor(y)-1,3,3).data));
+            } finally {bitmap.close();}
+          }
+          const [painted,plain]=await Promise.all([sample(${JSON.stringify(actual)}),sample(${JSON.stringify(peer)})]);
+          return painted.map((colors,i)=>Math.max(...colors.map((value,j)=>j%4===3?0:Math.abs(value-plain[i][j]))));
+        })()`);
+        assert.equal(deltas.length,6);
+        assert.ok(deltas.every(delta=>delta>=30),'Circuit trace/pad visible paint missing: '+JSON.stringify(deltas));
+        assert.deepEqual(await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(circuitCard)}).getBoundingClientRect();
+          return [r.left,r.top,r.right,r.bottom];})()`),geometry.box,'paint probe must not alter host geometry');
+      } finally {
+        await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');
+        await settle();
+      }
+    }
+
+    async function selectCircuitType(type) {
+      await evaluate(`(() => {const select=document.querySelector(${JSON.stringify(typeField)});select.value=${JSON.stringify(type)};
+        select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await poll('actual Circuit Card '+type,async()=>(await circuitState())?.type===type);
+    }
+    for(const type of ['outline','default']) {
+      await selectCircuitType(type);
+      const plain=await circuitState(true);
+      assert.equal(plain.type,type);assert.equal(plain.pressed,'false');assert.ok(noCircuitPaint(plain));circuitEdges(plain);
+      assert.equal(plain.normal[0],'none');
+      assert.match(plain.inline[0],/^linear-gradient\(/);
+      assert.match(plain.utility[0],/^linear-gradient\(/,'actual compiled caller image utility missing');
+      assert.notEqual(plain.inline[0],plain.utility[0]);
+
+      await click(effectsButton);
+      await poll('actual Circuit Card paint on '+type,async()=>{const s=await circuitState();return s?.pressed==='true'&&s.content==='""'&&s.image.includes('radial-gradient(');});
+      const routed=await circuitState(true);
+      assert.equal(routed.pointer,'none');assert.equal(routed.position,'absolute');assert.equal(routed.z,'-1');assert.equal(routed.isolation,'isolate');
+      assert.equal((routed.image.match(/radial-gradient\(/g)||[]).length,2);
+      assert.equal((routed.image.match(/linear-gradient\(/g)||[]).length,4);
+      circuitEdges(routed);assert.deepEqual(routed.edges,plain.edges);
+      for(const key of ['normal','inline','utility','size','childBox','hostPosition','hostOverflow'])
+        assert.deepEqual(routed[key],plain[key],'Circuit route changed caller-owned '+key);
+      await circuitPixels();
+
+      // This is the original rendered heading, not a replacement Card. A
+      // trusted click must still reach the child through the painted surface.
+      const circuitChild=circuitCard+' h3';
+      await evaluate(`(() => {const child=document.querySelector(${JSON.stringify(circuitChild)});
+        child.addEventListener('click',e=>{if(e.isTrusted&&child.contains(e.target))child.setAttribute('data-arise-circuit-hit','');},{once:true});})()`);
+      await click(circuitChild);
+      assert.equal(await evaluate('document.querySelector('+JSON.stringify(circuitChild)+').hasAttribute("data-arise-circuit-hit")'),true);
+      await evaluate('document.querySelector('+JSON.stringify(circuitChild)+').removeAttribute("data-arise-circuit-hit")');
+
+      await setMedia(true,false);
+      const forcedCircuit=await circuitState();
+      assert.equal(forcedCircuit.pressed,'true');assert.ok(noCircuitPaint(forcedCircuit));circuitEdges(forcedCircuit);
+      await setMedia(false,false);
+      await click(effectsButton);
+      await poll('actual Circuit Card paint off '+type,async()=>{const s=await circuitState();return s?.pressed==='false'&&noCircuitPaint(s);});
+      const restored=await circuitState(true);
+      for(const key of ['edges','normal','inline','utility','size','childBox','hostPosition','hostOverflow'])
+        assert.deepEqual(restored[key],plain[key],'Circuit effects off did not restore '+key);
+    }
+    await selectCircuitType('outline');
+    console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
+
     // The same actual gallery controls must select different structural and
     // semantic variants. A source token check cannot prove visible contrast on
     // the surrounding docs surface; inspect normal paint without diagnostic dye.

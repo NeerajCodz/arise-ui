@@ -37,18 +37,26 @@ const cardVariants = cva(
   }
 );
 
-export interface CardProps extends CardBaseProps, VariantProps<typeof cardVariants> {}
+export interface CardProps extends CardBaseProps, VariantProps<typeof cardVariants> {
+  effects?: string;
+}
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, type, size, ...props }, ref) => (
-    <CardBase
-      ref={ref}
-      type={type}
-      size={size}
-      className={cn(cardVariants({ type, size, className }))}
-      {...props}
-    />
-  )
+  ({ className, type = 'default', size, effects, asChild, ...props }, ref) => {
+    const showTraces = effects !== 'off' && !asChild &&
+      (type === 'default' || type === 'outline' || type === 'elevated');
+
+    return (
+      <CardBase
+        ref={ref}
+        type={type}
+        size={size}
+        asChild={asChild}
+        className={cn(cardVariants({ type, size }), showTraces && 'arise-circuit-card-traces', className)}
+        {...props}
+      />
+    );
+  }
 );
 Card.displayName = 'Card';
 

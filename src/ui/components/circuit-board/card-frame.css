@@ -1,0 +1,43 @@
+@layer components {
+  .arise-circuit-card-traces {
+    /* Keep the decorative negative layer above this card's own background
+       but below its in-flow and positioned content. The host's existing
+       relative position, overflow, border, and background remain caller-owned. */
+    isolation: isolate;
+  }
+
+  .arise-circuit-card-traces::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --arise-circuit-pad: radial-gradient(circle, var(--cb-node) 0 1.5px, transparent 2.5px);
+    --arise-circuit-wire-color: color-mix(in srgb, var(--cb-trace-lit) 48%, var(--cb-soldermask));
+    --arise-circuit-wire: linear-gradient(var(--arise-circuit-wire-color), var(--arise-circuit-wire-color));
+
+    /* Each route is a pad and two joined tracks. Inset both so neither
+       crosses the continuous native border or becomes an overlay on content. */
+    background-image:
+      var(--arise-circuit-pad), var(--arise-circuit-pad),
+      var(--arise-circuit-wire), var(--arise-circuit-wire),
+      var(--arise-circuit-wire), var(--arise-circuit-wire);
+    background-size: 5px 5px, 5px 5px, 24px 1px, 1px 8px, 24px 1px, 1px 8px;
+    background-position:
+      right 5px top 5px, left 5px bottom 5px,
+      right 7px top 7px, right 30px top 7px,
+      left 7px bottom 7px, left 30px bottom 7px;
+    background-repeat: no-repeat;
+  }
+
+  @media (forced-colors: active) {
+    .arise-circuit-card-traces {
+      isolation: auto;
+    }
+
+    .arise-circuit-card-traces::before {
+      display: none;
+      background-image: none;
+    }
+  }
+}
