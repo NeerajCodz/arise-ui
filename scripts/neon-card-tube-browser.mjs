@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
+import { localVisibleBottomReceipt } from './viewport-paint-receipt.mjs';
 
 const neon='[data-showcase-family="neon"] div[version="neon"][variant]';
 
@@ -46,8 +47,16 @@ function neonFrameContext(selector,effectsButton,snapshot,points=[]) {
   const c=document.querySelector(selector),state=snapshot(selector,effectsButton);
   if(!c||!state) throw Error('Missing actual Neon Card during paint observation');
   const rect=element=>{const r=element.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  // The same raw DOM nodes must own the ancestor/hit-stack receipt. A
+  // per-document weak identity map survives fresh CDP evaluations, without
+  // marking, replacing or otherwise changing any actual product element.
+  const identities=window.__ariseNeonFrameNodeIds??={nodes:new WeakMap(),next:0};
+  const nodeId=element=>{
+    if(!identities.nodes.has(element)) identities.nodes.set(element,++identities.next);
+    return identities.nodes.get(element);
+  };
   const label=element=>({
-    tag:element.tagName,id:element.id,family:element.getAttribute('data-showcase-family')??element.closest('[data-showcase-family]')?.getAttribute('data-showcase-family')??null,
+    nodeId:nodeId(element),tag:element.tagName,id:element.id,family:element.getAttribute('data-showcase-family')??element.closest('[data-showcase-family]')?.getAttribute('data-showcase-family')??null,
     type:element.getAttribute('data-type')??element.getAttribute('type'),classes:[...element.classList].slice(0,3),
   });
   const paint=element=>{
@@ -56,7 +65,8 @@ function neonFrameContext(selector,effectsButton,snapshot,points=[]) {
       filter:style.filter,backdropFilter:style.backdropFilter,transform:style.transform,opacity:style.opacity,
       transitionProperty:style.transitionProperty,transitionDuration:style.transitionDuration,
       transitionDelay:style.transitionDelay,animationName:style.animationName,
-      clipPath:style.clipPath,overflowX:style.overflowX,overflowY:style.overflowY,
+      clipPath:style.clipPath,clip:style.clip,maskImage:style.maskImage,perspective:style.perspective,contain:style.contain,
+      overflowX:style.overflowX,overflowY:style.overflowY,
       visibility:style.visibility,display:style.display,position:style.position,
       color:style.color,backgroundColor:style.backgroundColor,backgroundImage:style.backgroundImage,
       backgroundSize:style.backgroundSize,backgroundPosition:style.backgroundPosition,
@@ -66,7 +76,11 @@ function neonFrameContext(selector,effectsButton,snapshot,points=[]) {
   const ancestorElements=[];
   for(let e=c.parentElement;e;e=e.parentElement) ancestorElements.push(e);
   const view=window.visualViewport,root=document.documentElement;
+  const active=document.activeElement;
   const context={
+    focus:{active:active?{...label(active),ariaLabel:active.getAttribute('aria-label')}:null,
+      activeInCard:!!active&&c.contains(active),activeVisible:!!active&&active.matches(':focus-visible'),
+      hostFocused:c.matches(':focus'),hostVisible:c.matches(':focus-visible'),within:c.matches(':focus-within')},
     scroll:[scrollX,scrollY,root.clientWidth,root.clientHeight,root.scrollWidth,root.scrollHeight],
     visualViewport:view?[view.offsetLeft,view.offsetTop,view.pageLeft,view.pageTop,view.width,view.height,view.scale]:null,
     host:{label:label(c),paint:paint(c)},
@@ -150,12 +164,24 @@ function assertSettled(frame,label) {
     'Neon '+label+' finite motion or unknown animation remained: '+JSON.stringify(frame.motion));
 }
 
+function localAEqual(expected,actual,stateMessage,hitMessage,ignoreShadow=false) {
+  const before={...paintState(expected,ignoreShadow),hits:expected.hits};
+  const after={...paintState(actual,ignoreShadow),hits:actual.hits};
+  const {hits:expectedHits,...expectedPaint}=before;
+  const {hits:actualHits,...actualPaint}=localVisibleBottomReceipt(before,after);
+  assert.deepEqual(actualPaint,expectedPaint,stateMessage);
+  assert.deepEqual(actualHits,expectedHits,hitMessage);
+}
+
 export function assertNeonStableCapture(label,capture) {
   for(const frame of [capture.before,capture.after]) assertSettled(frame,label);
-  assert.deepEqual(paintState(capture.after),paintState(capture.before),
-    'Neon '+label+' capture state changed: '+JSON.stringify(capture));
-  assert.deepEqual(capture.after.hits,capture.before.hits,
-    'Neon '+label+' capture hit stack changed: '+JSON.stringify(capture));
+  const stateMessage='Neon '+label+' capture state changed: '+JSON.stringify(capture);
+  const hitMessage='Neon '+label+' capture hit stack changed: '+JSON.stringify(capture);
+  if(label==='A') localAEqual(capture.before,capture.after,stateMessage,hitMessage);
+  else {
+    assert.deepEqual(paintState(capture.after),paintState(capture.before),stateMessage);
+    assert.deepEqual(capture.after.hits,capture.before.hits,hitMessage);
+  }
 }
 
 export function compareNeonPaintReceipt(receipt) {
@@ -168,17 +194,24 @@ export function compareNeonPaintReceipt(receipt) {
   }
   assert.ok(painted.before.state.layers.length>0,'Neon painted host has no actual layers');
   assert.equal(peer.before.state.layers.length,0,'Neon paint-only peer did not hide the actual Card shadow');
-  assert.deepEqual(paintState(peer.before,true),paintState(painted.before,true),
-    'Neon paint-only peer changed non-shadow state: '+JSON.stringify(receipt));
-  assert.deepEqual(peer.before.hits,painted.before.hits,
-    'Neon paint-only peer changed hit stacks: '+JSON.stringify(receipt));
-  assert.deepEqual(paintState(restored.before),paintState(painted.before),
-    'Neon restored paint state changed: '+JSON.stringify(receipt));
-  assert.deepEqual(restored.before.hits,painted.before.hits,
+  localAEqual(painted.before,peer.before,
+    'Neon paint-only peer changed non-shadow state: '+JSON.stringify(receipt),
+    'Neon paint-only peer changed hit stacks: '+JSON.stringify(receipt),true);
+  localAEqual(painted.before,restored.before,
+    'Neon restored paint state changed: '+JSON.stringify(receipt),
     'Neon restored paint hit stacks changed: '+JSON.stringify(receipt));
+  // A may span an unrelated below-viewport layout extent change. B and A'
+  // must individually be raw-stable and match each other's complete raw
+  // context, including geometry-dependent background paint (e.g. gradients).
+  assert.deepEqual(paintState(restored.before,true),paintState(peer.before,true),
+    'Neon raw paint-only peer and restored context differ: '+JSON.stringify(receipt));
+  assert.deepEqual(restored.before.hits,peer.before.hits,
+    'Neon raw paint-only peer and restored hit stacks differ: '+JSON.stringify(receipt));
   assert.deepEqual(restored.samples,painted.samples,
     'Neon restored paint pixels changed: '+JSON.stringify(receipt));
-  const ds=painted.samples.map((values,i)=>Math.max(...values.map((v,j)=>j%4===3?0:Math.abs(v-peer.samples[i][j]))));
+  // Exact A/A' pixel equality above means using the raw-stable A' vs B is
+  // mathematically the same original witness, with no threshold concession.
+  const ds=restored.samples.map((values,i)=>Math.max(...values.map((v,j)=>j%4===3?0:Math.abs(v-peer.samples[i][j]))));
   return {inner:ds.slice(0,4),near:ds.slice(4,8),far:ds.slice(8,12)};
 }
 
@@ -265,8 +298,9 @@ export async function assertNeonCardTube({send,evaluate,setMedia,click,poll,sett
 
   // Keep the actual wrapper/filter and all ancestor/layout paint intact. Capture
   // A, the same-host shadow-only peer B, and the single restored A′; if the
-  // environment moves or A′ does not match all sampled pixels, fail with the
-  // observed evidence rather than retrying or weakening the outline oracle.
+  // visible environment moves or A′ does not match all sampled pixels, fail
+  // with the observed evidence; only a paired far-below-viewport A extent
+  // change can be projected. B/A′ remain raw-stable; no retries.
   const settledFrame=async(label)=>{
     const result=await evaluate('('+observeNeonFrame.toString()+')('+JSON.stringify(neon)+','+
       JSON.stringify(effectsButton)+',('+neonSnapshot.toString()+'),('+neonFrameContext.toString()+'),('+advanceNeonStability.toString()+'),1800)');
@@ -290,7 +324,8 @@ export async function assertNeonCardTube({send,evaluate,setMedia,click,poll,sett
     }
     const receipt={before,after,samples,observed:stable.observed};
     assertSettled(before,label);
-    assert.deepEqual(paintState(before),paintState(stable.frame),
+    const settledPaint=paintState(stable.frame), beforePaint=paintState(before);
+    assert.deepEqual(label==='A'?localVisibleBottomReceipt(settledPaint,beforePaint):beforePaint,settledPaint,
       'Neon '+label+' capture moved since the three stable RAFs: '+JSON.stringify(receipt));
     assertNeonStableCapture(label,receipt);
     return receipt;
@@ -367,8 +402,10 @@ export async function assertNeonCardTube({send,evaluate,setMedia,click,poll,sett
       '; opaque maximum inner-light contrast '+JSON.stringify(contrasts)+'; caller shadow/background, trusted click, static reduced motion and forced-colors opt-out'+
       '; exact stable A/B/A-prime frame receipts '+JSON.stringify(stability));
   } finally {
-    await setMedia(initial.forced,initial.reduced);
-    await effects(initial.pressed);await choose(initial.type,initial.variant);
+    try {
+      await setMedia(initial.forced,initial.reduced);
+      await effects(initial.pressed);await choose(initial.type,initial.variant);
+    } finally {await evaluate('delete window.__ariseNeonFrameNodeIds');}
   }
   const restored=await read();assert.deepEqual([restored.type,restored.variant,restored.pressed,restored.forced,restored.reduced],
     [initial.type,initial.variant,initial.pressed,initial.forced,initial.reduced]);
