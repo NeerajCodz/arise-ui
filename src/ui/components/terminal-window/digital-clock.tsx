@@ -23,9 +23,9 @@ const DigitalClock = React.forwardRef<HTMLDivElement, DigitalClockProps>(
         {...props}
       >
         <span>{hours}</span>
-        <span className='animate-pulse'>:</span>
+        <span data-arise-clock-separator={effects === 'off' ? 'static' : 'pulse'}>:</span>
         <span>{minutes}</span>
-        <span className='animate-pulse'>:</span>
+        <span data-arise-clock-separator={effects === 'off' ? 'static' : 'pulse'}>:</span>
         <span>{seconds}</span>
       </div>
     );

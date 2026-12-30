@@ -33,9 +33,7 @@ const DigitalClock = React.forwardRef<HTMLDivElement, DigitalClockProps>(
           'inline-flex items-center gap-2',
           typeStyles[type as keyof typeof typeStyles] || typeStyles.default,
           sizeStyles[size as keyof typeof sizeStyles] || sizeStyles.md,
-          // Blinking separator animation
           '[&_[data-clock-time]]:tabular-nums',
-          props.blinkingSeparator && '[&_[data-clock-time]]:animate-pulse',
           className
         )}
         {...props}
