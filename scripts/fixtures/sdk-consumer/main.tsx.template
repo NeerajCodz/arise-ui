@@ -671,7 +671,7 @@ function CheckboxSlotCanary() {
   const childRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.checkboxCallerRef=node.tagName;};
   const callerMark=<span aria-hidden="true" data-checkbox-decoration>+</span>;
   const callerStyle={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'.25rem'};
-  return <form id="checkbox-slot-form" aria-label="Caller checkbox form" style={{display:'grid',gap:'.5rem',minWidth:0}}
+  return <form id="checkbox-slot-form" aria-label="Caller checkbox form" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem',minWidth:0,overflowWrap:'anywhere'}}
     onSubmit={event=>{event.preventDefault();setSubmits(n=>n+1);setSubmitted(JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())));}}
     onReset={()=>setResets(n=>n+1)}
     onKeyDownCapture={event=>setKeys(values=>[...values,{key:event.key,id:(event.target as HTMLElement).id,trusted:event.nativeEvent.isTrusted}])}>
