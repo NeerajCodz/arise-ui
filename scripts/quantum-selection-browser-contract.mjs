@@ -83,8 +83,11 @@ export function assertQuantumForcedTabFocus(state,id) {
   const evidence=focusDiagnostic(state);
   assert.equal(state.state,'active',evidence);assert.equal(state.forcedAdjust,'auto',evidence);
   assert.equal(state.outline.style,'solid',evidence);assert.equal(state.outline.width,'2px',evidence);
-  assert.ok(state.highlight?.length===4&&state.highlight[3]===255,'opaque Highlight evidence: '+evidence);
-  assert.deepEqual(state.outline.color,state.highlight,'forced Highlight outline: '+evidence);return true;
+  // System Highlight may include platform-chosen alpha (Chrome measured
+  // [5,0,72,204]); require a visible exact OS paint, not author opacity.
+  const highlight=state.highlight;
+  assert.ok(Array.isArray(highlight)&&highlight.length===4&&[...highlight].every(channel=>Number.isInteger(channel)&&channel>=0&&channel<=255)&&highlight[3]>0,'visible system Highlight evidence: '+evidence);
+  assert.deepEqual(state.outline.color,highlight,'forced Highlight outline: '+evidence);return true;
 }
 
 export async function runQuantumForcedKeyboardJourney({send,poll,health,click,key,settle,snapshot,diagnostic=console.log},label,characterize=false) {

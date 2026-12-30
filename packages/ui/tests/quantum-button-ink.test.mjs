@@ -356,7 +356,18 @@ test('Quantum forced focus witness requires exact active native tab, media, sele
     focused:true,focusVisible:true,forcedAdjust:'auto',highlight,outline:{style:'solid',width:'2px',color:highlight},
     activeElement:{id,tag:'BUTTON',role:'tab',selected:'true',focusVisible:true}};
   assert.doesNotThrow(()=>assertQuantumForcedTabFocus(good,id));
+  // Both actual packed/wrapper Chrome documents measured this independently
+  // resolved system Highlight and the exact same outline RGBA. A system
+  // color need not be fully opaque to be the requested Highlight.
+  const observed=[5,0,72,204];
+  const observedState={...good,highlight:observed,outline:{...good.outline,color:observed}};
+  assert.doesNotThrow(()=>assertQuantumForcedTabFocus(observedState,id));
   for(const bad of [
+    {...observedState,outline:{...observedState.outline,color:[5,0,72,255]}},
+    {...observedState,outline:{...observedState.outline,color:[5,0,73,204]}},
+    {...observedState,highlight:[5,0,72,0],outline:{...observedState.outline,color:[5,0,72,0]}},
+    {...observedState,highlight:[5,0,256,204],outline:{...observedState.outline,color:[5,0,256,204]}},
+    {...observedState,highlight:[5,0,72,204.5],outline:{...observedState.outline,color:[5,0,72,204.5]}},
     {...good,forced:false},{...good,focused:false},{...good,focusVisible:false},{...good,selected:'false'},
     {...good,activeElement:{id:'quantum-iris-list',role:'tablist',tag:'DIV',selected:null,focusVisible:true}},
     {...good,activeElement:{...good.activeElement,focusVisible:false}},
