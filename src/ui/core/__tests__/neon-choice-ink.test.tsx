@@ -207,3 +207,35 @@ test('Neon unknown translucent soft fills retain authored text without an opaque
       assert.equal(vars['--ne-choice-surface-foreground'],undefined);
     }
 });
+
+
+test('Neon native browser oracle rejects equal-fill invisible text, missing marker and unrelated physical pixels',async()=>{
+  const {assertNeonChoicePaint,assertNeonUnderlinePixels}=await import('../../../../scripts/neon-choice-ink-browser.mjs');
+  const fill=[6,182,212,255],ink=[0,0,0,255];
+  const base={tag:'BUTTON',type:'button',visible:true,disabled:false,forced:false,opacity:'1',
+    color:ink,background:fill,fill,selectedInk:ink,surface:fill,surfaceInk:ink,
+    role:'tab',state:'active',selected:'true',
+    decoration:{line:'underline',thickness:'2px',offset:'4px',color:ink}};
+  assert.ok(assertNeonChoicePaint(base,'selected')>=4.5);
+  assert.throws(()=>assertNeonChoicePaint({...base,color:fill,selectedInk:fill,decoration:{...base.decoration,color:fill}},'selected'),/ratio/);
+  assert.throws(()=>assertNeonChoicePaint({...base,decoration:{...base.decoration,line:'none'}},'selected'));
+  const inactive={...base,state:'inactive',selected:'false',background:[0,0,0,0],
+    list:{role:'tablist',color:ink,background:fill},decoration:{...base.decoration,line:'none'}};
+  assert.ok(assertNeonChoicePaint(inactive,'inactive')>=4.5);
+  assert.throws(()=>assertNeonChoicePaint({...inactive,color:[255,255,255,255],surfaceInk:[255,255,255,255],list:{...inactive.list,color:[255,255,255,255]}},'inactive'),/ratio/);
+  const checked={...base,role:'checkbox',state:'checked',checked:'true',indicator:{stroke:ink,strokeOpacity:'1',opacity:'1'}};
+  assert.ok(assertNeonChoicePaint(checked,'checkbox')>=3);
+  assert.throws(()=>assertNeonChoicePaint({...checked,indicator:{...checked.indicator,stroke:fill}},'checkbox'));
+  const width=12,height=4,backing=fill.slice(0,3),foreground=ink.slice(0,3);
+  const make=(marker:number[]|null)=>({width,height,pixels:Array.from({length:width*height},(_,i)=>
+    [...(marker&&Math.floor(i/width)===2&&i%width>=1&&i%width<=10?marker:backing),255]).flat()});
+  const a=make(foreground),b=make(null);
+  const valid=assertNeonUnderlinePixels(a,b,a,foreground,backing,'actual marker model');
+  assert.ok(valid.longest>=4&&valid.min>=3);
+  assert.throws(()=>assertNeonUnderlinePixels(a,a,a,foreground,backing,'unchanged image'),/underline pixels/);
+  const unrelated=make([255,0,255]);
+  assert.throws(()=>assertNeonUnderlinePixels(unrelated,b,unrelated,foreground,backing,'wrong ink'),/underline pixels/);
+  assert.throws(()=>assertNeonUnderlinePixels(a,b,make([255,255,255]),foreground,backing,'drift'),/drift/);
+  const tooLow=make([5,150,180]);
+  assert.throws(()=>assertNeonUnderlinePixels(tooLow,b,tooLow,foreground,backing,'too little coverage'),/underline pixels/);
+});
