@@ -63,6 +63,7 @@
   visibility: hidden;
 }
 
+.arise-segmented-control__indicator[data-arise-segmented-layout-snap],
 .arise-segmented-control__indicator[data-activation-direction='none'] {
   transition: none;
 }

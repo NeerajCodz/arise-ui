@@ -1,6 +1,10 @@
 'use client';
 
-import type { ComponentPropsWithRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, type ComponentPropsWithRef } from 'react';
+import {
+  composeSegmentedIndicatorRef, reconcileSegmentedIndicatorOwner,
+  type SegmentedIndicatorOwner, type SegmentedIndicatorRefSlot,
+} from './segmented-indicator-motion';
 import {
   SegmentedControl as VendorSegmentedControl,
   SegmentedControlIndicator as VendorSegmentedControlIndicator,
@@ -75,9 +79,20 @@ export function SegmentedControlItem({ className, ...props }: SegmentedControlIt
 }
 
 /** Decorative only; the checked radio remains the accessible selection. */
-export function SegmentedControlIndicator({ className, ...props }: SegmentedControlIndicatorProps) {
+export function SegmentedControlIndicator({ className, ref, ...props }: SegmentedControlIndicatorProps) {
+  const slot = useRef<SegmentedIndicatorRefSlot>({ current: null, attachment: null, forwarded: undefined });
+  const owner = useRef<SegmentedIndicatorOwner | null>(null);
+  const hostRef = useMemo(() => composeSegmentedIndicatorRef(slot.current, ref), [ref]);
+  useLayoutEffect(() => {
+    owner.current = reconcileSegmentedIndicatorOwner(owner.current, slot.current.current);
+  });
+  useLayoutEffect(() => () => {
+    owner.current?.dispose();
+    owner.current = null;
+  }, []);
   return <VendorSegmentedControlIndicator
     {...props}
+    ref={hostRef}
     aria-hidden={true}
     className={classes('arise-segmented-control__indicator cyber-shape-frame', className)}
   />;
