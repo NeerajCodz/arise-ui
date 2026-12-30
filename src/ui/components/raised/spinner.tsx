@@ -21,6 +21,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         {...props}
       >
         <div
+            data-arise-spinner-ring
             className={cn(
                 'animate-spin motion-reduce:animate-none rounded-none border-[var(--ra-border)] border-t-[var(--ra-accent)]',
                 sizeClasses[size]

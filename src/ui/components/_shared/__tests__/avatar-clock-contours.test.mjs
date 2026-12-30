@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+// The existing source-contract CI lane also runs the pure Spinner motion contracts.
+import '../../../../../scripts/tests/spinner-motion.test.mjs';
+import '../../../../../scripts/tests/spinner-motion-browser.test.mjs';
 
 function source(file) {
   return readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');

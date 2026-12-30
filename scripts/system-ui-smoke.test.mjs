@@ -1846,6 +1846,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
 
+    const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
+    await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
+    console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));

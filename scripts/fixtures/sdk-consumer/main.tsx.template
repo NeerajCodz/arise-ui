@@ -460,6 +460,7 @@ function Consumer() {
     </RadioGroup>
     <output id="radio-value">{radio}</output>
     <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
+    <div id="spinner-static"><Spinner version="default" animated={false} label="Consumer loading (static)" /></div>
 
     <section id="consumer-command">
       <Command label="Choose command">
