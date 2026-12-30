@@ -235,7 +235,7 @@ test('Tactical receipt permits only A-local distant paired extent while B/A-prim
 
 test('Tactical powered outline diagnostic is narrowly gated to the actual clear-L failure and only changes its verified wrapper filter',async()=>{
   const {tacticalMarkProbes,tacticalHaloGrid,shouldDiagnoseTacticalHalo,assertTacticalFilterOnly}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
-  const state={type:'outline',variant:'default',pressed:'true',forced:false,reduced:false,viewport:[1440,900],box:[20,30,276,170]};
+  const state={type:'outline',variant:'default',pressed:'true',forced:false,reduced:false,viewport:[1440,900],box:[20,30,276,170] as [number,number,number,number]};
   const error=new assert.AssertionError({message:'Tactical tl open L interior unexpected paint {"a":[[28,31,38]],"b":[[28,28,34]]}'});
   const label='1440 outline without pips';
   assert.equal(shouldDiagnoseTacticalHalo(label,state,error),true);
