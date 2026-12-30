@@ -132,112 +132,112 @@
       "colors": [
         {
           "primary": {
-            "base": "0 0% 95%",
-            "background": "0 0% 15%",
-            "foreground": "0 0% 10%",
-            "hover": "0 0% 90%",
-            "border": "0 0% 70%",
+            "base": "0 0% 89%",
+            "background": "0 0% 16%",
+            "foreground": "0 0% 7%",
+            "hover": "0 0% 94%",
+            "border": "0 0% 65%",
             "ring": "0 0% 80%",
-            "active": "0 0% 85%"
+            "active": "0 0% 82%"
           },
           "secondary": {
-            "base": "0 0% 85%",
-            "background": "0 0% 25%",
-            "foreground": "0 0% 95%",
-            "hover": "0 0% 80%",
-            "border": "0 0% 50%",
-            "ring": "0 0% 70%",
-            "active": "0 0% 75%"
+            "base": "0 0% 24%",
+            "background": "0 0% 15%",
+            "foreground": "0 0% 90%",
+            "hover": "0 0% 31%",
+            "border": "0 0% 47%",
+            "ring": "0 0% 72%",
+            "active": "0 0% 28%"
           },
           "accent": {
-            "base": "0 0% 90%",
+            "base": "0 0% 80%",
             "background": "0 0% 20%",
-            "foreground": "0 0% 10%",
-            "hover": "0 0% 85%",
-            "border": "0 0% 60%",
-            "ring": "0 0% 75%",
-            "active": "0 0% 80%"
+            "foreground": "0 0% 7%",
+            "hover": "0 0% 87%",
+            "border": "0 0% 68%",
+            "ring": "0 0% 90%",
+            "active": "0 0% 75%"
           },
           "muted": {
-            "base": "0 0% 70%",
-            "background": "0 0% 35%",
-            "foreground": "0 0% 40%",
-            "hover": "0 0% 65%",
-            "border": "0 0% 50%",
-            "ring": "0 0% 60%",
-            "active": "0 0% 60%"
+            "base": "0 0% 24%",
+            "background": "0 0% 17%",
+            "foreground": "0 0% 70%",
+            "hover": "0 0% 22%",
+            "border": "0 0% 43%",
+            "ring": "0 0% 66%",
+            "active": "0 0% 20%"
           },
           "solid": {
-            "base": "0 0% 20%",
-            "background": "0 0% 30%",
-            "foreground": "0 0% 95%",
-            "hover": "0 0% 25%",
-            "border": "0 0% 40%",
-            "ring": "0 0% 50%",
+            "base": "0 0% 18%",
+            "background": "0 0% 22%",
+            "foreground": "0 0% 92%",
+            "hover": "0 0% 26%",
+            "border": "0 0% 45%",
+            "ring": "0 0% 72%",
             "active": "0 0% 28%"
           },
           "input": {
-            "base": "0 0% 100%",
-            "background": "0 0% 90%",
-            "foreground": "0 0% 20%",
-            "hover": "0 0% 90%",
-            "border": "0 0% 80%",
-            "ring": "0 0% 70%",
-            "active": "0 0% 85%"
+            "base": "0 0% 11%",
+            "background": "0 0% 13%",
+            "foreground": "0 0% 92%",
+            "hover": "0 0% 17%",
+            "border": "0 0% 50%",
+            "ring": "0 0% 83%",
+            "active": "0 0% 18%"
           },
           "surface": {
-            "base": "0 0% 100%",
-            "background": "0 0% 95%",
-            "foreground": "0 0% 10%",
-            "hover": "0 0% 95%",
-            "border": "0 0% 85%",
-            "ring": "0 0% 80%",
-            "active": "0 0% 90%"
+            "base": "0 0% 7%",
+            "background": "0 0% 9%",
+            "foreground": "0 0% 91%",
+            "hover": "0 0% 11%",
+            "border": "0 0% 45%",
+            "ring": "0 0% 74%",
+            "active": "0 0% 13%"
           },
           "container": {
-            "base": "0 0% 98%",
-            "background": "0 0% 92%",
-            "foreground": "0 0% 10%",
-            "hover": "0 0% 90%",
-            "border": "0 0% 82%",
-            "ring": "0 0% 80%",
-            "active": "0 0% 88%"
+            "base": "0 0% 11%",
+            "background": "0 0% 13%",
+            "foreground": "0 0% 92%",
+            "hover": "0 0% 15%",
+            "border": "0 0% 46%",
+            "ring": "0 0% 76%",
+            "active": "0 0% 17%"
           },
           "text": {
             "heading": {
-              "h1": "0 0% 100%",
-              "h2": "0 0% 95%",
+              "h1": "0 0% 98%",
+              "h2": "0 0% 94%",
               "h3": "0 0% 90%",
-              "h4": "0 0% 85%",
-              "h5": "0 0% 80%",
-              "h6": "0 0% 75%"
+              "h4": "0 0% 84%",
+              "h5": "0 0% 78%",
+              "h6": "0 0% 72%"
             },
             "roles": {
-              "paragraph": "0 0% 90%",
-              "small": "0 0% 75%",
-              "caption": "0 0% 65%",
-              "normal": "0 0% 90%",
-              "primary": "0 0% 100%",
-              "secondary": "0 0% 80%",
-              "disabled": "0 0% 50%",
-              "button": "0 0% 95%",
-              "placeholder": "0 0% 70%"
+              "paragraph": "0 0% 88%",
+              "small": "0 0% 74%",
+              "caption": "0 0% 68%",
+              "normal": "0 0% 88%",
+              "primary": "0 0% 98%",
+              "secondary": "0 0% 70%",
+              "disabled": "0 0% 46%",
+              "button": "0 0% 91%",
+              "placeholder": "0 0% 64%"
             },
             "link": {
               "default": "0 0% 85%",
-              "hover": "0 0% 90%",
-              "focus": "0 0% 90%",
-              "visited": "0 0% 70%",
-              "disabled": "0 0% 60%"
+              "hover": "0 0% 94%",
+              "focus": "0 0% 94%",
+              "visited": "0 0% 72%",
+              "disabled": "0 0% 48%"
             },
             "inverse": {
-              "heading": "0 0% 15%",
-              "normal": "0 0% 20%",
-              "link": "0 0% 30%"
+              "heading": "0 0% 7%",
+              "normal": "0 0% 10%",
+              "link": "0 0% 19%"
             },
             "code": {
-              "inline": "0 0% 70%",
-              "block": "0 0% 60%"
+              "inline": "0 0% 84%",
+              "block": "0 0% 75%"
             }
           }
         }
