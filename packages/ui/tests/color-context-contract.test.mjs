@@ -87,3 +87,124 @@ test('Dark interactive fills preserve text, field edges, and focus contrast thro
     assertContrast(dark.input.ring, background, 3, 'dark input focus on adjacent surface');
   }
 });
+
+test('real ColorProvider and useColors expose the selected palette on first render, not the last component family', async () => {
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  // This existing CI entry uses native Node; use the already locked tsx
+  // loader to exercise the actual public provider/hook and JSX implementation.
+  const { register } = await import('tsx/esm/api');
+  const loader = register({ namespace: 'arise-color-provider-contract' });
+  try {
+    const { ColorProvider } = await loader.import('../../../src/ui/providers/ColorProvider.tsx', import.meta.url);
+    const { useColors } = await loader.import('../../../src/ui/hooks/useColorTheme.ts', import.meta.url);
+    const { getVersionCssVariables, getVersionTokenPrefix } = await loader.import('../../../src/ui/core/version-token-loader.ts', import.meta.url);
+    const { VERSIONS } = await loader.import('../../../packages/core/src/versions.ts', import.meta.url);
+    const { generateSemanticCssVariables } = await loader.import('../../../packages/tokens/src/index.ts', import.meta.url);
+    const hsl = value => 'hsl(' + value + ')';
+    for (const theme of colorConfig().themes.filter(theme => theme.enabled)) {
+      const expected = theme.colors[0];
+      let observed;
+      function Consumer() {
+        observed = useColors();
+        return React.createElement('output', { 'data-theme': observed.currentTheme }, observed.variables['--df-accent']);
+      }
+      const render = () => renderToStaticMarkup(React.createElement(ColorProvider, { defaultTheme: theme.id }, React.createElement(Consumer)));
+      const markup = render();
+      assert.equal(observed.currentTheme, theme.id);
+      assert.deepEqual(observed.colors, expected, 'selected theme is available on the deterministic first render');
+      const vars = observed.variables;
+      const aliases = {
+        '--df-bg': expected.surface.background,
+        '--df-background': expected.surface.background,
+        '--df-foreground': expected.surface.foreground,
+        '--df-text': expected.surface.foreground,
+        '--df-surface': expected.container.background,
+        '--df-card': expected.container.background,
+        '--df-card-foreground': expected.container.foreground,
+        '--df-popover': expected.container.background,
+        '--df-popover-foreground': expected.container.foreground,
+        '--df-primary': expected.primary.base,
+        '--df-secondary': expected.secondary.base,
+        '--df-muted': expected.muted.background,
+        '--df-accent': expected.accent.base,
+        '--df-accent-hover': expected.accent.hover,
+      };
+      for (const [name, value] of Object.entries(aliases)) assert.equal(vars[name], hsl(value), theme.id + ' selected ' + name);
+      assert.equal(vars['--background'], hsl(expected.surface.background));
+      assert.equal(vars['--foreground'], hsl(expected.surface.foreground));
+      assert.equal(vars['--text-primary'], hsl(expected.text.roles.primary));
+      assert.equal(vars['--text-secondary'], hsl(expected.text.roles.secondary));
+      assert.equal(vars['--text-base'], expected.surface.foreground);
+      assert.equal(vars['--border-base'], expected.surface.border);
+      for (const type of ['primary','secondary','accent','muted','solid','input','surface','container']) {
+        for (const [state, value] of Object.entries(expected[type])) assert.equal(vars['--' + type + '-' + state], value, theme.id + ' raw palette channel');
+      }
+      // Non-default namespaces and the historical Pill alias remain source
+      // faithful for every canonical family, but foreign --df-* aliases must
+      // not override the global selected palette.
+      assert.equal(VERSIONS.length, 21);
+      for (const version of VERSIONS.filter(version => version !== 'default')) {
+        const prefix = '--' + getVersionTokenPrefix(version) + '-';
+        const entries = Object.entries(getVersionCssVariables(version)).filter(([name]) => name.startsWith(prefix));
+        assert.ok(entries.length > 0, version + ' must keep its actual namespace');
+        for (const [name, value] of entries) assert.equal(vars[name], value, version + ' preserved namespace ' + name);
+      }
+      assert.equal(vars['--df-radius'], getVersionCssVariables('default')['--df-radius']);
+      for (const [name, value] of Object.entries(generateSemanticCssVariables())) assert.equal(vars[name], value, theme.id + ' shared semantic role ' + name);
+
+      for (const [role, backgrounds] of [
+        ['--df-primary-foreground', [expected.primary.base, expected.primary.hover, expected.primary.active]],
+        ['--df-secondary-foreground', [expected.secondary.base, expected.secondary.hover, expected.secondary.active]],
+        ['--df-accent-foreground', [expected.accent.base, expected.accent.hover, expected.accent.active]],
+        ['--df-destructive-foreground', [vars['--destructive-base'], vars['--destructive-hover'], vars['--destructive-active']]],
+      ]) {
+        for (const background of backgrounds) assertContrast(vars[role], background, 4.5, theme.id + ' solid state ' + role);
+      }
+      for (const background of [vars['--df-bg'], vars['--df-surface'], vars['--df-muted'], hsl(expected.input.background)]) {
+        assertContrast(vars['--df-ring'], background, 3, theme.id + ' focus on declared surface');
+        assertContrast(vars['--df-border'], background, 3, theme.id + ' visible generic boundary');
+      }
+      for (const background of [vars['--df-bg'],vars['--df-surface'],vars['--df-muted']]) {
+        assertContrast(vars['--df-muted-text'], background, 4.5, theme.id + ' muted text');
+        assertContrast(vars['--text-muted'], background, 4.5, theme.id + ' complete legacy muted ink');
+        assertContrast(vars['--text-primary'], background, 4.5, theme.id + ' complete legacy primary ink');
+        assertContrast(vars['--text-secondary'], background, 4.5, theme.id + ' complete legacy secondary ink');
+      }
+      assert.equal(vars['--df-muted-foreground'], vars['--df-muted-text']);
+      assertContrast(vars['--df-input'], expected.input.background, 3, theme.id + ' input edge');
+      assert.ok(markup.includes(hsl(expected.accent.base)), 'SSR output should show the actual selected accent');
+      assert.equal(render(), markup, 'same props must render the same initial palette without DOM effects');
+    }
+  } finally {
+    await loader.unregister();
+  }
+});
+
+test('mounted palette witness rejects stale family globals, wrong paint, incomplete focus or changed mode', async () => {
+  const { assertConsumerSelectedPalette } = await import('../../../scripts/sdk-consumer-browser-smoke.mjs');
+  const surface = [28,28,34], text = [204,247,255], ring = [0,170,204], border = [69,146,161], accent = [0,212,255];
+  const baseline = { mode: 'cyan', documentMode: 'cyan', modeStorage: 'cyan', family: { angular: 'hsl(193 100% 50%)', border: '#6c8eff' } };
+  const good = {
+    theme: 'cyan', paletteStorage: 'cyan', ...baseline, selected: 'cyan',
+    contextAccent: 'hsl(190 100% 50%)',
+    root: { bg:'hsl(240 10% 8%)', surface:'hsl(240 10% 12%)', text:'hsl(190 100% 90%)',
+      accent:'hsl(190 100% 50%)', rawAccent:'190 100% 50%', oldBackground:'hsl(240 10% 8%)',
+      oldForeground:'hsl(190 100% 90%)', oldMuted:'hsl(240 5% 64.9%)' },
+    paints: { bg: [18,18,22], surface, text, accent, ring, border, muted:[161,161,170] },
+    button: { background:surface, border },
+    thumb: { background:surface, border:accent, ring, focus:true, focusVisible:true, shadow:'rgb(0, 170, 204) 0px 0px 0px 4px', value:'20' },
+  };
+  assert.doesNotThrow(() => assertConsumerSelectedPalette(good,'cyan',baseline));
+  for (const bad of [
+    { ...good, root:{ ...good.root, accent:'hsl(135 100% 60%)' } },
+    { ...good, root:{ ...good.root, oldMuted:'240 5% 64.9%' } },
+    { ...good, paletteStorage:'dark' }, { ...good, contextAccent:'hsl(135 100% 60%)' },
+    { ...good, family:{ ...baseline.family, angular:'hsl(0 0% 80%)' } },
+    { ...good, mode:'dark' }, { ...good, documentMode:'dark' }, { ...good, modeStorage:'dark' },
+    { ...good, button:{...good.button,background:[0,0,0]} },
+    { ...good, thumb:{...good.thumb,focus:false} }, { ...good, thumb:{...good.thumb,ring:[0,0,0]} },
+    { ...good, paints:{...good.paints,ring:[28,28,34]}, thumb:{...good.thumb,ring:[28,28,34]} },
+    { ...good, thumb:{...good.thumb,shadow:'none'} }, { ...good, thumb:{...good.thumb,value:'25'} },
+  ]) assert.throws(() => assertConsumerSelectedPalette(bad,'cyan',baseline), /palette/i);
+});

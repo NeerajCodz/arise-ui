@@ -14,7 +14,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
   assertRouterNavigation, verifyConsumerFixture, verifyWrapperConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus, assertPackedSystemCompositions,
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
-import { assertBrowserOutline, assertBrowserFont } from './outline-pixel-contract.mjs';
+import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
@@ -130,6 +130,79 @@ export function initialSnapshot(document=globalThis.document,location=globalThis
     cardBodyContainsForm:!!(cardBody&&form&&form.tagName==='FORM'&&cardBody!==form&&cardBody.contains(form)),
   };
 }
+// Actual mounted public palette contract. The expected selected colors
+// are independently pinned to the two bundled theme identities, not to
+// whichever root paint happened to be returned by the browser.
+export function assertConsumerSelectedPalette(state, theme, baseline) {
+  const expected = {
+    cyan: { bg:'hsl(240 10% 8%)', surface:'hsl(240 10% 12%)', text:'hsl(190 100% 90%)', accent:'hsl(190 100% 50%)', rawAccent:'190 100% 50%' },
+    dark: { bg:'hsl(0 0% 9%)', surface:'hsl(0 0% 13%)', text:'hsl(0 0% 91%)', accent:'hsl(0 0% 80%)', rawAccent:'0 0% 80%' },
+  }[theme];
+  const label = 'mounted palette ' + theme;
+  assert.ok(expected, label + ' unknown selected theme');
+  assert.equal(state.theme, theme, label + ' context');
+  assert.equal(state.paletteStorage, theme, label + ' persisted current selection');
+  assert.equal(state.selected, theme, label + ' actual button state');
+  assert.equal(state.contextAccent, expected.accent, label + ' public useColors accent');
+  for (const [property,value] of Object.entries(expected)) assert.equal(state.root[property], value, label + ' selected root ' + property);
+  assert.equal(state.root.oldBackground, expected.bg, label + ' complete shared background');
+  assert.equal(state.root.oldForeground, expected.text, label + ' complete shared foreground');
+  assert.match(state.root.oldMuted, /^hsl\(/, label + ' complete shared muted ink');
+  for (const field of ['mode','documentMode','modeStorage','family']) assert.deepEqual(state[field], baseline[field], label + ' independent ' + field);
+  // These are actual computed native controls, on declared provider surfaces,
+  // not a claim that every component variant or arbitrary host is conformant.
+  assert.deepEqual(state.button.background, state.paints.surface, label + ' default button surface');
+  assert.deepEqual(state.button.border, state.paints.border, label + ' default button edge');
+  assert.deepEqual(state.thumb.background, state.paints.surface, label + ' default Slider thumb surface');
+  assert.deepEqual(state.thumb.border, state.paints.accent, label + ' Slider thumb accent');
+  assert.equal(state.thumb.focus, true, label + ' Slider real keyboard target');
+  assert.equal(state.thumb.focusVisible, true, label + ' Slider native focus-visible');
+  assert.equal(state.thumb.value, '20', label + ' unchanged Slider value');
+  assert.notEqual(state.thumb.shadow, 'none', label + ' actual ring shadow');
+  assert.deepEqual(state.thumb.ring, state.paints.ring, label + ' applied Slider focus ring color');
+  for (const [paint, background, min] of [
+    [state.paints.text, state.button.background, 4.5],
+    [state.paints.muted, state.button.background, 4.5],
+    [state.button.border, state.button.background, 3],
+    [state.thumb.ring, state.thumb.background, 3],
+    [state.thumb.ring, state.paints.bg, 3],
+  ]) assert.ok(relativePixelContrast(paint, background) >= min, label + ' insufficient actual/declared paint contrast: ' + min);
+}
+
+function selectedPaletteSnapshot() {
+  const root = document.documentElement, inline = root.style, get = id => document.getElementById(id);
+  const raw = name => inline.getPropertyValue(name).trim();
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  function rgb(color) {
+    if (!color || !CSS.supports('color',color)) return null;
+    ctx.clearRect(0,0,1,1); ctx.fillStyle = color; ctx.fillRect(0,0,1,1);
+    const [r,g,b,a] = ctx.getImageData(0,0,1,1).data;
+    return a === 255 ? [r,g,b] : null;
+  }
+  const button = get('default-button'), thumb = document.querySelector('#slider-uncontrolled [role="slider"]');
+  if (!button || !thumb) throw Error('Missing mounted palette controls');
+  const styles = getComputedStyle(button), slider = getComputedStyle(thumb);
+  const own = {
+    bg:raw('--df-bg'), surface:raw('--df-surface'), text:raw('--df-text'), accent:raw('--df-accent'),
+    rawAccent:raw('--accent-base'), oldBackground:raw('--background'), oldForeground:raw('--foreground'), oldMuted:raw('--text-muted'),
+  };
+  const selected = ['cyan','dark'].filter(theme => get('select-'+theme+'-palette')?.getAttribute('aria-pressed') === 'true');
+  return {
+    theme:get('color-theme')?.textContent, contextAccent:get('accent-token')?.textContent,
+    mode:get('theme-mode')?.textContent, documentMode:root.getAttribute('data-theme'),
+    modeStorage:localStorage.getItem('theme-mode'), paletteStorage:localStorage.getItem('color-theme'),
+    selected:selected.length === 1 ? selected[0] : null,
+    family:{ angular:raw('--ac-accent'), border:raw('--br-accent') }, root:own,
+    paints:{ bg:rgb(own.bg), surface:rgb(own.surface), text:rgb(own.text), accent:rgb(own.accent),
+      ring:rgb(raw('--df-ring')), border:rgb(raw('--df-border')), muted:rgb(own.oldMuted) },
+    button:{ background:rgb(styles.backgroundColor),border:rgb(styles.borderTopColor) },
+    thumb:{ background:rgb(slider.backgroundColor), border:rgb(slider.borderTopColor),
+      ring:rgb(slider.getPropertyValue('--tw-ring-color').trim()), focus:document.activeElement === thumb,
+      focusVisible:thumb.matches(':focus-visible'),shadow:slider.boxShadow,value:thumb.getAttribute('aria-valuenow') },
+  };
+}
+
 function commandSnapshot() {
   const input=document.querySelector('[data-canary="command-input"]');
   const list=document.querySelector('[data-canary="command-list"]');
@@ -318,6 +391,34 @@ async function main() {
     await click('#consumer-inventory label:has([data-item-id="markers"])');
     await checkPackedSystem('markers','1');
     console.log('PASS: actual packed SystemQuestPanel, MetricList and native Inventory data, form and controlled selection');
+
+    // Exercise the public ColorProvider in the already isolated installed SDK
+    // and generated-wrapper fixture; restore Cyan before any later work.
+    const readSelectedPalette = () => evaluate('('+selectedPaletteSnapshot.toString()+')()');
+    const originalPalette = await poll('actual initial palette effect and independent mode',async()=>{
+      const state = await readSelectedPalette();
+      return state.theme === 'cyan' && state.paletteStorage === 'cyan' && state.mode === 'cyan' &&
+        state.documentMode === 'cyan' && state.modeStorage === 'cyan' && state.family.angular && state.family.border ? state : null;
+    },health);
+    const paletteBaseline = {
+      mode:originalPalette.mode,documentMode:originalPalette.documentMode,modeStorage:originalPalette.modeStorage,
+      family:originalPalette.family,
+    };
+    for (const [index, theme] of ['cyan','dark','cyan'].entries()) {
+      if (index !== 0) {
+        await click('#select-'+theme+'-palette');
+        await waitText('color-theme',theme);
+      }
+      // Use the actual preceding native button and real Tab to select the
+      // default Slider thumb without changing its value/controlled fixtures.
+      await evaluate('(()=>{const previous=document.getElementById("slider-rerender-default");previous.focus();if(document.activeElement!==previous)throw Error("Missing actual preceding Slider control");})()');
+      await key('Tab','Tab',9);
+      await settle();
+      await poll('actual mounted palette '+theme,async()=>{
+        assertConsumerSelectedPalette(await readSelectedPalette(),theme,paletteBaseline);return true;
+      },health);
+    }
+    console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
 
     await click('#switch-version');await waitText('current-version','angular-corner');
     await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);
