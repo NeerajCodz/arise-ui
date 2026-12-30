@@ -285,10 +285,66 @@ function packedSystemSnapshot() {
   };
 }
 
-function widthSnapshot(ids) {
-  const elements=ids.map(id=>document.getElementById(id)).filter(Boolean);
-  return {viewport:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
-    bounds:elements.map(el=>{const r=el.getBoundingClientRect();return [r.left,r.right];})};
+export function widthSnapshot(ids, doc=globalThis.document, view=globalThis.window, getStyle=element=>globalThis.getComputedStyle(element)) {
+  const elements=ids.map(id=>doc.getElementById(id)).filter(Boolean);
+  // Preserve the original synchronous width/scroll and target measurements.
+  // Diagnostic traversal must not replace the measured values, await a
+  // transition or repair layout before the strict width assertion.
+  const measuredAt=view.performance?.now?.()??null;
+  const viewport=view.innerWidth,client=doc.documentElement.clientWidth,scroll=doc.documentElement.scrollWidth;
+  const bounds=elements.map(element=>{const r=element.getBoundingClientRect();return [r.left,r.right];});
+  const page={innerWidth:viewport,clientWidth:client,scrollWidth:scroll,scrollX:view.scrollX,scrollY:view.scrollY,
+    bodyClientWidth:doc.body.clientWidth,bodyScrollWidth:doc.body.scrollWidth};
+  const rectOf=element=>{
+    const {left,right,top,bottom,width,height}=element.getBoundingClientRect();
+    return {left,right,top,bottom,width,height};
+  };
+  const box=(element,rect=rectOf(element),style=getStyle(element),sizes={clientWidth:element.clientWidth,scrollWidth:element.scrollWidth})=>({
+    id:element.id||null,tag:element.tagName,slot:element.getAttribute('data-slot'),
+    parentId:element.parentElement?.id||null,classes:(element.getAttribute('class')||'').slice(0,100),
+    rect,...sizes,position:style.position,display:style.display,overflowX:style.overflowX,overflowY:style.overflowY,
+    gridTracks:style.gridTemplateColumns,minInline:style.minInlineSize,maxInline:style.maxInlineSize,
+  });
+  const scalar=value=>value==null?null:typeof value==='number'&&Number.isFinite(value)?value:String(value).slice(0,80);
+  const segmented=[...doc.querySelectorAll('.arise-segmented-control')].slice(0,4).map(root=>{
+    const selected=root.querySelector('[role="radio"][aria-checked="true"]');
+    const indicator=root.querySelector('.arise-segmented-control__indicator');
+    const rootBox=box(root),selectedBox=selected?box(selected):null;
+    if(!indicator)return {root:rootBox,selected:selectedBox,orientation:root.getAttribute('aria-orientation'),indicator:null};
+    const style=getStyle(indicator),indicatorBox=box(indicator,rectOf(indicator),style);
+    const keys=['top','left','width','height'];
+    const values=declaration=>Object.fromEntries(keys.map(key=>[key,
+      declaration.getPropertyValue('--segmented-control-indicator-'+key).trim()||null]));
+    const activeAnimations=(indicator.getAnimations?.()??[]).filter(animation=>!['finished','idle'].includes(animation.playState))
+      .slice(0,6).map(animation=>{
+        const timing=animation.effect?.getComputedTiming?.()??{};
+        return {transitionProperty:animation.transitionProperty??null,animationName:animation.animationName??null,
+          playState:animation.playState,pending:animation.pending,playbackRate:animation.playbackRate,
+          currentTime:scalar(animation.currentTime),startTime:scalar(animation.startTime),
+          delay:scalar(timing.delay),duration:scalar(timing.duration),activeDuration:scalar(timing.activeDuration),
+          localTime:scalar(timing.localTime),progress:scalar(timing.progress)};
+      });
+    return {root:rootBox,selected:selectedBox,orientation:root.getAttribute('aria-orientation'),indicator:{
+      box:indicatorBox,visible:indicator.hasAttribute('data-visible'),direction:indicator.getAttribute('data-activation-direction'),
+      current:Object.fromEntries(keys.map(key=>[key,style[key]])),
+      target:{inline:values(indicator.style),computed:values(style)},
+      transition:{property:style.transitionProperty,duration:style.transitionDuration,delay:style.transitionDelay,
+        easing:style.transitionTimingFunction},activeAnimations,
+    }};
+  });
+  // Measure rects and scroll sizes before sorting. Read computed styles
+  // only for the six largest observed excursions, not every DOM node.
+  const offenders=[...doc.querySelectorAll('body *')].map(element=>{
+    const rect=rectOf(element),sizes={clientWidth:element.clientWidth,scrollWidth:element.scrollWidth};
+    const excess=Math.max(0,-rect.left,rect.right-client,sizes.clientWidth>0?sizes.scrollWidth-sizes.clientWidth:0);
+    return {element,rect,sizes,excess};
+  }).filter(({rect,excess})=>rect.width>0&&rect.height>0&&excess>1)
+    .sort((a,b)=>b.excess-a.excess).slice(0,6)
+    .map(({element,rect,sizes,excess})=>({...box(element,rect,getStyle(element),sizes),excess}));
+  const provider=doc.getElementById('root'),main=doc.querySelector('main');
+  return {viewport,client,scroll,bounds,diagnostics:{measuredAt,page,
+    provider:provider?box(provider):null,main:main?box(main):null,
+    controls:elements.map((element,index)=>({id:element.id,bounds:bounds[index]})),segmented,offenders}};
 }
 
 async function main() {
