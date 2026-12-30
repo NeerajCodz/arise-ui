@@ -91,6 +91,34 @@ async function cropPng(png,viewport,clip){
   }finally{bitmap.close();}
 }
 
+// Temporary diagnostic: find which physical pixels changed without treating a later capture as acceptance.
+function summarizePixelDrift(a,b,width){
+  let count=0,max=0,left=width,top=Infinity,right=-1,bottom=-1;
+  const examples=[];
+  for(let i=0;i<a.length;i+=4){
+    let delta=0;
+    for(let k=0;k<4;k++)delta=Math.max(delta,Math.abs(a[i+k]-b[i+k]));
+    if(!delta)continue;
+    const x=(i/4)%width,y=Math.floor(i/4/width);
+    count++;max=Math.max(max,delta);
+    left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
+    if(examples.length<8)examples.push([x,y,a.slice(i,i+4),b.slice(i,i+4)]);
+  }
+  return {count,max,area:count?[left,top,right,bottom]:null,examples};
+}
+
+function forcedMixedContext(hostSelector,markSelector){
+  const host=document.querySelector(hostSelector),mark=document.querySelector(markSelector);
+  const paint=node=>{const s=getComputedStyle(node),r=node.getBoundingClientRect();
+    return {rect:[r.left,r.top,r.right,r.bottom],color:s.color,stroke:s.stroke,background:s.backgroundColor,
+      opacity:s.opacity,visibility:s.visibility,forcedAdjust:s.forcedColorAdjust,scheme:s.colorScheme,
+      style:node.getAttribute('style'),transition:node.getAnimations().map(a=>[a.playState,a.pending,a.currentTime])};};
+  return {time:performance.now(),scroll:[scrollX,scrollY],visual:[visualViewport?.pageLeft,visualViewport?.pageTop,visualViewport?.width,visualViewport?.height],
+    media:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches],
+    focus:[document.hasFocus(),document.activeElement?.id],inputHover:host.matches(':hover'),
+    host:paint(host),mark:paint(mark),path:paint(mark.querySelector('path,line,polyline'))};
+}
+
 // Compare the real unmodified decoration with the same host and the exact
 // same mark hidden via visibility, preserving its geometry, then restore.
 async function physicalMarker(api,selector,expected,options={}){
@@ -106,7 +134,15 @@ async function physicalMarker(api,selector,expected,options={}){
     return api.evaluate('('+cropPng.toString()+')('+JSON.stringify(data)+','+JSON.stringify(state.viewport)+','+JSON.stringify(clip)+')');
   };
   const before=await capture(),old=mark.styleAttribute;
-  let hidden;
+  const diagnostic=options.forced&&options.reduced&&expected==='indeterminate';
+  const context=()=>api.evaluate('('+forcedMixedContext.toString()+')('+JSON.stringify(selector)+','+JSON.stringify(target)+')');
+  const details=diagnostic?{before:await context()}:null;
+  let unchangedA,hidden;
+  if(details){
+    await api.settle();
+    unchangedA=await capture();
+    details.unchangedA=await context();
+  }
   try{
     await api.evaluate('document.querySelector('+JSON.stringify(target)+').style.visibility="hidden"');
     await api.settle();
@@ -115,6 +151,7 @@ async function physicalMarker(api,selector,expected,options={}){
     assert.deepEqual([peer.tag,peer.role,peer.state,peer.checked,peer.box,peerMark.box,peer.background,peer.ink],
       [state.tag,state.role,state.state,state.checked,state.box,mark.box,state.background,state.ink],selector+' hidden mark must not change native state, host geometry or ink');
     hidden=await capture();
+    if(details)details.hidden=await context();
   }finally{
     await api.evaluate('(()=>{const mark=document.querySelector('+JSON.stringify(target)+'),old='+JSON.stringify(old)+';if(old===null)mark.removeAttribute("style");else mark.setAttribute("style",old);})()');
     await api.settle();
@@ -122,6 +159,17 @@ async function physicalMarker(api,selector,expected,options={}){
   const restored=await expect(api,selector,expected,options);
   assert.deepEqual(restored.markers,state.markers,selector+' original marker restored');
   const after=await capture();
+  if(details){
+    details.restored=await context();
+    await api.settle();
+    const unchangedRestored=await capture();
+    details.unchangedRestored=await context();
+    const compare=(a,b)=>summarizePixelDrift(a,b,clip[2]);
+    console.log('DIAGNOSTIC: forced/reduced mixed actual capture timing and paint '+JSON.stringify({selector,clip,details,
+      firstAA:compare(before,unchangedA),originalToHidden:compare(before,hidden),
+      originalToRestored:compare(before,after),hiddenToRestored:compare(hidden,after),
+      restoreAA:compare(after,unchangedRestored),steadyAtoSteadyRestored:compare(unchangedA,unchangedRestored)}));
+  }
   return assertDefaultMarkerPixels(before,hidden,after,clip[2],clip[3],selector);
 }
 
