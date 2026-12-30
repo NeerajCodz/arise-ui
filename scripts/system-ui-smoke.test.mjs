@@ -1271,6 +1271,124 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-index-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
     console.log('PASS: actual gallery index and version card backing perimeters');
 
+    // The gallery filter is a real native field, not a synthetic directory.
+    const catalogLinksSelector = '.arise-docs-index-link';
+    const catalogCount = await evaluate('document.querySelectorAll(' + JSON.stringify(catalogLinksSelector) + ').length');
+    assert.ok(catalogCount > 20, 'expected complete source-backed gallery directory');
+    const searchSelector = '.arise-docs-search-controls input';
+    const clearSelector = '.arise-docs-search-controls button';
+    await assertBrowserOutline(send,evaluate,{
+      selector:'.arise-docs-search-frame.cyber-shape-frame',cuts:[12,12,12,12],stroke:1,
+    });
+    const searchState = () => evaluate(`(() => {
+      const search=document.querySelector('${searchSelector}');
+      const clear=document.querySelector('${clearSelector}');
+      const results=document.getElementById(search?.getAttribute('aria-controls') ?? '');
+      const box=element => {
+        const r=element?.getBoundingClientRect();
+        return r && [r.left,r.right,r.height];
+      };
+      const hit=element => {
+        const r=element?.getBoundingClientRect();
+        return !!r && element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      };
+      return {
+        path:location.pathname, historyLength:history.length,
+        query:search?.value,type:search?.type,label:search?.labels?.[0]?.textContent,
+        linked:!!results, clearDisabled:clear?.disabled,
+        resultCount:results?.querySelectorAll('${catalogLinksSelector}').length,
+        links:[...(results?.querySelectorAll('${catalogLinksSelector}') ?? [])].map(link=>link.getAttribute('href')),
+        empty:!!results?.querySelector('.arise-docs-search-empty'),
+        status:document.querySelector('.arise-docs-search [role=status]')?.textContent,
+        q:new URLSearchParams(location.search).get('q'), keep:new URLSearchParams(location.search).get('keep'), hash:location.hash,
+        clientWidth:document.documentElement.clientWidth, docWidth:document.documentElement.scrollWidth,
+        boxes:[box(search),box(clear)], hits:[hit(search),hit(clear)],
+        focus:document.activeElement===search, focusVisible:search?.matches(':focus-visible'),
+        outline:search && [getComputedStyle(search).outlineStyle,getComputedStyle(search).outlineWidth,getComputedStyle(search).outlineColor],
+      };
+    })()`);
+    const checkSearch = (indexPath, query, count, links) => poll('actual gallery search '+indexPath+' '+query, async () => {
+      const state=await searchState();
+      assert.deepEqual(
+        [state.path,state.query,state.type,state.label,state.linked,state.clearDisabled,state.resultCount,state.empty,state.status,state.q,state.keep,state.hash],
+        [indexPath,query,'search','Find a showcase',true,!query,count,count===0,'Showing '+count+' of '+catalogCount+' showcases',query || null,'1','#catalog'],
+      );
+      if(links)assert.deepEqual(state.links,links);
+      assert.ok(state.docWidth<=state.clientWidth+1,'gallery search overflows document');
+      for(const [left,right,height] of state.boxes) {
+        assert.ok(left>=-1&&right<=state.clientWidth+1&&right-left>=44&&height>=44,'gallery search control outside viewport or below 44px');
+      }
+      return state;
+    });
+    async function selectSearchText() {
+      const params={key:'a',code:'KeyA',windowsVirtualKeyCode:65,nativeVirtualKeyCode:65,modifiers:2};
+      await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+      assert.ok(await evaluate(`(() => {
+        const input=document.querySelector('${searchSelector}');
+        return input===document.activeElement && input.selectionStart===0 && input.selectionEnd===input.value.length;
+      })()`),'Ctrl+A did not select the actual native search value');
+    }
+    async function typeSearchText(text) {
+      for(const key of text) {
+        const code='Key'+key.toUpperCase(), keyCode=key.toUpperCase().charCodeAt(0);
+        const params={key,code,windowsVirtualKeyCode:keyCode,nativeVirtualKeyCode:keyCode};
+        await send('Input.dispatchKeyEvent',{type:'keyDown',...params,text:key,unmodifiedText:key});
+        await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+      }
+    }
+    async function searchEnter() {
+      // Reuse the characterized native Enter keydown/keypress protocol.
+      for (const event of nativeButtonKeyEvents('Enter')) await send('Input.dispatchKeyEvent',event);
+    }
+    for(const [width,forced,indexPath] of [[1440,false,'/ui'],[320,true,'/showcases']]) {
+      await viewport(width);
+      await setMedia(forced,forced);
+      const opened=await send('Page.navigate',{url:origin+indexPath+'?q=BUTTON+GROUP&keep=1#catalog'});
+      assert.ok(!opened.errorText,opened.errorText);
+      const initial=await checkSearch(indexPath,'BUTTON GROUP',1,['/ui/button-group']);
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      await evaluate('document.querySelector('+JSON.stringify(searchSelector)+').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      let filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'native search did not receive keyboard focus');
+      assert.deepEqual(filter.hits,[true,true],'gallery search controls are obscured');
+      assert.deepEqual(filter.outline.slice(0,2),['solid','2px']);
+      assert.ok(opaqueColor(filter.outline[2]),'gallery input focus has no opaque paint');
+
+      await selectSearchText();
+      await typeSearchText('unmatchedzzarise');
+      await checkSearch(indexPath,'unmatchedzzarise',0,[]);
+      await selectSearchText();
+      await typeSearchText('system');
+      filter=await checkSearch(indexPath,'system',1,['/ui/system']);
+      assert.equal(filter.historyLength,initial.historyLength,'typing must replace, not append history entries');
+      // Tab through the clear button to a sole, real route. Back navigation
+      // must recover the URL filter, not restore a blank internal state.
+      if(!forced) {
+        await tab();
+        assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+        await tab();
+        assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),'/ui/system');
+        await searchEnter();
+        await poll('filtered link route',()=>evaluate('location.pathname === "/ui/system" && !!document.querySelector(".arise-system-preview h1")'));
+        await evaluate('history.back()');
+        await checkSearch(indexPath,'system',1,['/ui/system']);
+      }
+      await evaluate('document.querySelector('+JSON.stringify(searchSelector)+').focus()');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      const beforeClear=await searchState();
+      await searchEnter();
+      filter=await checkSearch(indexPath,'',catalogCount);
+      assert.equal(filter.historyLength,beforeClear.historyLength,'clear should not append a history entry');
+      assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
+      console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
+    }
+    await setMedia(false,false);
+
+
     await viewport(1440);
     await setMedia(false,false);
     await visit('/panels','document.querySelectorAll("main [data-legacy-frame]").length === 7');
