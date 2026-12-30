@@ -477,3 +477,27 @@ test('combined width snapshot preserves first bounds and independently ranks nat
   assert.equal(reads,1);
   assert.doesNotThrow(()=>assertConsumerWidth(good,768,1));
 });
+
+
+test('caller Select popup witness accepts only listbox semantics and a real controlled popup', async () => {
+  const { assertSelectTriggerPopup } = await import('../select-trigger-slot-browser.mjs');
+  const closed = { role:'combobox', popup:null, controls:'select-popup', expanded:'false', linked:null };
+  const open = {
+    ...closed, expanded:'true', linked:{ id:'select-popup', role:'listbox', state:'open' },
+  };
+  for (const popup of [null, 'listbox']) {
+    assert.doesNotThrow(() => assertSelectTriggerPopup({...closed,popup},'caller'));
+    assert.doesNotThrow(() => assertSelectTriggerPopup({...open,popup},'caller',true));
+  }
+  for (const popup of ['', 'menu', 'true', undefined]) {
+    assert.throws(() => assertSelectTriggerPopup({...closed,popup},'caller'), /popup type/);
+  }
+  assert.throws(() => assertSelectTriggerPopup({...closed,role:'button'},'caller'), /combobox/);
+  for (const controls of [null, '', ' ', 'select-popup other-popup']) {
+    assert.throws(() => assertSelectTriggerPopup({...closed,controls},'caller'), /aria-controls/);
+  }
+  for (const linked of [null, {...open.linked,id:'different-popup'}, {...open.linked,role:'menu'}, {...open.linked,state:'closed'}]) {
+    assert.throws(() => assertSelectTriggerPopup({...open,linked},'caller',true), /linked open listbox/);
+  }
+  assert.throws(() => assertSelectTriggerPopup({...open,expanded:'false'},'caller',true), /linked open listbox/);
+});
