@@ -28,6 +28,41 @@ function RoutedPagination() {
   </>;
 }
 
+function SelectTriggerSlotCanary() {
+  const choices=[
+    {id:'base',version:'default',disabled:false},
+    {id:'direct',version:'compact',disabled:false},
+    {id:'disabled',version:'glass-morphism',disabled:true},
+  ] as const;
+  const [values,setValues]=useState<Record<string,string>>({base:'a',direct:'a',disabled:'a'});
+  const [submits,setSubmits]=useState(0);
+  return <section id="select-slot-region" aria-label="Caller-owned Select trigger fixture">
+    <form id="select-slot-form" onSubmit={event=>{event.preventDefault();setSubmits(value=>value+1);}}
+      style={{display:'grid',gap:'.5rem'}}>
+      {choices.map(({id,version,disabled})=><div key={id}>
+        <button id={'select-slot-origin-'+id} type="button">Before choice {id}</button>
+        <label htmlFor={'select-slot-trigger-'+id}>Choose {id}</label>
+        <Select version={version} name={'slot-'+id} defaultValue="a" required disabled={disabled}
+          onValueChange={value=>setValues(previous=>({...previous,[id]:value}))}>
+          <Select.Trigger asChild aria-label={'Choose '+id} className="caller-select-trigger"
+            ref={node=>{if(node)node.dataset.selectSlotTriggerRef=node.tagName;}}>
+            <ForwardedButton id={'select-slot-trigger-'+id} type="button" data-select-slot-caller={id}
+              ref={node=>{if(node)node.dataset.selectSlotCallerRef=node.tagName;}}>
+              <Select.Value id={'select-slot-label-'+id} placeholder="Choose option" />
+              <span aria-hidden="true" data-select-slot-decoration="true">+</span>
+            </ForwardedButton>
+          </Select.Trigger>
+          <Select.Content><Select.Item value="a">Alpha</Select.Item><Select.Item value="b">Beta</Select.Item></Select.Content>
+        </Select>
+        <output id={'select-slot-value-'+id}>{values[id]}</output>
+      </div>)}
+      <button id="select-slot-after" type="button">After choices</button>
+      <button id="select-slot-submit" type="submit">Submit choices</button>
+      <output id="select-slot-submits">{submits}</output>
+    </form>
+  </section>;
+}
+
 function NativeSelectPlaceholderCanary() {
   const [submits, setSubmits] = useState(0);
   const [resets, setResets] = useState(0);
@@ -572,6 +607,7 @@ function Consumer() {
       </Tabs>
     </section>
     <NativeSelectPlaceholderCanary />
+    <SelectTriggerSlotCanary />
   </main>;
 }
 
