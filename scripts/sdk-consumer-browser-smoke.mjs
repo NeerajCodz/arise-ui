@@ -16,6 +16,8 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
 
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
+import { runPackedQuantumIrisCanary, quantumTabsLayoutSnapshot, assertQuantumTabsLayout } from './quantum-selection-browser-contract.mjs';
+import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
@@ -286,7 +288,27 @@ function packedSystemSnapshot() {
 
 function widthSnapshot(ids) {
   const elements=ids.map(id=>document.getElementById(id)).filter(Boolean);
-  return {viewport:innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
+  const client=document.documentElement.clientWidth,scroll=document.documentElement.scrollWidth;
+  const offenders=[];
+  // Keep the original pass/fail threshold. On failure only, report a bounded
+  // set of actual elements extending the viewport or their own content box,
+  // with no text payloads; deepest items outrank similarly wide ancestors.
+  if(scroll>client+1) {
+    for(const el of document.querySelectorAll('body, body *')) {
+      const r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;
+      const ownOverflow=Number.isFinite(el.scrollWidth)&&Number.isFinite(el.clientWidth)?el.scrollWidth-el.clientWidth:0;
+      const viewportExcess=Math.max(0,-r.left,r.right-client);
+      const excess=Math.max(viewportExcess,ownOverflow);
+      if(excess<=1)continue;
+      const s=getComputedStyle(el);
+      let depth=0;for(let p=el.parentElement;p;p=p.parentElement)depth++;
+      const entry={tag:el.tagName,id:el.id||null,role:el.getAttribute('role'),className:el.getAttribute('class')?.slice(0,120),left:Math.round(r.left*10)/10,right:Math.round(r.right*10)/10,
+        client:el.clientWidth,scroll:el.scrollWidth,display:s.display,flexWrap:s.flexWrap,minWidth:s.minWidth,maxWidth:s.maxWidth,
+        whiteSpace:s.whiteSpace,overflowWrap:s.overflowWrap,overflowX:s.overflowX,viewportExcess:Math.round(viewportExcess*10)/10,excess:Math.round(excess*10)/10,depth};
+      offenders.push(entry);offenders.sort((a,b)=>b.viewportExcess-a.viewportExcess||b.excess-a.excess||b.depth-a.depth);if(offenders.length>12)offenders.pop();
+    }
+  }
+  return {viewport:innerWidth,client,scroll,offenders,boundIds:elements.map(el=>el.id),
     bounds:elements.map(el=>{const r=el.getBoundingClientRect();return [r.left,r.right];})};
 }
 
@@ -514,6 +536,8 @@ async function main() {
     console.log('PASS: actual packed Angular keyboard focus perimeter');
     await click('#submit-button');await waitText('submits','1');
     await click('#reset-button');await waitText('resets','1');await waitText('input-value','initial');
+    await (await import('./input-native-browser.mjs')).assertNativeInputForm({evaluate,send,key,click,poll,health,text,waitText});
+    console.log('PASS: native typed Input hosts, real form validation, stepping, disabled data, and reset');
     await click('#custom-dialog-trigger');
     const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
     // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
@@ -830,16 +854,19 @@ async function main() {
     await click('#lease-toggle-a');
     await lease('off-off','host-external','important','host-external-secondary','important');
     console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
+    await (await import('./native-select-placeholder-browser.mjs')).assertNativeSelectPlaceholder({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: native required Select placeholder, actual keyboard selection, preserved explicit values and native reset');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical','quantum-iris-region','quantum-iris-before','quantum-iris-check','quantum-iris-list','quantum-iris-tab-a','quantum-iris-tab-b','quantum-caller-region','quantum-caller-before','quantum-caller-list','quantum-caller-a','quantum-caller-disabled','quantum-caller-b'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
+      assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
       if(width!==768) {
         for(const id of ['consumer-angular-frame','consumer-quantum-frame']){
@@ -874,6 +901,9 @@ async function main() {
       }
       console.log('PASS: actual consumer width '+width);
     }
+    await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
+    await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
+    await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');

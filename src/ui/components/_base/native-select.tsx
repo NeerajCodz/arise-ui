@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { hasNativeSelectDisclosure } from '../_shared/native-select-display';
 
 /**
  * NativeSelect type variants
@@ -82,28 +83,39 @@ export const NativeSelectBase = React.forwardRef<HTMLSelectElement, NativeSelect
       variant,
       invalid,
       placeholder,
+      value,
+      defaultValue,
       children,
       ...props
     },
     ref
-  ) => (
-    <select
-      ref={ref}
-      data-type={visualType}
-      data-size={selectSize}
-      data-variant={variant}
-      data-invalid={invalid || undefined}
-      aria-invalid={invalid || undefined}
-      {...props}
-    >
-      {placeholder && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {children}
-    </select>
-  )
+  ) => {
+    // An untouched native dropdown otherwise skips its disabled placeholder
+    // and chooses the first enabled option, even when a choice is required.
+    const initializePlaceholder = Boolean(placeholder) && hasNativeSelectDisclosure(props)
+      && value == null && defaultValue == null;
+
+    return (
+      <select
+        ref={ref}
+        data-type={visualType}
+        data-size={selectSize}
+        data-variant={variant}
+        data-invalid={invalid || undefined}
+        aria-invalid={invalid || undefined}
+        value={initializePlaceholder ? undefined : value}
+        defaultValue={initializePlaceholder ? '' : defaultValue}
+        {...props}
+      >
+        {placeholder && (
+          <option value="" disabled>
+            {placeholder}
+          </option>
+        )}
+        {children}
+      </select>
+    );
+  }
 );
 NativeSelectBase.displayName = 'NativeSelectBase';
 

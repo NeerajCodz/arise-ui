@@ -10,6 +10,8 @@ import { getVariantColors } from '../handler-factory';
 import { VariantStyleProvider, createVariantCssVariables } from '../variant-style-provider';
 import { normalizeVariantColors, resolveColorToken } from '../color-token-resolver';
 import { getVersionCssVariables } from '../version-token-loader';
+import './default-field-placeholder.test';
+import './terminal-muted-foreground.test';
 
 test('resolveColorToken maps known palette tokens to hex colors', () => {
   assert.equal(resolveColorToken('var(--green-500)'), '#22c55e');

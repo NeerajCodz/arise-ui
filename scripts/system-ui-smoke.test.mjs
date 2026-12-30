@@ -1072,6 +1072,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
 
+    const { assertDefaultFieldPlaceholderPaint } = await import('./default-field-placeholder-browser.mjs');
+    const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
+    console.log('PASS: Default Input and Textarea native placeholder contrast at 1440px and 320px (min '
+      + fieldContrast.toFixed(2) + ':1)');
+
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
     for(const [family,cuts,stroke] of [
@@ -1838,6 +1843,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     const { assertDigitalClockMotion } = await import('./digital-clock-motion-browser.mjs');
     await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
     console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
+
+    await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
