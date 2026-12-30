@@ -140,6 +140,80 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   }
 }
 
+// Chromium's native button Enter default action is driven by its keypress
+// character, not just keydown. CDP keyDown without text omits that keypress.
+// Space likewise carries its character before the native keyup activation.
+function nativeButtonKeyEvents(name) {
+  const enter = name === 'Enter';
+  assert.ok(enter || name === 'Space', 'unknown native button activation key');
+  const keyCode = enter ? 13 : 32;
+  const key = { key:enter?'Enter':' ',code:name,windowsVirtualKeyCode:keyCode,nativeVirtualKeyCode:keyCode };
+  const text = enter ? '\r' : ' ';
+  return [{ type:'keyDown',...key,text,unmodifiedText:text }, { type:'keyUp',...key }];
+}
+
+function assertNativeButtonTrace(events, name) {
+  const enter = name === 'Enter';
+  const order = enter ? ['keydown','keypress','click','keyup'] : ['keydown','keypress','keyup','click'];
+  assert.deepEqual(events.map(event=>event.type),order,'native activation sequence: '+JSON.stringify(events));
+  assert.ok(events.every(event=>event.trusted),'native activation must be trusted: '+JSON.stringify(events));
+  assert.ok(events.filter(event=>event.type!=='click').every(event=>event.key===(enter?'Enter':' ')),
+    'unexpected native activation key: '+JSON.stringify(events));
+  assert.equal(events[1].charCode,enter?13:32,'missing native activation character');
+}
+
+// Browser-side passive witness. No event is created or dispatched by this
+// instrumentation; only the CDP keyDown/keyUp pair drives the user action.
+function beginNativeButtonTrace(selector) {
+  const button = document.querySelector(selector);
+  if (!button || button !== document.activeElement) throw Error('Keyboard activation target is not focused');
+  if (window.__ariseRelayNativeTrace) throw Error('Previous keyboard trace was not removed');
+  const events = [];
+  const types = ['keydown','keypress','keyup','click'];
+  const capture = event => {
+    if (event.target !== button || events.length >= 8) return;
+    const keyboard = event instanceof KeyboardEvent;
+    events.push({ type:event.type, trusted:event.isTrusted,
+      key:keyboard?event.key:null, charCode:keyboard?event.charCode:null });
+  };
+  for (const type of types) document.addEventListener(type,capture,true);
+  window.__ariseRelayNativeTrace = { events, stop() {
+    for (const type of types) document.removeEventListener(type,capture,true);
+  }};
+}
+
+function endNativeButtonTrace() {
+  const trace = window.__ariseRelayNativeTrace;
+  if (!trace) throw Error('Missing native keyboard activation trace');
+  trace.stop();
+  delete window.__ariseRelayNativeTrace;
+  return trace.events;
+}
+
+test('native button activation sends character-bearing Enter and Space and rejects simulated or duplicate clicks', () => {
+  assert.equal(typeof nativeButtonKeyEvents, 'function');
+  assert.deepEqual(nativeButtonKeyEvents('Enter'), [
+    {type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'},
+    {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13},
+  ]);
+  assert.deepEqual(nativeButtonKeyEvents('Space'), [
+    {type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32,text:' ',unmodifiedText:' '},
+    {type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32},
+  ]);
+  for(const name of ['Enter','Space']) {
+    const key = name === 'Enter' ? 'Enter' : ' ';
+    const down = {type:'keydown',key,trusted:true,charCode:0};
+    const press = {type:'keypress',key,trusted:true,charCode:name==='Enter'?13:32};
+    const up = {type:'keyup',key,trusted:true,charCode:0};
+    const click = {type:'click',key:null,trusted:true,charCode:null};
+    const trace = name==='Enter'?[down,press,click,up]:[down,press,up,click];
+    assert.doesNotThrow(()=>assertNativeButtonTrace(trace,name));
+    assert.throws(()=>assertNativeButtonTrace(trace.filter(row=>row.type!=='keypress'),name));
+    assert.throws(()=>assertNativeButtonTrace(trace.map(row=>row.type==='click'?{...row,trusted:false}:row),name));
+    assert.throws(()=>assertNativeButtonTrace([...trace,click],name));
+  }
+});
+
 test('inventory witness rejects wrong selection, detail and focus or clipped tiles', () => {
   const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
     description:'Illustrative merit points; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
@@ -893,12 +967,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       ];
       for (const [index, expected] of [...states, states[0]].entries()) {
         if (index > 0) {
-          const key = index % 2
-            ? { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 }
-            : { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
-          await send('Input.dispatchKeyEvent', { type: 'keyDown', ...key });
-          await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
-          await settle();
+          const name = index % 2 ? 'Enter' : 'Space';
+          await evaluate('(' + beginNativeButtonTrace.toString() + ')(' + JSON.stringify(actionButton) + ')');
+          let events;
+          try {
+            for (const key of nativeButtonKeyEvents(name)) await send('Input.dispatchKeyEvent', key);
+            await settle();
+          } finally {
+            events = await evaluate('(' + endNativeButtonTrace.toString() + ')()');
+          }
+          assertNativeButtonTrace(events,name);
         }
         const state = await evaluate('(' + fieldExerciseSnapshot.toString() + ')()');
         const [action, readings, progress, progressText, status, reward, sampleState, reportState] = expected;
