@@ -79,6 +79,41 @@ export function assertDataHeaderPixels(probes,on,quiet,restored,ink,fill,filled,
   return {edgeContrast,thickness,backing};
 }
 
+
+// Powered transparent outlines contribute their alpha silhouette to the
+// gallery wrapper's cyan drop-shadow. A color-only equal-alpha capture keeps
+// that silhouette and all geometry fixed, allowing independent physical
+// coverage; natural A versus ring-hidden C measures actual visible contrast.
+export function assertDataHeaderPoweredPixels(probes,natural,colorPeer,hidden,restored,ink,replacement){
+  assert.ok(ink.length===4&&replacement.length===4&&ink[3]>0&&ink[3]===replacement[3],'Data Header powered peer must have same positive alpha');
+  const target=ink.slice(0,3).map((v,j)=>(v-replacement[j])*ink[3]/255),norm=target.reduce((sum,v)=>sum+v*v,0);
+  assert.ok(norm>0&&Math.max(...target.map(Math.abs))>=12,'Data Header powered peer must have distinct measured RGB');
+  assert.equal(natural.length,probes.length);assert.equal(colorPeer.length,probes.length);assert.equal(hidden.length,probes.length);
+  assert.deepEqual(restored,natural,'Data Header powered restored RGB samples changed');
+  const edgeContrast=[0,0,0,0],thickness=[];let physicalClearMax=0,ambientClearMax=0;
+  for(const [i,p] of probes.entries()){
+    const a=natural[i],b=colorPeer[i],c=hidden[i],label='Data Header powered '+p.kind+' edge '+p.edge;
+    assert.equal(a.length,p.points.length);assert.equal(b.length,p.points.length);assert.equal(c.length,p.points.length);
+    const diffs=a.map((rgb,j)=>delta(rgb,b[j]));
+    if(p.kind==='clear'||p.kind==='fill'||p.kind==='cut'){
+      physicalClearMax=Math.max(physicalClearMax,...diffs);ambientClearMax=Math.max(ambientClearMax,...a.map((rgb,j)=>delta(rgb,c[j])));
+      assert.ok(Math.max(...diffs)<=2,label+' unexpected physical paint '+JSON.stringify({a,b,c}));continue;
+    }
+    const values=a.map((rgb,j)=>Math.max(0,Math.min(1,rgb.reduce((sum,v,k)=>sum+(v-b[j][k])*target[k],0)/norm)));
+    if(p.kind==='thickness'){
+      const measured=values.reduce((sum,v)=>sum+v,0)/p.normalization;
+      assert.ok(Math.abs(measured-p.stroke)<=.55,label+' wrong true-normal ring thickness '+measured+' '+JSON.stringify({a,b,values}));
+      thickness[p.edge]=measured;
+    }else{
+      assert.ok(Math.max(...values)>=56/255&&Math.max(...diffs)>=12,label+' has a physical ring gap '+JSON.stringify({a,b,values}));
+      if(p.kind==='edge')edgeContrast[p.edge]=Math.max(edgeContrast[p.edge],...a.map((rgb,j)=>relativePixelContrast(rgb,c[j])));
+    }
+  }
+  assert.ok(edgeContrast.every(ratio=>ratio>=3),'Data Header powered actual edge contrast below 3:1 '+JSON.stringify(edgeContrast));
+  assert.equal(thickness.length,4);
+  return {edgeContrast,thickness,physicalClearMax,ambientClearMax};
+}
+
 function snapshot(selector,bodySelector,effectsButton) {
   const host=document.querySelector(selector),body=document.querySelector(bodySelector),button=document.querySelector(effectsButton);
   if(!host||!body||!button)return null;
@@ -91,7 +126,7 @@ function snapshot(selector,bodySelector,effectsButton) {
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const context=canvas.getContext('2d');
   const rgba=color=>{context.clearRect(0,0,1,1);context.fillStyle=color;context.fillRect(0,0,1,1);return Array.from(context.getImageData(0,0,1,1).data);};
   const pseudo=name=>{const p=getComputedStyle(paint,name);return {clip:p.clipPath,pointer:p.pointerEvents,visibility:p.visibility,content:p.content,
-    color:p.backgroundColor,rgba:rgba(p.backgroundColor),adjust:p.forcedColorAdjust};};
+    color:p.backgroundColor,rgba:rgba(p.backgroundColor),adjust:p.forcedColorAdjust,opacity:p.opacity,filter:p.filter,mixBlendMode:p.mixBlendMode};};
   const ancestors=[],animations=new Set(host.getAnimations({subtree:true}));
   const grid=host.closest('[data-showcase-motion-grid]');for(const a of grid?.getAnimations({subtree:true})||[])animations.add(a);
   for(let el=host.parentElement;el;el=el.parentElement){
@@ -114,9 +149,9 @@ function snapshot(selector,bodySelector,effectsButton) {
     visualViewport:view?[view.offsetLeft,view.offsetTop,view.pageLeft,view.pageTop,view.width,view.height,view.scale]:null,
     focus:{active:nodeId(active),visible:!!active&&active.matches(':focus-visible'),within:host.matches(':focus-within')},
     body:{nodeId:nodeId(body),box:rect(body),clip:b.clipPath,border:['Top','Right','Bottom','Left'].map(side=>[b['border'+side+'Width'],b['border'+side+'Style'],b['border'+side+'Color']]),fill:b.backgroundColor},
-    host:{nodeId:nodeId(host),position:s.position,isolation:s.isolation,clip:s.clipPath,transform:s.transform,minHeight:s.minHeight,padding:s.padding,rowGap:s.rowGap,
+    host:{nodeId:nodeId(host),position:s.position,isolation:s.isolation,clip:s.clipPath,transform:s.transform,opacity:s.opacity,filter:s.filter,mixBlendMode:s.mixBlendMode,minHeight:s.minHeight,padding:s.padding,rowGap:s.rowGap,
       role:host.getAttribute('role'),tabIndex:host.getAttribute('tabindex'),border:['Top','Right','Bottom','Left'].map(side=>s['border'+side+'Width']),backgrounds:[s.backgroundImage,s.backgroundSize,s.backgroundPosition,s.backgroundRepeat],color:s.color},
-    layer:{nodeId:nodeId(paint),box:rect(paint),pointer:layer.pointerEvents,display:layer.display,z:layer.zIndex,container:layer.containerType,aria:paint.getAttribute('aria-hidden')},
+    layer:{nodeId:nodeId(paint),box:rect(paint),pointer:layer.pointerEvents,display:layer.display,z:layer.zIndex,container:layer.containerType,aria:paint.getAttribute('aria-hidden'),opacity:layer.opacity,filter:layer.filter,mixBlendMode:layer.mixBlendMode},
     fill:pseudo('::before'),ring:pseudo('::after'),
     content:[...host.querySelectorAll('h3,p')].map(el=>({nodeId:nodeId(el),tag:el.tagName,box:rect(el),text:el.textContent,transform:css(el).transform,rgba:rgba(css(el).color)})),
     ancestors,motion:{finite,fonts:document.fonts.status},
@@ -137,6 +172,20 @@ export function assertDataHeaderPeerState(a,b,restored){
   assert.deepEqual(localVisibleBottomReceipt(visualState(a),visualState(restored),'flat-scroll'),visualState(a),'Data Header restored local state changed');
   assert.deepEqual(withoutRing(b),withoutRing(restored),'Data Header raw B/A-prime state changed');
 }
+
+function assertDataHeaderColorContext(a,colorPeer,restored){
+  assert.equal(colorPeer.ring.visibility,'visible');
+  const peer={...visualState(colorPeer),ring:{...colorPeer.ring,color:a.ring.color,rgba:a.ring.rgba}};
+  const natural=visualState(a),aPrime=visualState(restored);
+  assert.deepEqual(localVisibleBottomReceipt(natural,peer,'flat-scroll'),natural,'Data Header powered color peer changed local state');
+  assert.deepEqual(peer,aPrime,'Data Header powered raw color peer and restored state differ');
+}
+export function assertDataHeaderPoweredPeerState(a,colorPeer,hidden,restored,replacement){
+  assertDataHeaderPeerState(a,hidden,restored);assertDataHeaderColorContext(a,colorPeer,restored);
+  assert.equal(colorPeer.ring.rgba[3],a.ring.rgba[3],'Data Header powered color peer alpha changed');
+  assert.deepEqual(colorPeer.ring.rgba,replacement,'Data Header powered actual color peer RGBA differs');
+}
+
 async function observeFrame(selector,bodySelector,button,read,key,timeout) {
   const deadline=performance.now()+timeout;let last=null,previous='',streak=0,frames=0;
   while(performance.now()<deadline){
@@ -198,22 +247,31 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
       try{const color=getComputedStyle(p).backgroundColor,canvas=document.createElement('canvas');canvas.width=canvas.height=1;const c=canvas.getContext('2d');c.fillStyle=color;c.fillRect(0,0,1,1);return {color,rgba:Array.from(c.getImageData(0,0,1,1).data)};}
       finally{p.remove();}})()`);
   }
-  async function measure(label){
-    await scroll();const state=await observe(label+' A');assertShape(state);assert.equal(state.dpr,1);
-    const {probes}=dataHeaderProbes(state.box,1);
+  function verifyProbeBounds(state,probes){
     assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<state.viewport[0]&&y<state.viewport[1])),'Data Header probes outside viewport');
-    const a=await capture('A',label+' A',probes,state);let b;
-    try{
-      await evaluate(`(() => {if(document.getElementById(${JSON.stringify(marker)}))throw Error('Data Header marker exists');const style=document.createElement('style');style.id=${JSON.stringify(marker)};
-        style.textContent=${JSON.stringify(header+' > .arise-data-panel-header-tab__paint::after{visibility:hidden!important}')};document.head.append(style);})()`);
-      b=await capture('B',label+' B',probes);
-    }finally{await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');}
-    const restored=await capture('A-prime',label+' A-prime',probes);assertDataHeaderPeerState(a.state,b.state,restored.state);
-    const result=assertDataHeaderPixels(probes,a.samples,b.samples,restored.samples,a.state.ring.rgba,a.state.fill.rgba,state.type==='default',state.forced);
+  }
+  async function verifySystemInk(state){
     if(state.forced){
       const system=await systemPaint('CanvasText');assert.equal(state.ring.adjust,'none');assert.equal(state.ring.color,system.color);assert.deepEqual(state.ring.rgba,system.rgba);
       if(state.type==='default'){const canvas=await systemPaint('Canvas');assert.equal(state.fill.color,canvas.color);assert.deepEqual(state.fill.rgba,canvas.rgba);}
     }
+  }
+  const ringSelector=header+' > .arise-data-panel-header-tab__paint::after';
+  async function withRingPeer(declaration,body){
+    await evaluate(`(() => {if(document.getElementById(${JSON.stringify(marker)}))throw Error('Data Header marker exists');const style=document.createElement('style');style.id=${JSON.stringify(marker)};
+      style.textContent=${JSON.stringify(ringSelector+'{'+declaration+'}')};document.head.append(style);})()`);
+    try{return await body();}
+    finally{await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');}
+  }
+  async function measure(label){
+    await scroll();const state=await observe(label+' A');assertShape(state);assert.equal(state.dpr,1);
+    const {probes}=dataHeaderProbes(state.box,1);
+    verifyProbeBounds(state,probes);
+    const a=await capture('A',label+' A',probes,state);
+    const b=await withRingPeer('visibility:hidden!important',()=>capture('B',label+' B',probes));
+    const restored=await capture('A-prime',label+' A-prime',probes);assertDataHeaderPeerState(a.state,b.state,restored.state);
+    const result=assertDataHeaderPixels(probes,a.samples,b.samples,restored.samples,a.state.ring.rgba,a.state.fill.rgba,state.type==='default',state.forced);
+    await verifySystemInk(state);
     if(state.type==='default'&&!state.forced){
       assert.equal(state.fill.rgba[3],255);
       const effective=rgba=>rgba.slice(0,3).map((v,i)=>Math.round(v*rgba[3]/255+result.backing[i]*(1-rgba[3]/255)));
@@ -221,6 +279,67 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
       assert.ok(result.textContrast.every(r=>r>=4.5),'Data Header actual title/description contrast below 4.5:1 '+JSON.stringify(result.textContrast));
     }
     return result;
+  }
+  async function verifyPoweredContext(state){
+    const wrapper=await evaluate(`(() => {const body=document.querySelector(${JSON.stringify(card)}),e=body?.parentElement;if(!e)throw Error('missing powered Data gallery wrapper');
+      const p=document.createElement('span');p.hidden=true;p.style.filter='drop-shadow(0px 0px 12px rgba(34,211,238,0.35))';document.body.append(p);
+      try{const r=e.getBoundingClientRect();return {classes:[...e.classList],filter:getComputedStyle(e).filter,expected:getComputedStyle(p).filter,
+        box:[r.left,r.top,r.right,r.bottom],nodeId:window.__ariseDataHeaderPaintIdentities?.nodes.get(e)};}finally{p.remove();}})()`);
+    assert.ok(wrapper.classes.includes('drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]'),'Data Header powered wrapper missing original gallery glow');
+    assert.equal(state.ancestors[0].nodeId,state.body.nodeId);assert.deepEqual(state.ancestors[0].box,state.body.box);
+    const owner=state.ancestors[1];assert.equal(wrapper.nodeId,owner.nodeId);assert.deepEqual(wrapper.box,owner.box);assert.equal(wrapper.filter,owner.filter);
+    if(!state.forced)assert.notEqual(wrapper.expected,'none');
+    assert.ok(wrapper.filter===wrapper.expected||(state.forced&&wrapper.filter==='none'),'Data Header actual powered wrapper filter not verified cyan drop-shadow');
+    assert.ok([state.host,state.layer,state.fill,state.ring,state.ancestors[0],...state.ancestors.slice(2)].every(el=>el.opacity==='1'&&el.filter==='none'&&el.mixBlendMode==='normal'),
+      'Data Header powered alpha-preserving witness has unexpected other opacity/filter/blend context');
+    assert.equal(owner.opacity,'1');assert.equal(owner.mixBlendMode,'normal');
+    return wrapper.filter;
+  }
+  async function colorReplacement(ink){
+    const rgb=[[255,0,255],[0,255,0],[255,255,255],[0,0,0]].sort((a,b)=>b.reduce((n,v,j)=>n+(v-ink[j])**2,0)-a.reduce((n,v,j)=>n+(v-ink[j])**2,0))[0];
+    return systemPaint('rgba('+rgb.join(',')+','+ink[3]/255+')');
+  }
+  function forcedVisibleOnly(probes,a,hidden,restored,reason,filter){
+    assertDataHeaderPeerState(a.state,hidden.state,restored.state);assert.deepEqual(restored.samples,a.samples,'Data Header forced powered natural RGB did not restore');
+    const edgeContrast=[0,0,0,0];let ambientClearMax=0;
+    for(const [i,p] of probes.entries()){
+      const actual=a.samples[i],quiet=hidden.samples[i];assert.equal(actual.length,p.points.length);assert.equal(quiet.length,p.points.length);
+      const diffs=actual.map((rgb,j)=>delta(rgb,quiet[j]));
+      if(p.kind==='clear'||p.kind==='fill'||p.kind==='cut'){ambientClearMax=Math.max(ambientClearMax,...diffs);continue;}
+      if(p.kind==='thickness')continue;
+      assert.ok(Math.max(...diffs)>=12,'Data Header forced powered natural ring ink not visible '+p.kind+' '+p.edge);
+      if(p.kind==='edge')edgeContrast[p.edge]=Math.max(edgeContrast[p.edge],...actual.map((rgb,j)=>relativePixelContrast(rgb,quiet[j])));
+    }
+    assert.ok(edgeContrast.every(r=>r>=3),'Data Header forced powered actual edge contrast below 3:1 '+JSON.stringify(edgeContrast));
+    const i=probes.findIndex(p=>p.kind==='cut');
+    return {mode:'forced-powered-visible-only',reason,filter,edgeContrast,ambientClearMax,
+      cut:{point:probes[i].points[0],natural:a.samples[i][0],ringHidden:hidden.samples[i][0],restored:restored.samples[i][0]}};
+  }
+  async function measurePoweredOutline(label){
+    await scroll();const state=await observe(label+' A');assertShape(state);assert.equal(state.type,'outline');assert.equal(state.pressed,'true');assert.equal(state.dpr,1);
+    await verifySystemInk(state);const filter=await verifyPoweredContext(state),ink=state.ring.rgba;
+    const {probes}=dataHeaderProbes(state.box,1);verifyProbeBounds(state,probes);
+    const a=await capture('A',label+' A natural',probes,state);
+    const replacement=await colorReplacement(ink),eligible=replacement.rgba[3]===ink[3]&&Math.max(...replacement.rgba.slice(0,3).map((v,j)=>Math.abs(v-ink[j])*ink[3]/255))>=12;
+    if(!eligible&&!state.forced)throw Error('Data Header ordinary powered peer lacks verified equal-alpha distinct RGB '+JSON.stringify({ink,replacement}));
+    let colorPeer;
+    if(eligible)colorPeer=await withRingPeer('background-color:'+replacement.color+'!important',()=>capture('B',label+' B color-only',probes));
+    const actualEligible=!!colorPeer&&colorPeer.state.ring.rgba.every((v,j)=>v===replacement.rgba[j]);
+    if(!actualEligible&&!state.forced)throw Error('Data Header ordinary powered actual ring refused equal-alpha peer');
+    const hidden=await withRingPeer('visibility:hidden!important',()=>capture('B',label+' C ring-hidden',probes));
+    const restored=await capture('A-prime',label+' A-prime',probes);
+    if(!actualEligible){
+      // If the UA genuinely disallows a measured equal-alpha replacement,
+      // the separate forced-off strict physical witness remains mandatory.
+      if(colorPeer)assertDataHeaderColorContext(a.state,colorPeer.state,restored.state);
+      return forcedVisibleOnly(probes,a,hidden,restored,{independent:replacement,actual:colorPeer?.state.ring.rgba??null},filter);
+    }
+    assertDataHeaderPoweredPeerState(a.state,colorPeer.state,hidden.state,restored.state,replacement.rgba);
+    const result=assertDataHeaderPoweredPixels(probes,a.samples,colorPeer.samples,hidden.samples,restored.samples,ink,replacement.rgba);
+    const i=probes.findIndex(p=>p.kind==='cut');
+    console.log('Data Header powered outline actual equal-alpha receipt '+JSON.stringify({label,filter,ink,replacement:replacement.rgba,
+      point:probes[i].points[0],natural:a.samples[i][0],colorPeer:colorPeer.samples[i][0],ringHidden:hidden.samples[i][0],restored:restored.samples[i][0],result}));
+    return {...result,filter,mode:'equal-alpha-physical-and-natural-contrast'};
   }
   async function rememberNodes(){await evaluate(`(() => {const b=document.querySelector(${JSON.stringify(card)}),h=b.querySelector('h3').parentElement;
     if(window.__ariseDataHeaderNodes)throw Error('Data Header identity marker exists');window.__ariseDataHeaderNodes=[b,h,...h.querySelectorAll('h3,p')];})()`);}
@@ -239,9 +358,6 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
     await viewport(1440);await setMedia(false,false);await choose('default','default');await effects('false');
     observations.defaultOff=await measure('1440 default');await rememberNodes();await trustedHit();
     await effects('true');observations.defaultOn=await measure('1440 default effects on');
-    // The strict physical unpowered outline has no ambient gallery filter.
-    // Powered-outline paint evidence is kept separate while the Tactical
-    // single-filter diagnostic establishes the actual compositor behavior.
     await effects('false');await choose('outline','default');observations.outline=await measure('1440 outline effects off');await assertNodes();
     const quietOutline=await observe('quiet outline structural reference');
     await effects('true');await scroll();const poweredOutline=await observe('powered outline structural reference');assertShape(poweredOutline);
@@ -249,12 +365,14 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
       assert.deepEqual(poweredOutline.ring[key],quietOutline.ring[key],'Data Header effects changed its physical ring '+key);
       assert.deepEqual(poweredOutline.fill[key],quietOutline.fill[key],'Data Header effects changed its physical fill '+key);
     }
+    observations.outlinePowered=await measurePoweredOutline('1440 outline effects on');await assertNodes();
     await select(typeField,'solid');
     await poll('actual native solid Data Header',()=>evaluate(`(() => {const b=document.querySelector(${JSON.stringify(card)}),h=b?.querySelector('h3')?.parentElement;return b?.dataset.type==='solid'&&h&&!h.querySelector('.arise-data-panel-header-tab__paint')&&!h.classList.contains('arise-data-panel-header-tab')&&getComputedStyle(b).borderTopWidth==='1px';})()`));
     await assertNodes();await choose('default','default');await assertNodes();
     await viewport(320);await effects('false');observations.narrow=await measure('320 default');
     await setMedia(true,true);await effects('true');observations.forced=await measure('320 forced default');
     await effects('false');await choose('outline','default');observations.forcedOutline=await measure('320 forced outline effects off');
+    await effects('true');observations.forcedOutlinePowered=await measurePoweredOutline('320 forced outline effects on');
     console.log('PASS: actual Data Panel compound Header trapezoid tab, natural continuous ring and separate fill, native body/child identity, real focus-safe content hits and forced system colors '+JSON.stringify(observations));
   }finally{
     try{

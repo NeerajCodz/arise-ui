@@ -187,3 +187,55 @@ test('Data Header modern A-local receipt preserves body/header content and raw B
   assert.throws(()=>assertDataHeaderCaptureState('A',a,clipped),/geometry\/paint changed/);
   assert.throws(()=>assertDataHeaderPeerState(a,b,a),/raw B\/A-prime state changed/);
 });
+
+test('powered Data outline demands equal-alpha physical trapezoid coverage and separates real contrast from the halo',async()=>{
+  const {dataHeaderProbes,assertDataHeaderPoweredPixels}=await import('../../../../../scripts/data-panel-header-browser.mjs');
+  const {probes}=dataHeaderProbes([20,30,220,90],1);
+  // Controlled synthetic Data pixels. The 4-level ambient change is modeled
+  // on the independently observed Tactical gallery filter, not a Data receipt.
+  const ink=[102,170,255,255],replacement=[255,0,0,255],base=[28,28,34],ambient=[28,31,38];
+  const fixture=(naturalInk:number[],otherInk:number[],quiet:number[],halo:number[])=>{
+    const blend=(rgba:number[])=>rgba.slice(0,3).map((v,j)=>Math.round(v*rgba[3]/255+halo[j]*(1-rgba[3]/255)));
+    const marked=(p:typeof probes[number],j:number)=>p.kind==='edge'||p.kind==='join'||(p.kind==='thickness'&&j===Math.floor(p.points.length/2));
+    return {natural:probes.map(p=>p.points.map((_,j)=>marked(p,j)?blend(naturalInk):halo.slice())),
+      colorPeer:probes.map(p=>p.points.map((_,j)=>marked(p,j)?blend(otherInk):halo.slice())),
+      hidden:probes.map(p=>p.points.map(()=>quiet.slice()))};
+  };
+  const f=fixture(ink,replacement,base,ambient),restored=structuredClone(f.natural);
+  const pass=assertDataHeaderPoweredPixels(probes,f.natural,f.colorPeer,f.hidden,restored,ink,replacement);
+  assert.equal(pass.physicalClearMax,0);assert.equal(pass.ambientClearMax,4);
+  assert.ok(pass.edgeContrast.every(r=>r>=3));assert.equal(pass.thickness.length,4);
+  const clear=probes.findIndex(p=>p.kind==='cut'),wrongClear=structuredClone(f.colorPeer);wrongClear[clear][0][0]+=3;
+  assert.throws(()=>assertDataHeaderPoweredPixels(probes,f.natural,wrongClear,f.hidden,restored,ink,replacement),/physical paint/);
+  const slant=probes.findIndex(p=>p.kind==='edge'&&p.edge===1),missing=structuredClone(f.natural),missingPeer=structuredClone(f.colorPeer);
+  missing[slant]=missing[slant].map(()=>ambient.slice());missingPeer[slant]=missingPeer[slant].map(()=>ambient.slice());
+  assert.throws(()=>assertDataHeaderPoweredPixels(probes,missing,missingPeer,f.hidden,structuredClone(missing),ink,replacement),/gap/);
+  const scan=probes.findIndex(p=>p.kind==='thickness'),wrongWidth=structuredClone(f.colorPeer),wide=structuredClone(f.natural);
+  const index=Math.floor(probes[scan].points.length/2)+1;wrongWidth[scan][index]=replacement.slice(0,3);wide[scan][index]=ink.slice(0,3);
+  assert.throws(()=>assertDataHeaderPoweredPixels(probes,wide,wrongWidth,f.hidden,structuredClone(wide),ink,replacement),/thickness/);
+  const lowContrast=structuredClone(f.hidden);for(const [i,p] of probes.entries())if(p.kind==='edge'&&p.edge===0)lowContrast[i]=structuredClone(f.natural[i]);
+  assert.throws(()=>assertDataHeaderPoweredPixels(probes,f.natural,f.colorPeer,lowContrast,restored,ink,replacement),/contrast/);
+  restored[slant][0][0]++;
+  assert.throws(()=>assertDataHeaderPoweredPixels(probes,f.natural,f.colorPeer,f.hidden,restored,ink,replacement),/restored/);
+  assert.throws(()=>assertDataHeaderPoweredPixels(probes,f.natural,f.colorPeer,f.hidden,f.natural,ink,[255,0,0,204]),/same positive alpha/);
+  const forcedInk=[5,0,72,204],forcedReplacement=[255,255,0,204],system=fixture(forcedInk,forcedReplacement,[255,255,255],[250,250,250]);
+  assert.doesNotThrow(()=>assertDataHeaderPoweredPixels(probes,system.natural,system.colorPeer,system.hidden,structuredClone(system.natural),forcedInk,forcedReplacement));
+});
+
+test('powered Data Header color-only peer preserves caller nodes, layer, fill, measured alpha and raw B/C/A-prime context',async()=>{
+  const {assertDataHeaderPoweredPeerState}=await import('../../../../../scripts/data-panel-header-browser.mjs');
+  const ink=[102,170,255,255],replacement=[255,0,0,255];
+  const a={viewport:[1440,900],scroll:[0,900,1425,2800],type:'outline',box:[80,400,250,460],
+    body:{nodeId:3,box:[56,376,274,520]},host:{nodeId:4,clip:'none'},layer:{nodeId:5,box:[80,400,250,460]},
+    fill:{rgba:[0,0,0,0],visibility:'visible'},ring:{color:'rgb(102,170,255)',rgba:ink,visibility:'visible',clip:'polygon(evenodd,...)'},
+    content:[{nodeId:6,box:[90,406,228,430]}],ancestors:[],focus:{active:2,within:false,visible:false},motion:{fonts:'loaded',finite:[]}};
+  const color=structuredClone(a);color.ring.color='rgb(255,0,0)';color.ring.rgba=replacement;
+  const hidden=structuredClone(a);hidden.ring.visibility='hidden';
+  assert.doesNotThrow(()=>assertDataHeaderPoweredPeerState(a,color,hidden,a,replacement));
+  const badAlpha=structuredClone(color);badAlpha.ring.rgba=[255,0,0,204];
+  assert.throws(()=>assertDataHeaderPoweredPeerState(a,badAlpha,hidden,a,replacement),/alpha|RGBA/);
+  const badClip=structuredClone(color);badClip.ring.clip='none';
+  assert.throws(()=>assertDataHeaderPoweredPeerState(a,badClip,hidden,a,replacement),/local|raw/);
+  const badFill=structuredClone(hidden);badFill.fill.rgba[0]++;
+  assert.throws(()=>assertDataHeaderPoweredPeerState(a,color,badFill,a,replacement),/local|raw/);
+});
