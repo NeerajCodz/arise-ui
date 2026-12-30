@@ -166,6 +166,17 @@ function contextSnapshot() {
     focus:document.activeElement?.getAttribute('data-canary'),count:document.getElementById('context-count')?.textContent};
 }
 
+// Read both conditions in one Chromium snapshot. A portal can be gone before
+// Radix FocusScope's deferred unmount autofocus restores the prior element.
+export function nativeFocusPreconditionSnapshot({anchor,absent},document=globalThis.document) {
+  const target=document.querySelector(anchor), active=document.activeElement;
+  return {
+    focused:target!==null&&target===active,
+    dismissed:!absent||!document.querySelector(absent),
+    active:active?{tag:active.tagName,id:active.id||null,role:active.getAttribute('role'),canary:active.getAttribute('data-canary')}:null,
+  };
+}
+
 function packedSystemSnapshot() {
   const quest=document.getElementById('consumer-quest');
   const metrics=document.getElementById('consumer-metrics');
@@ -543,7 +554,15 @@ async function main() {
     const context=(focus,count)=>poll('actual ContextMenu '+(focus??'open'),async()=>{
       assertContextMenuCanary(await evaluate('('+contextSnapshot.toString()+')()'),focus,count);return true;
     },health);
-    const closeContext=()=>poll('context menu dismissed',()=>evaluate('!document.querySelector("[data-canary=context-menu]")'),health);
+    const assertNativeFocus=async(anchor,label,absent)=>{
+      const state=await evaluate('('+nativeFocusPreconditionSnapshot.toString()+')('+JSON.stringify({anchor,absent})+')');
+      assert.equal(state.dismissed,true,label+': still present '+absent);
+      assert.equal(state.focused,true,label+': expected focus on '+anchor+', active '+JSON.stringify(state.active));
+      return true;
+    };
+    const contextTrigger='[data-canary="context-trigger"]',contextMenu='[data-canary="context-menu"]';
+    const closeContext=()=>poll('context menu dismissed and trigger focus restored',
+      ()=>assertNativeFocus(contextTrigger,'ContextMenu dismissal',contextMenu),health);
     await click('#before-context');
     await key('Tab','Tab',9);
     await poll('context trigger keyboard focus',()=>evaluate('document.activeElement?.getAttribute("data-canary")==="context-trigger"'),health);
@@ -571,11 +590,14 @@ async function main() {
 
     // Slider is a public default-only SDK export, not the versioned gallery
     // handler. Exercise real Radix thumb lifecycle and native keyboard input.
-    const sliderState=id=>evaluate('(()=>{const root=document.getElementById('+JSON.stringify(id)+');const thumbs=[...(root?.querySelectorAll("[role=slider]")??[])];return {values:thumbs.map(el=>Number(el.getAttribute("aria-valuenow"))),focus:thumbs.indexOf(document.activeElement),focusVisible:thumbs.some(el=>el===document.activeElement&&el.matches(":focus-visible"))}})()');
+    const sliderState=id=>evaluate('(()=>{const root=document.getElementById('+JSON.stringify(id)+');const thumbs=[...(root?.querySelectorAll("[role=slider]")??[])],active=document.activeElement;return {values:thumbs.map(el=>Number(el.getAttribute("aria-valuenow"))),focus:thumbs.indexOf(active),focusVisible:thumbs.some(el=>el===active&&el.matches(":focus-visible")),focusTarget:active?.id||active?.getAttribute("data-canary")||active?.getAttribute("role")||active?.tagName||null}})()');
     const sliderValues=(id,expected,focus)=>poll('actual slider '+id+' values '+expected,async()=>{
       const state=await sliderState(id);
       assert.deepEqual(state.values,expected);
-      if(focus!==undefined){assert.equal(state.focus,focus);assert.equal(state.focusVisible,true);}
+      if(focus!==undefined){
+        assert.equal(state.focus,focus,'active element after trusted key: '+state.focusTarget);
+        assert.equal(state.focusVisible,true);
+      }
       return true;
     },health);
     await sliderValues('slider-uncontrolled',[20,80]);
@@ -588,6 +610,7 @@ async function main() {
     await sliderValues('slider-controlled',[10,50,90]);
     const secondThumb='#slider-controlled [role=slider][aria-valuenow="50"]';
     const beforeSliderShadow=await evaluate('getComputedStyle(document.querySelector('+JSON.stringify(secondThumb)+')).boxShadow');
+    await assertNativeFocus('#slider-set-controlled','first Slider Tab origin');
     await key('Tab','Tab',9);
     await sliderValues('slider-controlled',[10,50,90],0);
     await key('Tab','Tab',9);
