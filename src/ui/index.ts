@@ -53,6 +53,11 @@ export { default as Popover } from './handlers/popover';
 export { default as Progress } from './handlers/progress';
 export { default as Select } from './handlers/select';
 export type { SelectRootComponentProps, SelectItemComponentProps } from './handlers/select';
+export {
+  SegmentedControl, SegmentedControlItem, SegmentedControlIndicator,
+  type SegmentedControlProps, type SegmentedControlItemProps, type SegmentedControlIndicatorProps,
+  type SegmentedControlChangeReason, type SegmentedControlChangeDetails,
+} from './components/default/segmented-control';
 export { default as Separator } from './handlers/separator';
 export { default as Sheet } from './handlers/sheet';
 export { default as Skeleton } from './handlers/skeleton';
