@@ -33,11 +33,12 @@ export interface CardProps extends Omit<CardBaseProps, 'visualType'>, VariantPro
 }
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, effects = 'on', visualType, children, showLights, ...props }, ref) => {
+  ({ className, effects = 'on', visualType, children, showLights, asChild, ...props }, ref) => {
     return (
       <CardBase
         ref={ref}
         type={visualType}
+        asChild={asChild}
         className={cn(
           techPanelEffectsClass(effects),
           cardVariants({ visualType }),
@@ -45,12 +46,16 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         )}
         {...props}
       >
-        {showLights && (
-          <div className="absolute top-3 right-4 z-10">
-            <TechPanelPowerLights />
-          </div>
-        )}
-        {children}
+        {/* A caller-owned Slot receives exactly one child. Optional
+            lights belong only to the ordinary, library-owned Card host. */}
+        {!asChild && showLights ? (
+          <>
+            <div className="absolute top-3 right-4 z-10">
+              <TechPanelPowerLights />
+            </div>
+            {children}
+          </>
+        ) : children}
       </CardBase>
     );
   }
