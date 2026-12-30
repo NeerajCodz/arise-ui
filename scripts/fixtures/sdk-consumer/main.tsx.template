@@ -114,15 +114,19 @@ function SegmentedControlCanary() {
         <SegmentedControlItem id="segment-blocked" value="blocked" disabled>Blocked</SegmentedControlItem>
         <SegmentedControlItem id="segment-hold" value="hold">Hold</SegmentedControlItem>
       </SegmentedControl>
-      <button id="segment-submit" type="submit">Submit mode</button>
-      <button id="segment-unlock" type="button" aria-pressed={!blockHold} onClick={() => setBlockHold(false)}>Allow hold</button>
-      <button id="segment-disable" type="button" aria-pressed={disabled} onClick={() => setDisabled(n => !n)}>Toggle disabled</button>
-      <button id="segment-readonly" type="button" aria-pressed={readOnly} onClick={() => setReadOnly(n => !n)}>Toggle read only</button>
-      <output id="segment-mode-state">{mode ?? 'none'}</output>
-      <output id="segment-mode-change">{change}</output>
-      <output id="segment-submissions">{submissions}</output>
-      <output id="segment-submitted">{submitted}</output>
-      <output id="segment-ref-tags">{refs}</output>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem' }}>
+        <button id="segment-submit" type="submit">Submit mode</button>
+        <button id="segment-unlock" type="button" aria-pressed={!blockHold} onClick={() => setBlockHold(false)}>Allow hold</button>
+        <button id="segment-disable" type="button" aria-pressed={disabled} onClick={() => setDisabled(n => !n)}>Toggle disabled</button>
+        <button id="segment-readonly" type="button" aria-pressed={readOnly} onClick={() => setReadOnly(n => !n)}>Toggle read only</button>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem', overflowWrap: 'anywhere' }}>
+        <output id="segment-mode-state">{mode ?? 'none'}</output>
+        <output id="segment-mode-change">{change}</output>
+        <output id="segment-submissions">{submissions}</output>
+        <output id="segment-submitted">{submitted}</output>
+        <output id="segment-ref-tags">{refs}</output>
+      </div>
     </form>
     <div>
       <button id="segment-vertical-before" type="button">Before density</button>
@@ -169,7 +173,7 @@ function Consumer() {
   const [sliderControlled,setSliderControlled] = useState([20,80]);
   useEffect(() => { setPanelRef(panel.current?.tagName ?? 'missing'); }, []);
 
-  return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gap: '1rem' }}>
+  return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
     <SystemPanel id="system-panel" title="Consumer System panel" ref={panel}>
       <output id="panel-ref">{panelRef}</output>
       <div>Mode: <output id="theme-mode">{mode}</output></div>

@@ -182,3 +182,33 @@ test('packed VersionColorProvider fixture mounts sibling public providers and re
   assert.match(browser, /await click\('#lease-toggle-b'\)/);
   assert.match(browser, /await click\('#lease-host-overwrite'\)/);
 });
+
+test('narrow segmented-control witness rejects page, ancestor and item overflow with useful geometry', async () => {
+  const { assertSegmentViewport } = await import('../segmented-control-browser-contract.mjs');
+  assert.equal(typeof assertSegmentViewport,'function','actual packed witness must enforce the narrow host layout');
+  const bounds={left:16,right:304,width:288};
+  const good={
+    viewport:320,root:{...bounds},buttons:[
+      {left:20,right:112,height:44},{left:114,right:204,height:44},{left:206,right:300,height:44},
+    ],
+    layout:{
+      page:{innerWidth:320,clientWidth:320,scrollWidth:320,bodyScrollWidth:320,scrollX:0},
+      hosts:{provider:{left:0,right:320,width:320},main:{left:0,right:320,width:320,gridTracks:'288px'},section:{...bounds},form:{...bounds},root:{...bounds}},
+      offenders:[],
+    },
+  };
+  assert.doesNotThrow(()=>assertSegmentViewport(good));
+  const page=structuredClone(good);
+  page.layout.page.scrollWidth=380;page.layout.offenders=[{id:'wide-control',right:380,scrollWidth:380}];
+  assert.throws(()=>assertSegmentViewport(page),/page horizontal overflow[\s\S]*wide-control/);
+  const shifted=structuredClone(good);shifted.layout.page.scrollX=21;
+  assert.throws(()=>assertSegmentViewport(shifted),/horizontal viewport offset/);
+  const form=structuredClone(good);form.layout.hosts.form.right=380;
+  assert.throws(()=>assertSegmentViewport(form),/form escapes viewport/);
+  const root=structuredClone(good);root.root.right=380;
+  assert.throws(()=>assertSegmentViewport(root),/segmented root escapes viewport/);
+  const tiny=structuredClone(good);tiny.buttons[0].height=43;
+  assert.throws(()=>assertSegmentViewport(tiny),/segmented item escapes viewport or is too short/);
+  const missing=structuredClone(good);delete missing.layout.hosts.provider;
+  assert.throws(()=>assertSegmentViewport(missing),/provider escapes viewport/);
+});

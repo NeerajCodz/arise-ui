@@ -7,9 +7,33 @@ function snapshot(id, formId, name) {
   const indicator = root?.querySelector('.arise-segmented-control__indicator');
   if (!root || !form || !indicator) return null;
   const bounds = element => {
-    const {left,right,top,bottom,height} = element.getBoundingClientRect();
-    return {left,right,top,bottom,height};
+    const {left,right,top,bottom,width,height} = element.getBoundingClientRect();
+    return {left,right,top,bottom,width,height};
   };
+  // On the narrow real viewport, retain measured owner geometry, not
+  // inferred dimensions. The diagnostics make page-level overflow, a
+  // grid minimum, an offset viewport or a product control identifiable.
+  const clientWidth=document.documentElement.clientWidth;
+  const layoutBox=element=>{
+    if(!element)return null;
+    const computed=getComputedStyle(element);
+    return {...bounds(element),id:element.id||null,tag:element.tagName,slot:element.getAttribute('data-slot'),
+      clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,display:computed.display,
+      gridTracks:computed.gridTemplateColumns,minInline:computed.minInlineSize,maxInline:computed.maxInlineSize,
+      overflowX:computed.overflowX};
+  };
+  const layout=innerWidth<=320?{
+    page:{innerWidth,clientWidth,scrollWidth:document.documentElement.scrollWidth,
+      bodyScrollWidth:document.body.scrollWidth,scrollX,scrollY},
+    hosts:{provider:layoutBox(document.getElementById('root')),main:layoutBox(root.closest('main')),
+      section:layoutBox(root.closest('#segment-contract')),form:layoutBox(form),root:layoutBox(root)},
+    offenders:[...document.body.querySelectorAll('*')].map(element=>{
+      const box=layoutBox(element);
+      const excess=Math.max(0,-box.left,box.right-clientWidth,box.clientWidth>0?box.scrollWidth-box.clientWidth:0);
+      return {box,excess};
+    }).filter(({box,excess})=>box.width>0&&box.height>0&&excess>1)
+      .sort((a,b)=>b.excess-a.excess).slice(0,6).map(({box,excess})=>({...box,excess})),
+  }:undefined;
   const style = getComputedStyle(indicator);
   return {
     root: {...bounds(root), role:root.getAttribute('role'), label:root.getAttribute('aria-label'),
@@ -31,7 +55,8 @@ function snapshot(id, formId, name) {
     })),
     value:new FormData(form).get(name),
     valid:form.matches(':valid'),
-    viewport:document.documentElement.clientWidth,
+    viewport:clientWidth,
+    layout,
     forced:matchMedia('(forced-colors: active)').matches,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
@@ -59,6 +84,27 @@ function selected(state, value, { keyboard = false, paint = false } = {}) {
       'actual decorative indicator was not aligned to radio: '+edge);
   }
   return button;
+}
+
+/** Check the actual fixture owners as well as the actual radio target boxes. */
+export function assertSegmentViewport(state) {
+  const geometry=JSON.stringify(state?.layout??null);
+  const fail=message=>message+': '+geometry;
+  const viewport=state?.viewport;
+  const page=state?.layout?.page;
+  const bounded=box=>box&&Number.isFinite(box.left)&&Number.isFinite(box.right)&&
+    box.width>0&&box.left>=-1&&box.right<=viewport+1;
+  assert.ok(page&&page.innerWidth===320&&viewport>0&&viewport<=320&&page.clientWidth===viewport,
+    fail('missing measured 320px viewport'));
+  assert.ok(page.scrollWidth<=viewport+1&&page.bodyScrollWidth<=viewport+1,
+    fail('page horizontal overflow'));
+  assert.ok(Math.abs(page.scrollX)<=1,fail('horizontal viewport offset'));
+  for(const name of ['provider','main','section','form','root']){
+    assert.ok(bounded(state.layout.hosts?.[name]),fail(name+' escapes viewport'));
+  }
+  assert.ok(bounded(state.root),fail('segmented root escapes viewport'));
+  assert.ok(state.buttons.every(item=>item.left>=-1&&item.right<=viewport+1&&item.height>=44),
+    fail('segmented item escapes viewport or is too short'));
 }
 
 /** Runs unchanged in both installed private direct and generated-wrapper apps. */
@@ -159,14 +205,19 @@ export async function assertPackedSegmentedControls({send,evaluate,click,key,set
       assert.equal(state.reduced,true);assert.ok(state.indicator.duration.every(value=>value===0));
     });
     await viewport(320); await media(true,true); await settle();
-    await evaluate('document.getElementById("segment-mode").scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})');
+    await evaluate(`(() => {
+      document.getElementById("segment-mode").scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+      // Normalize horizontal scroll just as the other packed width gate
+      // does. Do not hide actual overflow or change vertical/focus state.
+      window.scrollTo({top:window.scrollY,left:0,behavior:"instant"});
+    })()`);
+    await settle();
     await verify('320px forced-colors control retains contrast and target bounds',async()=>{
       const state=await read();
       const button=selected(state,destination,{keyboard:true});
       assert.equal(state.forced,true); assert.equal(state.indicator.display,'none');
       assert.match(button.decoration,/underline/);
-      assert.ok(state.root.left>=-1&&state.root.right<=state.viewport+1);
-      assert.ok(state.buttons.every(item=>item.left>=-1&&item.right<=state.viewport+1&&item.height>=44));
+      assertSegmentViewport(state);
     });
     await assertForcedFocus(evaluate,{selector:'#segment-'+destination,minWidth:2});
     const highlight=await evaluate(`(() => {
