@@ -900,6 +900,7 @@ async function main() {
     }
     await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
     await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
+    await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
