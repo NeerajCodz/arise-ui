@@ -12,6 +12,7 @@ import { normalizeVariantColors, resolveColorToken } from '../color-token-resolv
 import { getVersionCssVariables } from '../version-token-loader';
 import './default-field-placeholder.test';
 import './terminal-muted-foreground.test';
+import './neon-choice-ink.test';
 
 test('resolveColorToken maps known palette tokens to hex colors', () => {
   assert.equal(resolveColorToken('var(--green-500)'), '#22c55e');

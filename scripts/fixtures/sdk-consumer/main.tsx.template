@@ -539,6 +539,7 @@ function Consumer() {
       <RadioGroup.Item value="second" id="radio-second" aria-label="Second" />
     </RadioGroup>
     <output id="radio-value">{radio}</output>
+    <RadioGroupSlotCanary />
     <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
     <div id="spinner-static"><Spinner version="default" animated={false} label="Consumer loading (static)" /></div>
 
@@ -586,6 +587,7 @@ function Consumer() {
     </section>
 
     <TerminalMutedControls />
+    <NeonChoiceControls />
 
     <SwitchMotionFixture />
 
@@ -657,6 +659,37 @@ function Consumer() {
     <SelectTriggerSlotCanary />
     <CheckboxSlotCanary />
   </main>;
+}
+
+function NeonChoiceControls() {
+  return <section id="neon-choice-region" aria-label="Neon native selected choices">
+    <button id="neon-choice-origin" type="button">Neon choices</button>
+    <Checkbox version="neon" id="neon-choice-check" defaultChecked aria-label="Neon selected choice"
+      effects="off" ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}} />
+    <Tabs version="neon" defaultValue="a" effects="off">
+      <Tabs.List id="neon-choice-list" aria-label="Neon options">
+        <Tabs.Trigger value="a" id="neon-choice-a" ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>Start</Tabs.Trigger>
+        <Tabs.Trigger value="disabled" id="neon-choice-disabled" disabled>Locked</Tabs.Trigger>
+        <Tabs.Trigger value="b" id="neon-choice-b">Next</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="a">Start panel</Tabs.Content>
+      <Tabs.Content value="b">Next panel</Tabs.Content>
+    </Tabs>
+    <Checkbox version="neon" defaultChecked effects="off" id="neon-caller-check" aria-label="Neon caller choice"
+      className="data-[state=checked]:text-[#abcdef]" />
+    <Checkbox version="neon" defaultChecked effects="off" id="neon-caller-inline" aria-label="Neon inline choice"
+      style={{color:'#334455'}} />
+    <Tabs version="neon" effects="off" defaultValue="a">
+      <Tabs.List asChild ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>
+        <section id="neon-caller-list" className="text-[#aabbcc]" aria-label="Neon caller options">
+          <Tabs.Trigger value="a" asChild ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>
+            <ForwardedButton id="neon-caller-tab" className="data-[state=active]:text-[#123456]">First</ForwardedButton>
+          </Tabs.Trigger>
+          <Tabs.Trigger value="b" id="neon-caller-inactive">Second</Tabs.Trigger>
+        </section>
+      </Tabs.List>
+    </Tabs>
+  </section>;
 }
 
 function CheckboxSlotCanary() {
@@ -808,6 +841,57 @@ function TextareaAutoGrowCanary() {
     <Textarea id="textarea-grow-override" rows={2} autoGrow resize="both" maxHeight={176}
       style={{fieldSizing:'fixed',height:'96px',maxHeight:'180px',resize:'horizontal'}} defaultValue="seed" ref={ref} />
   </section>;
+}
+
+function RadioGroupSlotCanary() {
+  const [changes,setChanges]=useState<string[]>([]);
+  const [submissions,setSubmissions]=useState(0);
+  const [submitted,setSubmitted]=useState('');
+  const [trustedLabel,setTrustedLabel]=useState(false);
+  const [keys,setKeys]=useState<{key:string;id:string;trusted:boolean}[]>([]);
+  const itemRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.radioItemRef=node.tagName;};
+  const callerRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.radioCallerRef=node.tagName;};
+  const callerStyle={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'.25rem'};
+  return <form id="radio-slot-form" aria-label="Caller radio group" style={{display:'grid',gap:'.5rem',minWidth:0}}
+    onSubmit={event=>{event.preventDefault();setSubmissions(n=>n+1);setSubmitted(String(new FormData(event.currentTarget).get('signal')));}}>
+    <button id="radio-slot-before" type="button">Before caller radios</button>
+    <RadioGroup id="radio-slot-group" version="default" name="signal" required orientation="vertical"
+      aria-label="Choose signal" ref={node=>{if(node)node.dataset.radioGroupRef=node.tagName;}}
+      onValueChange={value=>setChanges(values=>[...values,value])}
+      onKeyDownCapture={event=>setKeys(values=>[...values,{key:event.key,id:(event.target as HTMLElement).id,trusted:event.nativeEvent.isTrusted}])}>
+      <div>
+        <label id="radio-slot-label-a" htmlFor="radio-slot-a">Signal Alpha</label>
+        <RadioGroup.Item value="alpha" asChild ref={itemRef} className="h-10 w-24" style={callerStyle}>
+          <ForwardedButton id="radio-slot-a" type="button" ref={callerRef} data-radio-caller="alpha"
+            onClick={event=>setTrustedLabel(event.nativeEvent.isTrusted)}>
+            <span data-radio-decoration aria-hidden="true">+</span><span>Alpha</span>
+          </ForwardedButton>
+        </RadioGroup.Item>
+      </div>
+      <div>
+        <label id="radio-slot-label-blocked" htmlFor="radio-slot-blocked">Signal blocked</label>
+        <RadioGroupItem value="blocked" version="compact" disabled asChild ref={itemRef} className="h-10 w-24" style={callerStyle}>
+          <ForwardedButton id="radio-slot-blocked" type="button" ref={callerRef} data-radio-caller="blocked">
+            <span data-radio-decoration aria-hidden="true">+</span><span>Blocked</span>
+          </ForwardedButton>
+        </RadioGroupItem>
+      </div>
+      <div>
+        <label id="radio-slot-label-b" htmlFor="radio-slot-b">Signal Beta</label>
+        <RadioGroupItem value="beta" version="angular-corner" asChild ref={itemRef} className="h-10 w-24" style={callerStyle}>
+          <ForwardedButton id="radio-slot-b" type="button" ref={callerRef} data-radio-caller="beta">
+            <span data-radio-decoration aria-hidden="true">+</span><span>Beta</span>
+          </ForwardedButton>
+        </RadioGroupItem>
+      </div>
+    </RadioGroup>
+    <button id="radio-slot-submit" type="submit">Submit signal</button>
+    <output id="radio-slot-changes">{JSON.stringify(changes)}</output>
+    <output id="radio-slot-submits">{submissions}</output>
+    <output id="radio-slot-submitted">{submitted}</output>
+    <output id="radio-slot-label-trusted">{String(trustedLabel)}</output>
+    <output id="radio-slot-keys">{JSON.stringify(keys)}</output>
+  </form>;
 }
 
 const container = document.getElementById('root');

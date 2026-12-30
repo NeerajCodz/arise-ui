@@ -53,9 +53,9 @@ const RadioGroupItem = React.forwardRef<React.ComponentRef<typeof RadioGroupItem
         className={cn(radioItemVariants({ type: visualType, size: visualSize, className }))}
         {...props}
       >
-        <RadioGroupIndicatorBase className="flex items-center justify-center">
+        {props.asChild ? props.children : <RadioGroupIndicatorBase className="flex items-center justify-center">
           <Circle className="h-2.5 w-2.5 fill-current text-current drop-shadow-[0_0_2px_currentColor]" />
-        </RadioGroupIndicatorBase>
+        </RadioGroupIndicatorBase>}
       </RadioGroupItemBase>
     );
   }

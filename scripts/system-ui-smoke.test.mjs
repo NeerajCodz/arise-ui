@@ -1853,6 +1853,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
+    await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
 
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });

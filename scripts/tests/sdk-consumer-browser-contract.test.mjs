@@ -501,3 +501,30 @@ test('caller Select popup witness accepts only listbox semantics and a real cont
   }
   assert.throws(() => assertSelectTriggerPopup({...open,expanded:'false'},'caller',true), /linked open listbox/);
 });
+
+test('packed browser cleanup preserves original failure alongside cleanup errors and removes only after confirmed stop',async()=>{
+  const {cleanupConsumerSession}=await import('../sdk-consumer-browser-smoke.mjs');
+  const primary=new Error('actual packed Neon assertion');
+  const cleanup=new Error('ENOTEMPTY: profile cleanup');
+  let stop=false,removed=false;
+  const browser={async stop(){stop=true;}};
+  const remove=async()=>{assert.equal(stop,true);removed=true;throw cleanup;};
+  await assert.rejects(cleanupConsumerSession({browser,scratch:'/test-owned-profile',remove,primary}),error=>{
+    assert.ok(error instanceof AggregateError);assert.deepEqual(error.errors,[primary,cleanup]);return true;
+  });
+  assert.equal(removed,true);
+  const exitFailure=new Error('process close unconfirmed');
+  let removedAfterFailedStop=false;
+  await assert.rejects(cleanupConsumerSession({browser:{async stop(){throw exitFailure;}},scratch:'/test-owned-profile',
+    remove:async()=>{removedAfterFailedStop=true;},primary}),error=>{
+    assert.ok(error instanceof AggregateError);assert.deepEqual(error.errors,[primary,exitFailure]);return true;
+  });
+  assert.equal(removedAfterFailedStop,false);
+  await assert.rejects(cleanupConsumerSession({browser,scratch:'/test-owned-profile',remove:async()=>{},primary}),error=>error===primary);
+  let successfulCleanup=false;
+  await assert.doesNotReject(cleanupConsumerSession({browser,scratch:'/test-owned-profile',remove:async()=>{assert.equal(stop,true);successfulCleanup=true;}}));
+  assert.equal(successfulCleanup,true);
+  await assert.rejects(cleanupConsumerSession({browser,scratch:'/test-owned-profile',remove}),error=>{
+    assert.ok(error instanceof AggregateError);assert.deepEqual(error.errors,[cleanup]);return true;
+  });
+});

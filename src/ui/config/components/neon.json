@@ -12,6 +12,8 @@
       "--ne-secondary": "var(--ne-pink)",
       "--ne-bg": "#050508",
       "--ne-text-primary": "#e6f0ff",
+      "--ne-choice-selected-foreground": "#050508",
+      "--ne-choice-surface-foreground": "var(--ne-text-primary)",
       "--ne-text-secondary": "rgba(230, 240, 255, 0.6)"
     },
     "fonts": {

@@ -30,9 +30,9 @@ const RadioGroupItem = React.forwardRef<
       )}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
+      {props.asChild ? props.children : <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
         <div className="h-2 w-2 bg-current rounded-none" />
-      </RadioGroupPrimitive.Indicator>
+      </RadioGroupPrimitive.Indicator>}
     </RadioGroupPrimitive.Item>
   );
 });
