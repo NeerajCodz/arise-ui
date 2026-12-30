@@ -94,3 +94,38 @@ test('known default Terminal phosphor is readable on its actual provider surface
   const ratio=(a:number[],b:number[])=>{const l=[lum(a),lum(b)];return (Math.max(...l)+.05)/(Math.min(...l)+.05);};
   assert.ok([fill,backdrop,solid].every(surface=>ratio(ink,surface)>=4.5),'known default surfaces only; no claim about arbitrary caller backdrops or other roles');
 });
+
+test('Terminal actual native-paint oracle distinguishes a continuous 2px rectangle from intentional dashed edges and checks the real backing',async()=>{
+  const {terminalNativeProbes,assertTerminalNativePixels}=await import('../../../../../scripts/terminal-card-type-browser.mjs');
+  const box:[number,number,number,number]=[20,30,120,90],probes=terminalNativeProbes(box);
+  const ink=[51,255,102,255],back=[25,49,59];
+  const quiet=probes.map(p=>p.points.map(()=>back.slice()));
+  const nativePixel=([x,y]:number[])=>x>=box[0]&&x<box[2]&&y>=box[1]&&y<box[3]&&
+    (x<box[0]+2||x>=box[2]-2||y<box[1]+2||y>=box[3]-2);
+  const fixture=(dashed:boolean)=>probes.map((p,i)=>p.points.map(point=>p.side!=='backing'&&nativePixel(point)&&(!dashed||i%8<4)?ink.slice(0,3):back.slice()));
+  const solid=fixture(false),outline=fixture(true);
+  const full=assertTerminalNativePixels(probes,solid,quiet,structuredClone(solid),ink,'default');
+  assert.equal(full.minThickness,2);assert.equal(full.maxThickness,2);assert.equal(full.joins,4);assert.deepEqual(full.backing,back);
+  const dash=assertTerminalNativePixels(probes,outline,quiet,structuredClone(outline),ink,'outline');
+  assert.ok(Object.values(dash.sides).every(s=>s.painted>0&&s.clear>0));
+  assert.throws(()=>assertTerminalNativePixels(probes,outline,quiet,structuredClone(outline),ink,'solid'),/gap|thickness/);
+  assert.throws(()=>assertTerminalNativePixels(probes,solid,quiet,structuredClone(solid),ink,'outline'),/dash/);
+  const wide=structuredClone(solid),i=probes.findIndex(p=>p.side==='top');wide[i][4]=ink.slice(0,3);
+  assert.throws(()=>assertTerminalNativePixels(probes,wide,quiet,structuredClone(wide),ink,'default'),/thickness/);
+  const join=probes.findIndex(p=>p.side==='join'),gap=structuredClone(solid);gap[join]=[back.slice()];
+  assert.throws(()=>assertTerminalNativePixels(probes,gap,quiet,structuredClone(gap),ink,'default'),/join has a gap/);
+  const unrestored=structuredClone(solid);unrestored[i][0][0]++;
+  assert.throws(()=>assertTerminalNativePixels(probes,solid,quiet,unrestored,ink,'default'),/restor/);
+});
+
+test('Terminal native border-only peer preserves raw caller geometry, ink and restored context',async()=>{
+  const {assertTerminalPeerState}=await import('../../../../../scripts/terminal-card-type-browser.mjs');
+  const a={viewport:[1440,900],scroll:[0,1000,1425,2800],box:[80,400,336,580],type:'outline',
+    host:{nodeId:1,fill:'rgba(0,0,0,0)',ink:'rgb(51,255,102)'},content:[{nodeId:2,box:[100,420,310,450]}],ancestors:[],
+    border:{widths:['2px','2px','2px','2px'],styles:['dashed','dashed','dashed','dashed'],colors:Array(4).fill('rgb(51,255,102)'),rgba:Array.from({length:4},()=>[51,255,102,255])}};
+  const b=structuredClone(a);b.border.colors=Array(4).fill('rgba(0,0,0,0)');b.border.rgba=Array.from({length:4},()=>[0,0,0,0]);
+  assert.doesNotThrow(()=>assertTerminalPeerState(a,b,a));
+  const moved=structuredClone(b);moved.content[0].box[0]++;assert.throws(()=>assertTerminalPeerState(a,moved,a),/unrelated local/);
+  const opaque=structuredClone(b);opaque.border.rgba[0][3]=255;assert.throws(()=>assertTerminalPeerState(a,opaque,a),/remove only/);
+  const altered=structuredClone(a);altered.host.ink='red';assert.throws(()=>assertTerminalPeerState(a,b,altered),/restored local/);
+});
