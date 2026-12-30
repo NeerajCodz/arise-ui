@@ -56,12 +56,12 @@ export const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxPrimi
         )}
         {...props}
       >
-        <CheckboxIndicatorBase className="flex items-center justify-center text-current">
+        {props.asChild ? props.children : <CheckboxIndicatorBase className="flex items-center justify-center text-current">
           <Check className={cn(
             size === 'sm' ? "h-3 w-3" : size === 'lg' ? "h-5 w-5" : "h-4 w-4",
             "stroke-[3px]"
           )} />
-        </CheckboxIndicatorBase>
+        </CheckboxIndicatorBase>}
       </CheckboxBase>
     );
   }

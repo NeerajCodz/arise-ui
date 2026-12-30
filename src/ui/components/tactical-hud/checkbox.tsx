@@ -17,11 +17,11 @@ const Checkbox = React.forwardRef<
     style={{ ...bracketsStyle, '--corner': '4px', '--width': '1px', '--pip': '0px', ...style } as React.CSSProperties}
     {...props}
   >
-    <CheckboxPrimitive.Indicator
+    {props.asChild ? props.children : <CheckboxPrimitive.Indicator
       className={cn('flex items-center justify-center text-current')}
     >
       <Check className="h-4 w-4" />
-    </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Indicator>}
   </CheckboxPrimitive.Root>
 ));
 Checkbox.displayName = CheckboxPrimitive.Root.displayName;
