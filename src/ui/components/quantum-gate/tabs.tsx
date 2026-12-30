@@ -2,6 +2,7 @@ import * as React from 'react';
 import { TabsPrimitive } from '../_base/tabs';
 import { cn } from '@/lib/utils';
 import { preserveSelectedIrisCallerInk } from './_selected-iris-ink';
+import { handleQuantumTabListFocus } from './_tab-entry-focus';
 import { quantumGateEffectsClass, type QuantumGateEffects } from './_effects';
 
 
@@ -13,7 +14,7 @@ const Tabs = TabsPrimitive.Root;
 const TabsList = React.forwardRef<
   React.ComponentRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> & { effects?: QuantumGateEffects }
->(({ className, effects = 'on', ...props }, ref) => (
+>(({ className, effects = 'on', onFocus, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
@@ -22,6 +23,7 @@ const TabsList = React.forwardRef<
     )}
     style={{ } as React.CSSProperties}
     {...props}
+    onFocus={event => handleQuantumTabListFocus(event, onFocus)}
   />
 ));
 TabsList.displayName = TabsPrimitive.List.displayName;

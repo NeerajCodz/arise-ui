@@ -235,6 +235,9 @@ test('public Quantum tabs retain native full labels with wrapping, auto-height l
         tab('responsive-first','a','First option'),tab('responsive-second','b','Second option'),
         tab('responsive-long','c','AnUnbrokenQuantumLabelLongerThanItsContainer'))),
       h(Tabs,{version,defaultValue:'a',orientation:'vertical'},h(Tabs.List,{id:'vertical-list'},tab('vertical-active','a','Vertical selection'))),
+      h(Tabs,{version,defaultValue:'a',activationMode:'manual'},h(Tabs.List,{asChild:true,onFocus:()=>{}},
+        h('section',{id:'manual-native-list',onFocus:()=>{}},tab('manual-native-selected','a','Selected manual'),
+          tab('manual-native-disabled','disabled','Disabled manual',{disabled:true}),tab('manual-native-other','b','Other manual')))),
       h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id:'caller-list',className:'h-8 flex-nowrap max-w-none min-w-fit'},
         tab('caller-tab','a','Caller label',{className:'whitespace-nowrap wrap-normal max-w-none min-w-fit'}))),
       ...[
@@ -264,6 +267,12 @@ test('public Quantum tabs retain native full labels with wrapping, auto-height l
     assert.match(tag('responsive-list'),/role="tablist"/);
     assert.match(tag('responsive-list'),/aria-orientation="horizontal"/);
     assert.match(tag('vertical-list'),/aria-orientation="vertical"/);
+    assert.match(tag('manual-native-list'),/^<section\b/);assert.match(tag('manual-native-list'),/role="tablist"/);
+    assert.match(tag('manual-native-selected'),/aria-selected="true"/);assert.match(tag('manual-native-other'),/aria-selected="false"/);
+    assert.match(tag('manual-native-disabled'),/\bdisabled=""/);assert.match(tag('manual-native-disabled'),/data-disabled=""/);
+    for(const id of ['manual-native-selected','manual-native-disabled','manual-native-other']) {
+      assert.match(tag(id),/^<button\b/);assert.match(tag(id),/role="tab"/);assert.match(tag(id),/data-radix-collection-item=""/);
+    }
     assert.match(tag('responsive-first'),/aria-selected="true"/);
     assert.match(tag('responsive-second'),/aria-selected="false"/);
     for(const id of ['responsive-first','responsive-second','responsive-long','vertical-active']) {
@@ -404,4 +413,95 @@ test('forced keyboard journey enables media before trusted input and never accep
   await assert.rejects(()=>runQuantumForcedKeyboardJourney(stale.inputs,'post-pointer re-entry',true),/quantum-iris-list.*tablist/);
   assert.deepEqual(stale.events,['media:true','click:quantum-iris-before','key:quantum-iris-check','key:quantum-iris-list','key:quantum-iris-tab-a','media:false'],'extra trusted Tab is characterization only and strict journey still fails');
   assert.equal(stale.diagnostics.length,1);assert.match(stale.diagnostics[0],/strict first-Tab gate FAILED.*quantum-iris-list.*tablist.*next=.*quantum-iris-tab-a/);
+});
+
+// Minimal focus-tree harness for testing the adapter's eligibility and timing
+// rules. The independent packed Chrome first-Tab witness remains the actual
+// integration evidence, including real Radix event ordering and native focus.
+function quantumEntryFixture() {
+  const match=(node,selector)=>selector.split(',').some(item=>{
+    const s=item.trim();if(s===':focus-visible')return node.focusVisible;
+    if(s===':disabled')return node.hasAttribute('disabled');
+    const attrs=[...s.matchAll(/\[([^=\]]+)(?:="([^"]*)")?\]/g)];
+    return attrs.length>0&&attrs.every(([,key,value])=>value===undefined?node.hasAttribute(key):node.getAttribute(key)===value);
+  });
+  class Host {
+    constructor(doc,attrs={}){this.ownerDocument=doc;this.attrs=new Map(Object.entries(attrs));this.children=[];this.parentElement=null;this.focusVisible=true;this.rect={width:10,height:10};this.css={display:'block',visibility:'visible',opacity:'1'};this.listeners=[];this.hits=0;this.canFocus=true;}
+    get isConnected(){return this===this.ownerDocument.body||!!this.parentElement?.isConnected;}
+    get tabIndex(){return Number(this.getAttribute('tabindex')??-1);}
+    getAttribute(name){return this.attrs.get(name)??null;}
+    hasAttribute(name){return this.attrs.has(name);}
+    setAttribute(name,value){this.attrs.set(name,value);}
+    add(...children){for(const child of children){child.parentElement=this;this.children.push(child);}return this;}
+    matches(selector){return match(this,selector);}
+    closest(selector){return this.matches(selector)?this:this.parentElement?.closest(selector)??null;}
+    querySelectorAll(selector){return this.children.flatMap(child=>[...(child.matches(selector)?[child]:[]),...child.querySelectorAll(selector)]);}
+    getBoundingClientRect(){return this.rect;}
+    getClientRects(){return this.rect.width&&this.rect.height?[this.rect]:[];}
+    focus(){this.hits++;if(this.canFocus)this.ownerDocument.activeElement=this;}
+    addEventListener(name,handler,capture){this.listeners.push({name,handler,capture});}
+    removeEventListener(name,handler,capture){this.listeners=this.listeners.filter(item=>item.name!==name||item.handler!==handler||item.capture!==capture);}
+    dispatchEntry(){for(const item of [...this.listeners])if(item.name==='rovingFocusGroup.onEntryFocus')item.handler({target:this,defaultPrevented:true});}
+  }
+  const doc={defaultView:{HTMLElement:Host,getComputedStyle:node=>node.css}};
+  const make=attrs=>new Host(doc,attrs);doc.body=make({});
+  const list=make({role:'tablist','data-orientation':'horizontal',tabindex:'0'});
+  const tab=(id,selected=false,index=-1)=>make({id,role:'tab','data-radix-collection-item':'',tabindex:String(index),'aria-selected':String(selected)});
+  const first=tab('first'),current=tab('current',false,0),selected=tab('selected',true);
+  const outside=make({id:'outside',tabindex:'0'});list.add(first,current,selected);doc.body.add(outside,list);doc.activeElement=list;
+  const event=(target=list,trusted=true)=>({target,currentTarget:list,isTrusted:trusted,defaultPrevented:false,nativeEvent:{defaultPrevented:false},
+    preventDefault(){this.defaultPrevented=true;this.nativeEvent.defaultPrevented=true;}});
+  return {doc,make,list,tab,first,current,selected,outside,event};
+}
+
+test('Quantum keyboard re-entry selects only a same-list eligible registered tab and preserves native state', async () => {
+  const { handleQuantumTabListFocus }=await import('../../../src/ui/components/quantum-gate/_tab-entry-focus.ts');
+  const cases=[
+    ['selected',()=>{},'selected'],
+    ['disabled selected',f=>f.selected.setAttribute('disabled',''),'current'],
+    ['aria disabled selected',f=>f.selected.setAttribute('aria-disabled','true'),'current'],
+    ['Radix disabled selected',f=>f.selected.setAttribute('data-disabled',''),'current'],
+    ['hidden selected',f=>f.selected.css.visibility='hidden','current'],
+    ['unrendered selected',f=>f.selected.rect.width=0,'current'],
+    ['inert ancestor selected',f=>f.selected.setAttribute('inert',''),'current'],
+    ['invisible selected',f=>f.selected.css.opacity='0','current'],
+    ['disabled selected and current',f=>{f.selected.setAttribute('disabled','');f.current.setAttribute('disabled','');},'first'],
+    ['selected no focus',f=>f.selected.canFocus=false,'current'],
+    ['all ineligible',f=>{f.selected.setAttribute('hidden','');f.current.setAttribute('disabled','');f.first.setAttribute('aria-hidden','true');},'list'],
+  ];
+  for(const [label,change,winner] of cases){
+    const f=quantumEntryFixture();change(f);
+    const expectedSelection=[f.first,f.current,f.selected].map(n=>[n.getAttribute('aria-selected'),n.tabIndex]);
+    const nested=f.make({role:'tablist',tabindex:'0'}).add(f.tab('nested-selected',true,0));
+    const ordinary=f.make({role:'tab',tabindex:'0','aria-selected':'true'});f.list.add(nested,ordinary);
+    handleQuantumTabListFocus(f.event());assert.equal(f.doc.activeElement,f.list,label+' never focuses synchronously');
+    await Promise.resolve();assert.equal(f.doc.activeElement,f[winner],label);
+    assert.equal(nested.children[0].hits,0,label+' nested list excluded');assert.equal(ordinary.hits,0,label+' unregistered role tab excluded');
+    assert.deepEqual([f.first,f.current,f.selected].map(n=>[n.getAttribute('aria-selected'),n.tabIndex]),expectedSelection,label+' selection/tabIndex remain Radix-owned (including manual mode)');
+    assert.equal(f.list.listeners.length,0,label+' temporary native listener removed');
+  }
+});
+
+test('Quantum re-entry defers to native dispatch, caller prevention and intentional focus or leave', async () => {
+  const { handleQuantumTabListFocus }=await import('../../../src/ui/components/quantum-gate/_tab-entry-focus.ts');
+  for(const [label,setup,after] of [
+    ['pointer-visible false',f=>{f.list.focusVisible=false;return f.event()},()=>{}],
+    ['untrusted focus',f=>f.event(f.list,false),()=>{}],
+    ['direct child/arrow focus',f=>{f.doc.activeElement=f.current;return f.event(f.current)},()=>{}],
+    ['caller child prevented before parent',f=>{const e=f.event();e.preventDefault();return e},()=>{}],
+    ['caller ancestor prevented later',f=>f.event(),(f,e)=>e.preventDefault()],
+    ['native entry event dispatched and blocked',f=>f.event(),f=>f.list.dispatchEntry()],
+    ['native entry focused current',f=>f.event(),f=>{f.list.dispatchEntry();f.current.focus()}],
+    ['Shift+Tab leave or caller moves focus',f=>f.event(),f=>f.outside.focus()],
+    ['root detached',f=>f.event(),f=>{f.list.parentElement=null;}],
+    ['root inert',f=>f.event(),f=>f.list.setAttribute('inert','')],
+  ]){
+    const f=quantumEntryFixture();const e=setup(f);let calls=0;
+    handleQuantumTabListFocus(e,()=>{calls++;});after(f,e);const expected=f.doc.activeElement;await Promise.resolve();
+    assert.equal(calls,1,label+' caller receives original event even when already prevented');
+    assert.equal(f.doc.activeElement,expected,label);assert.equal(f.selected.hits,0,label+' no fallback focus');assert.equal(f.list.listeners.length,0,label+' listener cleaned');
+  }
+  const prevented=quantumEntryFixture();let parentCalls=0;handleQuantumTabListFocus(prevented.event(),event=>{parentCalls++;event.preventDefault();});await Promise.resolve();
+  assert.equal(parentCalls,1);assert.equal(prevented.doc.activeElement,prevented.list);assert.equal(prevented.selected.hits,0);
+  const moved=quantumEntryFixture();handleQuantumTabListFocus(moved.event(),()=>moved.outside.focus());await Promise.resolve();assert.equal(moved.doc.activeElement,moved.outside);
 });
