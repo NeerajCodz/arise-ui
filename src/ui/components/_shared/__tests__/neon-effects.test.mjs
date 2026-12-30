@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { getNeonGlow } from '../../neon/_effects.ts';
+// Pure receipt regressions also run in the existing source-contract CI lane.
+import '../../../../../scripts/tests/neon-paint-witness.test.mjs';
 
 const glow = {
   default: 'shadow-[0_0_10px_var(--ne-primary)]',
