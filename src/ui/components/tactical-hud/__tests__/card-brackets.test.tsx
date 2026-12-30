@@ -232,3 +232,30 @@ test('Tactical receipt permits only A-local distant paired extent while B/A-prim
   assert.throws(()=>assertTacticalCaptureState('A',a,missing),/geometry\/paint changed/);
   assert.throws(()=>assertTacticalPeerState(a,b,a),/raw paint-only peer and restored context differ/);
 });
+
+test('Tactical powered outline diagnostic is narrowly gated to the actual clear-L failure and only changes its verified wrapper filter',async()=>{
+  const {tacticalMarkProbes,tacticalHaloGrid,shouldDiagnoseTacticalHalo,assertTacticalFilterOnly}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
+  const state={type:'outline',variant:'default',pressed:'true',forced:false,reduced:false,viewport:[1440,900],box:[20,30,276,170]};
+  const error=new assert.AssertionError({message:'Tactical tl open L interior unexpected paint {"a":[[28,31,38]],"b":[[28,28,34]]}'});
+  const label='1440 outline without pips';
+  assert.equal(shouldDiagnoseTacticalHalo(label,state,error),true);
+  for(const variant of [{...state,pressed:'false'},{...state,type:'default'},{...state,forced:true},{...state,viewport:[320,900]}])
+    assert.equal(shouldDiagnoseTacticalHalo(label,variant,error),false);
+  assert.equal(shouldDiagnoseTacticalHalo('1440 default effects on',state,error),false);
+  assert.equal(shouldDiagnoseTacticalHalo(label,state,new Error(error.message)),false);
+  assert.equal(shouldDiagnoseTacticalHalo(label,state,new assert.AssertionError({message:'Tactical other open L interior unexpected paint'})),false);
+  const probe=tacticalMarkProbes(state.box,false).find(p=>p.label==='tl open L interior')!;
+  const grid=tacticalHaloGrid(probe,state.box);
+  assert.deepEqual(probe.points,[[25,35]]);assert.equal(grid.points.length,25);
+  assert.deepEqual(grid.points[0],[23,33]);assert.deepEqual(grid.points[12],[25,35]);assert.deepEqual(grid.points[24],[27,37]);
+  const filter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+  const before={...state,ancestors:[{nodeId:1,filter,box:[20,30,276,170]},{nodeId:2,filter:'none',box:[0,0,1440,900]}],
+    marks:[{box:[20,30,35,45],rgba:[0,255,170,255]}],focus:{active:3},motion:{finite:[],fonts:'loaded'}};
+  const after=structuredClone(before);after.ancestors[0].filter='none';
+  assert.doesNotThrow(()=>assertTacticalFilterOnly(before,after,0,filter,'none'));
+  const moved=structuredClone(after);moved.marks[0].box[0]++;
+  assert.throws(()=>assertTacticalFilterOnly(before,moved,0,filter,'none'),/only the verified wrapper filter/);
+  const wrong=structuredClone(after);wrong.ancestors[1].filter='brightness(1.1)';
+  assert.throws(()=>assertTacticalFilterOnly(before,wrong,0,filter,'none'),/only the verified wrapper filter/);
+  assert.throws(()=>assertTacticalFilterOnly(before,after,1,filter,'none'),/actual wrapper filter/);
+});
