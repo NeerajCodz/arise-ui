@@ -1,0 +1,27 @@
+/* Clock ticks are data; only their decorative colon separators may pulse.
+ * Keep the punctuation visible, end the enhancement within four seconds,
+ * and do not dim the digits or affect layout. */
+[data-arise-clock-separator] {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-arise-clock-separator="pulse"] {
+    animation: arise-clock-separator-pulse 2s ease-in-out 2;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-arise-clock-separator="pulse"] {
+    animation: none;
+  }
+}
+
+@keyframes arise-clock-separator-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
