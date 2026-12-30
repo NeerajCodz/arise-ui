@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import '../../../scripts/tests/switch-motion.test.mjs';
+import '../../../scripts/tests/switch-motion-browser.test.mjs';
 const read = name => readFileSync(new URL(`../../../${name}`, import.meta.url), 'utf8');
 
 test('explicit visual aliases take precedence while the historical outline variant survives the handler default', async () => {

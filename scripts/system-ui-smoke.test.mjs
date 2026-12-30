@@ -1733,6 +1733,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
 
+    const { assertGallerySwitchMotion } = await import('./switch-motion-browser.mjs');
+    await assertGallerySwitchMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
+    console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
+
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
     const progress = await evaluate(`[...document.querySelectorAll('main [data-showcase-family]')].map(tile => {
