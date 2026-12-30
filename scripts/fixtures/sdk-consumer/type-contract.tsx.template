@@ -6,8 +6,8 @@ import {
   type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
+  Card, type CardProps, type CardComponentProps, type Version,
 } from '@arise-ui/sdk-preview';
-import { Card, type CardProps, type CardComponentProps, type Version } from '@arise-ui/sdk-preview';
 
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
 type Assert<T extends true> = T;
