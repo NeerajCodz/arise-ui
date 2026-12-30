@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { ReactElement } from 'react';
+import { createElement, type ComponentPropsWithoutRef, type ReactElement } from 'react';
+import { Root as RadixProgressRoot } from '@radix-ui/react-progress';
+import { Progress as DefaultProgress } from '../../../src/ui/components/default/progress';
+import { Progress as MatrixProgress } from '../../../src/ui/components/matrix-grid/progress';
 import { renderToPipeableStream } from 'react-dom/server';
 import { Progress } from '../src';
 import { VERSIONS } from '../../../src/ui/types/common';
@@ -240,3 +243,73 @@ test('generated Slot geometry stays below caller classes even when family effect
     assert.match(css, /\.overflow-visible \{\s*overflow: visible;/);
   }
 });
+
+// A React component can forward Slot props to an intrinsically different host.
+// In particular it can render a void node or supply raw HTML itself, neither
+// of which may accept children inserted by the library.
+function CustomLeaf(props: ComponentPropsWithoutRef<'img'>) {
+  return <img {...props} alt="Caller artwork" />;
+}
+function CustomRaw(props: ComponentPropsWithoutRef<'span'>) {
+  return <span {...props} dangerouslySetInnerHTML={{ __html: '<em>Caller raw content</em>' }} />;
+}
+function CustomSection(props: ComponentPropsWithoutRef<'section'>) {
+  return <section {...props} />;
+}
+
+const opaqueHostProps = (id: string) => ({
+  id, className: 'opaque-caller', style: { height: 25 },
+});
+const opaqueSlotCases = [
+  { name: 'custom void component', tag: 'img', content: null,
+    child: (id: string) => <CustomLeaf {...opaqueHostProps(id)} /> },
+  { name: 'custom raw HTML component', tag: 'span', content: '<em>Caller raw content</em>',
+    child: (id: string) => <CustomRaw {...opaqueHostProps(id)} /> },
+  { name: 'custom SECTION component', tag: 'section', content: '<em>Caller section content</em>',
+    child: (id: string) => <CustomSection {...opaqueHostProps(id)}><em>Caller section content</em></CustomSection> },
+  { name: 'custom-element host', tag: 'arise-custom-track', content: '<em>Custom element content</em>',
+    child: (id: string) => createElement('arise-custom-track', { id }, <em>Custom element content</em>) },
+];
+const opaqueSlotRootProps = {
+  asChild: true, value: 13, max: 20, getValueLabel: (value: number, max: number) => `${value} of ${max}`,
+  className: 'opaque-root', style: { width: 171, height: 11 },
+};
+
+function assertOpaqueSlot(markup: string, id: string, sample: typeof opaqueSlotCases[number]) {
+  const match = markup.match(new RegExp(`<${sample.tag}[^>]*id="${id}"[^>]*>`));
+  assert.ok(match, `missing caller-owned ${sample.tag} for ${id}`);
+  const root = match[0];
+  assert.match(root, /role="progressbar"/);
+  assert.match(root, /aria-valuenow="13"/);
+  assert.match(root, /aria-valuemin="0"/);
+  assert.match(root, /aria-valuemax="20"/);
+  assert.match(root, /aria-valuetext="13 of 20"/);
+  assert.match(root, /data-state="loading"/);
+  assert.doesNotMatch(root, /translateX|:isolate/);
+  if (sample.tag !== 'arise-custom-track') {
+    assert.match(root, /class="[^"]*opaque-root[^"]*opaque-caller/);
+    assert.match(root, /width:171px/);
+    assert.match(root, /height:25px/);
+    if (sample.tag === 'img') assert.match(root, /alt="Caller artwork"/);
+  }
+  if (sample.content) assert.ok(markup.slice(markup.indexOf(root) + root.length).startsWith(sample.content),
+    `caller content lost or displaced for ${id}`);
+  assert.doesNotMatch(markup, /aria-hidden="true"|translateX\(/, 'opaque hosts must not acquire library children');
+}
+
+for (const sample of opaqueSlotCases) {
+  test(`direct family Progress preserves a ${sample.name} through standard Radix projection`, async () => {
+    const raw = await renderProgress(<RadixProgressRoot {...opaqueSlotRootProps}>{sample.child('raw-control')}</RadixProgressRoot>);
+    assertOpaqueSlot(raw, 'raw-control', sample);
+    for (const [name, Family] of [['default', DefaultProgress], ['matrix-grid', MatrixProgress]] as const) {
+      const markup = await renderProgress(<Family {...opaqueSlotRootProps}>{sample.child(name)}</Family>);
+      assertOpaqueSlot(markup, name, sample);
+    }
+  });
+  test(`public Progress preserves a ${sample.name} in every theme without assuming its children are safe`, async () => {
+    const markup = await renderProgress(<main>{VERSIONS.map(family =>
+      <Progress key={family} version={family} {...opaqueSlotRootProps}>{sample.child(family)}</Progress>
+    )}</main>);
+    for (const family of VERSIONS) assertOpaqueSlot(markup, family, sample);
+  });
+}

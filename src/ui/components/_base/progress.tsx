@@ -1,6 +1,12 @@
 import * as ProgressPrimitive from '@radix-ui/react-progress';
 import * as React from 'react';
 
+/**
+ * `asChild` projects Progress onto the caller's Slot host. Generated range
+ * paint is added only to supported intrinsic HTML containers without raw HTML.
+ * Opaque/custom components, custom elements, void and special-content hosts
+ * keep their own children via standard Radix projection; they own any fill.
+ */
 export interface ProgressRootProps
   extends React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> {
   /** Marks the amount as unknown even if a previous value is still held by the caller. */
@@ -139,8 +145,9 @@ export function progressFamilyTrackClasses(asChild: boolean | undefined, classes
     : classes;
 }
 
-// Only inject a library layer into ordinary HTML containers. Native controls,
-// void nodes, and special-content parents retain standard Radix projection.
+// Only known intrinsic containers can accept the generated phrasing layer.
+// Opaque React components and custom elements may render a void or raw-HTML
+// host, or have special child requirements; never inject into those.
 const TRACK_CONTAINER_TAGS = new Set([
   'a', 'abbr', 'address', 'article', 'aside', 'b', 'blockquote', 'button',
   'caption', 'cite', 'code', 'data', 'dd', 'div', 'dt', 'em',
@@ -179,11 +186,9 @@ export function progressFamilyChildren(
   paint: React.ReactNode,
 ): React.ReactNode {
   if (!asChild) return paint;
-  if (!React.isValidElement<ProgressSlotHostProps>(children) || children.type === React.Fragment) return children;
-  if (children.props.dangerouslySetInnerHTML != null) return children;
-  if (typeof children.type === 'string'
-    && !TRACK_CONTAINER_TAGS.has(children.type)
-    && !children.type.includes('-')) return children;
+  if (!React.isValidElement<ProgressSlotHostProps>(children)) return children;
+  if (typeof children.type !== 'string' || !TRACK_CONTAINER_TAGS.has(children.type)
+    || children.props.dangerouslySetInnerHTML != null) return children;
 
   // The family fill is a behind-content, noninteractive sibling of the original
   // caller children. A local stacking context is a low-priority default, so
