@@ -50,3 +50,15 @@ test('decorative hover and focus glow on native field components is optional wit
     assert.ok(code.includes(focusClass), file);
   }
 });
+
+test('Neon Card keeps a continuous native tube with layered optional light and caller shadow inference', () => {
+  const card=source('card.tsx');
+  assert.match(card,/rounded-none border-2 border-\[var\(--ne-primary\)\] bg-\[var\(--ne-bg\)\] text-\[var\(--ne-text\)\]/);
+  assert.match(card,/inset_0_0_6px_color-mix\(in_srgb,transparent_80%,var\(--ne-primary\)\)/);
+  assert.match(card,/inset_0_0_6px_color-mix\(in_srgb,transparent_70%,var\(--ne-primary\)\)/);
+  assert.match(card,/0_0_40px_color-mix\(in_srgb,transparent_80%,var\(--ne-primary\)\)/);
+  assert.match(card,/forced-colors:shadow-none/);
+  assert.match(card,/isNeonEffectEnabled\(effects\)/);
+  assert.match(card,/twMerge\(/);
+  assert.doesNotMatch(card,/\banimate-|clipPath\s*:|clipPath=|cyber-shape-frame/);
+});

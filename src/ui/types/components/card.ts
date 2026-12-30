@@ -2,11 +2,11 @@
  * Card Component Type Definitions
  */
 
-import { type Version, type Variant, type VariantColors, type Size, VERSIONS } from '../common';
+import { type Version, type Variant, type VariantColors, type Size, type BaseUIProps, VERSIONS } from '../common';
 import type React from 'react';
 
 /**
- * All available versions for Card component (all 19 version names)
+ * All available versions for Card component (all 21 version names)
  */
 export type CardVersion = Version;
 
@@ -51,6 +51,38 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Visual effects */
   effects?: string;
 }
+
+/**
+ * The Card families that render the caller's element through CardBase Slot.
+ * Ordinary Cards keep accepting the full, open-ended CardVersion.
+ */
+type CardSlotVersion =
+  | 'angular-corner' | 'border' | 'circuit-board' | 'compact' | 'data-panel'
+  | 'default' | 'energy-shield' | 'holo-frame' | 'large' | 'pill'
+  | 'quantum-gate' | 'raised' | 'tactical-hud' | 'tech-panel' | 'terminal-window';
+
+type CardNativeHostProps =
+  | { asChild?: false }
+  | { asChild: boolean; children: React.ReactElement };
+
+type CardFamilyHostProps = CardNativeHostProps & (
+  | { version?: CardSlotVersion; showLights?: never }
+  | { version: 'tech-panel'; showLights?: boolean }
+);
+
+/**
+ * Props accepted by the public Card component, including family-specific options.
+ * Omitted version resolves to default. A slotted Card requires one caller-owned
+ * element; Tech Panel's decorative lights are omitted when asChild is true.
+ * The public Card ref retains HTMLDivElement for compatibility; attach a
+ * specifically typed ref to the caller-owned child for its actual host.
+ *
+ * CardProps remains the common/extendable interface for ordinary Card callers.
+ */
+export type CardComponentProps = CardProps & BaseUIProps & (
+  | { asChild?: never; showLights?: never }
+  | CardFamilyHostProps
+);
 
 /**
  * Card header props
