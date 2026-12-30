@@ -1,0 +1,123 @@
+/* Gallery only: the private SDK does not import this stylesheet. */
+.arise-docs-search {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  margin-block-end: 2rem;
+  padding: clamp(0.875rem, 2vw, 1.25rem);
+  color: var(--docs-ink);
+}
+
+.arise-docs-search-frame {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--docs-surface);
+  pointer-events: none;
+  --cyber-cut-tl: 12px;
+  --cyber-cut-tr: 12px;
+  --cyber-cut-br: 12px;
+  --cyber-cut-bl: 12px;
+  --cyber-border-color: var(--docs-frame);
+}
+
+.arise-docs-search label {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.arise-docs-search-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.arise-docs-search-controls :is(input, button) {
+  min-block-size: 44px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border: 1px solid var(--docs-frame);
+  background: var(--docs-background);
+  color: var(--docs-ink);
+  padding: 0.5rem 0.75rem;
+}
+
+.arise-docs-search-controls input {
+  width: 100%;
+  appearance: none;
+}
+
+/* The explicit native clear button is the single clear affordance. */
+.arise-docs-search-controls input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.arise-docs-search-controls input::placeholder {
+  color: var(--docs-visible-accent);
+}
+
+.arise-docs-search-controls button {
+  font-weight: 600;
+  min-inline-size: 44px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.arise-docs-search-controls button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.arise-docs-search-controls button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--docs-background) 82%, var(--docs-accent));
+}
+
+.arise-docs-search-controls :is(input, button):focus-visible {
+  outline: 2px solid var(--docs-focus);
+  outline-offset: 3px;
+}
+
+.arise-docs-search [role='status'] {
+  font-size: 0.875rem;
+}
+
+.arise-docs-search-empty {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px dashed var(--docs-frame);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 380px) {
+  .arise-docs-search-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arise-docs-search-controls button {
+    justify-self: stretch;
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-docs-search-controls :is(input, button) {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+  .arise-docs-search-controls input::placeholder,
+  .arise-docs-search-controls button:disabled {
+    color: GrayText;
+    opacity: 1;
+  }
+  .arise-docs-search-controls button:disabled {
+    border-color: GrayText;
+  }
+  .arise-docs-search-controls :is(input, button):focus-visible {
+    outline-color: Highlight;
+  }
+}

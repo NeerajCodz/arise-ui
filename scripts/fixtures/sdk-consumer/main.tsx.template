@@ -75,7 +75,7 @@ const consumerInventory = [
 
 function Consumer() {
   const { mode } = useTheme();
-  const { colors, variables, currentTheme } = useColors();
+  const { colors, variables, currentTheme, setTheme } = useColors();
   const { version, setVersion } = useVersion();
   const panel = useRef<HTMLElement>(null);
   const [panelRef, setPanelRef] = useState('');
@@ -109,6 +109,10 @@ function Consumer() {
       <div>Color theme: <output id="color-theme">{currentTheme}</output></div>
       <div>Color data: <output id="color-data">{colors ? 'present' : 'missing'}</output></div>
       <div>Accent token: <output id="accent-token">{variables['--df-accent'] ?? ''}</output></div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }} aria-label="Palette fixture">
+        <button id="select-cyan-palette" type="button" aria-pressed={currentTheme === 'cyan'} onClick={() => setTheme('cyan')}>Cyan palette</button>
+        <button id="select-dark-palette" type="button" aria-pressed={currentTheme === 'dark'} onClick={() => setTheme('dark')}>Dark palette</button>
+      </div>
       <div>Version: <output id="current-version">{version}</output></div>
       <button id="switch-version" type="button" onClick={() => setVersion('angular-corner')}>Switch family</button>
       <Button id="inherited-button">Inherited</Button>

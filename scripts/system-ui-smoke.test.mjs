@@ -12,6 +12,7 @@ import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoint
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
+import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
 
 const origin = 'http://127.0.0.1:4173';
@@ -1057,6 +1058,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
 
+    await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
+
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
     for(const [family,cuts,stroke] of [
@@ -1216,6 +1219,173 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await selectCircuitType('outline');
     console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
 
+    // Energy Shield: use the real gallery's solid Card, not a replacement
+    // element or diagnostic dye, and hold the wrapper glow constant while
+    // comparing the new plasma shadow with a same-host paint-only peer.
+    const energyCard='[data-showcase-family="energy-shield"] [data-type][data-size]';
+    const energyState=()=>evaluate(`(() => {
+      const c=document.querySelector(${JSON.stringify(energyCard)}),b=document.querySelector(${JSON.stringify(effectsButton)});
+      if(!c||!b) return null;
+      const style=getComputedStyle(c),title=c.querySelector('h3'),rect=c.getBoundingClientRect();
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+      const ctx=canvas.getContext('2d'),rgba=color=>{
+        ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
+      };
+      return {type:c.dataset.type,variant:c.dataset.variant,pressed:b.getAttribute('aria-pressed'),
+        forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+        fill:style.backgroundColor,ink:style.color,titleInk:getComputedStyle(title).color,
+        fillRgba:rgba(style.backgroundColor),titleRgba:rgba(getComputedStyle(title).color),
+        shadow:style.boxShadow,twShadow:style.getPropertyValue('--tw-shadow').trim(),
+        edges:['Top','Right','Bottom','Left'].map(side=>[style['border'+side+'Width'],style['border'+side+'Style'],style['border'+side+'Color']]),
+        clip:style.clipPath,box:[rect.left,rect.top,rect.right,rect.bottom],size:[rect.width,rect.height],
+        role:c.getAttribute('role'),tabIndex:c.getAttribute('tabindex')};
+    })()`);
+    const energyNativeEdge=s=>assert.ok(s.clip==='none'&&s.edges.every(([width,line,color])=>width==='1px'&&line==='solid'&&opaqueColor(color)),
+      'Energy Card native perimeter missing: '+JSON.stringify(s.edges));
+    const energyQuiet=s=>!/(?:^|\W)(?:12|16|24)px\b/.test(s.twShadow)&&!/(?:^|\W)(?:12|16|24)px\b/.test(s.shadow);
+    function energyContrast(s) {
+      assert.equal(s.fillRgba[3],255,'solid shield backing must be opaque');
+      assert.equal(s.titleRgba[3],255,'solid shield title must be opaque');
+      const lum=rgba=>rgba.slice(0,3).reduce((sum,byte,i)=>{
+        const c=byte/255;return sum+(c<=.04045?c/12.92:((c+.055)/1.055)**2.4)*[.2126,.7152,.0722][i];
+      },0);
+      const values=[lum(s.fillRgba),lum(s.titleRgba)];
+      const ratio=(Math.max(...values)+.05)/(Math.min(...values)+.05);
+      assert.ok(ratio>=4.5,'actual Energy solid title contrast: '+ratio.toFixed(2)+':1');
+      return ratio;
+    }
+    async function selectEnergyType(type) {
+      await evaluate(`(() => {const select=document.querySelector(${JSON.stringify(typeField)});select.value=${JSON.stringify(type)};
+        select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await poll('actual Energy Card '+type,async()=>(await energyState())?.type===type);
+    }
+    const initialEnergy=await energyState();
+    assert.equal(initialEnergy.type,'outline');assert.equal(initialEnergy.pressed,'false');
+    assert.equal(initialEnergy.forced,false);assert.equal(initialEnergy.reduced,false);
+    await selectEnergyType('solid');
+    await delay(450); // the Card's existing 400ms paint transition
+    const plainEnergy=await energyState();
+    energyNativeEdge(plainEnergy);assert.ok(energyQuiet(plainEnergy));
+    assert.equal(plainEnergy.role,null);assert.equal(plainEnergy.tabIndex,null,'static Card must not add a tab stop');
+    const solidContrast=energyContrast(plainEnergy);
+
+    await click(effectsButton);
+    await poll('actual Energy solid plasma on',async()=>{const s=await energyState();return s?.pressed==='true'&&s.twShadow.includes('inset')&&s.twShadow.includes('24px');});
+    await delay(450);
+    const chargedEnergy=await energyState();
+    energyNativeEdge(chargedEnergy);energyContrast(chargedEnergy);
+    for(const value of [chargedEnergy.twShadow,chargedEnergy.shadow]) {
+      assert.match(value,/\binset\b/);
+      for(const length of ['16px','12px','24px']) assert.ok(value.includes(length),'missing solid plasma radius '+length);
+    }
+    for(const key of ['edges','fill','ink','titleInk','size','role','tabIndex']) assert.deepEqual(chargedEnergy[key],plainEnergy[key],'Energy plasma changed '+key);
+
+    await evaluate('document.querySelector('+JSON.stringify(energyCard)+').scrollIntoView({block:"center",behavior:"instant"})');
+    await settle();
+    const energyBox=(await energyState()).box,[el,et,er,eb]=energyBox;
+    const emx=(el+er)/2,emy=(et+eb)/2;
+    const insetPoints=[[el+4,emy],[er-4,emy],[emx,et+4],[emx,eb-4]];
+    const outerPoints=[[el-4,emy],[er+4,emy],[emx,et-4],[emx,eb+4]];
+    const energyViewport=await evaluate('[innerWidth,innerHeight,devicePixelRatio]');
+    assert.equal(energyViewport[2],1);
+    const energyPoints=[...insetPoints,...outerPoints];
+    assert.ok(energyPoints.every(([x,y])=>x>=2&&y>=2&&x<energyViewport[0]-2&&y<energyViewport[1]-2),'Energy paint probes must be onscreen');
+    const energyShot=async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);return data;};
+    const actualEnergyPixels=await energyShot();
+    const originalEnergyAttrs=await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});
+      return {style:c.getAttribute('style'),className:c.getAttribute('class')};})()`);
+    async function restoreEnergyAttrs() {
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)}),attrs=${JSON.stringify(originalEnergyAttrs)};
+        for(const [name,value] of [['style',attrs.style],['class',attrs.className]]) {
+          if(value===null)c.removeAttribute(name);else c.setAttribute(name,value);
+        }})()`);
+      await settle();
+    }
+    try {
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});
+        c.style.transition='none';c.style.setProperty('--tw-shadow','0 0 #0000');})()`);
+      await settle();
+      const peer=await energyState();
+      assert.ok(energyQuiet(peer));assert.deepEqual(peer.box,energyBox);assert.deepEqual(peer.edges,chargedEnergy.edges);assert.equal(peer.fill,chargedEnergy.fill);
+      const peerEnergyPixels=await energyShot();
+      const energyDeltas=await evaluate(`(async () => {
+        const points=${JSON.stringify(energyPoints)},viewport=${JSON.stringify(energyViewport)};
+        async function sample(png) {
+          const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
+          try {
+            if(bitmap.width!==viewport[0]||bitmap.height!==viewport[1]) throw Error('Energy screenshot viewport mismatch');
+            const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+            const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);
+            return points.map(([x,y])=>Array.from(ctx.getImageData(Math.floor(x)-1,Math.floor(y)-1,3,3).data));
+          } finally {bitmap.close();}
+        }
+        const [on,off]=await Promise.all([sample(${JSON.stringify(actualEnergyPixels)}),sample(${JSON.stringify(peerEnergyPixels)})]);
+        return on.map((colors,i)=>Math.max(...colors.map((value,j)=>j%4===3?0:Math.abs(value-off[i][j]))));
+      })()`);
+      assert.equal(energyDeltas.length,8);
+      // The ordinary soft glow must change visible RGB channels in all four
+      // inner and all four outer edge neighborhoods; no added diagnostic ink.
+      assert.ok(energyDeltas.every(delta=>delta>=10),'Energy visible inset/edge pixels missing: '+JSON.stringify(energyDeltas));
+
+      // Browser CSS probes complement the direct/public Card-prop SSR checks.
+      // Apply the ordinary compiled shadow-none utility and then a caller
+      // inline shadow on the same host, restoring all attributes afterward.
+      await restoreEnergyAttrs();
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.style.transition='none';c.classList.add('shadow-none');})()`);
+      await settle();
+      const callerNone=await energyState();
+      assert.ok(energyQuiet(callerNone),'compiled caller shadow-none must suppress plasma');
+      assert.deepEqual(callerNone.edges,chargedEnergy.edges);assert.equal(callerNone.fill,chargedEnergy.fill);
+      await restoreEnergyAttrs();
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.style.transition='none';
+        c.style.boxShadow='rgb(12, 34, 56) 1px 2px 3px 4px';})()`);
+      await settle();
+      const callerInline=await energyState();
+      assert.equal(callerInline.shadow,'rgb(12, 34, 56) 1px 2px 3px 4px','inline caller shadow must win');
+      assert.deepEqual(callerInline.edges,chargedEnergy.edges);assert.equal(callerInline.fill,chargedEnergy.fill);
+    } finally {
+      await restoreEnergyAttrs();
+      await delay(450);
+    }
+
+    await setMedia(true,false);
+    await delay(450);
+    try {
+      const forcedEnergy=await energyState();
+      assert.equal(forcedEnergy.pressed,'true');assert.equal(forcedEnergy.forced,true);assert.ok(energyQuiet(forcedEnergy));
+      energyNativeEdge(forcedEnergy);
+      // The ordinary gallery card is static. Exercise only a caller's opt-in
+      // focus affordance with a temporary root tabindex and existing ring /
+      // forced-outline utilities, preserving the real Card and original content.
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.tabIndex=-1;
+        c.classList.add('arise-forced-focus','focus-visible:ring-2','focus-visible:ring-[var(--es-plasma-1)]');
+        document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
+      try {
+        await tab();
+        await evaluate('document.querySelector('+JSON.stringify(energyCard)+').focus({preventScroll:true})');
+        await assertForcedFocus(evaluate,{selector:energyCard});
+        assert.ok(energyQuiet(await energyState()),'forced focus must not restore plasma decoration');
+      } finally {
+        await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.removeAttribute('tabindex');
+          document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
+        await restoreEnergyAttrs();
+      }
+    } finally {
+      await setMedia(false,false);
+    }
+    await click(effectsButton);
+    await delay(450);
+    await poll('actual Energy solid plasma off',async()=>{const s=await energyState();return s?.pressed==='false'&&energyQuiet(s);});
+    const restoredEnergy=await energyState();
+    energyNativeEdge(restoredEnergy);energyContrast(restoredEnergy);
+    for(const key of ['edges','fill','ink','titleInk','size','role','tabIndex']) assert.deepEqual(restoredEnergy[key],plainEnergy[key],'Energy effects off did not restore '+key);
+    await selectEnergyType(initialEnergy.type);
+    const finalEnergy=await energyState();
+    assert.deepEqual([finalEnergy.type,finalEnergy.variant,finalEnergy.pressed,finalEnergy.forced,finalEnergy.reduced],
+      [initialEnergy.type,initialEnergy.variant,initialEnergy.pressed,initialEnergy.forced,initialEnergy.reduced]);
+    console.log('PASS: actual Energy Shield solid text contrast '+solidContrast.toFixed(2)+':1, visible inset and outer plasma pixels, caller shadows, native border and forced-color focus');
+
+
     // The same actual gallery controls must select different structural and
     // semantic variants. A source token check cannot prove visible contrast on
     // the surrounding docs surface; inspect normal paint without diagnostic dye.
@@ -1274,6 +1444,124 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-index-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
     console.log('PASS: actual gallery index and version card backing perimeters');
 
+    // The gallery filter is a real native field, not a synthetic directory.
+    const catalogLinksSelector = '.arise-docs-index-link';
+    const catalogCount = await evaluate('document.querySelectorAll(' + JSON.stringify(catalogLinksSelector) + ').length');
+    assert.ok(catalogCount > 20, 'expected complete source-backed gallery directory');
+    const searchSelector = '.arise-docs-search-controls input';
+    const clearSelector = '.arise-docs-search-controls button';
+    await assertBrowserOutline(send,evaluate,{
+      selector:'.arise-docs-search-frame.cyber-shape-frame',cuts:[12,12,12,12],stroke:1,
+    });
+    const searchState = () => evaluate(`(() => {
+      const search=document.querySelector('${searchSelector}');
+      const clear=document.querySelector('${clearSelector}');
+      const results=document.getElementById(search?.getAttribute('aria-controls') ?? '');
+      const box=element => {
+        const r=element?.getBoundingClientRect();
+        return r && [r.left,r.right,r.height];
+      };
+      const hit=element => {
+        const r=element?.getBoundingClientRect();
+        return !!r && element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      };
+      return {
+        path:location.pathname, historyLength:history.length,
+        query:search?.value,type:search?.type,label:search?.labels?.[0]?.textContent,
+        linked:!!results, clearDisabled:clear?.disabled,
+        resultCount:results?.querySelectorAll('${catalogLinksSelector}').length,
+        links:[...(results?.querySelectorAll('${catalogLinksSelector}') ?? [])].map(link=>link.getAttribute('href')),
+        empty:!!results?.querySelector('.arise-docs-search-empty'),
+        status:document.querySelector('.arise-docs-search [role=status]')?.textContent,
+        q:new URLSearchParams(location.search).get('q'), keep:new URLSearchParams(location.search).get('keep'), hash:location.hash,
+        clientWidth:document.documentElement.clientWidth, docWidth:document.documentElement.scrollWidth,
+        boxes:[box(search),box(clear)], hits:[hit(search),hit(clear)],
+        focus:document.activeElement===search, focusVisible:search?.matches(':focus-visible'),
+        outline:search && [getComputedStyle(search).outlineStyle,getComputedStyle(search).outlineWidth,getComputedStyle(search).outlineColor],
+      };
+    })()`);
+    const checkSearch = (indexPath, query, count, links) => poll('actual gallery search '+indexPath+' '+query, async () => {
+      const state=await searchState();
+      assert.deepEqual(
+        [state.path,state.query,state.type,state.label,state.linked,state.clearDisabled,state.resultCount,state.empty,state.status,state.q,state.keep,state.hash],
+        [indexPath,query,'search','Find a showcase',true,!query,count,count===0,'Showing '+count+' of '+catalogCount+' showcases',query || null,'1','#catalog'],
+      );
+      if(links)assert.deepEqual(state.links,links);
+      assert.ok(state.docWidth<=state.clientWidth+1,'gallery search overflows document');
+      for(const [left,right,height] of state.boxes) {
+        assert.ok(left>=-1&&right<=state.clientWidth+1&&right-left>=44&&height>=44,'gallery search control outside viewport or below 44px');
+      }
+      return state;
+    });
+    async function selectSearchText() {
+      const params={key:'a',code:'KeyA',windowsVirtualKeyCode:65,nativeVirtualKeyCode:65,modifiers:2};
+      await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+      assert.ok(await evaluate(`(() => {
+        const input=document.querySelector('${searchSelector}');
+        return input===document.activeElement && input.selectionStart===0 && input.selectionEnd===input.value.length;
+      })()`),'Ctrl+A did not select the actual native search value');
+    }
+    async function typeSearchText(text) {
+      for(const key of text) {
+        const code='Key'+key.toUpperCase(), keyCode=key.toUpperCase().charCodeAt(0);
+        const params={key,code,windowsVirtualKeyCode:keyCode,nativeVirtualKeyCode:keyCode};
+        await send('Input.dispatchKeyEvent',{type:'keyDown',...params,text:key,unmodifiedText:key});
+        await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+      }
+    }
+    async function searchEnter() {
+      // Reuse the characterized native Enter keydown/keypress protocol.
+      for (const event of nativeButtonKeyEvents('Enter')) await send('Input.dispatchKeyEvent',event);
+    }
+    for(const [width,forced,indexPath] of [[1440,false,'/ui'],[320,true,'/showcases']]) {
+      await viewport(width);
+      await setMedia(forced,forced);
+      const opened=await send('Page.navigate',{url:origin+indexPath+'?q=BUTTON+GROUP&keep=1#catalog'});
+      assert.ok(!opened.errorText,opened.errorText);
+      const initial=await checkSearch(indexPath,'BUTTON GROUP',1,['/ui/button-group']);
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      await evaluate('document.querySelector('+JSON.stringify(searchSelector)+').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      let filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'native search did not receive keyboard focus');
+      assert.deepEqual(filter.hits,[true,true],'gallery search controls are obscured');
+      assert.deepEqual(filter.outline.slice(0,2),['solid','2px']);
+      assert.ok(opaqueColor(filter.outline[2]),'gallery input focus has no opaque paint');
+
+      await selectSearchText();
+      await typeSearchText('unmatchedzzarise');
+      await checkSearch(indexPath,'unmatchedzzarise',0,[]);
+      await selectSearchText();
+      await typeSearchText('system');
+      filter=await checkSearch(indexPath,'system',1,['/ui/system']);
+      assert.equal(filter.historyLength,initial.historyLength,'typing must replace, not append history entries');
+      // Tab through the clear button to a sole, real route. Back navigation
+      // must recover the URL filter, not restore a blank internal state.
+      if(!forced) {
+        await tab();
+        assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+        await tab();
+        assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),'/ui/system');
+        await searchEnter();
+        await poll('filtered link route',()=>evaluate('location.pathname === "/ui/system" && !!document.querySelector(".arise-system-preview h1")'));
+        await evaluate('history.back()');
+        await checkSearch(indexPath,'system',1,['/ui/system']);
+      }
+      await evaluate('document.querySelector('+JSON.stringify(searchSelector)+').focus()');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      const beforeClear=await searchState();
+      await searchEnter();
+      filter=await checkSearch(indexPath,'',catalogCount);
+      assert.equal(filter.historyLength,beforeClear.historyLength,'clear should not append a history entry');
+      assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
+      console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
+    }
+    await setMedia(false,false);
+
+
     await viewport(1440);
     await setMedia(false,false);
     await visit('/panels','document.querySelectorAll("main [data-legacy-frame]").length === 7');
@@ -1296,6 +1584,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await legacy(320,true);
     await setMedia(false,false);
     console.log('PASS: actual seven legacy SVG panels, ResizeObserver geometry and forced-color stroke');
+
+    // Actual native focus ink, on a known gallery backing. Separate helper
+    // keeps this late color witness independent of motion and overlay lanes.
+    await viewport(1440);
+    const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
+    await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
+
 
 
 
@@ -1413,5 +1708,58 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       failures.push(Error('Browser termination unconfirmed; retaining temporary profile'));
     }
     if (failures.length) throw new AggregateError(testError ? [testError, ...failures] : failures, 'System smoke cleanup failed');
+  }
+});
+
+test('focus ring witness rejects unreadable paint even when the mounted token exists', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [248, 250, 252], muted = [51, 65, 85], backing = [28, 28, 34];
+  const sample = { actual: ink, before: backing, adjacent: backing };
+  const side = [sample, sample, sample];
+  assert.doesNotThrow(() => assertFocusRingPixels([side, side], ink, 'valid fixture'));
+  for (const bad of [
+    { ...sample, actual: muted },
+    { ...sample, before: ink },
+    { ...sample, adjacent: ink },
+    { ...sample, actual: [255, 0, 255] },
+  ]) {
+    assert.throws(() => assertFocusRingPixels([side, [bad, bad, bad]], ink, 'bad fixture'), /focus ring/);
+  }
+  const oldRing = { actual: muted, before: backing, adjacent: backing };
+  // The original provider's real neutral #334155 must fail despite matching
+  // its own token; token equality is insufficient without visible contrast.
+  assert.throws(() => assertFocusRingPixels(Array.from({ length: 2 }, () => Array(3).fill(oldRing)), muted, 'old neutral ink'), /focus ring/);
+  assert.throws(() => assertFocusRingPixels([side], ink, 'missing side'), /focus ring/);
+});
+
+
+test('focus ring sample geometry stays within paint at fractional rects and rejects clipped backing', async () => {
+  const { focusRingSamplePositions } = await import('./focus-ring-browser-contract.mjs');
+  const data = { box: [100.25, 60.25, 140.25, 90.25], frame: [60, 20, 200, 140], viewport: [240, 180] };
+  assert.deepEqual(focusRingSamplePositions(data), [
+    [[119, 57, 54], [120, 57, 54], [121, 57, 54]],
+    [[119, 93, 96], [120, 93, 96], [121, 93, 96]],
+  ]);
+  assert.throws(() => focusRingSamplePositions({ ...data, frame: [90, 48, 160, 103] }), /visible interior gallery backing/);
+  assert.throws(() => focusRingSamplePositions({ ...data, viewport: [240, 95] }), /visible interior gallery backing/);
+});
+
+test('focus ring witness accepts high-coverage antialias paint from the real Slider receipt, not unrelated colors', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [226, 232, 240], backing = [28, 28, 34];
+  const sample = actual => ({ actual, before: backing, adjacent: backing });
+  const controlSide = Array(3).fill(sample(ink));
+  // Chrome job 163079839152's actual failed circular Slider edge. These are
+  // normal paint over the unchanged backing, not fabricated full-token RGB.
+  const measured = [[217,223,230], [217,223,230], [198,204,212]].map(sample);
+  const ratios = assertFocusRingPixels([controlSide, measured], ink, 'actual antialiased Slider side');
+  assert.ok(ratios.every(value => value >= 3));
+  for (const bad of [
+    sample([157,161,168]), // high contrast but only about 65% token coverage
+    sample([217,223,214]), // high contrast but not a shared-alpha token composite
+    { ...sample([217,223,230]), before: [217,223,230] }, // pre-existing paint
+    { ...sample([217,223,230]), adjacent: [217,223,230] }, // adjacent fill, not a distinct ring
+  ]) {
+    assert.throws(() => assertFocusRingPixels([controlSide, Array(3).fill(bad)], ink, 'wrong paint'), /focus ring/);
   }
 });
