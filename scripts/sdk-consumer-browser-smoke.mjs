@@ -548,6 +548,8 @@ async function main() {
     await key('Escape','Escape',27);
     await poll('dialog dismissed and focus restored',async()=>{assertOverlayClosed(await packedOverlay());return true;},health);
     console.log('PASS: form, keyboard focus, native child and actual Radix custom Dialog Slot canaries');
+    await (await import('./textarea-autogrow-browser.mjs')).assertTextareaAutoGrow({evaluate,send,key,click,poll,health,text,waitText,settle,viewport});
+    console.log('PASS: native Textarea trusted multiline growth, max-height scrolling, narrow width, reset, controlled shrink and caller sizing');
 
     // Actual public SDK AlertDialog Content Slot must retain the caller's
     // single DOM node/ref with either explicit nested labels or hidden defaults.

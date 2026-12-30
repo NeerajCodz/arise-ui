@@ -8,7 +8,7 @@ import {
   RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Progress,
-  Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
+  Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
@@ -327,6 +327,8 @@ function Consumer() {
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>
     <output id="typography-parts">{getTypographySourceParts('border').includes('H2') ? 'H2-present' : 'H2-missing'}</output>
 
+    <TextareaAutoGrowCanary />
+
     <Pagination version="angular-corner" aria-label="Routerless pagination">
       <Pagination.Content><Pagination.Item>
         <Pagination.Link href="#target" id="native-pagination">Native pagination</Pagination.Link>
@@ -420,6 +422,38 @@ function NativeInputFormCanary() {
     <label htmlFor="native-input-associated">Associated text</label>
     <Input id="native-input-associated" form="native-input-form" name="associated" version="tech-panel"
       htmlType="text" required defaultValue="outside" ref={nativeRef} />
+  </section>;
+}
+
+function TextareaAutoGrowCanary() {
+  const [resets,setResets]=useState(0);
+  const [inputs,setInputs]=useState(0);
+  const [trusted,setTrusted]=useState(false);
+  const [controlled,setControlled]=useState('seed');
+  const ref=(node:HTMLTextAreaElement|null)=>{if(node)node.dataset.nativeGrowRef=node.tagName;};
+  return <section id="textarea-grow-region" aria-label="Native textarea growth fixture"
+    style={{display:'grid',gap:'.5rem',width:'min(100%, 28rem)',minWidth:0}}>
+    <form id="textarea-grow-form" onReset={()=>setResets(value=>value+1)} style={{display:'grid',gap:'.5rem'}}>
+      <label htmlFor="textarea-grow-auto">Auto-growing notes</label>
+      <Textarea id="textarea-grow-auto" name="notes" autoGrow rows={2} maxHeight={176}
+        required defaultValue="seed" ref={ref}
+        onInput={event=>{setInputs(value=>value+1);setTrusted(event.nativeEvent.isTrusted);}} />
+      <button id="textarea-grow-reset" type="reset">Reset notes</button>
+      <output id="textarea-grow-resets">{resets}</output>
+      <output id="textarea-grow-inputs">{inputs}</output>
+      <output id="textarea-grow-trusted">{String(trusted)}</output>
+    </form>
+    <label htmlFor="textarea-grow-ordinary">Ordinary resizable notes</label>
+    <Textarea id="textarea-grow-ordinary" rows={2} resize="vertical" defaultValue="seed" ref={ref} />
+    <label htmlFor="textarea-grow-controlled">Controlled auto-growing notes</label>
+    <Textarea id="textarea-grow-controlled" rows={2} autoGrow maxHeight={176} value={controlled}
+      onChange={event=>setControlled(event.target.value)} ref={ref} />
+    <button id="textarea-grow-fill" type="button"
+      onClick={()=>setControlled(['seed','line two','line three','line four','line five','line six'].join('\n'))}>Set multiline notes</button>
+    <button id="textarea-grow-clear" type="button" onClick={()=>setControlled('seed')}>Restore short notes</button>
+    <label htmlFor="textarea-grow-override">Caller sized notes</label>
+    <Textarea id="textarea-grow-override" rows={2} autoGrow resize="both" maxHeight={176}
+      style={{fieldSizing:'fixed',height:'96px',maxHeight:'180px',resize:'horizontal'}} defaultValue="seed" ref={ref} />
   </section>;
 }
 
