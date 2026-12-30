@@ -191,3 +191,48 @@ export const invalidMeterDisplay=<MeterValue>Fake value</MeterValue>;
 export const invalidMeterRef=<MeterIndicator ref={createRef<SVGSVGElement>()} />;
 // @ts-expect-error The measurement width is vendor-owned.
 export const invalidMeterIndicatorWidth=<MeterIndicator style={{width:'99%'}} />;
+
+// Excess-property checks alone are not a host boundary. All these structural
+// spreads also carry an ordinary valid prop and must be rejected.
+const meterRenderSpread={className:'caller',render:<button type="button" />};
+const meterTabSpread={className:'caller',tabIndex:0};
+const meterChildrenSpread={className:'caller',children:<button>Fake</button>};
+const meterRawSpread={className:'caller',dangerouslySetInnerHTML:{__html:'<button>Fake</button>'}};
+const meterValueTextSpread={className:'caller','aria-valuetext':'forged'};
+const meterLabelIdSpread={className:'caller',id:'forged-label'};
+// @ts-expect-error Meter cannot delegate its actual DIV host.
+export const reservedMeterRender=<Meter {...meterRenderSpread} value={5} />;
+// @ts-expect-error Label cannot delegate its actual SPAN host.
+export const reservedMeterLabelRender=<MeterLabel {...meterRenderSpread}>Label</MeterLabel>;
+// @ts-expect-error Value cannot delegate its actual SPAN host.
+export const reservedMeterValueRender=<MeterValue {...meterRenderSpread} />;
+// @ts-expect-error Track cannot delegate its actual DIV host.
+export const reservedMeterTrackRender=<MeterTrack {...meterRenderSpread} />;
+// @ts-expect-error Indicator cannot delegate its actual DIV host.
+export const reservedMeterIndicatorRender=<MeterIndicator {...meterRenderSpread} />;
+// @ts-expect-error Root is a read-only noninteractive reading.
+export const reservedMeterTab=<Meter {...meterTabSpread} value={5} />;
+// @ts-expect-error Label is not a focusable control.
+export const reservedMeterLabelTab=<MeterLabel {...meterTabSpread}>Label</MeterLabel>;
+// @ts-expect-error The hidden formatted value is not focusable.
+export const reservedMeterValueTab=<MeterValue {...meterTabSpread} />;
+// @ts-expect-error The track is not focusable.
+export const reservedMeterTrackTab=<MeterTrack {...meterTabSpread} />;
+// @ts-expect-error The hidden decorative indicator is not focusable.
+export const reservedMeterIndicatorTab=<MeterIndicator {...meterTabSpread} />;
+// @ts-expect-error Structural fake formatted value content is prohibited.
+export const reservedMeterValueChildren=<MeterValue {...meterChildrenSpread} />;
+// @ts-expect-error Structural decorative descendants are prohibited.
+export const reservedMeterIndicatorChildren=<MeterIndicator {...meterChildrenSpread} />;
+// @ts-expect-error Native raw HTML cannot replace the vendor value.
+export const reservedMeterValueRaw=<MeterValue {...meterRawSpread} />;
+// @ts-expect-error Native raw HTML cannot inject hidden descendants.
+export const reservedMeterIndicatorRaw=<MeterIndicator {...meterRawSpread} />;
+// @ts-expect-error Accessible measurement text is derived from format/getValueLabel.
+export const reservedMeterValueText=<Meter {...meterValueTextSpread} value={5} />;
+// @ts-expect-error The label ID is owned by the vendor's generated linkage.
+export const reservedMeterLabelId=<MeterLabel {...meterLabelIdSpread}>Label</MeterLabel>;
+// Ordinary raw HTML policies for the root, visible label and track remain.
+export const meterRawRoot=<Meter value={5} aria-label="Caller reading" {...meterRawSpread} />;
+export const meterRawLabel=<MeterLabel {...meterRawSpread} />;
+export const meterRawTrack=<MeterTrack {...meterRawSpread} />;

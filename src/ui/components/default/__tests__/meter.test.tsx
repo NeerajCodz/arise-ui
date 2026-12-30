@@ -80,3 +80,75 @@ test('Meter skin owns a continuous cut-corner decorative track, bounded logical 
   assert.match(css,/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.arise-meter__indicator[^}]*transition:\s*none/);
   assert.match(css,/@media \(forced-colors: active\)[\s\S]*\.arise-meter__indicator[^}]*background:\s*Highlight/);
 });
+
+type BoundaryAttack = Record<string, unknown>;
+function reservedMarkup(attacks: [BoundaryAttack?,BoundaryAttack?,BoundaryAttack?,BoundaryAttack?,BoundaryAttack?]) {
+  // Cast as unknown only to exercise callers using arbitrary JavaScript or
+  // unchecked spreads. The separate strict fixture rejects typed attempts.
+  const [root,label,value,track,indicator] = attacks;
+  return renderToStaticMarkup(<Meter {...root as unknown as MeterProps} value={5}
+    getValueLabel={(_,details)=>'Reserve '+details.formatted}>
+    <MeterLabel {...label as unknown as React.ComponentProps<typeof MeterLabel>}>Actual resource</MeterLabel>
+    <MeterValue {...value as unknown as React.ComponentProps<typeof MeterValue>} />
+    <MeterTrack {...track as unknown as React.ComponentProps<typeof MeterTrack>}>
+      <MeterIndicator {...indicator as unknown as React.ComponentProps<typeof MeterIndicator>} />
+    </MeterTrack>
+  </Meter>);
+}
+
+function assertFixedHosts(html:string) {
+  for (const [slot,tag] of [['meter','div'],['meter-label','span'],['meter-value','span'],['meter-track','div'],['meter-indicator','div']]) {
+    const match=html.match(new RegExp('<([a-z]+)(?=[^>]*data-slot="'+slot+'")[^>]*>'));
+    assert.equal(match?.[1],tag,slot+' actual fixed host');
+    assert.doesNotMatch(match?.[0]??'',/tabindex=/i,slot+' must not become focusable');
+  }
+  assert.doesNotMatch(html,/data-meter-imposter|<button|role="slider"/);
+}
+
+test('all five Meter parts discard structural render and tabIndex to preserve fixed noninteractive hosts', () => {
+  for(let slot=0;slot<5;slot++){
+    const attacks: [BoundaryAttack?,BoundaryAttack?,BoundaryAttack?,BoundaryAttack?,BoundaryAttack?]=[];
+    const render=slot%2===0?<button role="slider" data-meter-imposter={slot} />:
+      (props: object)=>React.createElement('button',{...props,role:'slider','data-meter-imposter':slot});
+    attacks[slot]={render,tabIndex:0};
+    assertFixedHosts(reservedMarkup(attacks));
+  }
+});
+
+test('MeterValue discards fake children and raw HTML, always sharing the vendor formatted value',()=>{
+  for(const attack of [{children:'97%'},{dangerouslySetInnerHTML:{__html:'<b>97%</b>'}},{children:'97%',dangerouslySetInnerHTML:{__html:'97%'}}]){
+    const html=reservedMarkup([{}, {}, attack]);assertFixedHosts(html);
+    assert.match(html,/aria-valuetext="Reserve 5%"/);
+    assert.match(html,/<span(?=[^>]*data-slot="meter-value")(?=[^>]*aria-hidden="true")[^>]*>5%<\/span>/);
+    assert.doesNotMatch(html,/97%/);
+  }
+});
+
+test('decorative MeterIndicator discards both children and raw focusable descendants',()=>{
+  for(const attack of [{children:<button>Injected</button>},{dangerouslySetInnerHTML:{__html:'<button>Injected</button>'}},
+    {children:<button>Injected</button>,dangerouslySetInnerHTML:{__html:'Injected'}}]){
+    const html=reservedMarkup([{}, {}, {}, {}, attack]);assertFixedHosts(html);
+    assert.match(html,/<div(?=[^>]*data-slot="meter-indicator")(?=[^>]*aria-hidden="true")[^>]*><\/div>/);
+    assert.doesNotMatch(html,/Injected/);
+  }
+});
+
+test('reserved aria-valuetext and Label id cannot forge the formatted value or break the generated accessible name',()=>{
+  const html=reservedMarkup([{'aria-valuetext':'forged'},{id:'forged-label'}]);assertFixedHosts(html);
+  assert.match(html,/aria-valuetext="Reserve 5%"/);
+  const linked=html.match(/aria-labelledby="([^"]+)"/)?.[1];assert.ok(linked);
+  assert.ok(html.includes('id="'+linked+'"'));
+  assert.match(html,/Actual resource/);
+  assert.doesNotMatch(html,/forged/);
+});
+
+test('legitimate caller labels, styling and root/Label/Track children or raw HTML remain intact', ()=>{
+  const rawRoot=renderToStaticMarkup(<Meter value={5} aria-label="External" style={{marginTop:2}}
+    dangerouslySetInnerHTML={{__html:'<span data-raw-root>Caller reading</span>'}} />);
+  assert.match(rawRoot,/aria-label="External"/);assert.match(rawRoot,/margin-top:2px/);assert.match(rawRoot,/data-raw-root/);
+  const rawParts=renderToStaticMarkup(<Meter value={5} aria-labelledby="external">
+    <MeterLabel dangerouslySetInnerHTML={{__html:'<b data-raw-label>Resource</b>'}} />
+    <MeterTrack dangerouslySetInnerHTML={{__html:'<span data-raw-track>Marker</span>'}} />
+  </Meter>);
+  assert.match(rawParts,/aria-labelledby="external"/);assert.match(rawParts,/data-raw-label/);assert.match(rawParts,/data-raw-track/);
+});

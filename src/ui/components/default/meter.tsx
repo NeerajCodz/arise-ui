@@ -17,8 +17,14 @@ export interface MeterValueLabelDetails {
   readonly max: number;
 }
 
+// Explicit never also rejects ordinary typed structural spreads, which
+// omission alone would otherwise allow. The native hosts are fixed.
+type FixedMeterHost = { render?: never; tabIndex?: never };
+type VendorOwnedContent = { children?: never; dangerouslySetInnerHTML?: never };
+
 type MeterHostProps = Omit<ComponentPropsWithRef<'div'>,
-  'role' | 'tabIndex' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuenow' | 'aria-valuetext' | 'defaultValue'>;
+  'role' | 'tabIndex' | 'aria-valuemin' | 'aria-valuemax' | 'aria-valuenow' | 'aria-valuetext' | 'defaultValue'>
+  & FixedMeterHost & { 'aria-valuetext'?: never };
 
 export type MeterProps = MeterHostProps & {
   value: number;
@@ -29,10 +35,13 @@ export type MeterProps = MeterHostProps & {
   getValueLabel?: (value: number, details: MeterValueLabelDetails) => string;
 };
 
-export type MeterLabelProps = Omit<ComponentPropsWithRef<'span'>, 'id' | 'role' | 'tabIndex' | 'aria-hidden'>;
-export type MeterValueProps = Omit<ComponentPropsWithRef<'span'>, 'children' | 'role' | 'tabIndex' | 'aria-hidden'>;
-export type MeterTrackProps = Omit<ComponentPropsWithRef<'div'>, 'role' | 'tabIndex'>;
-export type MeterIndicatorProps = Omit<ComponentPropsWithRef<'div'>, 'children' | 'role' | 'tabIndex' | 'aria-hidden' | 'style'>;
+export type MeterLabelProps = Omit<ComponentPropsWithRef<'span'>, 'id' | 'role' | 'tabIndex' | 'aria-hidden'>
+  & FixedMeterHost & { id?: never };
+export type MeterValueProps = Omit<ComponentPropsWithRef<'span'>, 'children' | 'dangerouslySetInnerHTML' | 'role' | 'tabIndex' | 'aria-hidden'>
+  & FixedMeterHost & VendorOwnedContent;
+export type MeterTrackProps = Omit<ComponentPropsWithRef<'div'>, 'role' | 'tabIndex'> & FixedMeterHost;
+export type MeterIndicatorProps = Omit<ComponentPropsWithRef<'div'>, 'children' | 'dangerouslySetInnerHTML' | 'role' | 'tabIndex' | 'aria-hidden' | 'style'>
+  & FixedMeterHost & VendorOwnedContent;
 
 function classes(base: string, extra?: string) {
   return extra ? base + ' ' + extra : base;
@@ -45,27 +54,31 @@ function MeterRoot({ value, min = 0, max = 100, className, ...props }: MeterProp
       max <= min || !Number.isFinite(max - min) || value < min || value > max) {
     throw new RangeError('Meter requires a finite value within a finite, increasing range');
   }
+  // Also guard unchecked JavaScript and spreads at runtime, after props.
   return <VendorMeter {...props} value={value} min={min} max={max}
+    render={undefined} tabIndex={undefined} aria-valuetext={undefined}
     className={classes('arise-meter', className)} />;
 }
 
 /** Visible name, linked to the real meter by the vendor. */
 export function MeterLabel({ className, ...props }: MeterLabelProps) {
-  return <VendorMeterLabel {...props} className={classes('arise-meter__label', className)} />;
+  return <VendorMeterLabel {...props} render={undefined} tabIndex={undefined} id={undefined} className={classes('arise-meter__label', className)} />;
 }
 
 /** The same formatted reading; hidden from assistive tech to avoid duplicate announcements. */
 export function MeterValue({ className, ...props }: MeterValueProps) {
-  return <VendorMeterValue {...props} aria-hidden={true} className={classes('arise-meter__value', className)} />;
+  return <VendorMeterValue {...props} render={undefined} tabIndex={undefined}
+    children={undefined} dangerouslySetInnerHTML={undefined} aria-hidden={true} className={classes('arise-meter__value', className)} />;
 }
 
 export function MeterTrack({ className, ...props }: MeterTrackProps) {
-  return <VendorMeterTrack {...props} className={classes('arise-meter__track cyber-shape-frame', className)} />;
+  return <VendorMeterTrack {...props} render={undefined} tabIndex={undefined} className={classes('arise-meter__track cyber-shape-frame', className)} />;
 }
 
 /** Decorative fill with vendor-owned percentage geometry. */
 export function MeterIndicator({ className, ...props }: MeterIndicatorProps) {
-  return <VendorMeterIndicator {...props} aria-hidden={true} className={classes('arise-meter__indicator', className)} />;
+  return <VendorMeterIndicator {...props} render={undefined} tabIndex={undefined}
+    children={undefined} dangerouslySetInnerHTML={undefined} aria-hidden={true} className={classes('arise-meter__indicator', className)} />;
 }
 
 /** Default-only read-only range measurement; not an interactive Slider or task Progress. */
