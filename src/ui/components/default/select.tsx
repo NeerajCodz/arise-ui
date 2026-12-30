@@ -18,10 +18,12 @@ export const SelectTrigger = React.forwardRef<React.ComponentRef<typeof SelectTr
       )}
       {...props}
     >
+      {props.asChild ? children : <>
       {children}
       <SelectPrimitive.Icon asChild>
         <ChevronDown className='h-4 w-4 opacity-50' />
       </SelectPrimitive.Icon>
+      </>}
     </SelectTriggerBase>
   )
 );
