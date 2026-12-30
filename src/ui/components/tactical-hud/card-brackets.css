@@ -1,0 +1,101 @@
+/* Only the four physical L marks and optional midpoint pips describe this
+ * silhouette. The ordinary Card owns its backgrounds and native content. */
+.arise-tactical-card-markings {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.arise-tactical-card-markings > [data-tactical-corner] {
+  position: absolute;
+  width: min(15px, 25%);
+  height: min(15px, 25%);
+  box-sizing: border-box;
+  border: 0 solid var(--th-bracket);
+  pointer-events: none;
+}
+
+.arise-tactical-card-markings > [data-tactical-corner="tl"] {
+  top: 0;
+  left: 0;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+
+.arise-tactical-card-markings > [data-tactical-corner="tr"] {
+  top: 0;
+  right: 0;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+
+.arise-tactical-card-markings > [data-tactical-corner="bl"] {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+
+.arise-tactical-card-markings > [data-tactical-corner="br"] {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+.arise-tactical-card-markings > [data-tactical-pip] {
+  position: absolute;
+  width: min(4px, 10%);
+  height: min(4px, 10%);
+  background-color: var(--th-pip);
+  pointer-events: none;
+}
+
+.arise-tactical-card-markings > [data-tactical-pip="top"] {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.arise-tactical-card-markings > [data-tactical-pip="right"] {
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.arise-tactical-card-markings > [data-tactical-pip="bottom"] {
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.arise-tactical-card-markings > [data-tactical-pip="left"] {
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.arise-tactical-card-brackets:focus-visible {
+  outline: 2px solid var(--df-ring, var(--th-bracket));
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  /* Native border paint survives forced colors; only the noninteractive pip
+   * paint needs to retain an explicit system color instead of a forced fill. */
+  .arise-tactical-card-markings > [data-tactical-corner] {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+  }
+
+  .arise-tactical-card-markings > [data-tactical-pip] {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+
+  .arise-tactical-card-brackets:focus-visible {
+    outline-color: Highlight;
+  }
+}
