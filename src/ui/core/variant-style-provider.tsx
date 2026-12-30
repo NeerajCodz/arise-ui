@@ -14,19 +14,48 @@ interface VariantStyleProviderProps {
   children: React.ReactNode;
 }
 
-function accentInk(hexColor: string): string {
-  const hex = hexColor.replace(/^#/, '').trim();
-  // Unknown and translucent colors keep the previous fallback. Their contrast
-  // depends on the background, which this provider does not own.
-  if (!/^[0-9a-fA-F]{6}$/.test(hex)) return '#ffffff';
+const outerFocusBackdropLuminance = luminanceOfOpaqueHex('#19313b')!;
+
+function luminanceOfOpaqueHex(color: string): number | undefined {
+  const hex = color.trim().replace(/^#/, '');
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return undefined;
   const linear = (start: number) => {
     const value = parseInt(hex.slice(start, start + 2), 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
-  const luminance = 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4);
-  const contrastOnWhite = 1.05 / (luminance + 0.05);
-  const contrastOnBlack = (luminance + 0.05) / 0.05;
-  return contrastOnBlack >= contrastOnWhite ? '#000000' : '#ffffff';
+  return 0.2126 * linear(0) + 0.7152 * linear(2) + 0.0722 * linear(4);
+}
+
+function contrastRatio(a: number, b: number): number {
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function accentInk(color: string): string {
+  const luminance = luminanceOfOpaqueHex(color);
+  // Unknown and translucent colors keep the previous fallback. Their contrast
+  // depends on the background, which this provider does not own.
+  if (luminance === undefined) return '#ffffff';
+  return contrastRatio(luminance, 0) >= contrastRatio(luminance, 1) ? '#000000' : '#ffffff';
+}
+
+function focusRingColor(preferred: readonly (string | undefined)[], adjacentSurfaces: readonly string[]): string {
+  const adjacent = adjacentSurfaces
+    .map(luminanceOfOpaqueHex)
+    .filter((value): value is number => value !== undefined);
+  let outsideColor: string | undefined;
+  // Check the brightest default gallery backing (including its grid, #19313b),
+  // and prefer a role that also works on the opaque variant surface/hover fill.
+  // A decorative translucent edge must not become the only focus indicator.
+  for (const color of [...preferred, '#6e8098', '#ffffff']) {
+    if (!color) continue;
+    const luminance = luminanceOfOpaqueHex(color);
+    if (luminance === undefined || contrastRatio(luminance, outerFocusBackdropLuminance) < 3) continue;
+    outsideColor ??= color;
+    if (adjacent.every(surface => contrastRatio(luminance, surface) >= 3)) return color;
+  }
+  // Some bright fills cannot share a single contrasting shade with the dark
+  // backing. Preserve contrast on the backing, where the outer ring is drawn.
+  return outsideColor ?? '#ffffff';
 }
 
 export function createVariantCssVariables(variant: Variant, version: Version = 'default'): Record<string, string> {
@@ -45,6 +74,11 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
   const text = colors.foreground || colors.text || '#ffffff';
   const border = colors.border || '#2a2e4d';
   const muted = colors.muted || colors.backgroundHover || '#2a2e4d';
+  const glow = colors.glow || colors.accent?.glow || '#22d3ee';
+  const focus = focusRingColor(
+    [colors.borderHover || colors.accent?.secondary || border, accentPrimary, glow, text],
+    [surface, muted],
+  );
 
   return {
     ...versionVariables,
@@ -61,9 +95,9 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
     '--df-muted': muted,
     '--df-muted-text': colors.textHover || text,
     '--df-muted-foreground': colors.textHover || text,
-    '--df-ring': colors.borderHover || colors.accent?.secondary || border,
+    '--df-ring': focus,
     '--df-secondary': muted,
-    '--df-glow': colors.glow || colors.accent?.glow || '#22d3ee',
+    '--df-glow': glow,
 
     // Semantic aliases used by many components
     '--df-success': success.accent?.primary || success.base || '#22c55e',
