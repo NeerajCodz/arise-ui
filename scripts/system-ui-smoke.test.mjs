@@ -14,6 +14,7 @@ import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
+import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -792,7 +793,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
   let preview, browser, cdp, testError;
   const errors = [], fontWarnings = [];
   const localRequests = new Set();
+  const heldLazyRequests = [];
   const onEvent = ({ method, params: p }) => {
+    if (method === 'Fetch.requestPaused') { heldLazyRequests.push(p); return; }
     if (method === 'Runtime.exceptionThrown') errors.push(p.exceptionDetails.text + ': ' + (p.exceptionDetails.exception?.description || ''));
     if (method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(p.type)) {
       errors.push('console.' + p.type + ': ' + p.args.map(arg => arg.description || String(arg.value)).join(' '));
@@ -1015,7 +1018,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await poll('real showcase '+path,()=>evaluate('location.pathname === '+JSON.stringify(path)+' && ('+predicate+')'));
       await delay(1800); // route/grid stagger and asynchronous lazy mounts
     }
-    await visit('/ui/button','document.querySelectorAll("[data-showcase-family] button").length === 21');
+    await assertHandlerLoadingMotion({ send, evaluate, poll, settle, setMedia, origin, heldLazyRequests, expectedFamilies: VERSIONS });
+    console.log('PASS: genuine deferred family loading placeholder, finite pulse, reduced/forced static state and native mount');
     const families=await evaluate('[...document.querySelectorAll("[data-showcase-family]")].map(el=>el.dataset.showcaseFamily)');
     assert.deepEqual(families,[...VERSIONS],'native button gallery must expose every canonical family');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed gallery button');

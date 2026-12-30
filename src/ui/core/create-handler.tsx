@@ -184,7 +184,7 @@ function toCamelCase(str: string): string {
 const UncoordinatedSuspense = React.createContext(false);
 
 const DefaultLoading: React.FC<{ className?: string }> = ({ className }) => (
-  <div className={`animate-pulse bg-muted/20 rounded ${className || 'h-10 w-24'}`} />
+  <div className={`arise-handler-loading bg-muted/20 rounded ${className || 'h-10 w-24'}`} />
 );
 
 // ============================================================================

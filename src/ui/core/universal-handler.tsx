@@ -22,7 +22,7 @@ interface UniversalHandlerProps extends Record<string, any> {
 // Fallback component while loading
 const LoadingFallback = ({ component }: { component: string }) => (
   <div 
-    className="animate-pulse bg-muted rounded"
+    className="arise-handler-loading bg-muted rounded"
     style={{ height: '40px', width: '100%' }}
     data-component={component}
   />

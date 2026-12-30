@@ -70,7 +70,7 @@ function createTypographyPart(part: TypographyPartName) {
     }, [version]);
 
     if (!module) {
-      return <div className="animate-pulse rounded bg-muted/20 px-3 py-2 text-xs">Loading typography…</div>;
+      return <div className="rounded bg-muted/20 px-3 py-2 text-xs">Loading typography…</div>;
     }
 
     const resolved = resolveTypographyPart(module, part);
