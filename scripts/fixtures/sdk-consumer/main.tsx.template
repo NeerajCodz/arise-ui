@@ -132,6 +132,25 @@ function Consumer() {
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
     <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
 
+    {/* Runtime family props passed by the existing public dispatcher; the
+        current public Card TypeScript facade does not declare these extras. */}
+    {[false,true].map(showLights=>(
+      <Card key={String(showLights)} id={'consumer-tech-slot-'+showLights} version="tech-panel" type="default"
+        {...{asChild:true,showLights}} data-tech-frame-prop={String(showLights)}
+        ref={node=>{if(node)node.dataset.techFrameRef=node.tagName;}}>
+        <section aria-label={'Tech caller '+showLights} data-tech-caller-panel={String(showLights)}
+          ref={node=>{if(node)node.dataset.techCallerRef=node.tagName;}}>
+          <p>Only caller Tech content</p>
+        </section>
+      </Card>
+    ))}
+    {[false,true].map(showLights=>(
+      <Card key={String(showLights)} id={'consumer-tech-ordinary-'+showLights} version="tech-panel" type="default"
+        {...{asChild:false,showLights}} ref={node=>{if(node)node.dataset.techFrameRef=node.tagName;}}>
+        <p>Ordinary Tech content</p>
+      </Card>
+    ))}
+
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
       <CardContent id="consumer-card-body">

@@ -775,6 +775,29 @@ async function main() {
         }
         await assertBrowserOutline(send,evaluate,{selector:'#consumer-angular-frame',cuts:[12,12,12,12],stroke:2,pseudo:'::after'});
         await assertBrowserOutline(send,evaluate,{selector:'#consumer-quantum-frame',cuts:[20,0,20,0],stroke:1,pseudo:'::after'});
+
+        // These are actual mounted public Cards in both isolated consumers,
+        // not SSR-only mock hosts. Decorative lights must not give Radix
+        // Slot a second child or change either native callback ref.
+        const techState=()=>evaluate(`[false,true].map(showLights=>{
+          const slot=document.getElementById('consumer-tech-slot-'+showLights);
+          const ordinary=document.getElementById('consumer-tech-ordinary-'+showLights);
+          if(!slot||!ordinary)return null;
+          const lights=ordinary.querySelector('[aria-hidden="true"]');
+          return {showLights,slot:{tag:slot.tagName,frameRef:slot.dataset.techFrameRef,callerRef:slot.dataset.techCallerRef,
+            frameProp:slot.dataset.techFrameProp,callerProp:slot.dataset.techCallerPanel,label:slot.getAttribute('aria-label'),
+            count:slot.children.length,child:slot.firstElementChild?.textContent,hidden:slot.querySelectorAll('[aria-hidden="true"]').length},
+            ordinary:{tag:ordinary.tagName,frameRef:ordinary.dataset.techFrameRef,count:ordinary.children.length,
+              child:ordinary.lastElementChild?.textContent,lights:lights?.children.length??0}};
+        })`);
+        const tech=await poll('actual Tech Panel native host and refs',async()=>{
+          const rows=await techState();return rows?.every(row=>row?.slot.frameRef&&row?.slot.callerRef&&row?.ordinary.frameRef)?rows:null;
+        },health);
+        assert.deepEqual(tech,[false,true].map(showLights=>({showLights,slot:{tag:'SECTION',frameRef:'SECTION',callerRef:'SECTION',
+          frameProp:String(showLights),callerProp:String(showLights),label:'Tech caller '+showLights,
+          count:1,child:'Only caller Tech content',hidden:0},ordinary:{tag:'DIV',frameRef:'DIV',count:showLights?2:1,
+          child:'Ordinary Tech content',lights:showLights?3:0}})));
+        console.log('PASS: actual packed Tech Panel sole caller SECTION and both refs; explicit ordinary lights retained at '+width+'px');
       }
       console.log('PASS: actual consumer width '+width);
     }
