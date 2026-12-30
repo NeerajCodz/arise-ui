@@ -1017,6 +1017,9 @@ async function main() {
     await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
     await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
     await (await import('./neon-choice-ink-browser.mjs')).assertPackedNeonChoiceInk({evaluate,send,poll,settle,click,key,health,viewport});
+    const { assertPackedDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
+    await assertPackedDefaultCheckboxMark({evaluate,send,poll,settle,click,key,health,viewport});
+    console.log('PASS: packed Default Checkbox actual checked/mixed SVG paint, paired checked ink, caller precedence, native Space and forced/reduced markers');
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');

@@ -10,6 +10,7 @@ import { Checkbox as DefaultCheckbox,type CheckboxProps as DefaultCheckboxProps 
 import { ColorProvider,ColorContext } from '../../providers/ColorProvider';
 import { VariantStyleProvider } from '../variant-style-provider';
 import { renderPipeableToString } from './render-pipeable';
+import { assertDefaultMarkerPixels } from '../../../../scripts/default-checkbox-mark-browser.mjs';
 
 const require=createRequire(import.meta.url);
 const baseTheme=readFileSync(require.resolve('tailwindcss/theme.css'),'utf8');
@@ -142,4 +143,18 @@ test('Default marker sizing and explicit caller checked ink, important ink and i
   assert.match(css,/&\[data-state="checked"\]\s*\{\s*color:\s*#abcdef\s*!important;/,'existing caller important declaration');
   const inline=await renderLazy(<Checkbox version="default" defaultChecked style={{color:'#334455'}}/>);
   assert.match(attrs(root(inline),'style')??'',/color:#334455/,'caller inline color preserved on real button');
+});
+
+test('physical Default mark oracle rejects invisible, transparent, low-contrast and drifting frames',()=>{
+  const fill=[0,212,255,255],ink=[0,0,0,255],white=[255,255,255,255];
+  const background=Array.from({length:4},()=>fill).flat();
+  const actual=Array.from({length:4},(_,i)=>i<3?ink:fill).flat();
+  assert.equal(assertDefaultMarkerPixels(actual,background,actual,2,2,'mark').count,3);
+  assert.throws(()=>assertDefaultMarkerPixels(background,background,background,2,2,'invisible'));
+  const low=Array.from({length:4},()=>white).flat();
+  assert.throws(()=>assertDefaultMarkerPixels(low,background,low,2,2,'low contrast'));
+  const transparent=actual.map((channel,index)=>index%4===3?0:channel);
+  assert.throws(()=>assertDefaultMarkerPixels(transparent,background,transparent,2,2,'transparent'));
+  assert.throws(()=>assertDefaultMarkerPixels(actual,background,background,2,2,'drift'));
+  assert.throws(()=>assertDefaultMarkerPixels(actual,background.slice(4),actual,2,2,'geometry'));
 });
