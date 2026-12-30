@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Variant } from '../../types/common';
+import { VARIANT_OPTIONS } from '../../config/variants';
 
 import { getVariantColors } from '../handler-factory';
 import { VariantStyleProvider, createVariantCssVariables } from '../variant-style-provider';
@@ -257,4 +258,58 @@ test('opaque choice accent ink maximizes actual provider contrast without guessi
   }
   assert.equal(createVariantCssVariables('primary','honey-comb')['--df-accent-foreground'],'#000000');
   assert.equal(getVersionCssVariables('quantum-gate')['--df-accent-foreground'],'hsl(0 0% 0%)');
+});
+
+type TestRgb = readonly [number, number, number];
+
+function focusContrast(paint: TestRgb, adjacent: TestRgb): number {
+  const luminance = (rgb: TestRgb) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+    const channel = rgb[i] / 255;
+    return sum + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  }, 0);
+  const [dark, light] = [luminance(paint), luminance(adjacent)].sort((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function focusTestColor(color: string, backdrop: TestRgb): TestRgb {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+  if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16)];
+  const rgba = /^rgba\((\d+), (\d+), (\d+), (0\.\d+)\)$/.exec(color);
+  assert.ok(rgba, `expected an actual normalized provider color, got ${color}`);
+  const a = Number(rgba[4]);
+  return [0, 1, 2].map(i => backdrop[i] * (1 - a) + Number(rgba[i + 1]) * a) as [number, number, number];
+}
+
+// Bundled document canvas; default Cyan gallery's version backing, including
+// the brighter crossing of its two 6% accent grid lines (gallery-chrome.css).
+const focusBacking = [[10, 14, 20], [28, 28, 34], [25, 49, 59]] as const;
+
+test('focus ring remains independently visible outside controls on the bundled dark backing', () => {
+  const failures: string[] = [];
+  for (const variant of VARIANT_OPTIONS) {
+    const ring = createVariantCssVariables(variant)['--df-ring'];
+    for (const backing of focusBacking) {
+      const ratio = focusContrast(focusTestColor(ring, backing), backing);
+      if (ratio < 3) failures.push(`${variant} ${ring} on ${backing}: ${ratio.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('a ring distinguishes the provider surface and hover fill where one shade can cover both', () => {
+  const failures: string[] = [];
+  for (const variant of VARIANT_OPTIONS) {
+    // Solid cyan and the gallery backing are too close for a single paint to
+    // contrast 3:1 with both. Its existing control ring sits outside the fill.
+    if (variant === 'primary') continue;
+    const vars = createVariantCssVariables(variant);
+    for (const role of ['--df-surface', '--df-muted'] as const) {
+      for (const backing of focusBacking) {
+        const adjacent = focusTestColor(vars[role], backing);
+        const ratio = focusContrast(focusTestColor(vars['--df-ring'], adjacent), adjacent);
+        if (ratio < 3) failures.push(`${variant} ${role}: ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
 });

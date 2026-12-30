@@ -1294,6 +1294,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: actual seven legacy SVG panels, ResizeObserver geometry and forced-color stroke');
 
+    // Actual native focus ink, on a known gallery backing. Separate helper
+    // keeps this late color witness independent of motion and overlay lanes.
+    await viewport(1440);
+    const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
+    await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
+
+
 
 
     // Open actual gallery controls and validate portal ownership, accessible
@@ -1410,5 +1417,58 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       failures.push(Error('Browser termination unconfirmed; retaining temporary profile'));
     }
     if (failures.length) throw new AggregateError(testError ? [testError, ...failures] : failures, 'System smoke cleanup failed');
+  }
+});
+
+test('focus ring witness rejects unreadable paint even when the mounted token exists', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [248, 250, 252], muted = [51, 65, 85], backing = [28, 28, 34];
+  const sample = { actual: ink, before: backing, adjacent: backing };
+  const side = [sample, sample, sample];
+  assert.doesNotThrow(() => assertFocusRingPixels([side, side], ink, 'valid fixture'));
+  for (const bad of [
+    { ...sample, actual: muted },
+    { ...sample, before: ink },
+    { ...sample, adjacent: ink },
+    { ...sample, actual: [255, 0, 255] },
+  ]) {
+    assert.throws(() => assertFocusRingPixels([side, [bad, bad, bad]], ink, 'bad fixture'), /focus ring/);
+  }
+  const oldRing = { actual: muted, before: backing, adjacent: backing };
+  // The original provider's real neutral #334155 must fail despite matching
+  // its own token; token equality is insufficient without visible contrast.
+  assert.throws(() => assertFocusRingPixels(Array.from({ length: 2 }, () => Array(3).fill(oldRing)), muted, 'old neutral ink'), /focus ring/);
+  assert.throws(() => assertFocusRingPixels([side], ink, 'missing side'), /focus ring/);
+});
+
+
+test('focus ring sample geometry stays within paint at fractional rects and rejects clipped backing', async () => {
+  const { focusRingSamplePositions } = await import('./focus-ring-browser-contract.mjs');
+  const data = { box: [100.25, 60.25, 140.25, 90.25], frame: [60, 20, 200, 140], viewport: [240, 180] };
+  assert.deepEqual(focusRingSamplePositions(data), [
+    [[119, 57, 54], [120, 57, 54], [121, 57, 54]],
+    [[119, 93, 96], [120, 93, 96], [121, 93, 96]],
+  ]);
+  assert.throws(() => focusRingSamplePositions({ ...data, frame: [90, 48, 160, 103] }), /visible interior gallery backing/);
+  assert.throws(() => focusRingSamplePositions({ ...data, viewport: [240, 95] }), /visible interior gallery backing/);
+});
+
+test('focus ring witness accepts high-coverage antialias paint from the real Slider receipt, not unrelated colors', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [226, 232, 240], backing = [28, 28, 34];
+  const sample = actual => ({ actual, before: backing, adjacent: backing });
+  const controlSide = Array(3).fill(sample(ink));
+  // Chrome job 163079839152's actual failed circular Slider edge. These are
+  // normal paint over the unchanged backing, not fabricated full-token RGB.
+  const measured = [[217,223,230], [217,223,230], [198,204,212]].map(sample);
+  const ratios = assertFocusRingPixels([controlSide, measured], ink, 'actual antialiased Slider side');
+  assert.ok(ratios.every(value => value >= 3));
+  for (const bad of [
+    sample([157,161,168]), // high contrast but only about 65% token coverage
+    sample([217,223,214]), // high contrast but not a shared-alpha token composite
+    { ...sample([217,223,230]), before: [217,223,230] }, // pre-existing paint
+    { ...sample([217,223,230]), adjacent: [217,223,230] }, // adjacent fill, not a distinct ring
+  ]) {
+    assert.throws(() => assertFocusRingPixels([controlSide, Array(3).fill(bad)], ink, 'wrong paint'), /focus ring/);
   }
 });
