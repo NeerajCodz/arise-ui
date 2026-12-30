@@ -51,13 +51,16 @@ export function holoPerimeterSamples(box,stroke) {
 }
 
 function pixelCoverage(actual,peer,ink) {
-  const target=ink.map((v,j)=>v-peer[j]),denom=target.reduce((sum,v)=>sum+v*v,0);
+  // Use the actual native paint alpha on the same quiet backing. OS
+  // Highlight/CanvasText can be translucent; ordinary Holo ink stays opaque.
+  const target=ink.slice(0,3).map((v,j)=>(v-peer[j])*ink[3]/255),denom=target.reduce((sum,v)=>sum+v*v,0);
   if(denom===0) return 0;
   const dot=actual.reduce((sum,v,j)=>sum+(v-peer[j])*target[j],0);
   return Math.max(0,Math.min(1,dot/denom));
 }
 
 export function assertHoloNaturalPixels(probes,on,quiet,restored,ink) {
+  assert.ok(ink.length===4&&ink[3]>0,'Holo natural ink must have positive alpha');
   assert.equal(on.length,probes.length);assert.equal(quiet.length,probes.length);
   assert.deepEqual(restored,on,'Holo restored ring pixels did not return to the original natural paint');
   const edgeContrast=[0,0,0,0],thickness=[],coverage=[];
@@ -86,11 +89,25 @@ export function assertHoloNaturalPixels(probes,on,quiet,restored,ink) {
   return {minCoverage:Math.min(...coverage),thickness,edgeContrast};
 }
 
+export function assertHoloSystemPaint(actual,system) {
+  assert.equal(actual.color,system.color,'Holo forced system-color CSS paint');
+  assert.deepEqual(actual.rgba,system.rgba,'Holo forced system-color RGBA');
+  assert.ok(system.rgba.length===4&&system.rgba[3]>0,'Holo forced system ink must have positive alpha');
+}
+
 function holoSnapshot(selector,effectsButton) {
   const host=document.querySelector(selector),button=document.querySelector(effectsButton);
   if(!host||!button) return null;
   const ring=host.querySelector(':scope > .arise-holo-card-frame__ring');
   if(!ring) throw Error('Missing actual Holo ring');
+  // Stable DOM identity is part of the local screenshot receipt. This map
+  // belongs to this actual page, not serialized tree positions or selectors.
+  const identities=window.__ariseHoloPaintIdentities??={nodes:new WeakMap(),next:0};
+  const nodeId=el=>{
+    if(!el)return null;
+    if(!identities.nodes.has(el))identities.nodes.set(el,++identities.next);
+    return identities.nodes.get(el);
+  };
   const rect=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
   const style=getComputedStyle(host),layer=getComputedStyle(ring),paint=getComputedStyle(ring,'::before');
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
@@ -98,8 +115,14 @@ function holoSnapshot(selector,effectsButton) {
   const ancestors=[],animations=new Set(host.getAnimations({subtree:true}));
   for(let el=host.parentElement;el;el=el.parentElement) {
     const css=getComputedStyle(el);
-    ancestors.push({tag:el.tagName,box:rect(el),scroll:[el.scrollLeft,el.scrollTop,el.scrollWidth,el.scrollHeight],
-      filter:css.filter,transform:css.transform,opacity:css.opacity,overflow:css.overflow});
+    ancestors.push({nodeId:nodeId(el),tag:el.tagName,box:rect(el),scroll:[el.scrollLeft,el.scrollTop,el.scrollWidth,el.scrollHeight],
+      filter:css.filter,transform:css.transform,translate:css.translate,rotate:css.rotate,scale:css.scale,
+      offsetPath:css.offsetPath,contentVisibility:css.contentVisibility,opacity:css.opacity,
+      overflowX:css.overflowX,overflowY:css.overflowY,clipPath:css.clipPath,maskImage:css.maskImage,
+      backdropFilter:css.backdropFilter,perspective:css.perspective,contain:css.contain,clip:css.clip,position:css.position,
+      backgroundColor:css.backgroundColor,backgroundImage:css.backgroundImage,backgroundSize:css.backgroundSize,
+      backgroundPosition:css.backgroundPosition,backgroundRepeat:css.backgroundRepeat,
+      mixBlendMode:css.mixBlendMode,isolation:css.isolation,visibility:css.visibility,display:css.display});
     for(const animation of el.getAnimations()) animations.add(animation);
   }
   const finite=[],infinite=[];
@@ -109,17 +132,20 @@ function holoSnapshot(selector,effectsButton) {
     const info={name:animation.transitionProperty??animation.animationName??animation.id,playState:animation.playState,endTime:String(endTime)};
     if(endTime===Infinity)infinite.push(info);else finite.push(info);
   }
+  const view=window.visualViewport,active=document.activeElement;
   return {
     type:host.dataset.type,variant:host.dataset.variant,pressed:button.getAttribute('aria-pressed'),
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     box:rect(host),ringBox:rect(ring),viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
     scroll:[scrollX,scrollY,document.documentElement.scrollWidth,document.documentElement.scrollHeight],
-    content:[...host.querySelectorAll('h3,p')].map(el=>({box:rect(el),text:el.textContent,transform:getComputedStyle(el).transform})),
-    focused:document.activeElement===host&&host.matches(':focus-visible'),
-    host:{clip:style.clipPath,fill:style.backgroundColor,ink:style.color,backgrounds:[style.backgroundImage,style.backgroundSize,style.backgroundPosition,style.backgroundRepeat],
+    visualViewport:view?[view.offsetLeft,view.offsetTop,view.pageLeft,view.pageTop,view.width,view.height,view.scale]:null,
+    content:[...host.querySelectorAll('h3,p')].map(el=>({nodeId:nodeId(el),box:rect(el),text:el.textContent,transform:getComputedStyle(el).transform})),
+    focused:active===host&&host.matches(':focus-visible'),
+    focus:{active:nodeId(active),visible:!!active&&active.matches(':focus-visible'),within:host.matches(':focus-within')},
+    host:{nodeId:nodeId(host),clip:style.clipPath,fill:style.backgroundColor,ink:style.color,backgrounds:[style.backgroundImage,style.backgroundSize,style.backgroundPosition,style.backgroundRepeat],
       border:['Top','Right','Bottom','Left'].map(side=>[style['border'+side+'Width'],style['border'+side+'Style'],style['border'+side+'Color']]),
       radius:style.borderRadius,shadow:style.boxShadow,animation:style.animationName,transform:style.transform,role:host.getAttribute('role'),tabIndex:host.getAttribute('tabindex')},
-    ring:{display:layer.display,container:layer.containerType,pointer:paint.pointerEvents,clip:paint.clipPath,visibility:paint.visibility,
+    ring:{nodeId:nodeId(ring),display:layer.display,container:layer.containerType,pointer:paint.pointerEvents,clip:paint.clipPath,visibility:paint.visibility,
       content:paint.content,color:paint.backgroundColor,rgba:Array.from(context.getImageData(0,0,1,1).data),adjust:paint.forcedColorAdjust},
     ancestors,motion:{finite,infinite,fonts:document.fonts.status},
   };
@@ -152,7 +178,9 @@ function actualShape(s) {
   assert.equal(s.host.role,null,'static gallery Card must not synthesize a role');
   if(!s.focused)assert.equal(s.host.tabIndex,null,'ordinary Card must not add a tab stop');
   assert.equal(s.ring.container,'size');assert.equal(s.ring.pointer,'none');assert.equal(s.ring.content,'""');
-  assert.match(s.ring.clip,/^polygon\(evenodd,/);assert.equal(s.ring.rgba[3],255);
+  assert.match(s.ring.clip,/^polygon\(evenodd,/);
+  if(s.forced)assert.ok(s.ring.rgba[3]>0,'Holo forced system ink must have positive alpha');
+  else assert.equal(s.ring.rgba[3],255,'ordinary Holo contour is opaque');
   const [l,t,r,b]=s.box,skew=Math.min(16,(r-l)/4);
   assert.ok(s.content.length>=3&&s.content.every(({box,transform})=>transform==='none'&&box[0]>=l+skew-.5&&box[2]<=r-skew+.5&&box[1]>=t&&box[3]<=b),
     'Holo meaningful content must remain in the safe unskewed strip '+JSON.stringify(s.content));
@@ -222,7 +250,7 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
     const restored=await capture(label+" A-prime",probes,before.viewport);
     assert.deepEqual(comparison(peer.state),comparison(painted.state),'Holo peer changed other native/ancestor state');
     assert.equal(stableKey(restored.state),stableKey(painted.state),'Holo restored state changed');
-    return {skew,vertices,...assertHoloNaturalPixels(probes,painted.samples,peer.samples,restored.samples,before.ring.rgba.slice(0,3))};
+    return {skew,vertices,...assertHoloNaturalPixels(probes,painted.samples,peer.samples,restored.samples,before.ring.rgba)};
   }
   async function hitCorners() {
     const s=await read(),[l,t,r,b]=s.box;
@@ -259,9 +287,13 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
   }
   async function systemPaint(keyword) {
     return evaluate(`(() => {const p=document.createElement('span');p.style.forcedColorAdjust='none';p.style.backgroundColor=${JSON.stringify(keyword)};
-      p.hidden=true;document.body.append(p);try{return getComputedStyle(p).backgroundColor;}finally{p.remove();}})()`);
+      p.hidden=true;document.body.append(p);try{
+        const color=getComputedStyle(p).backgroundColor,canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+        const context=canvas.getContext('2d');context.fillStyle=color;context.fillRect(0,0,1,1);
+        return {color,rgba:Array.from(context.getImageData(0,0,1,1).data)};
+      }finally{p.remove();}})()`);
   }
-  const observations={};
+  const observations={};let finalState;
   try {
     await viewport(1440);await setMedia(false,false);await effects('false');
     for(const type of ['default','solid','outline']) {
@@ -284,7 +316,7 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
     await viewport(320);await choose('outline','default');await effects('false');await scroll();
     observations.narrow=await physicalWitness(1,'320 outline');await hitCorners();
     await setMedia(true,true);const forced=await observe('forced narrow Holo');actualShape(forced);
-    assert.equal(forced.forced,true);assert.equal(forced.ring.adjust,'none');assert.equal(forced.ring.color,await systemPaint('CanvasText'));
+    assert.equal(forced.forced,true);assert.equal(forced.ring.adjust,'none');assertHoloSystemPaint(forced.ring,await systemPaint('CanvasText'));
     observations.forced=await physicalWitness(1,'320 forced CanvasText');
     const originalTab=await evaluate('document.querySelector('+JSON.stringify(holo)+').getAttribute("tabindex")');
     try {
@@ -294,7 +326,7 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
         document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
       await tab();await evaluate('document.querySelector('+JSON.stringify(holo)+').focus({preventScroll:true})');
       await scroll();const focus=await observe('forced Holo keyboard focus');assert.equal(focus.focused,true);
-      assert.equal(focus.ring.color,await systemPaint('Highlight'));
+      assertHoloSystemPaint(focus.ring,await systemPaint('Highlight'));
       observations.focus=await physicalWitness(3,'320 forced Highlight focus');
     } finally {
       await evaluate(`(() => {const host=document.querySelector(${JSON.stringify(holo)}),value=${JSON.stringify(originalTab)};
@@ -302,14 +334,17 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
         document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
     }
     await effects('true');await scroll();const forcedOn=await observe('forced Holo effects on');actualShape(forcedOn);
-    assert.equal(forcedOn.pressed,'true');assert.equal(forcedOn.ring.color,await systemPaint('CanvasText'));
+    assert.equal(forcedOn.pressed,'true');assertHoloSystemPaint(forcedOn.ring,await systemPaint('CanvasText'));
     console.log('PASS: actual Holo Frame Card physical parallelogram with natural continuous slants/joins, true-normal 1px and 3px focus pixels, native fallback, trusted content hit and forced system ink '+JSON.stringify(observations));
   } finally {
-    await setMedia(initial.forced,initial.reduced);await viewport(initial.viewport[0]);await effects(initial.pressed);await choose(initial.type,initial.variant);
-    await evaluate('window.scrollTo({left:'+initial.scroll[0]+',top:'+initial.scroll[1]+',behavior:"instant"})');
-    await observe('restored original gallery viewport and controls');
+    try {
+      await setMedia(initial.forced,initial.reduced);await viewport(initial.viewport[0]);await effects(initial.pressed);await choose(initial.type,initial.variant);
+      await evaluate('window.scrollTo({left:'+initial.scroll[0]+',top:'+initial.scroll[1]+',behavior:"instant"})');
+      await observe('restored original gallery viewport and controls');
+      finalState=await read();
+    } finally {await evaluate('delete window.__ariseHoloPaintIdentities');}
   }
-  const restored=await read();
+  const restored=finalState;
   assert.deepEqual([restored.type,restored.variant,restored.pressed,restored.forced,restored.reduced,restored.viewport],
     [initial.type,initial.variant,initial.pressed,initial.forced,initial.reduced,initial.viewport]);
 }

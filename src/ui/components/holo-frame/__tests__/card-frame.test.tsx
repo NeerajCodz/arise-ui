@@ -167,10 +167,10 @@ test('actual Holo gallery witness derives all slanted edges, joins and normal th
   assert.equal(probes.filter(p=>p.kind==='thickness').length,4);
   assert.equal(holoPerimeterSamples([0,0,40,35],1).skew,10);
   // For the pure oracle, provide known independent natural peer colors.
-  const ink=[0,220,255],quiet=[10,20,30];
+  const ink=[0,220,255,255],quiet=[10,20,30];
   const samples=probes.map(p=>p.points.map(()=>quiet.slice()));
   const visible=probes.map((p,i)=>p.points.map((_,j)=>
-    p.kind==='clear'?quiet.slice():p.kind==='thickness'&&j!==Math.floor(p.points.length/2)?quiet.slice():ink.slice()));
+    p.kind==='clear'?quiet.slice():p.kind==='thickness'&&j!==Math.floor(p.points.length/2)?quiet.slice():ink.slice(0,3)));
   assert.doesNotThrow(()=>assertHoloNaturalPixels(probes,visible,samples,structuredClone(visible),ink));
   const broken=structuredClone(visible);
   const slant=probes.findIndex(p=>p.kind==='edge'&&p.edge===1);
@@ -203,4 +203,21 @@ test('ordinary Holo Card keeps the same React caller-child tree across both cont
   assert.equal(slot.props.children,slotChild,'Slot must receive its single original child directly');
   const raw=render({dangerouslySetInnerHTML:{__html:'<p>Caller markup</p>'}},null);
   assert.equal(raw.props.children,undefined,'raw HTML host must not receive a Fragment child');
+});
+
+test('Holo physical focus oracle accepts measured translucent native system ink without treating it as opaque or invisible',async()=>{
+  const {holoPerimeterSamples,assertHoloNaturalPixels,assertHoloSystemPaint}=await import('../../../../../scripts/holo-frame-card-browser.mjs');
+  const {probes}=holoPerimeterSamples([20,30,276,170],3);
+  const ink=[5,0,72,204],quiet=[255,255,255];
+  const composite=ink.slice(0,3).map((v,i)=>Math.round(v*ink[3]/255+(1-ink[3]/255)*quiet[i]));
+  const peer=probes.map(p=>p.points.map(()=>quiet.slice()));
+  const visible=probes.map(p=>p.points.map((_,j)=>
+    p.kind==='clear'||(p.kind==='thickness'&&Math.abs(j-Math.floor(p.points.length/2))>1)?quiet.slice():composite.slice()));
+  assert.doesNotThrow(()=>assertHoloNaturalPixels(probes,visible,peer,structuredClone(visible),ink));
+  assert.throws(()=>assertHoloNaturalPixels(probes,visible,peer,structuredClone(visible),[5,0,72,255]),/wrong true-normal thickness/);
+  assert.throws(()=>assertHoloNaturalPixels(probes,visible,peer,structuredClone(visible),[5,0,72,0]),/alpha/);
+  const system={color:'rgba(5, 0, 72, 0.8)',rgba:ink};
+  assert.doesNotThrow(()=>assertHoloSystemPaint(system,structuredClone(system)));
+  assert.throws(()=>assertHoloSystemPaint({...system,rgba:[5,0,72,128]},system),/system-color RGBA/);
+  assert.throws(()=>assertHoloSystemPaint({color:'transparent',rgba:[0,0,0,0]},{color:'transparent',rgba:[0,0,0,0]}),/alpha/);
 });
