@@ -831,6 +831,9 @@ async function main() {
     console.log('PASS: caller-owned native Select triggers, actual keyboard open/selection/close, label/ref/focus, disabled and FormData');
     await click('#radio-second');await waitText('radio-value','second');
     assert.equal(await evaluate('document.getElementById("radio-second").getAttribute("aria-checked")'),'true');
+    const { assertRadioGroupSlot } = await import('./radio-group-slot-browser.mjs');
+    await assertRadioGroupSlot({evaluate,send,key,click,poll,health,text,waitText});
+    console.log('PASS: packed RadioGroup caller buttons and both refs, trusted label and roving keyboard, native required form and submitted value');
     await click('button[aria-label="Dismiss consumer notice"]');await poll('notice removal',()=>evaluate('!document.getElementById("notice")'),health);
     await click('#slot-anchor');await poll('native Slot distinct fragment navigation',()=>evaluate('location.hash==="#slot-target"'),health);
     assert.equal(await text('submits'),'1','Slot anchor must not submit enclosing form');
