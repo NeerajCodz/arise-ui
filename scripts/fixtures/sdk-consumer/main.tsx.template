@@ -5,7 +5,7 @@ import {
   AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Tabs, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
-  RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
+  RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Progress,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
@@ -26,6 +26,44 @@ function RoutedPagination() {
       </Pagination.Item></Pagination.Content>
     </Pagination>
   </>;
+}
+
+function NativeSelectPlaceholderCanary() {
+  const [submits, setSubmits] = useState(0);
+  const [resets, setResets] = useState(0);
+  const [changes, setChanges] = useState(0);
+  const [trusted, setTrusted] = useState(false);
+  const ref = (node: HTMLSelectElement | null) => {
+    if (node) node.dataset.nativePlaceholderRef = node.tagName;
+  };
+  const options = () => <><option value="0">Zero</option><option value="b">Beta</option></>;
+  return <section id="native-placeholder-region" aria-label="Native select placeholder fixture">
+    <form id="native-placeholder-form" onSubmit={event=>{event.preventDefault();setSubmits(value=>value+1);}}
+      onReset={()=>setResets(value=>value+1)} style={{display:'grid',gap:'.5rem'}}>
+      <button id="native-placeholder-focus-origin" type="button">Focus native select</button>
+      <label htmlFor="native-placeholder-required">Choose facility</label>
+      <NativeSelect id="native-placeholder-required" name="facility" required placeholder="Choose one" ref={ref}
+        onChange={event=>{setChanges(value=>value+1);setTrusted(event.nativeEvent.isTrusted);}}>{options()}</NativeSelect>
+      <button id="native-placeholder-submit" type="submit">Submit facility</button>
+      <button id="native-placeholder-reset" type="reset">Reset facility</button>
+      <output id="native-placeholder-submits">{submits}</output>
+      <output id="native-placeholder-resets">{resets}</output>
+      <output id="native-placeholder-changes">{changes}</output>
+      <output id="native-placeholder-trusted">{String(trusted)}</output>
+    </form>
+    <label htmlFor="native-placeholder-zero">Explicit zero</label>
+    <NativeSelect id="native-placeholder-zero" defaultValue={0} placeholder="Choose one" ref={ref}>{options()}</NativeSelect>
+    <label htmlFor="native-placeholder-empty">Controlled blank</label>
+    <NativeSelect id="native-placeholder-empty" value="" onChange={()=>{}} placeholder="Choose one" ref={ref}>{options()}</NativeSelect>
+    <label htmlFor="native-placeholder-controlled">Controlled choice</label>
+    <NativeSelect id="native-placeholder-controlled" value="b" onChange={()=>{}} placeholder="Choose one" ref={ref}>{options()}</NativeSelect>
+    <label htmlFor="native-placeholder-multi">Untouched multiselect</label>
+    <NativeSelect id="native-placeholder-multi" multiple placeholder="Choose one" ref={ref}>{options()}</NativeSelect>
+    <label htmlFor="native-placeholder-multi-default">Explicit multiselect</label>
+    <NativeSelect id="native-placeholder-multi-default" multiple defaultValue={['b']} placeholder="Choose one" ref={ref}>{options()}</NativeSelect>
+    <label htmlFor="native-placeholder-none">Without placeholder</label>
+    <NativeSelect id="native-placeholder-none" ref={ref}>{options()}</NativeSelect>
+  </section>;
 }
 
 // Dedicated fixture-owned inline custom properties, not the SDK palette.
@@ -323,6 +361,8 @@ function Consumer() {
       <Slider id="slider-vertical" defaultValue={[55]} min={0} max={100} orientation="vertical" className="h-32" />
     </section>
 
+    <TerminalMutedControls />
+
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>
     <output id="typography-parts">{getTypographySourceParts('border').includes('H2') ? 'H2-present' : 'H2-missing'}</output>
@@ -387,7 +427,38 @@ function Consumer() {
         <Tabs.Content value="b"><p>Second manual panel</p></Tabs.Content>
       </Tabs>
     </section>
+    <NativeSelectPlaceholderCanary />
   </main>;
+}
+
+function TerminalMutedControls() {
+  return <section aria-label="Terminal text contrast">
+    <button id="terminal-keyboard-origin" type="button">Terminal controls</button>
+    {(['on','off'] as const).map(effects => {
+      const prefix='terminal-'+effects;
+      return <section key={effects} id={prefix+'-surface'} style={{backgroundColor:'var(--tm-bg)',padding:4}}>
+        <Button version="terminal-window" uiType="ghost" effects={effects} id={prefix+'-ghost'}>Recall</Button>
+        <Tabs version="terminal-window" effects={effects} defaultValue="a">
+          <Tabs.List id={prefix+'-list'}>
+            <Tabs.Trigger id={prefix+'-a'} value="a">Start</Tabs.Trigger>
+            <Tabs.Trigger id={prefix+'-disabled'} value="disabled" disabled>Locked</Tabs.Trigger>
+            <Tabs.Trigger id={prefix+'-b'} value="b">Next</Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content value="a">Start panel</Tabs.Content>
+          <Tabs.Content value="b">Next panel</Tabs.Content>
+        </Tabs>
+      </section>;
+    })}
+    <Button version="terminal-window" uiType="ghost" effects="off" id="terminal-caller-ghost" className="text-[#abcdef]">Caller ink</Button>
+    <Tabs version="terminal-window" effects="off" defaultValue="a">
+      <Tabs.List asChild ref={node=>{if(node)node.dataset.ref=node.tagName}}>
+        <section id="terminal-caller-list" className="text-[#aabbcc]">
+          <Tabs.Trigger value="a">First</Tabs.Trigger>
+          <Tabs.Trigger id="terminal-caller-inactive" value="b">Second</Tabs.Trigger>
+        </section>
+      </Tabs.List>
+    </Tabs>
+  </section>;
 }
 
 function NativeInputFormCanary() {

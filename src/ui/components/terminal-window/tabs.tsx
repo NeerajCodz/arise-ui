@@ -12,7 +12,7 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(terminalWindowEffectsClass(effects), 
-      'inline-flex h-10 items-center justify-center rounded-none bg-[var(--tm-bg)] border border-[var(--tm-phosphor)] p-1 text-[var(--tm-phosphor-dim)]',
+      'inline-flex h-10 items-center justify-center rounded-none bg-[var(--tm-bg)] border border-[var(--tm-phosphor)] p-1 [:where(&)]:text-[var(--tm-phosphor-muted-foreground)]',
       className
     )}
     {...props}
