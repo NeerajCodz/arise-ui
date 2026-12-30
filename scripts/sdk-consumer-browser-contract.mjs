@@ -189,10 +189,12 @@ export function assertInitialConsumer(state) {
 
 export function assertConsumerWidth(state,width,expectedBounds) {
   assert.equal(state.viewport,width,'consumer viewport mismatch');
-  assert.ok(Number.isFinite(state.client) && state.client > 0 && state.client <= width+1 && state.scroll <= state.client+1,'consumer horizontal overflow');
+  assert.ok(Number.isFinite(state.client) && state.client > 0 && state.client <= width+1 && state.scroll <= state.client+1,
+    'consumer horizontal overflow: '+JSON.stringify({viewport:state.viewport,client:state.client,scroll:state.scroll,offenders:(state.offenders??[]).slice(0,12)}).slice(0,4096));
   assert.equal(state.bounds.length,expectedBounds,'missing responsive consumer controls');
-  for (const [left,right] of state.bounds) {
-    assert.ok(Number.isFinite(left) && Number.isFinite(right) && left >= -1 && right <= state.client+1 && right > left,'consumer control outside viewport');
+  for (const [index,[left,right]] of state.bounds.entries()) {
+    assert.ok(Number.isFinite(left) && Number.isFinite(right) && left >= -1 && right <= state.client+1 && right > left,
+      'consumer control outside viewport: '+JSON.stringify({id:state.boundIds?.[index]??index,left,right,client:state.client}));
   }
 }
 export function assertRouterNavigation({before,after,location}) {

@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef 
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
-  AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
+  AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Tabs, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
@@ -336,6 +336,55 @@ function Consumer() {
     <p id="slot-target">Slot fragment target</p>
     <p id="target">Pagination fragment target</p>
     <VersionColorLeaseCanary />
+    <section id="quantum-iris-region" aria-label="Quantum selected ink fixture" style={{display:'grid',gap:'0.5rem'}}>
+      <button id="quantum-iris-before" type="button">Before Quantum choices</button>
+      <Checkbox id="quantum-iris-check" version="quantum-gate" defaultChecked aria-label="Selected Quantum choice"
+        ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}} />
+      <Tabs version="quantum-gate" defaultValue="a">
+        <Tabs.List id="quantum-iris-list" aria-label="Quantum options">
+          <Tabs.Trigger value="a" asChild ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>
+            <ForwardedButton id="quantum-iris-tab-a">First option</ForwardedButton>
+          </Tabs.Trigger>
+          <Tabs.Trigger value="b" id="quantum-iris-tab-b">Second option</Tabs.Trigger>
+        </Tabs.List>
+      </Tabs>
+    </section>
+    <section id="quantum-caller-region" aria-label="Quantum manual caller fixture" style={{display:'grid',gap:'0.5rem'}}>
+      <button id="quantum-caller-before" type="button">Before manual tabs</button>
+      <Tabs version="quantum-gate" defaultValue="a" activationMode="manual">
+        <Tabs.List asChild ref={node=>{if(node)node.dataset.quantumListRef=node.tagName;}}
+          onFocus={event=>{
+            if(event.target!==event.currentTarget)return;
+            const node=event.currentTarget;
+            node.dataset.quantumFocusOrder=(node.dataset.quantumFocusOrder??'')+'|parent';
+            node.dataset.quantumParentPrevented=String(event.defaultPrevented);
+            node.dataset.quantumParentTrusted=String(event.isTrusted);
+          }}>
+          <section id="quantum-caller-list" aria-label="Manual Quantum options"
+            ref={node=>{if(node)node.dataset.quantumCallerRef=node.tagName;}}
+            onFocus={event=>{
+              if(event.target!==event.currentTarget)return;
+              const node=event.currentTarget;
+              node.dataset.quantumFocusOrder='child';node.dataset.quantumChildTrusted=String(event.isTrusted);
+              event.preventDefault();
+            }}
+            onKeyDown={event=>{
+              const node=event.currentTarget;
+              const previous=JSON.parse(node.dataset.quantumKeys??'[]');
+              node.dataset.quantumKeys=JSON.stringify([...previous,{
+                key:event.key,id:(event.target as HTMLElement).id,trusted:event.isTrusted,shift:event.shiftKey,
+              }].slice(-6));
+            }}>
+            <Tabs.Trigger value="a" id="quantum-caller-a">First option</Tabs.Trigger>
+            <Tabs.Trigger value="disabled" id="quantum-caller-disabled" disabled>Unavailable</Tabs.Trigger>
+            <Tabs.Trigger value="b" id="quantum-caller-b">Second option</Tabs.Trigger>
+          </section>
+        </Tabs.List>
+        <Tabs.Content value="a"><p>First manual panel</p></Tabs.Content>
+        <Tabs.Content value="disabled"><p>Unavailable panel</p></Tabs.Content>
+        <Tabs.Content value="b"><p>Second manual panel</p></Tabs.Content>
+      </Tabs>
+    </section>
   </main>;
 }
 
