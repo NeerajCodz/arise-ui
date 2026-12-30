@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { outlinePoints, relativePixelContrast } from './outline-pixel-contract.mjs';
+import { localVisibleBottomReceipt } from './viewport-paint-receipt.mjs';
 
 const holo='[data-showcase-family="holo-frame"] .arise-holo-card-frame';
 const rootCard='[data-showcase-family="holo-frame"] [data-type][data-size]';
@@ -153,6 +154,40 @@ function holoSnapshot(selector,effectsButton) {
 function stableKey(s) {
   const {motion,...visual}=s;return JSON.stringify(visual);
 }
+function visualState(s) {
+  const {motion,...visual}=s;return visual;
+}
+function withoutRingVisibility(s) {
+  const {visibility,...ring}=s.ring;
+  return {...visualState(s),ring};
+}
+
+export function assertHoloCaptureState(kind,before,after,label=kind) {
+  assert.ok(['A','B','A-prime'].includes(kind),'invalid Holo capture stage');
+  for(const frame of [before,after])
+    assert.ok(frame.motion.fonts==='loaded'&&!frame.motion.finite.length,
+      'Holo '+label+' actual finite motion or fonts changed '+JSON.stringify(frame.motion));
+  const original=visualState(before),current=visualState(after);
+  // Only the original A boundary can align a same-delta far-below-viewport
+  // extent. The shared helper fails closed for missing or active guards;
+  // its returned copy still undergoes exact full local state comparison.
+  assert.deepEqual(kind==='A'?localVisibleBottomReceipt(original,current,'flat-scroll'):current,original,
+    'Holo '+label+' geometry/paint/ancestor state moved during capture '+JSON.stringify({before,after}));
+}
+
+export function assertHoloPeerState(painted,peer,restored) {
+  assert.equal(painted.ring.visibility,'visible');assert.equal(peer.ring.visibility,'hidden');
+  assert.equal(restored.ring.visibility,'visible');
+  const a=withoutRingVisibility(painted),b=withoutRingVisibility(peer),aPrime=withoutRingVisibility(restored);
+  assert.deepEqual(localVisibleBottomReceipt(a,b,'flat-scroll'),a,'Holo paint-only peer changed other local native/ancestor state');
+  assert.deepEqual(localVisibleBottomReceipt(visualState(painted),visualState(restored),'flat-scroll'),visualState(painted),
+    'Holo restored local state changed');
+  // B and A-prime must be raw-stable together, even if both compare locally
+  // to the original A. The separate pixel oracle requires exact A/A-prime
+  // natural RGB restoration and retains every original physical threshold.
+  assert.deepEqual(aPrime,b,'Holo raw paint-only peer and restored context differ');
+}
+
 async function observeHoloFrame(selector,effectsButton,read,key,timeoutMs) {
   const deadline=performance.now()+timeoutMs;
   let previous='',streak=0,frame=null,frames=0;
@@ -221,22 +256,22 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
     assert.ok(result?.frame,'Holo '+label+' actual layout/paint failed to settle '+JSON.stringify(result));return result.frame;
   };
   const scroll=()=>evaluate('document.querySelector('+JSON.stringify(holo)+').scrollIntoView({block:"center",behavior:"instant"})');
-  const capture=async(label,probes,viewportSize,stable=undefined)=>{
-    const before=stable??await observe(label);
+  const capture=async(kind,label,probes,viewportSize,stable=undefined)=>{
+    const observed=stable??await observe(label);
+    const before=await read();
+    assertHoloCaptureState(kind,observed,before,label+' since three stable RAFs');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);
     const after=await read();
     const samples=await evaluate('('+sampleHoloScreenshot.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(viewportSize)+')');
-    assert.ok(!after.motion.finite.length&&after.motion.fonts==='loaded','Holo '+label+' actual motion changed during capture '+JSON.stringify(after.motion));
-    assert.equal(stableKey(after),stableKey(before),'Holo '+label+' geometry/paint/ancestor state moved during capture '+JSON.stringify({before,after}));
+    assertHoloCaptureState(kind,before,after,label);
     return {state:before,samples};
   };
-  const comparison=s=>{const {visibility,...ring}=s.ring;const {motion,...other}=s;return {...other,ring};};
   async function physicalWitness(stroke,label) {
     await scroll();const before=await observe(label+' A');actualShape(before);assert.equal(before.dpr,1);
     const {skew,vertices,probes}=holoPerimeterSamples(before.box,stroke);
     assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<before.viewport[0]&&y<before.viewport[1])),
       'actual Holo probe must not sample a clipped or offscreen contour');
-    const painted=await capture(label+' A',probes,before.viewport,before);
+    const painted=await capture('A',label+' A',probes,before.viewport,before);
     let peer;
     try {
       await evaluate(`(() => {
@@ -244,13 +279,12 @@ export async function assertHoloFrameCard({send,evaluate,setMedia,click,poll,set
         const sheet=document.createElement('style');sheet.id=${JSON.stringify(paintMarker)};
         sheet.textContent=${JSON.stringify(holo+' > .'+ringClass+'::before{visibility:hidden!important}')};document.head.append(sheet);
       })()`);
-      peer=await capture(label+' B',probes,before.viewport);
+      peer=await capture('B',label+' B',probes,before.viewport);
       assert.equal(peer.state.ring.visibility,'hidden');
     } finally {await evaluate('document.getElementById('+JSON.stringify(paintMarker)+')?.remove()');}
-    const restored=await capture(label+" A-prime",probes,before.viewport);
-    assert.deepEqual(comparison(peer.state),comparison(painted.state),'Holo peer changed other native/ancestor state');
-    assert.equal(stableKey(restored.state),stableKey(painted.state),'Holo restored state changed');
-    return {skew,vertices,...assertHoloNaturalPixels(probes,painted.samples,peer.samples,restored.samples,before.ring.rgba)};
+    const restored=await capture('A-prime',label+" A-prime",probes,before.viewport);
+    assertHoloPeerState(painted.state,peer.state,restored.state);
+    return {skew,vertices,...assertHoloNaturalPixels(probes,painted.samples,peer.samples,restored.samples,painted.state.ring.rgba)};
   }
   async function hitCorners() {
     const s=await read(),[l,t,r,b]=s.box;

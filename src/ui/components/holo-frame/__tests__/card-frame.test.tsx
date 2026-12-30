@@ -221,3 +221,56 @@ test('Holo physical focus oracle accepts measured translucent native system ink 
   assert.throws(()=>assertHoloSystemPaint({...system,rgba:[5,0,72,128]},system),/system-color RGBA/);
   assert.throws(()=>assertHoloSystemPaint({color:'transparent',rgba:[0,0,0,0]},{color:'transparent',rgba:[0,0,0,0]}),/alpha/);
 });
+
+test('historical Holo outline extent receipt fails closed when unmeasured, modern exact geometry only permits A-local projection',async()=>{
+  const {localVisibleBottomReceipt}=await import('../../../../../scripts/viewport-paint-receipt.mjs');
+  const {assertHoloCaptureState,assertHoloPeerState}=await import('../../../../../scripts/holo-frame-card-browser.mjs');
+  const {receipt:raw}=JSON.parse(readFileSync(new URL('./fixtures/holo-outline-extent-receipt.json',import.meta.url),'utf8'));
+  assert.deepEqual(raw.before.box,[80,412,336,600]);assert.deepEqual(raw.after.box,raw.before.box);
+  assert.deepEqual(raw.before.ringBox,raw.after.ringBox);
+  assert.deepEqual(raw.before.viewport,[1440,900]);assert.deepEqual(raw.before.scroll,[0,1093,1425,2819]);
+  assert.deepEqual(raw.after.scroll,[0,1093,1425,2817]);
+  const firstChanged=raw.before.ancestors.findIndex((entry:typeof raw.before.ancestors[number],i:number)=>entry.box[3]!==raw.after.ancestors[i].box[3]);
+  assert.equal(firstChanged,7);assert.equal(raw.before.ancestors[firstChanged].box[3],1646);assert.equal(raw.after.ancestors[firstChanged].box[3],1644);
+  // This was the genuine historical Holo receipt, not a complete modern
+  // measurement: absent node IDs, clip/motion/containment guards must never
+  // be guessed or sent through the legacy Neon context shape.
+  assert.equal(raw.before.ancestors[firstChanged].nodeId,undefined);
+  assert.equal(raw.before.ancestors[firstChanged].clipPath,undefined);
+  assert.equal(localVisibleBottomReceipt(raw.before,raw.after,'flat-scroll'),raw.after);
+  assert.throws(()=>assertHoloCaptureState('A',raw.before,raw.after),/geometry\/paint\/ancestor state moved/);
+
+  // Controlled synthetic modern receipt. Only the actual historical geometry
+  // and observed fields above are reused; the fully inactive guard values,
+  // stable node identities and modern focus fields here are test inputs,
+  // not a claim that old Chromium measured them.
+  const modern=(frame:typeof raw.before)=>{
+    const f=structuredClone(frame);
+    f.ancestors=f.ancestors.map((entry:typeof raw.before.ancestors[number],i:number)=>({
+      ...entry,nodeId:i+1,overflowX:entry.overflow,overflowY:entry.overflow,
+      clipPath:'none',maskImage:'none',backdropFilter:'none',perspective:'none',contain:'none',clip:'auto',position:'relative',
+      translate:'none',rotate:'none',scale:'none',offsetPath:'none',contentVisibility:'visible',
+    }));
+    f.host.nodeId=100;f.ring.nodeId=101;
+    f.content=f.content.map((entry:typeof raw.before.content[number],i:number)=>({...entry,nodeId:102+i}));
+    f.focus={active:120,visible:false,within:false};
+    return f;
+  };
+  const a=modern(raw.before),after=modern(raw.after),b=structuredClone(after);
+  b.ring.visibility='hidden';
+  const originalA=structuredClone(a),originalAfter=structuredClone(after);
+  assert.doesNotThrow(()=>assertHoloCaptureState('A',a,after));
+  assert.doesNotThrow(()=>assertHoloPeerState(a,b,after));
+  assert.deepEqual(a,originalA);assert.deepEqual(after,originalAfter);
+  for(const kind of ['B','A-prime'] as const)
+    assert.throws(()=>assertHoloCaptureState(kind,a,after),/geometry\/paint\/ancestor state moved/);
+  const moved=structuredClone(after);moved.box[0]+=1;
+  assert.throws(()=>assertHoloCaptureState('A',a,moved),/geometry\/paint\/ancestor state moved/);
+  const clipped=structuredClone(after);clipped.ancestors[firstChanged].clipPath='inset(0)';
+  assert.throws(()=>assertHoloCaptureState('A',a,clipped),/geometry\/paint\/ancestor state moved/);
+  const individual=structuredClone(after);individual.ancestors[firstChanged].translate='1px';
+  assert.throws(()=>assertHoloCaptureState('A',a,individual),/geometry\/paint\/ancestor state moved/);
+  const replacement=structuredClone(after);replacement.ancestors[firstChanged].nodeId=999;
+  assert.throws(()=>assertHoloCaptureState('A',a,replacement),/geometry\/paint\/ancestor state moved/);
+  assert.throws(()=>assertHoloPeerState(a,b,a),/raw paint-only peer and restored context differ/);
+});
