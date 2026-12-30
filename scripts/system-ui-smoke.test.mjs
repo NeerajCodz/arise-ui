@@ -815,7 +815,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await poll('built app preview', async () => (await fetch(origin + '/ui/system',
       { signal: AbortSignal.timeout(1000), redirect: 'error' })).ok, preview.check);
     preview.check();
-    browser = launch(chrome, ['--headless=new', '--remote-debugging-address=127.0.0.1',
+    // Headless Chromium should model a desktop mouse, as Playwright's pinned
+    // headless args do (v1.49.1, packages/playwright-core/src/server/chromium/chromium.ts).
+    // The Default Button witness separately asserts the actual matchMedia values.
+    browser = launch(chrome, ['--headless=new',
+      '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+      '--remote-debugging-address=127.0.0.1',
       '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
       '--disable-background-networking', '--disable-dev-shm-usage', 'about:blank']);
     const port = await poll('Chrome DevToolsActivePort', async () => devToolsPort(await readFile(join(profile, 'DevToolsActivePort'), 'utf8')), browser.check);
@@ -1018,6 +1023,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await assertBrowserOutline(send,evaluate,{selector:angular,cuts:[12,12,12,12],stroke:2});
     await assertBrowserFont(evaluate,angular,'mono');
     console.log('PASS: 21 actual button family mounts and angular gallery perimeter with fallback font stack');
+    const { assertDefaultSolidButtonInk } = await import('./default-button-ink-browser.mjs');
+    const defaultSolidContrast = await assertDefaultSolidButtonInk({ evaluate, send, poll, settle });
+    console.log('PASS: Default solid actual rest/hover/press contrast on four opaque variants (min ' + defaultSolidContrast.toFixed(2) + ':1)');
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
