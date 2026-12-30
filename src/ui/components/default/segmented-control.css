@@ -1,0 +1,107 @@
+/* Public default-only skin; the vendor owns selection, focus and measurement. */
+.arise-segmented-control {
+  --_segment-bg: var(--arise-segmented-bg, var(--df-surface, #101922));
+  --_segment-accent: var(--arise-segmented-accent, var(--df-ring, #8ce3ff));
+  --_segment-selection: var(--arise-segmented-selection, color-mix(in srgb, var(--_segment-bg) 88%, var(--_segment-accent)));
+  --_segment-ink: var(--arise-segmented-ink, var(--df-text, #f1f7ff));
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: .25rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: .25rem;
+  border: 1px solid var(--arise-segmented-border, var(--df-border, #7693a5));
+  background: var(--_segment-bg);
+}
+
+.arise-segmented-control[data-orientation='vertical'] {
+  flex-direction: column;
+}
+
+.arise-segmented-control__item {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-block-size: 2.75rem;
+  min-inline-size: 0;
+  padding: .375rem .125rem;
+  border: 1px solid transparent;
+  color: var(--_segment-ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.arise-segmented-control__item[data-checked] {
+  border-color: var(--_segment-accent);
+  background: var(--_segment-selection);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.arise-segmented-control:has(.arise-segmented-control__indicator[data-visible]) .arise-segmented-control__item[data-checked] {
+  background: transparent;
+  border-color: transparent;
+}
+
+.arise-segmented-control__indicator {
+  --cyber-cut-tl: .5rem;
+  --cyber-cut-br: .5rem;
+  --cyber-border-color: var(--_segment-accent);
+  position: absolute;
+  z-index: 0;
+  top: var(--segmented-control-indicator-top);
+  left: var(--segmented-control-indicator-left);
+  width: var(--segmented-control-indicator-width);
+  height: var(--segmented-control-indicator-height);
+  pointer-events: none;
+  background: var(--_segment-selection);
+  transition: top 160ms ease-out, left 160ms ease-out, width 160ms ease-out, height 160ms ease-out;
+}
+
+.arise-segmented-control__indicator:not([data-visible]) {
+  visibility: hidden;
+}
+
+.arise-segmented-control__indicator[data-arise-segmented-layout-snap],
+.arise-segmented-control__indicator[data-activation-direction='none'] {
+  transition: none;
+}
+
+.arise-segmented-control__item:focus-visible {
+  outline: 2px solid var(--arise-segmented-focus, var(--df-ring, #f1f7ff));
+  outline-offset: 2px;
+}
+
+.arise-segmented-control__item:disabled,
+.arise-segmented-control__item[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arise-segmented-control__indicator {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-segmented-control__indicator {
+    display: none;
+  }
+
+  .arise-segmented-control .arise-segmented-control__item[data-checked],
+  .arise-segmented-control:has(.arise-segmented-control__indicator[data-visible]) .arise-segmented-control__item[data-checked] {
+    border-color: Highlight;
+  }
+
+  .arise-segmented-control__item:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .arise-segmented-control__item:disabled,
+  .arise-segmented-control__item[aria-disabled='true'] {
+    opacity: 1;
+    color: GrayText;
+  }
+}

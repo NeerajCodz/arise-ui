@@ -100,3 +100,37 @@ test('emitted Radix context is approved only as the exact declaration-only locke
   assert.throws(() => createPrivateSdkPreviewManifest({ ...args, lock: different }), /declaration-only pin/);
   assert.throws(() => createPrivateSdkPreviewManifest({ ...args, declarationImports: ['@radix-ui/react-collection'] }), /Unapproved or invalid SDK import/);
 });
+
+test('the retained Vercel React adapter requires its exact direct core peer companion in the private manifest', () => {
+  const root = structuredClone(packageJson);
+  const rootLock = structuredClone(lock);
+  for (const name of ['@ui-sdk/react','@ui-sdk/core']) {
+    assert.equal(root.dependencies[name], '0.1.0-beta.26');
+    assert.equal(root.devDependencies[name], undefined);
+    assert.equal(rootLock.packages[''].dependencies[name], '0.1.0-beta.26');
+    assert.equal(rootLock.packages['node_modules/'+name].dev, undefined);
+  }
+  const args = {
+    runtimeImports: ['@ui-sdk/react/segmented-control'],
+    declarationImports: ['react'],
+    packageJson: root,
+    lock: rootLock,
+  };
+  assert.deepEqual(createPrivateSdkPreviewManifest(args).dependencies, {
+    '@ui-sdk/core': '0.1.0-beta.26',
+    '@ui-sdk/react': '0.1.0-beta.26',
+  });
+  assert.deepEqual(createPrivateSdkPreviewManifest({...args,runtimeImports:[]}).dependencies, {});
+  const missingCore = structuredClone(root);
+  delete missingCore.dependencies['@ui-sdk/core'];
+  assert.throws(() => createPrivateSdkPreviewManifest({...args,packageJson:missingCore}), /Vercel UI SDK peer/);
+  const floating = structuredClone(root);
+  floating.dependencies['@ui-sdk/core'] = '^0.1.0-beta.26';
+  assert.throws(() => createPrivateSdkPreviewManifest({...args,packageJson:floating}), /Vercel UI SDK peer/);
+  const mismatch = structuredClone(rootLock);
+  mismatch.packages['node_modules/@ui-sdk/react'].peerDependencies['@ui-sdk/core'] = '^0.2.0';
+  assert.throws(() => createPrivateSdkPreviewManifest({...args,lock:mismatch}), /Vercel UI SDK peer/);
+  const optional = structuredClone(rootLock);
+  optional.packages['node_modules/@ui-sdk/react'].peerDependenciesMeta['@ui-sdk/core']={optional:true};
+  assert.throws(() => createPrivateSdkPreviewManifest({...args,lock:optional}), /Vercel UI SDK peer/);
+});

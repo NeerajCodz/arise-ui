@@ -347,13 +347,26 @@ test('the Vercel discovery alias is grounded in the original canonical directory
   assert.match(togglePage, /<a href="#field-controls-lab">Jump to Vercel UI SDK Field Controls<\/a>/);
   assert.match(togglePage, /<div id="field-controls-lab"[^>]*>[\s\S]*?<FieldControlsLab\s*\/>/);
   assert.match(lab, /<SystemPanel title="Field Controls Lab"/);
-  assert.match(control, /from '@ui-sdk\/react\/segmented-control'/);
+  // Follow the actual public Arise boundary instead of requiring the
+  // private gallery to bypass it and import the beta vendor directly.
+  const sourceEntry = read('packages/ui/src/index.ts');
+  const publicBarrel = read('src/ui/index.ts');
+  const adapter = read('src/ui/components/default/segmented-control.tsx');
+  assert.match(control, /import \{[\s\S]*?\bSegmentedControl\b[\s\S]*?\} from '@arise-ui\/ui'/);
+  assert.match(control, /<SegmentedControl<FieldMode>/);
+  assert.match(sourceEntry, /export \* from '\.\.\/\.\.\/\.\.\/src\/ui\/index'/);
+  assert.match(publicBarrel, /export \{\s*SegmentedControl, SegmentedControlItem, SegmentedControlIndicator,[\s\S]*?\} from '\.\/components\/default\/segmented-control'/);
+  assert.match(adapter, /import \{[\s\S]*?SegmentedControl as VendorSegmentedControl[\s\S]*?\} from '@ui-sdk\/react\/segmented-control'/);
+  assert.match(adapter, /<VendorSegmentedControl<Value>/);
   const readme = read('README.md');
   const instructions = readme.slice(readme.indexOf('### Find the Vercel UI SDK field controls'), readme.indexOf('## Verified private web SDK'));
   assert.match(instructions, /\x60Vercel\x60 or \x60Field Controls\x60/);
   assert.match(instructions, /\*\*Toggle Group\*\*/);
   assert.match(instructions, /\*\*Jump to Vercel UI SDK Field Controls\*\*/);
   assert.match(instructions, /\x60@ui-sdk\/react\x60[^.]*beta/);
-  assert.match(instructions, /(?:not part of|separate from) the unpublished[^.]*\x60@arise-ui\/sdk-preview\x60/);
+  assert.match(instructions, /default-only[^.]*\x60SegmentedControl\x60/);
+  assert.match(instructions, /unpublished\s+\x60@arise-ui\/sdk-preview\x60/);
+  assert.match(instructions, /private artifact only after its full\s+isolated consumer and browser verification passes/);
+  assert.match(instructions, /does not establish a\s+published package or general SDK component\/family parity/);
   assert.doesNotMatch(instructions, /\]\([^)]*#field-controls-lab\)/);
 });

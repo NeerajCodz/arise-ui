@@ -1,14 +1,14 @@
-import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
   AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Tabs, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
-  RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
+  RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Progress, Switch,
-  Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
+  Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
@@ -98,6 +98,63 @@ function VersionColorLeaseCanary() {
   </section>;
 }
 
+// The ordinary Holo host may add/remove its decorative ring, never remount
+// either of two keyed, stateful caller children or lose their native refs.
+type HoloFixtureRef<T extends HTMLElement> = (node: T | null) => void | (() => void);
+
+function HoloFixtureInput({ bind }: { bind: HoloFixtureRef<HTMLInputElement> }) {
+  const [value,setValue] = useState('initial');
+  return <input id="holo-reconcile-input" aria-label="Holo caller edit" ref={bind}
+    value={value} style={{maxWidth:'100%'}} onChange={event=>setValue(event.target.value)}/>;
+}
+
+function HoloFixtureAction({ bind }: { bind: HoloFixtureRef<HTMLButtonElement> }) {
+  const [count,setCount] = useState(0);
+  return <button id="holo-reconcile-action" type="button" ref={bind} onClick={()=>setCount(value=>value+1)}>Count {count}</button>;
+}
+
+function HoloReconciliationCanary() {
+  const [fallback,setFallback] = useState(false);
+  const report = useRef<HTMLOutputElement>(null);
+  const life = useRef({ nodes:[null,null,null] as (HTMLElement|null)[], attach:[0,0,0], cleanup:[0,0,0] });
+  const publish = () => {
+    const out = report.current, state = life.current;
+    if(out) out.textContent=JSON.stringify({attach:state.attach,cleanup:state.cleanup,refs:state.nodes.map(node=>node?.id??null)});
+  };
+  const [bindings] = useState(() => {
+    const track = <T extends HTMLElement,>(index:number):HoloFixtureRef<T> => node => {
+      if(!node)return;
+      life.current.nodes[index]=node;life.current.attach[index]++;publish();
+      return () => {
+        life.current.cleanup[index]++;
+        if(life.current.nodes[index]===node)life.current.nodes[index]=null;
+        publish();
+      };
+    };
+    return {host:track<HTMLDivElement>(0),input:track<HTMLInputElement>(1),action:track<HTMLButtonElement>(2)};
+  });
+  useEffect(publish,[fallback]);
+  return <section id="holo-reconcile-fixture" aria-label="Holo caller child reconciliation" style={{minWidth:0}}>
+    <button id="holo-reconcile-toggle" type="button" aria-pressed={fallback}
+      onPointerDown={event=>{
+        event.currentTarget.dataset.holoTrustedDown=String(event.isTrusted);
+        // The fixture's focus-preserving toggle lets real trusted pointer
+        // events expose an unintended input unmount rather than focus handoff.
+        event.preventDefault();
+      }}
+      onClick={event=>{
+        event.currentTarget.dataset.holoTrustedClick=String(event.isTrusted);
+        setFallback(value=>!value);
+      }}>Toggle caller padding</button>
+    <output id="holo-reconcile-refs" ref={report} hidden/>
+    <Card id="consumer-holo-reconcile" version="holo-frame" type="default"
+      ref={bindings.host} style={fallback?{padding:8}:undefined}>
+      <HoloFixtureInput key="edit" bind={bindings.input}/>
+      <HoloFixtureAction key="action" bind={bindings.action}/>
+    </Card>
+  </section>;
+}
+
 function SwitchMotionFixture() {
   const cases = [
     {id:'normal',animated:true},
@@ -131,6 +188,89 @@ const consumerInventory = [
   {id:'markers',name:'sample markers',quantity:2,description:'Markers preview only.'},
 ] as const satisfies readonly SystemInventoryItem[];
 
+function SegmentedControlCanary() {
+  type Mode = 'scan' | 'blocked' | 'hold';
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [blockHold, setBlockHold] = useState(true);
+  const [disabled, setDisabled] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const [change, setChange] = useState('none');
+  const [verticalChange, setVerticalChange] = useState('none');
+  const [submissions, setSubmissions] = useState(0);
+  const [submitted, setSubmitted] = useState('');
+  const [refs, setRefs] = useState('');
+  const [callbackIndicator, setCallbackIndicator] = useState(false);
+  const [refEvents, setRefEvents] = useState<string[]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const item = useRef<HTMLButtonElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  const indicatorCallback = useCallback((node: HTMLSpanElement | null) => {
+    if (!node) {
+      setRefEvents(events => [...events, 'unexpected-null']);
+      return;
+    }
+    setRefEvents(events => [...events, node.tagName === 'SPAN' && indicator.current === null
+      ? 'callback:SPAN:object-clear' : 'invalid-ref-handoff']);
+    return () => { setRefEvents(events => [...events, 'callback-cleanup']); };
+  }, []);
+  useEffect(() => {
+    setRefs([root.current?.tagName, item.current?.tagName, indicator.current?.tagName].join('/'));
+  }, [callbackIndicator]);
+  return <section id="segment-contract" aria-label="Packed segmented control">
+    <form id="segment-mode-form" onSubmit={event => {
+      event.preventDefault();
+      setSubmissions(n => n + 1);
+      setSubmitted(String(new FormData(event.currentTarget).get('mode')));
+    }}>
+      <button id="segment-before" type="button">Before mode</button>
+      <SegmentedControl<Mode> ref={root} id="segment-mode" aria-label="Consumer mode" name="mode" required
+        disabled={disabled} readOnly={readOnly} value={mode}
+        onValueChange={(next, details) => {
+          if (next === 'hold' && blockHold) {
+            details.cancel();
+            setChange(details.reason + ':cancelled');
+            return;
+          }
+          setMode(next);
+          setChange(details.reason + ':accepted');
+        }}>
+        <SegmentedControl.Indicator ref={callbackIndicator ? indicatorCallback : indicator} id="segment-indicator" />
+        <SegmentedControl.Item id="segment-scan" ref={item} value="scan">Scan</SegmentedControl.Item>
+        <SegmentedControlItem id="segment-blocked" value="blocked" disabled>Blocked</SegmentedControlItem>
+        <SegmentedControlItem id="segment-hold" value="hold">Hold</SegmentedControlItem>
+      </SegmentedControl>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem' }}>
+        <button id="segment-submit" type="submit">Submit mode</button>
+        <button id="segment-unlock" type="button" aria-pressed={!blockHold} onClick={() => setBlockHold(false)}>Allow hold</button>
+        <button id="segment-disable" type="button" aria-pressed={disabled} onClick={() => setDisabled(n => !n)}>Toggle disabled</button>
+        <button id="segment-readonly" type="button" aria-pressed={readOnly} onClick={() => setReadOnly(n => !n)}>Toggle read only</button>
+        <button id="segment-swap-ref" type="button" aria-pressed={callbackIndicator} onClick={() => setCallbackIndicator(n => !n)}>Swap indicator ref</button>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem', overflowWrap: 'anywhere' }}>
+        <output id="segment-mode-state">{mode ?? 'none'}</output>
+        <output id="segment-mode-change">{change}</output>
+        <output id="segment-submissions">{submissions}</output>
+        <output id="segment-submitted">{submitted}</output>
+        <output id="segment-ref-tags">{refs}</output>
+        <output id="segment-ref-events">{refEvents.join('/')}</output>
+      </div>
+    </form>
+    <div>
+      <button id="segment-vertical-before" type="button">Before density</button>
+      <SegmentedControl id="segment-vertical" aria-label="Consumer density" name="density" defaultValue="one"
+        form="segment-vertical-form" orientation="vertical" onValueChange={(_, details) => setVerticalChange(details.reason)}>
+        <SegmentedControlIndicator />
+        <SegmentedControl.Item id="segment-one" value="one">One</SegmentedControl.Item>
+        <SegmentedControl.Item id="segment-two" value="two">Two</SegmentedControl.Item>
+      </SegmentedControl>
+      <form id="segment-vertical-form" onSubmit={event => event.preventDefault()}>
+        <button id="segment-reset" type="reset">Reset density</button>
+      </form>
+      <output id="segment-vertical-change">{verticalChange}</output>
+    </div>
+  </section>;
+}
+
 function Consumer() {
   const { mode } = useTheme();
   const { colors, variables, currentTheme, setTheme } = useColors();
@@ -160,7 +300,7 @@ function Consumer() {
   const [sliderControlled,setSliderControlled] = useState([20,80]);
   useEffect(() => { setPanelRef(panel.current?.tagName ?? 'missing'); }, []);
 
-  return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gap: '1rem' }}>
+  return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
     <SystemPanel id="system-panel" title="Consumer System panel" ref={panel}>
       <output id="panel-ref">{panelRef}</output>
       <div>Mode: <output id="theme-mode">{mode}</output></div>
@@ -176,6 +316,7 @@ function Consumer() {
       <Button id="inherited-button">Inherited</Button>
       <SystemMetricList id="consumer-metrics" aria-label="Consumer metrics" items={consumerMetrics} />
     </SystemPanel>
+    <SegmentedControlCanary />
     <SystemQuestPanel id="consumer-quest" title="Consumer quest" items={consumerQuest} />
     <form id="consumer-inventory-form" onSubmit={event=>event.preventDefault()}>
       <SystemInventory id="consumer-inventory" label="Consumer inventory preview" name="consumer-inventory-item"
@@ -241,6 +382,8 @@ function Consumer() {
         <p>Ordinary Tech content</p>
       </Card>
     ))}
+
+    <HoloReconciliationCanary/>
 
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
@@ -388,6 +531,8 @@ function Consumer() {
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>
     <output id="typography-parts">{getTypographySourceParts('border').includes('H2') ? 'H2-present' : 'H2-missing'}</output>
 
+    <TextareaAutoGrowCanary />
+
     <Pagination version="angular-corner" aria-label="Routerless pagination">
       <Pagination.Content><Pagination.Item>
         <Pagination.Link href="#target" id="native-pagination">Native pagination</Pagination.Link>
@@ -512,6 +657,38 @@ function NativeInputFormCanary() {
     <label htmlFor="native-input-associated">Associated text</label>
     <Input id="native-input-associated" form="native-input-form" name="associated" version="tech-panel"
       htmlType="text" required defaultValue="outside" ref={nativeRef} />
+  </section>;
+}
+
+function TextareaAutoGrowCanary() {
+  const [resets,setResets]=useState(0);
+  const [inputs,setInputs]=useState(0);
+  const [trusted,setTrusted]=useState(false);
+  const [controlled,setControlled]=useState('seed');
+  const ref=(node:HTMLTextAreaElement|null)=>{if(node)node.dataset.nativeGrowRef=node.tagName;};
+  return <section id="textarea-grow-region" aria-label="Native textarea growth fixture"
+    style={{display:'grid',gap:'.5rem',width:'min(100%, 28rem)',minWidth:0}}>
+    <form id="textarea-grow-form" onReset={()=>setResets(value=>value+1)} style={{display:'grid',gap:'.5rem'}}>
+      <label htmlFor="textarea-grow-auto">Auto-growing notes</label>
+      <Textarea id="textarea-grow-auto" name="notes" autoGrow rows={2} maxHeight={176}
+        required defaultValue="seed" ref={ref}
+        onInput={event=>{setInputs(value=>value+1);setTrusted(event.nativeEvent.isTrusted);}} />
+      <button id="textarea-grow-reset" type="reset">Reset notes</button>
+      <output id="textarea-grow-resets">{resets}</output>
+      <output id="textarea-grow-inputs">{inputs}</output>
+      <output id="textarea-grow-trusted">{String(trusted)}</output>
+    </form>
+    <label htmlFor="textarea-grow-ordinary">Ordinary resizable notes</label>
+    <Textarea id="textarea-grow-ordinary" rows={2} resize="vertical" defaultValue="seed" ref={ref} />
+    <label htmlFor="textarea-grow-controlled">Controlled auto-growing notes</label>
+    <Textarea id="textarea-grow-controlled" rows={2} autoGrow maxHeight={176} value={controlled}
+      onChange={event=>setControlled(event.target.value)} ref={ref} />
+    <button id="textarea-grow-fill" type="button"
+      onClick={()=>setControlled(['seed','line two','line three','line four','line five','line six'].join('\n'))}>Set multiline notes</button>
+    <button id="textarea-grow-clear" type="button" onClick={()=>setControlled('seed')}>Restore short notes</button>
+    <label htmlFor="textarea-grow-override">Caller sized notes</label>
+    <Textarea id="textarea-grow-override" rows={2} autoGrow resize="both" maxHeight={176}
+      style={{fieldSizing:'fixed',height:'96px',maxHeight:'180px',resize:'horizontal'}} defaultValue="seed" ref={ref} />
   </section>;
 }
 

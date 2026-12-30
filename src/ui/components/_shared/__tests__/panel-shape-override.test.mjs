@@ -45,3 +45,16 @@ test('interactive item native fallback does not suppress keyboard focus', () => 
   assert.match(text, /focus-visible:outline-offset-\[-2px\]/);
   assert.doesNotMatch(text, /focus:outline-none/);
 });
+
+test('Holo Frame Card opts in only on ordinary shape-owned bordered carriers with a noninteractive size-contained ring', () => {
+  const text = source('holo-frame/card.tsx');
+  assert.match(text, /shouldUseShapeFrame\(style, asChild\)/);
+  assert.match(text, /arise-holo-card-frame/);
+  assert.match(text, /aria-hidden="true" className="arise-holo-card-frame__ring"/);
+  assert.match(text, /asChild=\{asChild\}/);
+  assert.match(text, /style=\{style\}/);
+  const css=source('holo-frame/card-frame.css');
+  assert.match(css,/container-type:\s*size/);
+  assert.match(css,/clip-path:\s*polygon\(evenodd/);
+  assert.match(css,/forced-color-adjust:\s*none/);
+});
