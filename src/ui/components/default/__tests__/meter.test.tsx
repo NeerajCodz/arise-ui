@@ -155,6 +155,79 @@ test('reserved aria-valuetext and Label id cannot forge the formatted value or b
   assert.doesNotMatch(html,/forged/);
 });
 
+// React SSR emits quoted attributes; inspect first-wins HTML attribute names
+// and duplicates independently of the spelling used in the JSX spread.
+function startTagAttributes(html: string) {
+  return [...html.matchAll(/<(div|span)\b([^>]*)>/g)].map(([, tag, source]) => {
+    const attrs = new Map<string, string>();
+    const duplicates: string[] = [];
+    for (const [, key, value] of source.matchAll(/([^\s=]+)="([^"]*)"/g)) {
+      const name = key.toLowerCase();
+      if (attrs.has(name)) duplicates.push(name);
+      else attrs.set(name, value);
+    }
+    return { tag, attrs, duplicates };
+  });
+}
+
+test('Meter SSR owns its slot, reading, label, decorative hiding and skin despite raw aliases in either spread order', () => {
+  const shared = { role: 'button', ROLE: 'slider', 'data-slot': 'forged', 'DaTa-SlOt': 'forged-raw',
+    class: 'forged-class', CLASS: 'forged-raw-class', className: 'caller-class', 'data-caller': 'retained' };
+  const attacks = [
+    { ...shared, id: 'caller-meter', 'aria-valuemin': -20, 'ArIa-VaLuEmIn': -21,
+      'aria-valuemax': 123, 'ARIA-VALUEMAX': 124, 'aria-valuenow': 97, 'aria-valueNow': 98,
+      'aria-valuetext': 'forged reading', 'ARIA-VALUETEXT': 'forged raw reading',
+      style: { color: 'blue', '--meter-value': '97%' }, Style: 'display:none;--meter-value:99%',
+      'data-state': 'caller-state', 'data-disabled': 'caller-disabled' },
+    { ...shared, id: 'forged-label', ID: 'forged-raw-label', 'aria-hidden': true,
+      'ARIA-HIDDEN': 'true', style: { color: 'blue' } },
+    { ...shared, id: 'caller-value', 'aria-hidden': false, 'aria-Hidden': 'false',
+      style: { color: 'blue' } },
+    { ...shared, id: 'caller-track', 'aria-hidden': true, style: { height: '27px' } },
+    { ...shared, id: 'caller-indicator', 'aria-hidden': false, 'ARIA-HIDDEN': 'false',
+      style: { display: 'none', maxWidth: 0, width: '97%' }, Style: 'display:none' },
+  ] satisfies [BoundaryAttack,BoundaryAttack,BoundaryAttack,BoundaryAttack,BoundaryAttack];
+  const slotNames = ['meter', 'meter-label', 'meter-value', 'meter-track', 'meter-indicator'];
+  const skinNames = ['arise-meter', 'arise-meter__label', 'arise-meter__value', 'arise-meter__track', 'arise-meter__indicator'];
+
+  for (const reverse of [false, true]) {
+    const order = (obj: BoundaryAttack) => reverse ? Object.fromEntries(Object.entries(obj).reverse()) : obj;
+    const parts = startTagAttributes(reservedMarkup([
+      order(attacks[0]), order(attacks[1]), order(attacks[2]), order(attacks[3]), order(attacks[4]),
+    ]));
+    assert.equal(parts.length, 5);
+    for (const [i, part] of parts.entries()) {
+      assert.equal(part.tag, ['div', 'span', 'span', 'div', 'div'][i]);
+      assert.equal(part.attrs.get('role'), i === 0 ? 'meter' : undefined, slotNames[i] + ' native role');
+      assert.equal(part.attrs.get('data-slot'), slotNames[i]);
+      assert.deepEqual(part.duplicates, [], slotNames[i] + ' cannot emit colliding attributes');
+      assert.ok(part.attrs.get('class')?.split(' ').includes(skinNames[i]));
+      assert.ok(part.attrs.get('class')?.split(' ').includes('caller-class'));
+      assert.equal(part.attrs.get('data-caller'), 'retained');
+    }
+    const [root, label, value, track, indicator] = parts.map(({attrs})=>attrs);
+    assert.deepEqual(['aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext'].map(key=>root.get(key)),
+      ['0','100','5','Reserve 5%']);
+    assert.equal(root.get('data-state'), 'caller-state');
+    assert.equal(root.get('data-disabled'), 'caller-disabled');
+    assert.equal(root.get('style'), 'color:blue;--meter-value:5%');
+    assert.equal(root.get('id'), 'caller-meter');
+    assert.ok(label.get('id') && label.get('id') === root.get('aria-labelledby'));
+    assert.doesNotMatch(label.get('id')!, /forged/);
+    assert.equal(label.get('aria-hidden'), undefined);
+    assert.equal(label.get('style'), 'color:blue');
+    assert.equal(value.get('id'), 'caller-value');
+    assert.equal(value.get('aria-hidden'), 'true');
+    assert.equal(value.get('style'), 'color:blue');
+    assert.equal(track.get('id'), 'caller-track');
+    assert.equal(track.get('aria-hidden'), 'true');
+    assert.equal(track.get('style'), 'height:27px');
+    assert.equal(indicator.get('id'), 'caller-indicator');
+    assert.equal(indicator.get('aria-hidden'), 'true');
+    assert.equal(indicator.get('style'), 'inset-inline-start:0;width:5%');
+  }
+});
+
 test('legitimate caller labels, styling and root/Label/Track children or raw HTML remain intact', ()=>{
   const rawRoot=renderToStaticMarkup(<Meter value={5} aria-label="External" style={{marginTop:2}}
     dangerouslySetInnerHTML={{__html:'<span data-raw-root>Caller reading</span>'}} />);

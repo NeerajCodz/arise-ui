@@ -265,6 +265,31 @@ export const reservedMeterValueEditableAttribute=<MeterValue {...meterEditableAt
 export const reservedMeterTrackEditableAttribute=<MeterTrack {...meterEditableAttributeSpread} />;
 // @ts-expect-error MeterIndicator does not accept the native contenteditable focus/editing route.
 export const reservedMeterIndicatorEditableAttribute=<MeterIndicator {...meterEditableAttributeSpread} />;
+type MeterNativePartProps = MeterProps | ComponentProps<typeof MeterLabel> | ComponentProps<typeof MeterValue>
+  | ComponentProps<typeof MeterTrack> | ComponentProps<typeof MeterIndicator>;
+export type MeterOwnsNativeIdentity = Assert<Same<Pick<MeterNativePartProps,'role'|'data-slot'|'class'>,
+  {role?:never;'data-slot'?:never;class?:never}>>;
+type MeterOwnsRange = Assert<Same<Pick<MeterProps,'aria-valuemin'|'aria-valuemax'|'aria-valuenow'|'aria-valuetext'|'defaultValue'>,
+  {'aria-valuemin'?:never;'aria-valuemax'?:never;'aria-valuenow'?:never;'aria-valuetext'?:never;defaultValue?:never}>>;
+const forgedMeterRole={className:'caller',role:'slider'};
+const forgedMeterSlot={className:'caller','data-slot':'graphic'};
+const rawMeterClass={className:'caller',class:'foreign'};
+const forgedMeterHidden={className:'caller','aria-hidden':false};
+const forgedMeterIndicatorStyle={className:'caller',style:{display:'none'}};
+// @ts-expect-error Meter owns the read-only role, including typed spreads.
+export const reservedMeterRole=<Meter {...forgedMeterRole} value={5} />;
+// @ts-expect-error Meter owns the actual vendor slot attribute.
+export const reservedMeterSlot=<Meter {...forgedMeterSlot} value={5} />;
+// @ts-expect-error Arise composes className; raw HTML class cannot replace it.
+export const reservedMeterRawClass=<MeterTrack {...rawMeterClass} />;
+// @ts-expect-error The vendor-linked label cannot hide itself.
+export const reservedMeterLabelHidden=<MeterLabel {...forgedMeterHidden}>Label</MeterLabel>;
+// @ts-expect-error The vendor value is explicitly decorative.
+export const reservedMeterValueHidden=<MeterValue {...forgedMeterHidden} />;
+// @ts-expect-error The vendor indicator is explicitly decorative.
+export const reservedMeterIndicatorHidden=<MeterIndicator {...forgedMeterHidden} />;
+// @ts-expect-error The native indicator owns inline fill/style geometry.
+export const reservedMeterIndicatorStyle=<MeterIndicator {...forgedMeterIndicatorStyle} />;
 // Ordinary raw HTML policies for the root, visible label and track remain.
 export const meterRawRoot=<Meter value={5} aria-label="Caller reading" {...meterRawSpread} />;
 export const meterRawLabel=<MeterLabel {...meterRawSpread} />;
