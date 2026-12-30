@@ -294,7 +294,7 @@ test('Meter browser oracle rejects misleading accessible readings, geometry, col
 test('reserved Meter runtime oracle rejects replaced hosts, fake values, broken names and hidden focusable content', async()=>{
   const {assertMeterReservedSnapshot}=await import('../meter-browser-contract.mjs');
   const good={slots:['meter','meter-label','meter-value','meter-track','meter-indicator'].map((slot,i)=>({
-    slot,tag:['DIV','SPAN','SPAN','DIV','DIV'][i],tab:-1,tabAttr:null,focused:false,
+    slot,tag:['DIV','SPAN','SPAN','DIV','DIV'][i],tab:-1,tabAttr:null,editAttr:null,editable:false,focused:false,
   })),role:'meter',now:'5',min:'0',max:'100',valueText:'Reserve 5%',label:'Actual reserve',
     labelId:'ui-generated-label',linked:true,value:'5%',valueHidden:'true',valueChildren:0,
     indicatorHidden:'true',indicatorChildren:0,indicatorText:'',inlinePercent:5,trackWidth:200,fillWidth:10,
@@ -304,6 +304,8 @@ test('reserved Meter runtime oracle rejects replaced hosts, fake values, broken 
     s=>{s.slots[0].tag='BUTTON';},
     s=>{s.slots[1].tabAttr='0';},
     s=>{s.slots[2].focused=true;},
+    s=>{s.slots[2].editAttr='plaintext-only';},
+    s=>{s.slots[4].editable=true;},
     s=>{s.slots[3].tab=-1;s.slots[3].tabAttr='-1';},
     s=>{s.role='slider';},
     s=>{s.valueText='forged';},

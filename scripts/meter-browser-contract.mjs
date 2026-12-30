@@ -157,13 +157,14 @@ export function meterReservedSnapshot() {
   const nodes=[root,...slotNames.slice(1).map(slot=>root.querySelector('[data-slot="'+slot+'"]'))];
   if(nodes.some(node=>!node))return null;
   const [,label,value,track,indicator]=nodes;
-  const before=document.getElementById('meter-set-68');
+  const before=document.getElementById('meter-reserved-before');
   before?.focus({preventScroll:true});
   const focusBefore=document.activeElement===before;
   const slots=nodes.map(node=>{
     node.focus({preventScroll:true});
     return {slot:node.getAttribute('data-slot'),tag:node.tagName,tab:node.tabIndex,
-      tabAttr:node.getAttribute('tabindex'),focused:document.activeElement===node};
+      tabAttr:node.getAttribute('tabindex'),editAttr:node.getAttribute('contenteditable'),
+      editable:node.isContentEditable,focused:document.activeElement===node};
   });
   const labelId=root.getAttribute('aria-labelledby');
   return {slots,role:root.getAttribute('role'),now:root.getAttribute('aria-valuenow'),
@@ -175,7 +176,7 @@ export function meterReservedSnapshot() {
     indicatorText:indicator.textContent.trim(),inlinePercent:parseFloat(indicator.style.width),
     trackWidth:track.getBoundingClientRect().width,fillWidth:indicator.getBoundingClientRect().width,
     imposters:document.querySelectorAll('[data-meter-imposter]').length,
-    interactive:root.querySelectorAll('button,input,select,textarea,a[href],[contenteditable="true"],[role="slider"],[tabindex]').length,
+    interactive:root.querySelectorAll('button,input,select,textarea,a[href],[contenteditable],[role="slider"],[tabindex]').length,
     focusBefore,focusRemains:document.activeElement===before,
     refs:document.getElementById('meter-adversarial-ref-tags')?.textContent};
 }
@@ -184,7 +185,7 @@ export function assertMeterReservedSnapshot(state) {
   assert.ok(state,'missing packed adversarial Meter');
   assert.deepEqual(state.slots,[
     ['meter','DIV'],['meter-label','SPAN'],['meter-value','SPAN'],['meter-track','DIV'],['meter-indicator','DIV'],
-  ].map(([slot,tag])=>({slot,tag,tab:-1,tabAttr:null,focused:false})), 'actual fixed nonfocusable Meter native parts');
+  ].map(([slot,tag])=>({slot,tag,tab:-1,tabAttr:null,editAttr:null,editable:false,focused:false})), 'fixed nonfocusable, noneditable Meter native parts');
   assert.deepEqual([state.role,state.now,state.min,state.max,state.valueText],['meter','5','0','100','Reserve 5%']);
   assert.equal(state.label,'Actual reserve');
   assert.ok(state.labelId&&state.labelId!=='forged-label'&&state.linked,'vendor-linked accessible name was overridden');
@@ -197,9 +198,30 @@ export function assertMeterReservedSnapshot(state) {
   assert.equal(state.refs,'DIV/SPAN/SPAN/DIV/DIV','actual adversarial public native ref hosts');
 }
 
-export async function assertMeterReservedBrowser({evaluate,poll,health}) {
+export async function assertMeterReservedBrowser({send,evaluate,poll,health}) {
   await poll('actual packed Meter reserved-prop native host, range and focus boundary',async()=>{
     assertMeterReservedSnapshot(await evaluate('('+meterReservedSnapshot.toString()+')()'));return true;
   },health);
-  console.log('PASS: installed Arise Meter rejects unchecked render/tabIndex, forged reading/name and raw/child content; retains fixed native refs, actual linked label, formatted value and no focusable descendants');
+  await evaluate(`(() => {
+    const controller=new AbortController(),events=[];
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Tab')events.push({trusted:event.isTrusted,shift:event.shiftKey,from:event.target.id});
+    },{capture:true,signal:controller.signal});
+    window.__ariseMeterTabWitness={events,stop:()=>controller.abort()};
+  })()`);
+  try {
+    for(const shift of [false,true]){
+      const params={key:'Tab',code:'Tab',windowsVirtualKeyCode:9,nativeVirtualKeyCode:9,modifiers:shift?8:0};
+      await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+      await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+      const target='meter-reserved-'+(shift?'before':'after');
+      assert.equal(await evaluate('document.activeElement?.id'),target,'trusted Tab must skip all Meter hosts');
+    }
+    assert.deepEqual(await evaluate('window.__ariseMeterTabWitness.events'),[
+      {trusted:true,shift:false,from:'meter-reserved-before'},{trusted:true,shift:true,from:'meter-reserved-after'},
+    ]);
+  } finally {
+    await evaluate('window.__ariseMeterTabWitness?.stop(); delete window.__ariseMeterTabWitness');
+  }
+  console.log('PASS: installed Arise Meter rejects alternate hosts, focus/editing attributes, forged reading/name and raw/child content; native refs and trusted Tab order preserved');
 }

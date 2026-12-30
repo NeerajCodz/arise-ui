@@ -249,6 +249,9 @@ function MeterCanary() {
       (props:object)=><button {...props} role="slider" type="button" data-meter-imposter={part}/>:
       <button role="slider" type="button" data-meter-imposter={part}/>,
     tabIndex:0,
+    ...(part==='root'||part==='track' ? { TaBiNdEx:-1, CoNtEnTeDiTaBlE:'true' }
+      : part==='label' ? { tabindex:0, contentEditable:true }
+      : { tabindex:0, contenteditable:'plaintext-only' }),
   });
   const rootAttack={...imposter('root'),'aria-valuetext':'forged'} as unknown as ComponentPropsWithoutRef<typeof Meter>;
   const labelAttack={...imposter('label'),id:'forged-label'} as unknown as ComponentPropsWithoutRef<typeof MeterLabel>;
@@ -276,6 +279,7 @@ function MeterCanary() {
       <Meter.Value />
       <Meter.Track><Meter.Indicator /></Meter.Track>
     </Meter>
+    <button id="meter-reserved-before" type="button">Before reserved hosts</button>
     <Meter {...rootAttack} id="meter-adversarial" value={5} ref={reservedRoot}
       getValueLabel={(_,detail)=>'Reserve '+detail.formatted}>
       <MeterLabel {...labelAttack} ref={reservedLabel}>Actual reserve</MeterLabel>
@@ -284,6 +288,7 @@ function MeterCanary() {
         <MeterIndicator {...indicatorAttack} ref={reservedIndicator} />
       </MeterTrack>
     </Meter>
+    <button id="meter-reserved-after" type="button">After reserved hosts</button>
     <output id="meter-adversarial-ref-tags" hidden>{reservedRefs}</output>
     <output id="meter-ref-tags" hidden>{refs}</output>
   </section>;
