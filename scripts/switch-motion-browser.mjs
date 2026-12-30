@@ -35,10 +35,17 @@ function snapshot() {
   const form = document.getElementById('switch-motion-fixture');
   const paint = node => {
     const style = getComputedStyle(node);
+    const animations = node.getAnimations();
     return {
       property: style.transitionProperty, duration: style.transitionDuration,
-      active: node.getAnimations().filter(animation => typeof animation.transitionProperty === 'string')
+      active: animations.filter(animation => typeof animation.transitionProperty === 'string')
         .map(animation => animation.transitionProperty),
+      finite: animations.flatMap(animation => {
+        const endTime = animation.effect?.getComputedTiming().endTime;
+        return Number.isFinite(endTime) && (animation.pending || !['idle', 'finished'].includes(animation.playState))
+          ? [{ name: animation.transitionProperty ?? animation.animationName ?? animation.constructor.name,
+            endTime, playState: animation.playState, pending: animation.pending }] : [];
+      }),
     };
   };
   return {
@@ -73,7 +80,31 @@ const quiet = paint => paint.property === 'none' && paint.duration === '0s' && p
 const close = (a, b) => Math.abs(a - b) <= 1;
 const translationProperties = ['translate', 'transform'];
 
-export function assertSwitchSample(row, { checked, immediate, marker = 'auto', direction = 'ltr', packed = false }) {
+function assertMotionIdle(row) {
+  for (const [surface, paint] of [['track', row.rootPaint], ['thumb', row.thumbPaint]]) {
+    assert.deepEqual(paint.active, [], row.id + ': active setup ' + surface + ' transitions');
+    assert.deepEqual(paint.finite, [], row.id + ': active finite setup ' + surface + ' animations');
+  }
+}
+
+function assertRtlSetupReceipt(ltr, previous, current) {
+  for (const [row, direction] of [[ltr, 'ltr'], [previous, 'rtl'], [current, 'rtl']]) {
+    assertSwitchSample(row, { checked:false, immediate:false, direction });
+    assert.equal(row.id, current.id, 'persistent Angular RTL control identity');
+    assertMotionIdle(row);
+    assert.ok(close(ltr.width, row.width) && close(ltr.height, row.height) &&
+      close(ltr.thumbWidth, row.thumbWidth) && close(ltr.thumbHeight, row.thumbHeight), row.id + ': setup changed dimensions');
+    assert.deepEqual(row.clicks, ltr.clicks, row.id + ': setup unexpectedly activated the control');
+    assert.deepEqual(row.keys, ltr.keys, row.id + ': setup unexpectedly used a key');
+    if (direction === 'rtl') {
+      assert.ok(close(row.centerX, ltr.width - ltr.centerX), row.id + ': unsettled mirrored unchecked endpoint');
+      assert.deepEqual(row.events.slice(0, ltr.events.length), ltr.events, row.id + ': setup lost prior transition history');
+    }
+  }
+  assert.deepEqual(current.events, previous.events, current.id + ': setup transition history changed after settled observation');
+}
+
+export function assertSwitchSample(row, { checked, immediate, marker = 'auto', direction = 'ltr', packed = false, rtlSetup }) {
   const label = row.id;
   assert.deepEqual(
     [row.same, row.tag, row.role, row.type, row.marker, row.leakedAnimated, row.linkedLabel, row.direction],
@@ -95,6 +126,7 @@ export function assertSwitchSample(row, { checked, immediate, marker = 'auto', d
     assert.equal(row.rootPaint.duration, '0.15s', label + ': track cadence');
     assert.equal(row.thumbPaint.duration, '0.15s', label + ': thumb cadence');
   }
+  if (rtlSetup) assertRtlSetupReceipt(rtlSetup.ltr, rtlSetup.previous, row);
 }
 
 export function assertSwitchChange(before, after, { immediate, keyboard = false, direction = 'ltr' }) {
@@ -118,7 +150,8 @@ export function assertSwitchChange(before, after, { immediate, keyboard = false,
     assert.deepEqual(events, [], label + ': prohibited animated translation');
     assert.ok(quiet(after.rootPaint) && quiet(after.thumbPaint), label + ': no delayed paint after activation');
   } else {
-    assert.deepEqual(events.map(event => event.type), ['transitionrun', 'transitionstart', 'transitionend'], label + ': genuine thumb transition');
+    assert.deepEqual(events.map(event => event.type), ['transitionrun', 'transitionstart', 'transitionend'],
+      label + ': genuine thumb transition ' + JSON.stringify(events));
     assert.ok(events.every(event => event.trusted && translationProperties.includes(event.property)), label + ': trusted translation events');
     assert.ok(Math.abs(events.at(-1).elapsed - .15) < .015, label + ': original actual duration');
     assert.deepEqual(after.thumbPaint.active, [], label + ': transition settled at native state');
@@ -129,7 +162,7 @@ function mode(media, reduced, forced) {
   assert.deepEqual([media.reduced, media.forced], [reduced, forced], 'actual emulated preferences');
 }
 
-async function exercise({ read, activate, poll, settle, id, immediate, marker, direction, packed, keyboard, health, endpoint, reduced, forced }) {
+async function exercise({ read, activate, poll, settle, id, immediate, marker, direction, packed, keyboard, health, endpoint, reduced, forced, rtlSetup }) {
   const sample = async () => {
     const media = await read();
     mode(media, reduced, forced);
@@ -137,7 +170,7 @@ async function exercise({ read, activate, poll, settle, id, immediate, marker, d
   };
   const beforeState = await sample();
   const before = beforeState.rows.find(row => row.id === id);
-  assertSwitchSample(before, { checked: before.checked === 'true', immediate, marker, direction, packed });
+  assertSwitchSample(before, { checked: before.checked === 'true', immediate, marker, direction, packed, rtlSetup });
   const checked = before.checked === 'false';
   await activate('#' + id);
   // A native state commit is observed, not synthesized. For the non-motion
@@ -202,12 +235,39 @@ export async function assertGallerySwitchMotion({ evaluate, click, poll, settle,
     const angularTile = '[data-showcase-family="angular-corner"]';
     const original = await evaluate('document.querySelector(' + JSON.stringify(angularTile) + ').getAttribute("dir")');
     try {
-      await evaluate('document.querySelector(' + JSON.stringify(angularTile) + ').setAttribute("dir","rtl")');
-      await settle();
       const id = 'switch-angular-corner';
-      const initial = (await watch.read()).rows.find(row => row.id === id);
-      assertSwitchSample(initial, {checked:false,immediate:false,direction:'rtl'});
-      await exercise({read:watch.read,activate:click,poll,settle,id,immediate:false,reduced:false,forced:false,direction:'rtl'});
+      const readAngular = async () => {
+        const state = await watch.read();
+        mode(state, false, false);
+        const row = state.rows.find(row => row.id === id);
+        assert.ok(row, 'actual persistent Angular Switch');
+        return row;
+      };
+      const ltr = await poll('settled Angular LTR before direction setup', async () => {
+        await settle();
+        const row = await readAngular();
+        assertSwitchSample(row, {checked:false,immediate:false});
+        assertMotionIdle(row);
+        return row;
+      });
+      await evaluate('document.querySelector(' + JSON.stringify(angularTile) + ').setAttribute("dir","rtl")');
+      // Direction alone changes the existing unchecked translation. Observe
+      // its real finite setup transitions, mirrored endpoint and stable event
+      // history over successive frames before measuring an actual activation.
+      const initial = await poll('settled Angular RTL direction setup', async () => {
+        await settle();
+        const previous = await readAngular();
+        await settle();
+        const row = await readAngular();
+        assertSwitchSample(row, {checked:false,immediate:false,direction:'rtl',rtlSetup:{ltr,previous}});
+        return row;
+      });
+      console.log('PASS: actual Angular RTL setup settled at mirrored unchecked endpoint ' + JSON.stringify({
+        width:ltr.width,ltr:ltr.centerX,rtl:initial.centerX,setupEvents:initial.events.slice(ltr.events.length),
+        track:initial.rootPaint,thumb:initial.thumbPaint,
+      }));
+      await exercise({read:watch.read,activate:click,poll,settle,id,immediate:false,reduced:false,forced:false,direction:'rtl',
+        rtlSetup:{ltr,previous:initial}});
       await setMedia(false,true);
       await exercise({read:watch.read,activate:click,poll,settle,id,immediate:true,reduced:true,forced:false,
         direction:'rtl',endpoint:initial.centerX});

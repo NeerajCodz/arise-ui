@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertSwitchSample, assertSwitchChange } from '../switch-motion-browser.mjs';
 
-const staticPaint = { property:'none', duration:'0s', active:[] };
-const trackPaint = { property:'color, background-color, border-color', duration:'0.15s', active:[] };
-const thumbPaint = { property:'transform, translate, scale, rotate', duration:'0.15s', active:[] };
+const staticPaint = { property:'none', duration:'0s', active:[], finite:[] };
+const trackPaint = { property:'color, background-color, border-color', duration:'0.15s', active:[], finite:[] };
+const thumbPaint = { property:'transform, translate, scale, rotate', duration:'0.15s', active:[], finite:[] };
 const events = ['transitionrun','transitionstart','transitionend'].map((type,i) => ({
   type, property:'translate', trusted:true, elapsed:i === 2 ? .15 : 0,
 }));
@@ -46,4 +46,31 @@ test('browser oracle requires trusted actual normal motion/RTL, native activatio
   const stat={...after,rootPaint:staticPaint,thumbPaint:staticPaint,events:[]};
   assert.doesNotThrow(()=>assertSwitchChange(before,stat,{...detail,immediate:true}));
   assert.throws(()=>assertSwitchChange(before,{...stat,events},{...detail,immediate:true}));
+});
+
+
+test('Angular RTL pre-activation receipt requires settled finite paint, mirrored unchecked geometry and unchanged full event history', () => {
+  const id='switch-angular-corner';
+  const ltr=sample({id,direction:'ltr',centerX:14});
+  const settled=sample({id,centerX:30,events});
+  const detail={...options,packed:false,rtlSetup:{ltr,previous:settled}};
+  assert.doesNotThrow(()=>assertSwitchSample(settled,detail));
+  const cancel={type:'transitioncancel',property:'translate',trusted:true,elapsed:.04};
+  for (const [reason,damage] of [
+    ['active track',{rootPaint:{...trackPaint,active:['background-color']}}],
+    ['active thumb',{thumbPaint:{...thumbPaint,active:['translate']}}],
+    ['finite setup motion',{thumbPaint:{...thumbPaint,finite:[{name:'translate',endTime:150,playState:'running'}]}}],
+    ['unsettled mirror',{centerX:26}],
+    ['dimension change',{width:47}],
+    ['replaced native host',{same:false}],
+    ['late setup cancel',{events:[...events,cancel]}],
+    ['lost setup events',{events:[]}],
+    ['activation during setup',{clicks:[{trusted:true,detail:1}]}],
+  ]) assert.throws(()=>assertSwitchSample({...settled,...damage},detail),reason);
+  const after={...settled,checked:'true',state:'checked',thumbState:'checked',centerX:14,
+    clicks:[{trusted:true,detail:1}],events:[...events,...events]};
+  const toggle={immediate:false,direction:'rtl'};
+  assert.doesNotThrow(()=>assertSwitchChange(settled,after,toggle));
+  assert.throws(()=>assertSwitchChange(settled,{...after,events:[...events,cancel,...events]},toggle),
+    /genuine thumb transition/,'a real cancellation after the certified baseline is not filtered');
 });
