@@ -7,6 +7,7 @@ import {
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
+  Progress,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -125,6 +126,40 @@ function Consumer() {
         onSelectionChange={value=>{setInventorySelection(value);setInventoryChanges(n=>n+1);}} />
       <output id="inventory-changes">{inventoryChanges}</output>
     </form>
+
+    <section id="progress-slots" aria-label="Caller-owned Progress fixture">
+      <Progress version="border" asChild value={13} max={20} aria-label="Packed caller progress"
+        getValueLabel={(value, max) => `${value} of ${max} samples`}
+        className="fixture-root-progress" style={{ height: 11, width: 171 }}
+        ref={node => { if (node) node.dataset.progressRootRef = node.tagName; }}
+        onClick={event => {
+          const node = event.currentTarget;
+          node.dataset.progressRootHits = String(Number(node.dataset.progressRootHits ?? 0) + 1);
+          node.dataset.progressRootTrusted = String(event.isTrusted);
+        }}>
+        <section id="progress-native-host" className="fixture-caller-progress" style={{ height: 28, width: 228, lineHeight: '24px' }}
+          ref={node => { if (node) node.dataset.progressChildRef = node.tagName; }}
+          onClick={event => {
+            const node = event.currentTarget;
+            node.dataset.progressChildHits = String(Number(node.dataset.progressChildHits ?? 0) + 1);
+            node.dataset.progressChildTrusted = String(event.isTrusted);
+          }}>
+          <span id="progress-caller-label">Caller section</span>
+        </section>
+      </Progress>
+      <Progress version="matrix-grid" asChild value={12.5} max={50} aria-label="Packed inline progress"
+        ref={node => { if (node) node.dataset.progressRootRef = node.tagName; }}>
+        <span id="progress-inline-host" className="inline-block h-7 w-36"
+          ref={node => { if (node) node.dataset.progressChildRef = node.tagName; }}>
+          <span id="progress-inline-label">Caller inline</span>
+        </span>
+      </Progress>
+      <Progress version="circuit-board" asChild value={34} max={80} indeterminate aria-label="Packed unknown progress">
+        <section id="progress-unknown-host" style={{ width: 180, height: 26, lineHeight: '22px' }}>
+          <span id="progress-unknown-label">Caller unknown</span>
+        </section>
+      </Progress>
+    </section>
 
     {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}

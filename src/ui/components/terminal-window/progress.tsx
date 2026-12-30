@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ProgressBase, ProgressFillBase, type ProgressBaseProps } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressBase, ProgressFillBase, type ProgressBaseProps } from '../_base/progress';
 import { cn } from '@/lib/utils';
 import { terminalWindowEffectsClass, type TerminalWindowEffects } from './_effects';
 
@@ -12,15 +12,17 @@ const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, Progr
     <ProgressBase
       ref={ref}
       className={cn(
-        terminalWindowEffectsClass(effects),
-        'relative h-4 w-full overflow-hidden rounded-none border border-[var(--tm-phosphor)] bg-[var(--tm-phosphor)]/10',
+        progressFamilyTrackClasses(props.asChild, terminalWindowEffectsClass(effects)),
+        progressFamilyTrackClasses(props.asChild, 'relative h-4 w-full overflow-hidden rounded-none border border-[var(--tm-phosphor)] bg-[var(--tm-phosphor)]/10'),
         className
       )}
       {...props}
     >
-      <ProgressFillBase
-        className='h-full w-full flex-1 bg-[var(--tm-phosphor)] transition-all'
-      />
+      {progressFamilyChildren(props, (
+        <ProgressFillBase
+          className='h-full w-full flex-1 bg-[var(--tm-phosphor)] transition-all'
+        />
+      ))}
     </ProgressBase>
   )
 );

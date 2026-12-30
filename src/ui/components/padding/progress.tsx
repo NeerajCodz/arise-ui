@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { cn } from "@/lib/utils";
 
 const Progress = React.forwardRef<
@@ -9,14 +9,16 @@ const Progress = React.forwardRef<
   <ProgressRoot
     ref={ref}
     className={cn(
-      "relative h-2 w-full overflow-hidden rounded-full bg-[rgba(255,255,255,0.1)]",
+      progressFamilyTrackClasses(props.asChild, "relative h-2 w-full overflow-hidden rounded-full bg-[rgba(255,255,255,0.1)]"),
       className
     )}
     {...props}
   >
-    <ProgressIndicatorBase
-      className="h-full w-full flex-1 bg-[var(--pd-accent)] transition-all"
-    />
+    {progressFamilyChildren(props, (
+      <ProgressIndicatorBase
+        className="h-full w-full flex-1 bg-[var(--pd-accent)] transition-all"
+      />
+    ))}
   </ProgressRoot>
 ))
 Progress.displayName = ProgressRoot.displayName
