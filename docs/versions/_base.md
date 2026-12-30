@@ -1073,20 +1073,20 @@ Content:            transparent bg
 - `AlertDialogTitle` and `AlertDialogDescription` are REQUIRED (not optional)
 - `AlertDialogCancel` must always be present — user must have an escape route
 - `AlertDialogAction` is typically the destructive/confirm action
-- NO `Escape` key close by default (unlike Dialog) — user must make explicit choice
+- Outside click does not dismiss; Escape closes by default without confirming unless the caller prevents it
 
 **Animation:** Same as Dialog — overlay + content mount/unmount animations.
 
 **Focus management:**
-- Opens → focus to `AlertDialogAction` (or `AlertDialogCancel` — version/context decision)
+- Opens → focus to `AlertDialogCancel` (least destructive action), unless the caller prevents default autofocus
 - Focus trapped within
-- Closes → focus returns to trigger
+- Closes → focus returns to trigger by default
 
 **Accessibility:**
 - `role="alertdialog"` (NOT `role="dialog"`) — critical distinction for AT
 - `aria-labelledby` → Title id
 - `aria-describedby` → Description id
-- `aria-modal="true"`
+- Modal semantics: content traps focus and the surrounding document is hidden from assistive technology
 
 **Token consumption:**
 ```
