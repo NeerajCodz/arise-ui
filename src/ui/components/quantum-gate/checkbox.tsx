@@ -2,6 +2,7 @@ import * as React from 'react';
 import { CheckboxPrimitive } from '../_base/checkbox';
 import { CheckboxBase, CheckboxIndicatorBase, type CheckboxBaseProps } from '../_base/checkbox';
 import { cn } from '@/lib/utils';
+import { preserveSelectedIrisCallerInk } from './_selected-iris-ink';
 import { quantumGateEffectsClass, type QuantumGateEffects } from './_effects';
 import { Check } from 'lucide-react';
 
@@ -13,11 +14,11 @@ export interface CheckboxProps extends CheckboxBaseProps {
 const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
-      return 'border border-(--qg-border) bg-(--qg-surface) data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-bg) data-[state=checked]:border-(--qg-iris-1)';
+      return 'border border-(--qg-border) bg-(--qg-surface) data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-iris-1-foreground) data-[state=checked]:border-(--qg-iris-1)';
     case 'solid':
-      return 'border border-(--qg-iris-1) bg-(--qg-surface) data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-bg)';
+      return 'border border-(--qg-iris-1) bg-(--qg-surface) data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-iris-1-foreground)';
     case 'outline':
-      return 'border border-(--qg-iris-1) bg-transparent data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-bg)';
+      return 'border border-(--qg-iris-1) bg-transparent data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-iris-1-foreground)';
     case 'ghost':
       return 'border-none bg-(--qg-surface)/50 data-[state=checked]:bg-(--qg-iris-1)/20 data-[state=checked]:text-(--qg-iris-1)';
     case 'soft':
@@ -31,7 +32,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'unstyled':
       return '';
     default:
-      return 'border border-(--qg-border) bg-(--qg-surface) data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-bg)';
+      return 'border border-(--qg-border) bg-(--qg-surface) data-[state=checked]:bg-(--qg-iris-1) data-[state=checked]:text-(--qg-iris-1-foreground)';
   }
 };
 
@@ -60,7 +61,7 @@ export const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxPrimi
         className={cn(quantumGateEffectsClass(effects), 
           'peer shrink-0 shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--qg-iris-1) disabled:cursor-not-allowed disabled:opacity-50',
           'flex items-center justify-center font-bold',
-          getVisualTypeStyles(visualType),
+          preserveSelectedIrisCallerInk(getVisualTypeStyles(visualType), className),
           getSizeStyles(size),
           className
         )}
