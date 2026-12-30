@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
-import { ProgressBase, ProgressFillBase, type ProgressBaseProps } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressBase, ProgressFillBase, type ProgressBaseProps } from '../_base/progress';
 
 export interface ProgressProps extends ProgressBaseProps {}
 
@@ -21,15 +21,17 @@ export const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>
         ref={ref}
         size={size}
         className={cn(
-          'relative w-full overflow-hidden rounded-full bg-[var(--df-surface)]',
-          getSizeStyles(size),
+          progressFamilyTrackClasses(props.asChild, 'relative w-full overflow-hidden rounded-full bg-[var(--df-surface)]'),
+          progressFamilyTrackClasses(props.asChild, getSizeStyles(size)),
           className
         )}
         {...props}
       >
-        <ProgressFillBase
-          className="h-full w-full flex-1 bg-[var(--df-accent)] transition-all"
-        />
+        {progressFamilyChildren(props, (
+          <ProgressFillBase
+            className="h-full w-full flex-1 bg-[var(--df-accent)] transition-all"
+          />
+        ))}
       </ProgressBase>
     );
   }

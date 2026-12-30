@@ -14,6 +14,7 @@ import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
+import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -792,7 +793,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
   let preview, browser, cdp, testError;
   const errors = [], fontWarnings = [];
   const localRequests = new Set();
+  const heldLazyRequests = [];
   const onEvent = ({ method, params: p }) => {
+    if (method === 'Fetch.requestPaused') { heldLazyRequests.push(p); return; }
     if (method === 'Runtime.exceptionThrown') errors.push(p.exceptionDetails.text + ': ' + (p.exceptionDetails.exception?.description || ''));
     if (method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(p.type)) {
       errors.push('console.' + p.type + ': ' + p.args.map(arg => arg.description || String(arg.value)).join(' '));
@@ -815,7 +818,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await poll('built app preview', async () => (await fetch(origin + '/ui/system',
       { signal: AbortSignal.timeout(1000), redirect: 'error' })).ok, preview.check);
     preview.check();
-    browser = launch(chrome, ['--headless=new', '--remote-debugging-address=127.0.0.1',
+    // Headless Chromium should model a desktop mouse, as Playwright's pinned
+    // headless args do (v1.49.1, packages/playwright-core/src/server/chromium/chromium.ts).
+    // The Default Button witness separately asserts the actual matchMedia values.
+    browser = launch(chrome, ['--headless=new',
+      '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4',
+      '--remote-debugging-address=127.0.0.1',
       '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
       '--disable-background-networking', '--disable-dev-shm-usage', 'about:blank']);
     const port = await poll('Chrome DevToolsActivePort', async () => devToolsPort(await readFile(join(profile, 'DevToolsActivePort'), 'utf8')), browser.check);
@@ -1010,7 +1018,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await poll('real showcase '+path,()=>evaluate('location.pathname === '+JSON.stringify(path)+' && ('+predicate+')'));
       await delay(1800); // route/grid stagger and asynchronous lazy mounts
     }
-    await visit('/ui/button','document.querySelectorAll("[data-showcase-family] button").length === 21');
+    await assertHandlerLoadingMotion({ send, evaluate, poll, settle, setMedia, origin, heldLazyRequests, expectedFamilies: VERSIONS });
+    console.log('PASS: genuine deferred family loading placeholder, finite pulse, reduced/forced static state and native mount');
     const families=await evaluate('[...document.querySelectorAll("[data-showcase-family]")].map(el=>el.dataset.showcaseFamily)');
     assert.deepEqual(families,[...VERSIONS],'native button gallery must expose every canonical family');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed gallery button');
@@ -1018,6 +1027,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await assertBrowserOutline(send,evaluate,{selector:angular,cuts:[12,12,12,12],stroke:2});
     await assertBrowserFont(evaluate,angular,'mono');
     console.log('PASS: 21 actual button family mounts and angular gallery perimeter with fallback font stack');
+    const { assertDefaultSolidButtonInk } = await import('./default-button-ink-browser.mjs');
+    const defaultSolidContrast = await assertDefaultSolidButtonInk({ evaluate, send, poll, settle });
+    console.log('PASS: Default solid actual rest/hover/press contrast on four opaque variants (min ' + defaultSolidContrast.toFixed(2) + ':1)');
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
@@ -1426,6 +1438,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     // Restore the original route settings before other independent witnesses.
     await chooseCard('outline','default');
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+    await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
     const backingLayout=await evaluate(`(() => {
@@ -1446,8 +1459,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     // The gallery filter is a real native field, not a synthetic directory.
     const catalogLinksSelector = '.arise-docs-index-link';
-    const catalogCount = await evaluate('document.querySelectorAll(' + JSON.stringify(catalogLinksSelector) + ').length');
+    const catalogLinks = await evaluate('[...document.querySelectorAll(' + JSON.stringify(catalogLinksSelector) + ')].map(link=>link.getAttribute("href"))');
+    const catalogCount = catalogLinks.length;
     assert.ok(catalogCount > 20, 'expected complete source-backed gallery directory');
+    assert.equal(new Set(catalogLinks).size,catalogCount,'duplicate canonical showcase route');
+    assert.equal(catalogLinks.filter(link=>link==='/ui/toggle-group').length,1,'expected one original Toggle Group link');
     const searchSelector = '.arise-docs-search-controls input';
     const clearSelector = '.arise-docs-search-controls button';
     await assertBrowserOutline(send,evaluate,{
@@ -1554,10 +1570,75 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
       const beforeClear=await searchState();
       await searchEnter();
-      filter=await checkSearch(indexPath,'',catalogCount);
+      filter=await checkSearch(indexPath,'',catalogCount,catalogLinks);
       assert.equal(filter.historyLength,beforeClear.historyLength,'clear should not append a history entry');
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
+
+      // Discover the integrated lab through its existing Toggle Group entry
+      // on both index aliases. A search alias does not add a catalog route.
+      const alias=forced?'Field Controls':'Vercel';
+      const openedLabAlias=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(alias)+'&keep=1#catalog'});
+      assert.ok(!openedLabAlias.errorText,openedLabAlias.errorText);
+      await checkSearch(indexPath,alias,1,['/ui/toggle-group']);
+      const aliasLabel=await evaluate('document.querySelector('+JSON.stringify(catalogLinksSelector)+')?.textContent');
+      assert.match(aliasLabel,/Toggle Group/);
+      assert.match(aliasLabel,/Includes Vercel UI SDK · Field Controls Lab/);
+
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'alias search input did not receive native keyboard focus');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      await tab();
+      assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),'/ui/toggle-group');
+      await evaluate('document.activeElement.scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const aliasTarget=await evaluate(`(() => {
+        const link=document.activeElement, r=link.getBoundingClientRect();
+        const caption=link.querySelector('span span').getBoundingClientRect();
+        return {focus:link.matches(':focus-visible'), hit:link.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
+          fits:r.left>=-1&&r.right<=document.documentElement.clientWidth+1&&r.height>=44&&
+            caption.left>=r.left-1&&caption.right<=r.right+1&&caption.top>=r.top-1&&caption.bottom<=r.bottom+1};
+      })()`);
+      assert.deepEqual(aliasTarget,{focus:true,hit:true,fits:true},'the explanatory alias must fit and leave its one native link usable');
+
+      if(!forced) {
+        // Start from the actual result route, then use the page's in-document
+        // jump once the real lab has mounted. Do not assume a cold fragment.
+        await searchEnter();
+        await poll('alias link opens the existing Field Controls Lab route',()=>evaluate(
+          'location.pathname === "/ui/toggle-group" && !!document.querySelector("#field-controls-lab .arise-field-lab") && !!document.querySelector('+JSON.stringify('a[href="#field-controls-lab"]')+')'
+        ));
+        await evaluate(`document.querySelector('a[href="#field-controls-lab"]').scrollIntoView({block:"center",behavior:"instant"})`);
+        await poll('field-controls jump settled for native interaction',async()=>{
+          const rect=()=>evaluate(`(() => {
+            const link=document.querySelector('a[href="#field-controls-lab"]'), box=link.getBoundingClientRect();
+            return {top:box.top,left:box.left,hit:link.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2))};
+          })()`);
+          const before=await rect(); await settle(); const after=await rect();
+          return after.hit && Math.abs(before.top-after.top)<.25 && Math.abs(before.left-after.left)<.25;
+        });
+        await click('a[href="#field-controls-lab"]');
+        await poll('alias result follows the existing field-controls jump',()=>evaluate(
+          'location.hash === "#field-controls-lab" && !!document.querySelector("#field-controls-lab [role=radiogroup]")'
+        ));
+        await evaluate('history.back()');
+        await poll('back from field lab jump',()=>evaluate('location.pathname === "/ui/toggle-group" && location.hash === ""'));
+        await evaluate('history.back()');
+        await checkSearch(indexPath,alias,1,['/ui/toggle-group']);
+      }
+
+      await evaluate('document.querySelector('+JSON.stringify(searchSelector)+').focus()');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      const aliasBeforeClear=await searchState();
+      await searchEnter();
+      filter=await checkSearch(indexPath,'',catalogCount,catalogLinks);
+      assert.equal(filter.historyLength,aliasBeforeClear.historyLength,'clearing an alias must not add history entries');
+      assert.ok(filter.focus&&filter.focusVisible,'clearing the alias lost native keyboard focus');
+      console.log('PASS: '+width+'px Vercel Field Controls discovery through the original Toggle Group link; canonical directory and URL focus preserved');
     }
     await setMedia(false,false);
 
@@ -1751,6 +1832,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await viewport(1440);
     }
     console.log('PASS: real Border and Circuit Board Progress tracks retain a visible 65% fill, caller sizing, native edges and forced-color geometry');
+
+    const { assertDigitalClockMotion } = await import('./digital-clock-motion-browser.mjs');
+    await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
+    console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');

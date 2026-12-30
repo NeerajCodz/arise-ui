@@ -31,11 +31,11 @@ const DigitalClock = React.forwardRef<HTMLDivElement, DigitalClockProps>(
         {...props}
       >
         <span>{formatTime(time.getHours())}</span>
-        <span className="mx-1 animate-pulse text-[var(--text-muted)]">:</span>
+        <span className="mx-1 text-[var(--text-muted)]" data-arise-clock-separator="pulse">:</span>
         <span>{formatTime(time.getMinutes())}</span>
         {showSeconds && (
           <>
-            <span className="mx-1 animate-pulse text-[var(--text-muted)]">:</span>
+            <span className="mx-1 text-[var(--text-muted)]" data-arise-clock-separator="pulse">:</span>
             <span className="text-[var(--ra-accent)]">{formatTime(time.getSeconds())}</span>
           </>
         )}

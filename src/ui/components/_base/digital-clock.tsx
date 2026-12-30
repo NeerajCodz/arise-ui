@@ -69,7 +69,7 @@ export interface DigitalClockBaseProps extends React.HTMLAttributes<HTMLDivEleme
   tickMs?: number;
   
   /**
-   * Whether to show blinking colon separator
+   * Whether to briefly pulse literal colon separators when display preferences allow motion
    * @default false
    */
   blinkingSeparator?: boolean;
@@ -145,6 +145,9 @@ export const DigitalClockBase = React.forwardRef<HTMLDivElement, DigitalClockBas
       [timezone]
     );
 
+    // Preserve the formatter's exact text (including localized digits and spacing).
+    const formattedTime = timeFormatter.format(now);
+
     return (
       <div
         ref={ref}
@@ -162,7 +165,13 @@ export const DigitalClockBase = React.forwardRef<HTMLDivElement, DigitalClockBas
           aria-atomic="true"
           data-clock-time
         >
-          {timeFormatter.format(now)}
+          {blinkingSeparator
+            ? formattedTime.split(/(:)/).map((part, index) =>
+                part === ':' ? (
+                  <span key={index} data-arise-clock-separator="pulse">{part}</span>
+                ) : part
+              )
+            : formattedTime}
         </time>
         {showDate && (
           <div data-clock-date aria-hidden="true">

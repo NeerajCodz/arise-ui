@@ -27,6 +27,16 @@ npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 
 Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
 
+### Find the Vercel UI SDK field controls
+
+In the running local gallery, search for `Vercel` or `Field Controls`, open
+**Toggle Group**, then select **Jump to Vercel UI SDK Field Controls** to reach
+the Field Controls Lab. The lab uses `@ui-sdk/react` at its locked beta version
+(`0.1.0-beta.26`) for the segmented control's behavior; Arise supplies its
+visual treatment. This gallery behavior preview is separate from the unpublished
+`@arise-ui/sdk-preview` and does not establish a published package or a general
+SDK component export.
+
 ## Verified private web SDK
 
 The showcase uses the `@arise-ui/ui` source alias. Separately, the unpublished

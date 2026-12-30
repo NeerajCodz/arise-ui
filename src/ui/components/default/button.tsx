@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
+import { twMerge } from 'tailwind-merge';
 import { ButtonBase, type ButtonBaseProps } from '../_base/button';
 
 export interface ButtonProps extends ButtonBaseProps {}
@@ -9,7 +10,9 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'default':
       return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] hover:border-[#2a2e4d] active:bg-[#0f111a]';
     case 'solid':
-      return 'bg-[var(--df-accent)] border-none text-white hover:opacity-90 active:brightness-90';
+      // Keep the semantic paint pair unmixed by whole-control filters. Edge
+      // feedback animates alone, so a palette change swaps both colors at once.
+      return 'bg-[var(--df-accent,var(--color-accent))] border-none text-[color:var(--df-accent-foreground,var(--color-accent-foreground))] transition-shadow motion-reduce:transition-none hover:shadow-[inset_0_0_0_1px_currentColor] active:shadow-[inset_0_0_0_2px_currentColor]';
     case 'outline':
       return 'bg-transparent border border-[var(--df-accent)] text-[var(--df-accent)] hover:bg-[var(--df-accent)]/10 active:bg-[var(--df-accent)]/20';
     case 'ghost':
@@ -45,19 +48,20 @@ const getSizeStyles = (size: string = 'md') => {
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, visualType = 'default', size = 'md', ...props }, ref) => {
+    const classes = cn(
+      'font-medium transition-all duration-150 ease-in-out rounded-md inline-flex items-center justify-center whitespace-nowrap',
+      'arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--df-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--df-bg)]',
+      'disabled:opacity-50 disabled:pointer-events-none',
+      getVisualTypeStyles(visualType),
+      getSizeStyles(size),
+      className
+    );
     return (
       <ButtonBase
         ref={ref}
         visualType={visualType}
         size={size}
-        className={cn(
-          'font-medium transition-all duration-150 ease-in-out rounded-md inline-flex items-center justify-center whitespace-nowrap',
-          'arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--df-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--df-bg)]',
-          'disabled:opacity-50 disabled:pointer-events-none',
-          getVisualTypeStyles(visualType),
-          getSizeStyles(size),
-          className
-        )}
+        className={visualType === 'solid' ? twMerge(classes) : classes}
         {...props}
       />
     );

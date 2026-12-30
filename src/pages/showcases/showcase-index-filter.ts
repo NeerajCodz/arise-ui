@@ -4,7 +4,11 @@ export interface ShowcaseCategory {
 }
 
 /** Filter only the directory's existing links, keeping source order. */
-export function filterShowcaseCategories(categories: readonly ShowcaseCategory[], query: string): readonly ShowcaseCategory[] {
+export function filterShowcaseCategories(
+  categories: readonly ShowcaseCategory[],
+  query: string,
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): readonly ShowcaseCategory[] {
   const terms = query.trim().toLowerCase().split(/\s+/u).filter(Boolean);
   if (terms.length === 0) return categories;
 
@@ -15,8 +19,10 @@ export function filterShowcaseCategories(categories: readonly ShowcaseCategory[]
     if (terms.every(term => categoryWords.includes(term))) return [category];
 
     const components = category.components.filter(({ name, slug }) => {
-      const label = name.toLowerCase();
-      return terms.every(term => label.includes(term) || slug.toLowerCase().includes(term));
+      // Alternate labels belong to an existing route; an alias by itself
+      // never creates a component or a second result.
+      const labels = [name, slug, ...(aliases?.get(slug) ?? [])].map(label => label.toLowerCase());
+      return terms.every(term => labels.some(label => label.includes(term)));
     });
     return components.length ? [{ ...category, components }] : [];
   });

@@ -414,6 +414,78 @@ async function main() {
     await checkPackedSystem('markers','1');
     console.log('PASS: actual packed SystemQuestPanel, MetricList and native Inventory data, form and controlled selection');
 
+    // Real caller-owned Slot hosts, using the packed SDK and the same wrapper
+    // fixture. Neither the filled range nor its generated decoration owns the host.
+    const readProgressSlots = () => evaluate(`(() => ['native', 'inline', 'unknown'].map(kind => {
+      const root = document.getElementById('progress-' + kind + '-host');
+      const labelId = kind === 'native' ? 'progress-caller-label' : 'progress-' + kind + '-label';
+      const label = document.getElementById(labelId);
+      const layer = root?.querySelector(':scope > [aria-hidden=true]');
+      const fill = layer?.querySelector(':scope > [data-state][data-max]');
+      if (!root || !layer || !fill || !label) return null;
+      const r = root.getBoundingClientRect(), l = layer.getBoundingClientRect();
+      const f = fill.getBoundingClientRect(), c = label.getBoundingClientRect();
+      const rs = getComputedStyle(root), ls = getComputedStyle(layer), fs = getComputedStyle(fill);
+      return {
+        kind, tag:root.tagName, role:root.getAttribute('role'), tabIndex:root.tabIndex,
+        aria:['valuemin','valuemax','valuenow','valuetext'].map(name => root.getAttribute('aria-' + name)),
+        state:root.dataset.state, className:root.className, rootRef:root.dataset.progressRootRef,
+        childRef:root.dataset.progressChildRef, transform:rs.transform, display:rs.display, isolation:rs.isolation,
+        rootHeight:r.height, rootWidth:r.width, layerHeight:l.height, layerWidth:l.width,
+        rem:parseFloat(getComputedStyle(document.documentElement).fontSize),
+        pointer:ls.pointerEvents, position:ls.position, zIndex:Number(ls.zIndex),
+        fillTag:fill.tagName, paint:fs.backgroundColor, track:rs.backgroundColor,
+        visibleFill:Math.max(0,Math.min(l.right,f.right)-Math.max(l.left,f.left)),
+        callerText:label.textContent, callerIntact:label.parentElement===root && c.width>0 && c.height>0 && c.top<r.bottom && c.bottom>r.top,
+        paints:[...layer.children].map(node=>node.tagName),
+        eventHits:[root.dataset.progressChildHits,root.dataset.progressRootHits],
+        eventTrusted:[root.dataset.progressChildTrusted,root.dataset.progressRootTrusted],
+      };
+    }))()`);
+    const checkProgressSlots = (afterClick = false) => poll('actual Progress caller hosts and range paint', async () => {
+      const rows = await readProgressSlots();
+      assert.equal(rows.length, 3);
+      assert.ok(rows.every(Boolean), 'a caller-owned host or fill is missing');
+      for (const [row, expected] of rows.map((row,index) => [row, [
+        { kind:'native', tag:'SECTION', aria:['0','20','13','13 of 20 samples'], state:'loading', fraction:.65,
+          text:'Caller section', paints:['SPAN'], width:228, height:28, ref:true },
+        { kind:'inline', tag:'SPAN', aria:['0','50','12.5','25%'], state:'loading', fraction:.25,
+          text:'Caller inline', paints:['SPAN','SPAN'], width:row.rem*9, height:row.rem*1.75, ref:true, display:'inline-block' },
+        { kind:'unknown', tag:'SECTION', aria:['0','80',null,null], state:'indeterminate', fraction:0,
+          text:'Caller unknown', paints:['SPAN'], width:180, height:26, ref:false },
+      ][index]])) {
+        const evidence = JSON.stringify(row);
+        assert.deepEqual([row.kind,row.tag,row.role,row.tabIndex,row.state,row.transform],
+          [expected.kind,expected.tag,'progressbar',-1,expected.state,'none'], evidence);
+        assert.deepEqual(row.aria,expected.aria,evidence);
+        assert.deepEqual(row.paints,expected.paints,evidence);
+        assert.equal(row.fillTag,'SPAN',evidence);
+        assert.deepEqual([row.rootWidth,row.rootHeight],[expected.width,expected.height],evidence);
+        assert.ok(row.layerWidth>0 && row.layerHeight>0,evidence);
+        assert.ok(Math.abs(row.visibleFill-row.layerWidth*expected.fraction)<=1,evidence);
+        assert.ok(row.paint !== 'rgba(0, 0, 0, 0)' && row.paint !== row.track,evidence);
+        assert.deepEqual([row.pointer,row.position,row.isolation],['none','absolute','isolate'],evidence);
+        assert.ok(row.zIndex<0 && row.callerIntact,evidence);
+        assert.equal(row.callerText,expected.text,evidence);
+        if(expected.ref) assert.deepEqual([row.rootRef,row.childRef],[expected.tag,expected.tag],evidence);
+        if(expected.display) assert.equal(row.display,expected.display,evidence);
+        if(row.kind==='native') {
+          assert.match(row.className,/\bfixture-root-progress\b/);
+          assert.match(row.className,/\bfixture-caller-progress\b/);
+          if(afterClick) {
+            assert.deepEqual(row.eventHits,['1','1'],evidence);
+            assert.deepEqual(row.eventTrusted,['true','true'],evidence);
+          }
+        }
+      }
+      return true;
+    },health);
+    await checkProgressSlots();
+    await click('#progress-caller-label');
+    await checkProgressSlots(true);
+    console.log('PASS: packed Progress caller SECTION and inline SPAN, both refs/events, retained content and determinate/indeterminate range paint');
+
+
     // Exercise the public ColorProvider in the already isolated installed SDK
     // and generated-wrapper fixture; restore Cyan before any later work.
     const readSelectedPalette = () => evaluate('('+selectedPaletteSnapshot.toString()+')()');
@@ -797,6 +869,29 @@ async function main() {
         }
         await assertBrowserOutline(send,evaluate,{selector:'#consumer-angular-frame',cuts:[12,12,12,12],stroke:2,pseudo:'::after'});
         await assertBrowserOutline(send,evaluate,{selector:'#consumer-quantum-frame',cuts:[20,0,20,0],stroke:1,pseudo:'::after'});
+
+        // These are actual mounted public Cards in both isolated consumers,
+        // not SSR-only mock hosts. Decorative lights must not give Radix
+        // Slot a second child or change either native callback ref.
+        const techState=()=>evaluate(`[false,true].map(showLights=>{
+          const slot=document.getElementById('consumer-tech-slot-'+showLights);
+          const ordinary=document.getElementById('consumer-tech-ordinary-'+showLights);
+          if(!slot||!ordinary)return null;
+          const lights=ordinary.querySelector('[aria-hidden="true"]');
+          return {showLights,slot:{tag:slot.tagName,frameRef:slot.dataset.techFrameRef,callerRef:slot.dataset.techCallerRef,
+            frameProp:slot.dataset.techFrameProp,callerProp:slot.dataset.techCallerPanel,label:slot.getAttribute('aria-label'),
+            count:slot.children.length,child:slot.firstElementChild?.textContent,hidden:slot.querySelectorAll('[aria-hidden="true"]').length},
+            ordinary:{tag:ordinary.tagName,frameRef:ordinary.dataset.techFrameRef,count:ordinary.children.length,
+              child:ordinary.lastElementChild?.textContent,lights:lights?.children.length??0}};
+        })`);
+        const tech=await poll('actual Tech Panel native host and refs',async()=>{
+          const rows=await techState();return rows?.every(row=>row?.slot.frameRef&&row?.slot.callerRef&&row?.ordinary.frameRef)?rows:null;
+        },health);
+        assert.deepEqual(tech,[false,true].map(showLights=>({showLights,slot:{tag:'SECTION',frameRef:'SECTION',callerRef:'SECTION',
+          frameProp:String(showLights),callerProp:String(showLights),label:'Tech caller '+showLights,
+          count:1,child:'Only caller Tech content',hidden:0},ordinary:{tag:'DIV',frameRef:'DIV',count:showLights?2:1,
+          child:'Ordinary Tech content',lights:showLights?3:0}})));
+        console.log('PASS: actual packed Tech Panel sole caller SECTION and both refs; explicit ordinary lights retained at '+width+'px');
       }
       console.log('PASS: actual consumer width '+width);
     }

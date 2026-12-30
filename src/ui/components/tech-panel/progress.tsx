@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
+import { progressFamilyChildren, progressFamilyTrackClasses, ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { cn } from '@/lib/utils';
 import { techPanelEffectsClass, type TechPanelEffects } from './_effects';
 
@@ -11,15 +11,17 @@ const Progress = React.forwardRef<
   <ProgressRoot
     ref={ref}
     className={cn(techPanelEffectsClass(effects), 
-      'relative h-4 w-full overflow-hidden bg-[var(--tp-inset)] border border-[var(--tp-border-inner)] rounded-none',
+      progressFamilyTrackClasses(props.asChild, 'relative h-4 w-full overflow-hidden bg-[var(--tp-inset)] border border-[var(--tp-border-inner)] rounded-none'),
       className
     )}
     style={{ } as React.CSSProperties}
     {...props}
   >
-    <ProgressIndicatorBase
-      className="h-full w-full flex-1 bg-[var(--tp-accent)] transition-all"
-    />
+    {progressFamilyChildren(props, (
+      <ProgressIndicatorBase
+        className="h-full w-full flex-1 bg-[var(--tp-accent)] transition-all"
+      />
+    ))}
   </ProgressRoot>
 ));
 Progress.displayName = ProgressRoot.displayName;
