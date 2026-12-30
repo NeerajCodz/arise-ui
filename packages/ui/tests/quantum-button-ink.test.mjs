@@ -76,14 +76,25 @@ test('Quantum selected checkbox, tab and gallery toggle ink contrasts against it
       h(Toggle,{version,defaultPressed:true,size:'default',asChild:true,className:'data-[state=on]:text-[var(--qg-custom-ink)]'},h('button',{id:'toggle-caller',style:{'--qg-custom-ink':'#fff'}},'Caller toggle')),
       checkbox('default','checkbox-explicit',{className:'data-[state=checked]:text-(--qg-custom-ink)!',style:{'--qg-custom-ink':'#fff'}}),
       checkbox('default','checkbox-inline',{style:{color:'#abcdef'}}),
+      // Formerly losing lexical order is now an intentional caller override:
+      // the user may explicitly opt out of the accessible default ink.
+      checkbox('default','checkbox-prior-loser',{className:'data-[state=checked]:text-(--aaa-ink)',style:{'--aaa-ink':'#000'}}),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,null,
+        h(Tabs.Trigger,{value:'a',id:'tab-prior-loser-literal',className:'data-[state=active]:text-[#000]'},'Caller tab'))),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,null,
+        h(Tabs.Trigger,{value:'a',id:'tab-prior-loser-variable',className:'data-[state=active]:text-[var(--aaa-ink)]',style:{'--aaa-ink':'#000'}},'Caller tab'))),
+      h(Toggle,{version,defaultPressed:true,size:'default',id:'toggle-prior-loser-literal',className:'data-[state=on]:text-[#000]'},'Caller toggle'),
+      h(Toggle,{version,defaultPressed:true,size:'default',id:'toggle-prior-loser-variable',className:'data-[state=on]:text-[var(--aaa-ink)]',style:{'--aaa-ink':'#000'}},'Caller toggle'),
       h(Tabs,{version,defaultValue:'a'},h(Tabs.List,null,
         h(Tabs.Trigger,{value:'a',asChild:true},h('button',{id:'tab-child-caller',className:'data-[state=active]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child tab')))),
       h(Toggle,{version,defaultPressed:true,size:'default',asChild:true},h('button',{id:'toggle-child-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child toggle')),
-      h(ToggleGroup,{version,type:'multiple',defaultValue:['a','caller','child'],size:'default'},
+      h(ToggleGroup,{version,type:'multiple',defaultValue:['a','caller','child','literal','variable'],size:'default'},
         h(ToggleGroupItem,{value:'a',id:'group-on'},'Selected group item'),
         h(ToggleGroupItem,{value:'b',id:'group-off'},'Other group item'),
         h(ToggleGroupItem,{value:'caller',id:'group-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff'}},'Caller group item'),
-        h(ToggleGroupItem,{value:'child',asChild:true},h('button',{id:'group-child-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child group item')))
+        h(ToggleGroupItem,{value:'child',asChild:true},h('button',{id:'group-child-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child group item')),
+        h(ToggleGroupItem,{value:'literal',id:'group-prior-loser-literal',className:'data-[state=on]:text-[#000]'},'Caller group item'),
+        h(ToggleGroupItem,{value:'variable',id:'group-prior-loser-variable',className:'data-[state=on]:text-[var(--aaa-ink)]',style:{'--aaa-ink':'#000'}},'Caller group item'))
     ),renderToPipeableStream,15000,'Quantum selected ink SSR timed out');
     assert.doesNotMatch(markup,/Failed to load/);
     const button = id => {
@@ -153,6 +164,32 @@ test('Quantum selected checkbox, tab and gallery toggle ink contrasts against it
         .flatMap(rule=>[...rule.matchAll(/^\s+color: var\((--[^)]+)\);$/gm)]).at(-1)?.[1];
       assert.equal(winning,'--qg-custom-ink',id+' preserves the historical ordinary caller winner');
       assert.match(button(id),/style="--qg-custom-ink:#fff/);
+    }
+    // A matching user-selected foreground is authoritative even when it
+    // formerly lost by lexical ordering. Prove both the historical loser
+    // and the new actual compiled host winner, not just a mock merge result.
+    for(const [id,state,utility,paint,aria] of [
+      ['checkbox-prior-loser','checked','text-(--aaa-ink)','var(--aaa-ink)','aria-checked="true"'],
+      ['tab-prior-loser-literal','active','text-[#000]','#000','aria-selected="true"'],
+      ['tab-prior-loser-variable','active','text-[var(--aaa-ink)]','var(--aaa-ink)','aria-selected="true"'],
+      ['toggle-prior-loser-literal','on','text-[#000]','#000','aria-pressed="true"'],
+      ['toggle-prior-loser-variable','on','text-[var(--aaa-ink)]','var(--aaa-ink)','aria-pressed="true"'],
+      ['group-prior-loser-literal','on','text-[#000]','#000','aria-pressed="true"'],
+      ['group-prior-loser-variable','on','text-[var(--aaa-ink)]','var(--aaa-ink)','aria-pressed="true"'],
+    ]) {
+      const selector=`&[data-state="${state}"]`;
+      const caller=`data-[state=${state}]:${utility}`;
+      const previous=`data-[state=${state}]:${state==='checked'?'text-(--qg-bg)':'text-[var(--qg-bg)]'}`;
+      const selectedPaints=css=>css.split(/\n(?=\.)/).filter(rule=>rule.includes(selector))
+        .flatMap(rule=>[...rule.matchAll(/^\s+color: ([^;]+);$/gm)]).map(match=>match[1]);
+      const oldCss=(await compile('@tailwind utilities;')).build([previous,caller]);
+      assert.deepEqual(selectedPaints(oldCss),[paint,'var(--qg-bg)'],id+' explicit caller formerly lost');
+      assert.ok(button(id).includes(`data-state="${state}"`)&&button(id).includes(aria),id+' native selected semantics');
+      assert.ok(classes(id).includes(caller),id+' exact matching caller utility preserved');
+      const css=(await compile('@tailwind utilities;')).build(classes(id));
+      assert.deepEqual(selectedPaints(css),[paint],id+' explicit caller intentionally replaces the default ink');
+      assert.equal(colorRule(css,selector,'background-color'),'--qg-iris-1',id+' override changes ink only');
+      if(paint==='var(--aaa-ink)')assert.match(button(id),/style="--aaa-ink:#000/);
     }
     const explicit=(await compile('@tailwind utilities;')).build(classes('checkbox-explicit'));
     assert.match(explicit,/color: var\(--qg-custom-ink\) !important;/,'explicit caller important ink stays authoritative');
