@@ -498,16 +498,30 @@ export async function assertTacticalCardBrackets({send,evaluate,setMedia,click,p
     await setMedia(true,true);await effects('true');result.forcedDefault=await measure('320 forced default');
     await effects('false');await choose('outline','default');result.forcedOutlineOff=await measure('320 forced outline effects off');
     await effects('true');result.forcedOutlinePowered=await measurePoweredOutline('320 forced outline effects on');
+    await assertNativeNodes();
     const originalTab=await evaluate('document.querySelector('+JSON.stringify(tactical)+').getAttribute("tabindex")');
     try {
-      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(tactical)});c.tabIndex=-1;document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
-      await tab();await evaluate('document.querySelector('+JSON.stringify(tactical)+').focus({preventScroll:true})');await scroll();
-      await assertForcedFocus(evaluate,{selector:tactical});
+      // The static gallery Cards are not normally in the tab order. Put only
+      // this actual caller-opted-in Card in it, so the trusted Tab from the
+      // real Effects button cannot leave the document before reaching it.
+      const origin=await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(tactical)}),button=document.querySelector(${JSON.stringify(effectsButton)});
+        if(window.__ariseTacticalFocusReceipt)throw Error('Tactical focus receipt already exists');
+        const receipt={target:c,button,events:[]};receipt.listener=e=>receipt.events.push({trusted:e.isTrusted,target:e.target===c,related:e.relatedTarget===button});
+        window.__ariseTacticalFocusReceipt=receipt;c.addEventListener('focusin',receipt.listener);c.tabIndex=0;button.focus({preventScroll:true});
+        return {active:document.activeElement===button,documentFocused:document.hasFocus(),sameHost:c===window.__ariseTacticalNativeNodes[0],tabIndex:c.tabIndex};})()`);
+      assert.deepEqual(origin,{active:true,documentFocused:true,sameHost:true,tabIndex:0},'Tactical actual keyboard origin');
+      await tab();
+      const focused=await evaluate(`(() => {const receipt=window.__ariseTacticalFocusReceipt,c=document.querySelector(${JSON.stringify(tactical)});
+        return {active:document.activeElement===c,visible:c.matches(':focus-visible'),documentFocused:document.hasFocus(),sameHost:c===receipt.target&&c===window.__ariseTacticalNativeNodes[0],events:receipt.events};})()`);
+      assert.deepEqual(focused,{active:true,visible:true,documentFocused:true,sameHost:true,events:[{trusted:true,target:true,related:true}]},'Tactical trusted Tab must reach the actual same Card');
+      await scroll();await assertForcedFocus(evaluate,{selector:tactical});result.forcedFocus=focused;
     } finally {
-      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(tactical)}),value=${JSON.stringify(originalTab)};
+      await evaluate(`(() => {const receipt=window.__ariseTacticalFocusReceipt,c=receipt?.target??document.querySelector(${JSON.stringify(tactical)}),value=${JSON.stringify(originalTab)};
+        if(receipt)c.removeEventListener('focusin',receipt.listener);delete window.__ariseTacticalFocusReceipt;
         if(value===null)c.removeAttribute('tabindex');else c.setAttribute('tabindex',value);
         document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
     }
+    await assertNativeNodes();assert.equal(await evaluate('document.querySelector('+JSON.stringify(tactical)+').getAttribute("tabindex")'),originalTab,'Tactical original tabindex not restored');
     console.log('PASS: actual Tactical HUD Card 15x2 corner Ls, distinct four default / zero outline pips, natural pixels at both widths, caller backgrounds, trusted hits, native default/outline/solid/default caller node identity and forced system colors '+JSON.stringify(result));
   } finally {
     try {
