@@ -1,0 +1,29 @@
+/* Keep the existing determinate cadence while animating only range motion,
+ * never unrelated family paint or layout properties. */
+[data-arise-progress-fill] {
+  transition: transform 150ms cubic-bezier(.4, 0, .2, 1);
+}
+
+/* A normalized unknown range must not continue showing a prior amount.
+ * Keep its DOM and zero offset; suppress its paint, even if a caller-owned
+ * track intentionally allows overflow. The semantic progressbar stays intact. */
+[data-arise-progress-fill][data-state="indeterminate"] {
+  transition: none;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  [data-arise-progress-fill] {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  /* Preserve visible range contrast using the user's system color,
+   * not an opt-out on the track or caller-owned Slot host. */
+  [data-arise-progress-fill] {
+    background-color: Highlight;
+    forced-color-adjust: none;
+    box-shadow: none;
+  }
+}

@@ -252,6 +252,31 @@ function SegmentedControlCanary() {
   </section>;
 }
 
+function ProgressMotionFixture() {
+  const [sample, setSample] = useState<{ value: number | null; indeterminate: boolean }>({ value: 13, indeterminate: false });
+  const label = (value: number, max: number) => `${value} of ${max} samples`;
+  return <section aria-label="Progress transition fixture" style={{ display: 'grid', gap: '0.5rem' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+      <button id="progress-motion-fraction" type="button" onClick={() => setSample({ value: 7.5, indeterminate: false })}>7.5 of 20</button>
+      <button id="progress-motion-unknown" type="button" onClick={() => setSample(previous => ({ ...previous, indeterminate: true }))}>Unknown</button>
+      <button id="progress-motion-null" type="button" onClick={() => setSample({ value: null, indeterminate: false })}>No value</button>
+      <button id="progress-motion-restore" type="button" onClick={() => setSample({ value: 13, indeterminate: false })}>13 of 20</button>
+    </div>
+    <div id="progress-motion-default">
+      <Progress version="default" value={sample.value} max={20} indeterminate={sample.indeterminate}
+        aria-label="Packed motion default" getValueLabel={label} style={{ width: 228, height: 12 }} />
+    </div>
+    <div id="progress-motion-inline">
+      <Progress version="matrix-grid" value={sample.value} max={20} indeterminate={sample.indeterminate}
+        aria-label="Packed motion inline" getValueLabel={label} asChild>
+        <span className="inline-block" style={{ width: 228, height: 28, overflow: 'visible' }}>
+          <span id="progress-motion-inline-label">Caller inline motion</span>
+        </span>
+      </Progress>
+    </div>
+  </section>;
+}
+
 function Consumer() {
   const { mode } = useTheme();
   const { colors, variables, currentTheme, setTheme } = useColors();
@@ -339,6 +364,7 @@ function Consumer() {
         </section>
       </Progress>
     </section>
+    <ProgressMotionFixture />
 
     {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
