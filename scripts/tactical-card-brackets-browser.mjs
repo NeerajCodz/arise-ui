@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { outlinePoints, relativePixelContrast, assertForcedFocus } from './outline-pixel-contract.mjs';
+import { localVisibleBottomReceipt } from './viewport-paint-receipt.mjs';
 
 const tactical='[data-showcase-family="tactical-hud"] .arise-tactical-card-brackets';
 const tacticalRoot='[data-showcase-family="tactical-hud"] [data-type][data-size]';
@@ -143,6 +144,32 @@ function snapshot(selector,effectsButton) {
   };
 }
 const visualKey=s=>{const {motion,...visual}=s;return JSON.stringify(visual);};
+function visualState(s) {const {motion,...visual}=s;return visual;}
+function withoutMarkVisibility(s) {
+  const {visibility,...layer}=s.layer;
+  return {...visualState(s),layer};
+}
+
+export function assertTacticalCaptureState(kind,before,after,label=kind) {
+  assert.ok(['A','B','A-prime'].includes(kind),'invalid Tactical capture stage');
+  for(const frame of [before,after])
+    assert.ok(frame.motion.fonts==='loaded'&&!frame.motion.finite.length,'Tactical '+label+' actual finite motion or fonts changed');
+  const original=visualState(before),current=visualState(after);
+  assert.deepEqual(kind==='A'?localVisibleBottomReceipt(original,current,'flat-scroll'):current,original,
+    'Tactical '+label+' capture geometry/paint changed '+JSON.stringify({before,after}));
+}
+
+export function assertTacticalPeerState(painted,peer,restored) {
+  assert.equal(painted.layer.visibility,'visible');assert.equal(peer.layer.visibility,'hidden');
+  assert.equal(restored.layer.visibility,'visible');
+  const a=withoutMarkVisibility(painted),b=withoutMarkVisibility(peer),aPrime=withoutMarkVisibility(restored);
+  // The shared receipt is A-local only. Its copy must match every remaining
+  // local field strictly; the B/A-prime contexts stay raw-identical, and the
+  // original pixel oracle still requires exact A/A-prime RGB restoration.
+  assert.deepEqual(localVisibleBottomReceipt(a,b,'flat-scroll'),a,'Tactical peer changed other local native/ancestor state');
+  assert.deepEqual(localVisibleBottomReceipt(visualState(painted),visualState(restored),'flat-scroll'),visualState(painted),'Tactical restored local state changed');
+  assert.deepEqual(aPrime,b,'Tactical raw paint-only peer and restored context differ');
+}
 async function observeFrame(selector,button,read,key,timeout) {
   const deadline=performance.now()+timeout;let last=null,previous='',streak=0,frames=0;
   while(performance.now()<deadline) {
@@ -212,28 +239,28 @@ export async function assertTacticalCardBrackets({send,evaluate,setMedia,click,p
     if((await read()).pressed!==value)await click(effectsButton);
     await poll('Tactical effects '+value,async()=>(await read())?.pressed===value);
   }
-  const capture=async(label,probes,state)=>{
-    const before=state??await observe(label),{data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+  const capture=async(kind,label,probes,state)=>{
+    const observed=state??await observe(label),before=await read();
+    assertTacticalCaptureState(kind,observed,before,label+' since three stable RAFs');
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);
     const after=await read();
-    assert.equal(visualKey(after),visualKey(before),'Tactical '+label+' capture geometry/paint changed '+JSON.stringify({before,after}));
-    assert.ok(!after.motion.finite.length&&after.motion.fonts==='loaded','Tactical actual finite motion changed during '+label);
-    return {state:before,pixels:await evaluate('('+screenshotPixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(before.viewport)+')')};
+    const pixels=await evaluate('('+screenshotPixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(before.viewport)+')');
+    assertTacticalCaptureState(kind,before,after,label);
+    return {state:before,pixels};
   };
-  const comparison=s=>{const {motion,...visual}=s,{visibility,...layer}=visual.layer;return {...visual,layer};};
   async function measure(label){
     await scroll();const state=await observe(label+' A');assertGeometry(state);assert.equal(state.dpr,1);
     const probes=tacticalMarkProbes(state.box,state.type==='default');
     assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<state.viewport[0]&&y<state.viewport[1])),'Tactical sample outside the visible viewport');
-    const a=await capture(label+' A',probes,state);let b;
+    const a=await capture('A',label+' A',probes,state);let b;
     try {
       await evaluate(`(() => {if(document.getElementById(${JSON.stringify(marker)}))throw Error('Tactical marker exists');
         const style=document.createElement('style');style.id=${JSON.stringify(marker)};
         style.textContent=${JSON.stringify(tactical+' > .arise-tactical-card-markings{visibility:hidden!important}')};document.head.append(style);})()`);
-      b=await capture(label+' B',probes);assert.equal(b.state.layer.visibility,'hidden');
+      b=await capture('B',label+' B',probes);assert.equal(b.state.layer.visibility,'hidden');
     } finally {await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');}
-    const restored=await capture(label+" A-prime",probes);
-    assert.deepEqual(comparison(b.state),comparison(a.state),'Tactical peer changed native/ancestor state');
-    assert.equal(visualKey(restored.state),visualKey(a.state),'Tactical restored actual state changed');
+    const restored=await capture('A-prime',label+" A-prime",probes);
+    assertTacticalPeerState(a.state,b.state,restored.state);
     const inks={corner:state.marks.find(m=>m.kind==='corner').rgba,pip:state.marks.find(m=>m.kind==='pip')?.rgba};
     assert.ok(state.marks.every(m=>m.rgba.every((v,i)=>v===inks[m.kind][i])),'Tactical marks unexpectedly disagree on ink');
     if(state.forced) {

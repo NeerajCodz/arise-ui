@@ -196,3 +196,39 @@ test('Tactical physical marker tokens remain source-owned and visible against kn
   // The existing fixed family marker tokens are deliberately not a claim of
   // contrast on arbitrary bright/caller-owned surfaces or other role fills.
 });
+
+test('Tactical receipt permits only A-local distant paired extent while B/A-prime keep raw context',async()=>{
+  const {assertTacticalCaptureState,assertTacticalPeerState}=await import('../../../../../scripts/tactical-card-brackets-browser.mjs');
+  // Controlled modern synthetic geometry, not a claimed Tactical browser
+  // recording. Every clipping/compositing guard is explicitly supplied.
+  const guard={overflowX:'visible',overflowY:'visible',filter:'none',transform:'none',translate:'none',rotate:'none',scale:'none',
+    offsetPath:'none',contentVisibility:'visible',opacity:'1',clipPath:'none',maskImage:'none',backdropFilter:'none',perspective:'none',
+    contain:'none',clip:'auto',position:'relative'};
+  const a={
+    viewport:[1440,900],scroll:[0,1000,1425,2800],box:[80,400,336,580],type:'default',
+    layer:{box:[80,400,336,580],visibility:'visible',nodeId:5},
+    host:{nodeId:4,fill:'rgb(30,41,59)'},marks:[{nodeId:6,box:[80,400,95,415]}],
+    content:[{nodeId:7,box:[110,430,310,480]}],focus:{active:8,visible:false,within:false},
+    ancestors:[
+      {nodeId:1,tag:'DIV',box:[80,400,443,580],scroll:[0,0,363,180],...guard},
+      {nodeId:2,tag:'DIV',box:[48,-500,1377,1600],scroll:[0,0,1329,2100],...guard},
+      {nodeId:3,tag:'HTML',box:[0,-1000,1425,1800],scroll:[0,0,1425,2800],...guard},
+    ],
+    motion:{fonts:'loaded',finite:[]},
+  };
+  const after=structuredClone(a);after.scroll[3]-=2;
+  for(const ancestor of after.ancestors.slice(1)){ancestor.box[3]-=2;ancestor.scroll[3]-=2;}
+  const b=structuredClone(after);b.layer.visibility='hidden';
+  const original=structuredClone(a),originalAfter=structuredClone(after);
+  assert.doesNotThrow(()=>assertTacticalCaptureState('A',a,after));
+  assert.doesNotThrow(()=>assertTacticalPeerState(a,b,after));
+  assert.deepEqual(a,original);assert.deepEqual(after,originalAfter);
+  for(const kind of ['B','A-prime'] as const) assert.throws(()=>assertTacticalCaptureState(kind,a,after),/geometry\/paint changed/);
+  const moved=structuredClone(after);moved.content[0].box[0]+=1;
+  assert.throws(()=>assertTacticalCaptureState('A',a,moved),/geometry\/paint changed/);
+  const active=structuredClone(after);active.ancestors[1].contentVisibility='auto';
+  assert.throws(()=>assertTacticalCaptureState('A',a,active),/geometry\/paint changed/);
+  const missing=structuredClone(after);delete (missing.ancestors[1] as Partial<typeof guard>).translate;
+  assert.throws(()=>assertTacticalCaptureState('A',a,missing),/geometry\/paint changed/);
+  assert.throws(()=>assertTacticalPeerState(a,b,a),/raw paint-only peer and restored context differ/);
+});
