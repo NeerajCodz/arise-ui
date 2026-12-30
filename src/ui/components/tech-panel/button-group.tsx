@@ -19,8 +19,8 @@ const ButtonGroup = React.forwardRef<HTMLDivElement, ButtonGroupProps>(
           orientation === 'vertical' ? 'flex-col' : 'flex-row',
           // If attached, we need to handle borders and negative margins. 
           // For tech-panel with sharp corners, attaching is easy.
-          attached ? 'gap-0 [&>*:not(:first-child):not(:last-child)]:rounded-none [&>*:first-child]:rounded-r-none [&>*:last-child]:rounded-l-none' : 'gap-2',
-          orientation === 'horizontal' && attached ? '[&>*:not(:first-child)]:border-l-0' : '',
+          attached ? 'gap-0 [&>*:focus-visible]:z-10' : 'gap-2',
+          orientation === 'horizontal' && attached ? '[&>*:not(:first-child)]:border-s-0' : '',
           orientation === 'vertical' && attached ? '[&>*:not(:first-child)]:border-t-0' : '',
           className
         )}

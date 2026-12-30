@@ -73,7 +73,7 @@ export const SidebarInput = React.forwardRef<HTMLInputElement, React.ComponentPr
     <SidebarInputBase
       ref={ref}
       className={cn(
-        'bg-[var(--df-bg)] focus-visible:ring-2 focus-visible:ring-[var(--df-accent)]',
+        'bg-[var(--df-bg)] arise-forced-focus focus-visible:ring-2 focus-visible:ring-[var(--df-accent)]',
         className
       )}
       {...props}
@@ -213,7 +213,7 @@ export const SidebarMenuButton = React.forwardRef<HTMLButtonElement, React.Compo
     <SidebarMenuButtonBase
       ref={ref}
       className={cn(
-        'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-sidebar-ring transition-[width,height,padding] hover:bg-[var(--df-accent)]/10 hover:text-[var(--df-accent)] focus-visible:ring-2 active:bg-[var(--df-accent)]/15 active:text-[var(--df-accent)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--df-accent)]/10 data-[active=true]:font-medium data-[active=true]:text-[var(--df-accent)] data-[state=open]:hover:bg-[var(--df-accent)]/10 data-[state=open]:hover:text-[var(--df-accent)] group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
+        'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-none ring-[var(--df-accent)] transition-[width,height,padding] hover:bg-[var(--df-accent)]/10 hover:text-[var(--df-accent)] arise-forced-focus focus-visible:ring-2 active:bg-[var(--df-accent)]/15 active:text-[var(--df-accent)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--df-accent)]/10 data-[active=true]:font-medium data-[active=true]:text-[var(--df-accent)] data-[state=open]:hover:bg-[var(--df-accent)]/10 data-[state=open]:hover:text-[var(--df-accent)] group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
         className
       )}
       {...props}
@@ -283,7 +283,7 @@ export const SidebarMenuSubButton = React.forwardRef<HTMLAnchorElement, React.Co
     <SidebarMenuSubButtonBase
       ref={ref}
       className={cn(
-        'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-[var(--df-text)] outline-none ring-sidebar-ring hover:bg-[var(--df-accent)]/10 hover:text-[var(--df-accent)] focus-visible:ring-2 active:bg-[var(--df-accent)]/15 active:text-[var(--df-accent)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--df-muted)]',
+        'flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-[var(--df-text)] outline-none ring-[var(--df-accent)] hover:bg-[var(--df-accent)]/10 hover:text-[var(--df-accent)] arise-forced-focus focus-visible:ring-2 active:bg-[var(--df-accent)]/15 active:text-[var(--df-accent)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--df-muted)]',
         'data-[active=true]:bg-[var(--df-accent)]/10 data-[active=true]:text-[var(--df-accent)]',
         className
       )}

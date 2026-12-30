@@ -2,12 +2,12 @@ import * as React from 'react';
 import { Loader2 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 
 export interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
   size?: 'sm' | 'default' | 'lg' | 'xl';
-  effects?: boolean;
+  effects?: NeonEffects;
 }
 
 const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
@@ -27,7 +27,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
       >
         <Loader2
           className={cn(
-            'animate-spin text-[var(--ne-primary)]',
+            'animate-spin motion-reduce:animate-none text-[var(--ne-primary)]',
             sizeClasses[size],
             getNeonGlow(effects, 'text')
           )}

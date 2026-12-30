@@ -4,11 +4,11 @@ import { Search } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent } from './dialog';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <CommandPrimitive
     ref={ref}
@@ -111,13 +111,13 @@ CommandSeparator.displayName = CommandPrimitive.Separator.displayName;
 
 const CommandItem = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive.Item> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
       'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 aria-selected:bg-[var(--ne-primary)] aria-selected:text-[var(--ne-bg)] font-body tracking-wide transition-colors',
-      effects && 'aria-selected:shadow-[0_0_10px_var(--ne-primary)]',
+      isNeonEffectEnabled(effects) && 'aria-selected:shadow-[0_0_10px_var(--ne-primary)]',
       className
     )}
     {...props}

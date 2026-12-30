@@ -15,11 +15,11 @@ export function ContextMenuShowcase() {
       defaultType="default"
       columns={4}
       renderComponent={({ version, variant, effects }) => (
-        <ContextMenu>
-          <ContextMenuTrigger className="flex h-[80px] w-[200px] items-center justify-center rounded-md border border-dashed text-sm">
-            Right click here
+        <ContextMenu version={version} variant={variant} effects={effects ?? 'off'}>
+          <ContextMenuTrigger tabIndex={0} className="flex min-h-20 w-full max-w-[200px] items-center justify-center rounded-md border border-dashed px-2 text-center text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2">
+            Right-click or press Shift+F10
           </ContextMenuTrigger>
-          <ContextMenuContent version={version} variant={variant} effects={effects}>
+          <ContextMenuContent>
             <ContextMenuItem>Copy</ContextMenuItem>
             <ContextMenuItem>Paste</ContextMenuItem>
             <ContextMenuItem>Delete</ContextMenuItem>

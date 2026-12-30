@@ -5,7 +5,7 @@ import * as React from 'react';
 
 const buttonVariants = cva(
   // Base styles
-  'inline-flex items-center justify-center whitespace-nowrap rounded-none text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--br-accent)] disabled:pointer-events-none disabled:opacity-50 font-mono relative',
+  'inline-flex items-center justify-center whitespace-nowrap rounded-none text-sm font-medium transition-colors arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--br-accent)] disabled:pointer-events-none disabled:opacity-50 font-mono relative',
   {
     variants: {
       visualType: {

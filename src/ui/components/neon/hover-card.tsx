@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { HoverCardPrimitive } from '../_base/hover-card';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const HoverCard = HoverCardPrimitive.Root;
 
@@ -9,7 +9,7 @@ const HoverCardTrigger = HoverCardPrimitive.Trigger;
 
 const HoverCardContent = React.forwardRef<
   React.ElementRef<typeof HoverCardPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof HoverCardPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, align = 'center', sideOffset = 4, effects = true, ...props }, ref) => (
   <HoverCardPrimitive.Content
     ref={ref}

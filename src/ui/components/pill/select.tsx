@@ -9,8 +9,6 @@ const SelectGroup = SelectPrimitive.Group;
 
 const SelectValue = SelectPrimitive.Value;
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const SelectTrigger = React.forwardRef<
   React.ComponentRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
@@ -18,16 +16,18 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-10 w-full items-center justify-between border border-[var(--ac-border)] bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [&>span]:line-clamp-1',
+      'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-accent,var(--color-accent))]',
+      'rounded-full border border-[var(--ac-border,var(--color-border))] flex h-10 w-full items-center justify-between bg-[var(--ac-surface,var(--color-card))] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [&>span]:line-clamp-1 motion-reduce:transition-none',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH, '--corner': '6px' } as React.CSSProperties}
     {...props}
   >
+    {props.asChild ? children : <>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown className="h-4 w-4 opacity-50" />
     </SelectPrimitive.Icon>
+    </>}
   </SelectPrimitive.Trigger>
 ));
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
@@ -75,15 +75,15 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        'relative z-50 max-h-96 min-w-[8rem] overflow-hidden border border-[var(--ac-border)] bg-[var(--ac-surface)] text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+        'rounded-xl border border-[var(--ac-border,var(--color-border))] relative z-50 max-h-96 min-w-[8rem] overflow-hidden bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none',
         position === 'popper' &&
           'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
         className
       )}
       position={position}
-      style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}
       {...props}
     >
+      {props.asChild ? children : <>
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
@@ -95,6 +95,7 @@ const SelectContent = React.forwardRef<
         {children}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
+      </>}
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
 ));
@@ -122,7 +123,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono transition-colors',
+      'relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 font-mono transition-colors',
       className
     )}
     {...props}

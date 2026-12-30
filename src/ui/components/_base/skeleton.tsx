@@ -93,6 +93,7 @@ export const SkeletonBase = React.forwardRef<HTMLDivElement, SkeletonBaseProps>(
       loaded,
       variant,
       style,
+      className,
       children,
       ...props
     },
@@ -116,6 +117,7 @@ export const SkeletonBase = React.forwardRef<HTMLDivElement, SkeletonBaseProps>(
         data-shape={shape}
         data-variant={variant}
         data-loaded={loaded || undefined}
+        className={className ? 'arise-skeleton ' + className : 'arise-skeleton'}
         style={{
           width: typeof width === 'number' ? `${width}px` : width,
           height: typeof height === 'number' ? `${height}px` : height,
@@ -127,6 +129,7 @@ export const SkeletonBase = React.forwardRef<HTMLDivElement, SkeletonBaseProps>(
         }}
         {...props}
       >
+        {type === 'wave' && <span className="arise-skeleton__wave" aria-hidden="true" />}
         {children}
       </div>
     );

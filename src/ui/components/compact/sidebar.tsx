@@ -310,7 +310,7 @@ export const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.Componen
         ref={ref}
         data-sidebar="group-label"
         className={cn(
-          "duration-75 flex h-8 shrink-0 items-center rounded-sm px-2 text-xs font-mono font-medium text-[var(--text-muted)]  tracking-normal outline-none ring-[var(--cp-accent)] transition-[margin,opa] ease-linear focus-visible:ring-1 [&>svg]:size-4 [&>svg]:shrink-0",
+          "duration-75 flex h-8 shrink-0 items-center rounded-sm px-2 text-xs font-mono font-medium text-[var(--text-muted)]  tracking-normal outline-none ring-[var(--cp-accent)] transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-1 [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className
         )}
@@ -394,7 +394,7 @@ export const SidebarMenuButton = React.forwardRef<
         data-size={size}
         data-active={isActive}
         className={cn(
-          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-sm p-2 text-left text-sm outline-none ring-[var(--cp-accent)] transition-[width,height,padding] hover:bg-[var(--cp-bg)] hover:text-[var(--text-primary)] focus-visible:ring-1 active:bg-[var(--cp-bg)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--cp-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--cp-bg)]",
+          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-sm p-2 text-left text-sm outline-none ring-[var(--cp-accent)] transition-[width,height,padding] hover:bg-[var(--cp-bg)] hover:text-[var(--text-primary)] arise-forced-focus focus-visible:ring-1 active:bg-[var(--cp-bg)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--cp-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--cp-bg)]",
           "data-[state=open]:hover:bg-[var(--cp-bg)] data-[state=open]:hover:text-[var(--text-primary)]",
           "font-mono",
           size === "sm" && "text-xs h-7",

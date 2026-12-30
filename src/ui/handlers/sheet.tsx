@@ -11,35 +11,57 @@ import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
 import type { SheetProps } from "../types/components/sheet.js";
 
-const SheetContentHandler = createHandler<SheetProps & BaseUIProps>({
+// Commit the modal and its lazy accessible descendants together.
+const SheetContentBoundaryContext = React.createContext(false);
+
+const SheetContentRenderer = createHandler<SheetProps & BaseUIProps>({
   componentName: "sheet",
-  exportName: "SheetContent"
+  exportName: "SheetContent",
+  parentSuspenseContext: SheetContentBoundaryContext
 });
 
 const SheetHeaderHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "sheet",
-  exportName: "SheetHeader"
+  exportName: "SheetHeader",
+  parentSuspenseContext: SheetContentBoundaryContext
 });
 
 const SheetFooterHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "sheet",
-  exportName: "SheetFooter"
+  exportName: "SheetFooter",
+  parentSuspenseContext: SheetContentBoundaryContext
 });
 
 const SheetTitleHandler = createHandler<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Title> & BaseUIProps>({
   componentName: "sheet",
-  exportName: "SheetTitle"
+  exportName: "SheetTitle",
+  parentSuspenseContext: SheetContentBoundaryContext
 });
 
 const SheetDescriptionHandler = createHandler<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Description> & BaseUIProps>({
   componentName: "sheet",
-  exportName: "SheetDescription"
+  exportName: "SheetDescription",
+  parentSuspenseContext: SheetContentBoundaryContext
 });
 
 const SheetOverlayHandler = createHandler<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Overlay> & BaseUIProps>({
   componentName: "sheet",
-  exportName: "SheetOverlay"
+  exportName: "SheetOverlay",
+  parentSuspenseContext: SheetContentBoundaryContext
 });
+
+// Both the monolithic root and public compound Content use the same boundary.
+const SheetContentHandler = React.forwardRef<
+  React.ElementRef<typeof SheetPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof SheetContentRenderer>
+>((props, ref) => (
+  <React.Suspense fallback={null}>
+    <SheetContentBoundaryContext.Provider value={true}>
+      <SheetContentRenderer ref={ref} {...props} />
+    </SheetContentBoundaryContext.Provider>
+  </React.Suspense>
+));
+SheetContentHandler.displayName = "SheetContent";
 
 const SheetContext = React.createContext<{
   version?: BaseUIProps['version'];
@@ -64,7 +86,6 @@ const Sheet = ({
   return (
     <SheetContext.Provider value={{ version, variant, effects }}>
       <SheetPrimitive.Root open={open} onOpenChange={onOpenChange}>
-        <SheetOverlayHandler version={version} variant={variant} effects={effects} />
         <SheetContentHandler
           version={version}
           variant={variant}

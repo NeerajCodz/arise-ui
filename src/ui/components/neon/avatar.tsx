@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { AvatarPrimitive } from '../_base/avatar';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Avatar = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <AvatarPrimitive.Root
     ref={ref}

@@ -1,0 +1,62 @@
+/* Honeycomb's recessed top is concave, unlike the shared convex bevels. */
+.arise-honey-drawer {
+  --arise-honey-drawer-contour:
+    0 0, 3% 0, 5% 3%, 95% 3%, 97% 0, 100% 0, 100% 100%, 0 100%, 0 0;
+  clip-path: polygon(var(--arise-honey-drawer-contour));
+}
+
+/* A paint-only size query container does not participate in drawer layout. */
+.arise-honey-drawer__frame {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.arise-honey-drawer__frame::before {
+  --_line: min(1px, max(0px, var(--cyber-border-width, 1px)));
+  --_shift: var(--_line);
+  --_far: calc(100% - var(--_line));
+  --_recess: calc(3% + var(--_line));
+  position: absolute;
+  inset: 0;
+  background-color: var(--cyber-border-color, var(--hc-border, var(--color-border)));
+  clip-path: polygon(evenodd, var(--arise-honey-drawer-contour),
+    var(--_line) var(--_line), var(--_line) var(--_far),
+    var(--_far) var(--_far), var(--_far) var(--_line),
+    calc(97% + var(--_shift)) var(--_line), calc(95% + var(--_shift)) var(--_recess),
+    calc(5% - var(--_shift)) var(--_recess), calc(3% - var(--_shift)) var(--_line),
+    var(--_line) var(--_line)
+  );
+}
+
+/* If a browser cannot subtract the interior contour, omit the decorative
+ * perimeter rather than covering interactive descendants with a solid fill. */
+@supports (clip-path: polygon(evenodd, 0 0, 100% 0, 0 100%)) {
+  .arise-honey-drawer__frame::before {
+    content: '';
+  }
+}
+
+@supports (width: min(1px, 1cqw, 20cqh)) {
+  .arise-honey-drawer__frame::before {
+    --_line: min(max(0px, var(--cyber-border-width, 1px)), 1cqw, 20cqh);
+  }
+}
+
+/* The inside diagonal intersects each adjacent horizontal edge at this
+ * half-angle offset. The fallback keeps the perimeter connected. */
+@supports (width: min(1px, 1cqw, 20cqh)) and
+          (width: calc(1px * tan(calc(atan2(3cqh, 2cqw) / 2)))) {
+  .arise-honey-drawer__frame::before {
+    --_shift: calc(var(--_line) * tan(calc(atan2(3cqh, 2cqw) / 2)));
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-honey-drawer__frame::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

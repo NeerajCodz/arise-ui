@@ -1,41 +1,30 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { ButtonGroupBase, type ButtonGroupBaseProps } from '../_base/button-group';
+import { buttonGroupSeamClass } from '../_shared/button-group-layout';
 import { terminalWindowEffectsClass, type TerminalWindowEffects } from './_effects';
 
-export interface ButtonGroupProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface ButtonGroupProps extends ButtonGroupBaseProps {
   effects?: TerminalWindowEffects;
-  orientation?: 'horizontal' | 'vertical';
 }
 
 const ButtonGroup = React.forwardRef<HTMLDivElement, ButtonGroupProps>(
-  ({ className, orientation = 'horizontal', children, effects = 'on', ...props }, ref) => {
-    return (
-      <div
-        ref={ref}
-        className={cn(terminalWindowEffectsClass(effects), 
-          'inline-flex -space-x-px rounded-none shadow-sm shadow-black/5',
-          orientation === 'vertical' && 'flex-col -space-x-0 -space-y-px',
-          className
-        )}
-        {...props}
-      >
-        {React.Children.map(children, (child) => {
-          if (React.isValidElement(child)) {
-            return React.cloneElement(child, {
-              // @ts-ignore
-              className: cn(
-                // @ts-ignore
-                child.props.className,
-                'rounded-none first:rounded-l-none last:rounded-r-none focus-visible:z-10',
-                orientation === 'vertical' && 'w-full first:rounded-t-none first:rounded-bl-none last:rounded-b-none last:rounded-tr-none'
-              ),
-            });
-          }
-          return child;
-        })}
-      </div>
-    );
-  }
+  ({ className, orientation = 'horizontal', attached = true, effects = 'on', ...props }, ref) => (
+    <ButtonGroupBase
+      ref={ref}
+      orientation={orientation}
+      attached={attached}
+      className={cn(
+        terminalWindowEffectsClass(effects),
+        'inline-flex',
+        orientation === 'vertical' ? 'flex-col' : 'flex-row',
+        attached ? buttonGroupSeamClass(orientation) : 'gap-2',
+        attached && 'rounded-none shadow-sm shadow-black/5 [&>*]:rounded-none',
+        className
+      )}
+      {...props}
+    />
+  )
 );
 ButtonGroup.displayName = 'ButtonGroup';
 

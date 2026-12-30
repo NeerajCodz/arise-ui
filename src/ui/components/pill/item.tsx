@@ -3,34 +3,31 @@ import { ItemBase, ItemActionBase, ItemBadgeBase, ItemContentBase, ItemDescripti
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 
-// Angular Corner Clip Path
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const itemVariants = cva(
   "group flex w-full items-center gap-3 relative overflow-hidden transition-all duration-300",
   {
     variants: {
       type: {
-        default: "bg-transparent text-[var(--text-primary)] hover:bg-[var(--ac-accent)]/5 hover:text-[var(--ac-accent)]",
-        outline: "border border-[var(--ac-border)] bg-transparent hover:border-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/5 text-[var(--text-primary)]",
-        ghost: "hover:bg-[var(--ac-surface)] hover:text-[var(--ac-accent)] text-[var(--text-secondary)]",
-        elevated: "bg-[var(--ac-surface)] border border-[var(--ac-border)] text-[var(--text-primary)] hover:border-[var(--ac-accent)] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
-        flat: "bg-[var(--ac-surface)]/50 text-[var(--text-secondary)] hover:bg-[var(--ac-surface)] hover:text-[var(--text-primary)]",
+        default: "bg-transparent text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] hover:bg-[var(--ac-accent)]/5 hover:text-[var(--ac-text,var(--ac-edge-light))]",
+        outline: "border border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-transparent hover:border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:bg-[var(--ac-accent)]/5 text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]",
+        ghost: "hover:bg-[var(--ac-surface)] hover:text-[var(--ac-text,var(--ac-edge-light))] text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))]",
+        elevated: "bg-[var(--ac-surface)] border border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] text-[var(--ac-text,var(--text-primary,var(--color-foreground)))] hover:border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:shadow-[0_0_10px_rgba(0,200,255,0.1)]",
+        flat: "bg-[var(--ac-surface)]/50 text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))] hover:bg-[var(--ac-surface)] hover:text-[var(--ac-text,var(--text-primary,var(--color-foreground)))]",
         unstyled: "",
       },
       size: {
-        xs: "py-1 px-2 text-[10px] [--corner:2px]",
-        sm: "py-2 px-3 text-xs [--corner:4px]",
-        md: "py-3 px-4 text-sm [--corner:6px]",
-        lg: "py-4 px-5 text-base [--corner:8px]",
-        xl: "py-5 px-6 text-lg [--corner:10px]",
+        xs: "py-1 px-2 text-[10px]",
+        sm: "py-2 px-3 text-xs",
+        md: "py-3 px-4 text-sm",
+        lg: "py-4 px-5 text-base",
+        xl: "py-5 px-6 text-lg",
       },
       interactive: {
-        true: "cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ac-accent)]",
+        true: "cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-edge-light)] forced-colors:focus-visible:[outline-color:Highlight]",
         false: "pointer-events-none",
       },
       selected: {
-        true: "bg-[var(--ac-accent)]/10 border-[var(--ac-accent)] text-[var(--ac-accent)]",
+        true: "bg-[var(--ac-accent)]/10 text-[var(--ac-text,var(--ac-edge-light))]",
         false: "",
       },
       disabled: {
@@ -52,11 +49,6 @@ export interface ItemProps extends Omit<ItemBaseProps, 'disabled'>, VariantProps
 
 const Item = React.forwardRef<HTMLDivElement, ItemProps>(
   ({ className, type, size, interactive, selected, disabled, style, ...props }, ref) => {
-    // Apply clip-path unless unstyled
-    const componentStyle = (type !== 'unstyled')
-      ? { ...style, clipPath: AC_CLIP_PATH }
-      : style;
-
     return (
       <ItemBase
         ref={ref}
@@ -66,10 +58,12 @@ const Item = React.forwardRef<HTMLDivElement, ItemProps>(
         selected={selected}
         disabled={disabled}
         className={cn(
-            'font-mono', 
+            'arise-selectable-cut-panel font-mono',
+            type !== 'unstyled' && 'rounded-full',
+            type !== 'unstyled' && 'data-[selected]:outline-solid data-[selected]:outline-2 data-[selected]:outline-offset-[-2px] data-[selected]:outline-[var(--ac-text,var(--ac-edge-light))] data-[selected]:focus-visible:outline-4',
             itemVariants({ type, size, interactive, selected, disabled, className })
         )}
-        style={componentStyle}
+        style={style}
         {...props}
       />
     );
@@ -114,7 +108,7 @@ const ItemIcon = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpan
   ({ className, ...props }, ref) => (
     <ItemIconBase
       ref={ref}
-      className={cn("flex h-4 w-4 shrink-0 items-center justify-center text-[var(--ac-accent)] opacity-70 group-hover:opacity-100 transition-opacity", className)}
+      className={cn("flex h-4 w-4 shrink-0 items-center justify-center text-[var(--ac-text,var(--ac-edge-light))] opacity-70 group-hover:opacity-100 transition-opacity", className)}
       {...props}
     />
   )
@@ -125,7 +119,7 @@ const ItemIndicator = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTM
   ({ className, ...props }, ref) => (
     <ItemIndicatorBase
       ref={ref}
-      className={cn("flex h-4 w-4 shrink-0 items-center justify-center text-[var(--ac-accent)]", className)}
+      className={cn("flex h-4 w-4 shrink-0 items-center justify-center text-[var(--ac-text,var(--ac-edge-light))]", className)}
       {...props}
     />
   )
@@ -137,11 +131,10 @@ const ItemBadge = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpa
     <ItemBadgeBase
       ref={ref}
       className={cn(
-          "ml-auto flex h-5 min-w-5 items-center justify-center border border-[var(--ac-border)] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--text-secondary)] font-mono",
-          "group-hover:border-[var(--ac-accent)] group-hover:text-[var(--ac-accent)] transition-colors",
+          "rounded-full ml-auto flex h-5 min-w-5 items-center justify-center border border-[color:color-mix(in_srgb,var(--ac-border)_40%,var(--ac-text,var(--ac-edge-light)))] bg-[var(--ac-surface)] px-1.5 text-[10px] font-medium text-[var(--ac-text-dim,var(--text-secondary,var(--color-foreground)))] font-mono",
+          "group-hover:border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] group-hover:text-[var(--ac-text,var(--ac-edge-light))] transition-colors",
           className
       )}
-      style={{ clipPath: AC_CLIP_PATH, '--corner': '2px' } as React.CSSProperties}
       {...props}
     />
   )
@@ -153,10 +146,9 @@ const ItemAction = React.forwardRef<HTMLButtonElement, React.ButtonHTMLAttribute
     <ItemActionBase
       ref={ref}
       className={cn(
-        "ml-auto flex h-7 w-7 items-center justify-center border border-transparent text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:border-[var(--ac-accent)] hover:text-[var(--ac-accent)] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 focus:outline-none transition-all",
+        "rounded-full ml-auto flex h-7 w-7 items-center justify-center border border-transparent text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:border-[color:color-mix(in_srgb,var(--ac-accent)_40%,var(--ac-text,var(--ac-edge-light)))] hover:text-[var(--ac-text,var(--ac-edge-light))] hover:bg-[var(--ac-accent)]/10 focus:opacity-100 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--ac-edge-light)] forced-colors:focus-visible:[outline-color:Highlight] transition-all",
         className
       )}
-      style={{ clipPath: AC_CLIP_PATH, '--corner': '3px' } as React.CSSProperties}
       {...props}
     />
   )

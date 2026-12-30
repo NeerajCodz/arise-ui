@@ -5,7 +5,7 @@ import { techPanelEffectsClass, type TechPanelEffects } from './_effects';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 export const inputVariants = cva(
-  'flex w-full rounded-none bg-transparent px-3 py-2 text-sm transition-all file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono tracking-wide',
+  'flex w-full rounded-none bg-transparent px-3 py-2 text-sm transition-all file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--text-muted)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono tracking-wide',
   {
     variants: {
       visualType: {

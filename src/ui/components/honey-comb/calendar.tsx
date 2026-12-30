@@ -15,7 +15,7 @@ function Calendar({
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
-      className={cn("p-3 border border-[var(--hc-border)] bg-[var(--hc-surface)] [clip-path:polygon(3%_0%,97%_0%,100%_3%,100%_97%,97%_100%,3%_100%,0%_97%,0%_3%)]", className)}
+      className={cn("p-3 cyber-shape-frame-after [--cyber-cut-tl:8px] [--cyber-cut-tr:8px] [--cyber-cut-br:8px] [--cyber-cut-bl:8px] [--cyber-border-width:1px] [--cyber-border-color:var(--hc-border)] bg-[var(--hc-surface)]", className)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",
@@ -36,12 +36,12 @@ function Calendar({
         cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-accent/50 [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
         day: cn(
           buttonVariants({ variant: 'ghost' }),
-          "h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-[var(--hc-hex-hover)] [clip-path:polygon(15%_0%,85%_0%,100%_50%,85%_100%,15%_100%,0%_50%)]"
+          "h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-[var(--hc-hex-hover)] cyber-shape-hex-flat"
         ),
         day_range_end: "day-range-end",
         day_selected:
           "bg-[var(--hc-accent)] text-[var(--hc-bg)] hover:bg-[var(--hc-accent)] hover:text-[var(--hc-bg)] focus:bg-[var(--hc-accent)] focus:text-[var(--hc-bg)]",
-        day_today: "bg-[var(--hc-surface)] text-[var(--hc-text)] border border-[var(--hc-accent)]",
+        day_today: "bg-[var(--hc-surface)] text-[var(--hc-text-primary)] [--cyber-border-color:var(--hc-accent)]",
         day_outside:
           "day-outside text-muted-foreground opacity-50 aria-selected:bg-accent/50 aria-selected:text-muted-foreground aria-selected:opacity-30",
         day_disabled: "text-muted-foreground opacity-50",

@@ -1,0 +1,187 @@
+@layer components {
+  /* Fallback frame paints only a real native border/outline. A zero-
+   * specificity reset avoids taking an inherited parent frame's width. */
+  :where(.arise-button-native-frame) {
+    --cyber-border-width: initial;
+  }
+
+  .arise-button-native-frame {
+    border: var(--cyber-border-width, 1px) solid var(--cyber-border-color, currentColor);
+  }
+
+  .arise-button-native-frame:focus-visible {
+    outline: var(--cyber-focus-width, 2px) solid var(--cyber-focus-color, currentColor);
+    outline-offset: 2px;
+  }
+
+  .arise-button-native-frame--clipped:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .arise-angular-button {
+    --arise-button-accent: var(--arise-system-accent, var(--ac-accent, #00d9ff));
+    --arise-button-base-edge: color-mix(
+      in srgb,
+      var(--ac-border, #1a3a52) 55%,
+      var(--arise-button-accent)
+    );
+    --arise-button-rest-edge: var(--arise-button-base-edge);
+    --arise-button-hover-edge: var(--arise-button-accent);
+    --cyber-border-color: var(--arise-button-rest-edge);
+    --cyber-border-width: 2px;
+    --cyber-focus-color: var(--arise-system-ink, var(--ac-edge-light, #e0e6ff));
+    --cyber-focus-width: 3px;
+    --cyber-cut-tl: var(--corner, 12px);
+    --cyber-cut-tr: var(--corner, 12px);
+    --cyber-cut-br: var(--corner, 12px);
+    --cyber-cut-bl: var(--corner, 12px);
+  }
+
+  .arise-angular-button:hover:not(:disabled, [aria-disabled='true'], :focus-visible) {
+    --cyber-border-color: var(--arise-button-hover-edge);
+  }
+
+  .arise-angular-button--accent {
+    --arise-button-rest-edge: var(--arise-button-accent);
+    --arise-button-hover-edge: var(--cyber-focus-color);
+  }
+
+  .arise-angular-button--quiet {
+    --arise-button-rest-edge: transparent;
+    --arise-button-hover-edge: var(--arise-button-base-edge);
+  }
+
+  .arise-angular-button--inverse {
+    --arise-button-rest-edge: var(--ac-bg, #0a0e14);
+    --arise-button-hover-edge: var(--ac-border, #1a3a52);
+    --cyber-focus-color: var(--ac-bg, #0a0e14);
+    --cyber-focus-width: 4px;
+  }
+
+  .arise-angular-button--contrast {
+    --arise-button-rest-edge: var(--ac-danger, #ff4444);
+    --arise-button-hover-edge: var(--arise-button-rest-edge);
+  }
+
+  .arise-angular-button--soft {
+    --arise-button-rest-edge: color-mix(in srgb, var(--arise-button-base-edge) 75%, transparent);
+  }
+
+  .arise-angular-button--neutral {
+    --arise-button-hover-edge: var(--text-muted, #8895b8);
+  }
+
+  .arise-angular-button--muted {
+    --arise-button-rest-edge: var(--ac-border, #1a3a52);
+    --arise-button-hover-edge: var(--arise-button-rest-edge);
+  }
+
+  .arise-honey-button {
+    --cyber-cut-tl: 10px;
+    --cyber-cut-tr: 0px;
+    --cyber-cut-br: 10px;
+    --cyber-cut-bl: 0px;
+    --cyber-border-color: color-mix(in srgb, var(--hc-accent, #ffaa00) 55%, var(--hc-accent-dim, #3d2800));
+    --cyber-focus-color: var(--hc-accent-bright, #ffd040);
+    --cyber-focus-width: 3px;
+  }
+
+  .arise-honey-button--outline {
+    --cyber-border-color: var(--hc-accent, #ffaa00);
+  }
+
+  .arise-honey-button--quiet {
+    --cyber-border-color: transparent;
+  }
+
+  .arise-honey-button:hover:not(:disabled, [aria-disabled='true']) {
+    --cyber-border-color: var(--hc-accent-bright, #ffd040);
+  }
+
+  .arise-quantum-button {
+    --cyber-cut-tl: var(--fold, 16px);
+    --cyber-cut-tr: 0px;
+    --cyber-cut-br: var(--fold, 16px);
+    --cyber-cut-bl: 0px;
+    --cyber-border-color: var(--qg-border, #6600ff);
+    --cyber-focus-color: var(--qg-iris-2, #00d9ff);
+    --cyber-focus-width: 3px;
+  }
+
+  .arise-quantum-button--primary {
+    --cyber-border-color: var(--qg-iris-1, #6600ff);
+  }
+
+  .arise-quantum-button--accent {
+    --cyber-border-color: var(--qg-iris-2, #00d9ff);
+  }
+
+  .arise-quantum-button--quiet {
+    --cyber-border-color: transparent;
+  }
+
+  .arise-quantum-button--danger {
+    --cyber-border-color: var(--qg-iris-3, #ff0099);
+  }
+
+  .arise-quantum-button--soft {
+    --cyber-border-color: color-mix(in srgb, var(--qg-border, #6600ff) 55%, transparent);
+  }
+
+  .arise-energy-button {
+    --arise-energy-accent: var(--es-plasma-1, #00aaff);
+    --cyber-border-color: color-mix(in srgb, var(--es-hex-line, #00aaff) 55%, var(--es-surface, #0a1428));
+    --cyber-focus-color: var(--es-impact, #fff);
+    --cyber-focus-width: 3px;
+  }
+
+  .arise-energy-button--bright {
+    --cyber-border-color: var(--es-plasma-2, #42fbb2);
+  }
+
+  .arise-energy-button--accent {
+    --cyber-border-color: var(--arise-energy-accent);
+  }
+
+  .arise-energy-button--danger {
+    --cyber-border-color: var(--es-plasma-3, #8c00ff);
+  }
+
+  .arise-energy-button--quiet {
+    --cyber-border-color: transparent;
+  }
+
+  .arise-energy-button--soft {
+    --cyber-border-color: color-mix(in srgb, var(--arise-energy-accent) 35%, transparent);
+  }
+
+  .arise-energy-button:hover:not(:disabled, [aria-disabled='true']) {
+    --cyber-border-color: var(--es-plasma-2, #42fbb2);
+  }
+
+  .arise-energy-button--danger:hover:not(:disabled, [aria-disabled='true']) {
+    --cyber-border-color: var(--es-plasma-3, #8c00ff);
+  }
+}
+
+/* High-contrast mode can suppress box shadows, including Tailwind rings.
+ * Keep native keyboard focus independent of those decorative effects. Cut
+ * surfaces instead use the shape-specific inside stroke from clip-paths.css. */
+@media (forced-colors: active) {
+  .arise-forced-focus:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .arise-button-native-frame {
+    border-color: CanvasText;
+  }
+
+  .arise-button-native-frame:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .arise-button-native-frame:is(:disabled, [aria-disabled='true']):not(:focus-visible) {
+    border-color: GrayText;
+  }
+}

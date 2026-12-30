@@ -8,7 +8,7 @@ import { Bold } from 'lucide-react';
 import { ShowcaseTemplate } from '../_components';
 
 // Toggle types
-const TOGGLE_TYPES = ['default', 'outline', 'solid'];
+const TOGGLE_TYPES = ['default', 'outline'];
 
 export function ToggleShowcase() {
   return (
@@ -18,8 +18,8 @@ export function ToggleShowcase() {
       defaultType="outline"
       columns={4}
       renderComponent={({ version, type, variant, effects }) => (
-        <Toggle version={version} uiType={type} variant={variant} effects={effects}>
-          <Bold className="h-4 w-4" />
+        <Toggle version={version} uiType={type} variant={variant} effects={effects} aria-label="Bold">
+          <Bold aria-hidden="true" className="h-4 w-4" />
         </Toggle>
       )}
     />

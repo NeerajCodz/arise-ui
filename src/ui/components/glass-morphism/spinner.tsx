@@ -53,7 +53,7 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         variant={variant}
         className={cn(
           glassEffectsClass(effects),
-          "animate-spin rounded-full border-t-transparent",
+          "animate-spin motion-reduce:animate-none rounded-full",
           getSizeStyles(size),
           getVariantStyles(variant),
           className

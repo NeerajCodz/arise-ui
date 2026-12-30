@@ -11,7 +11,7 @@ function Skeleton({
   return (
     <SkeletonBase
       className={cn(
-        'animate-pulse bg-[var(--ac-border)]/20',
+        'data-[type=pulse]:animate-pulse motion-reduce:animate-none bg-[var(--ac-border)]/20',
         className
       )}
       style={{ clipPath: AC_CLIP_PATH, '--corner': '4px' } as React.CSSProperties}

@@ -14,7 +14,7 @@ const getEffectsClass = (effects: TacticalHudEffects = 'on') => {
 };
 
 export const buttonVariants = cva(
-  'font-sans font-medium uppercase tracking-widest transition-all duration-200 ease-out inline-flex items-center justify-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--th-primary)] disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden',
+  'font-sans font-medium uppercase tracking-widest transition-all duration-200 ease-out inline-flex items-center justify-center whitespace-nowrap arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--th-primary)] disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden',
   {
     variants: {
       visualType: {

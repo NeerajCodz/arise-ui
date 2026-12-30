@@ -4,6 +4,7 @@
 
 import { Badge } from '@/ui/handlers/badge';
 import { ShowcaseTemplate } from '../_components';
+import { resolveBadgePreview } from './badge-preview';
 
 const BADGE_TYPES = ['default', 'solid', 'outline', 'soft'];
 
@@ -14,14 +15,17 @@ export function BadgeShowcase() {
       availableTypes={BADGE_TYPES}
       defaultType="solid"
       columns={5}
-      renderComponent={({ version, effects }) => (
-        <Badge
-          version={version}
-          effects={effects}
-        >
-          New
-        </Badge>
-      )}
+      renderComponent={({ version, type, variant, effects }) => {
+        const preview = resolveBadgePreview(version, type, variant);
+        return (
+          <div className="flex flex-col items-center gap-2 min-w-0">
+            <Badge version={version} type={preview.type} variant={preview.variant} effects={effects}>
+              New
+            </Badge>
+            {preview.notice && <p className="text-xs text-center">{preview.notice}</p>}
+          </div>
+        );
+      }}
     />
   );
 }

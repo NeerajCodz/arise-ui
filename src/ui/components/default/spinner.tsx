@@ -22,7 +22,7 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         ref={ref}
         size={size}
         className={cn(
-          'text-[var(--df-accent)]',
+          'inline-block animate-spin rounded-full border-2 border-current/30 border-t-current motion-reduce:animate-none text-[var(--df-accent)]',
           getSizeStyles(size),
           className
         )}

@@ -3,7 +3,7 @@ import { OTPInput, OTPInputContext } from '../_base/input-otp';
 import { Dot } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const InputOTP = React.forwardRef<
   React.ElementRef<typeof OTPInput>,
@@ -30,7 +30,7 @@ InputOTPGroup.displayName = 'InputOTPGroup';
 
 const InputOTPSlot = React.forwardRef<
   React.ElementRef<'div'>,
-  React.ComponentPropsWithoutRef<'div'> & { index: number; effects?: boolean }
+  React.ComponentPropsWithoutRef<'div'> & { index: number; effects?: NeonEffects }
 >(({ index, className, effects = true, ...props }, ref) => {
   const inputOTPContext = React.useContext(OTPInputContext);
   const { char, hasFakeCaret, isActive } = inputOTPContext.slots[index];
@@ -41,7 +41,7 @@ const InputOTPSlot = React.forwardRef<
       className={cn(
         'relative flex h-10 w-10 items-center justify-center border-y border-r border-[var(--ne-primary)] text-sm transition-all first:rounded-l-none first:border-l last:rounded-r-none',
         isActive && 'z-10 ring-2 ring-ring ring-offset-background',
-        isActive && effects && getNeonGlow(true),
+        isActive && getNeonGlow(effects),
         className
       )}
       {...props}

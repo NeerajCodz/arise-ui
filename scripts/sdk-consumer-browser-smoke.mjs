@@ -14,6 +14,9 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
   assertRouterNavigation, verifyConsumerFixture, verifyWrapperConsumerFixture, resolveConsumerStaticResponse, assertVisibleKeyboardFocus, assertPackedSystemCompositions,
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
+import { assertBrowserOutline, assertBrowserFont } from './outline-pixel-contract.mjs';
+import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
+
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
   const child = spawn(command,args,{ cwd,env,stdio:['ignore','pipe','pipe'] });
@@ -86,16 +89,17 @@ async function connect(url,onEvent) {
 }
 
 // Runs inside actual Chromium; no synthetic React DOM or arbitrary page evaluation from caller.
-export function initialSnapshot(document=globalThis.document,location=globalThis.location,getComputedStyle=(element)=>globalThis.getComputedStyle(element)) {
+export function initialSnapshot(document=globalThis.document,location=globalThis.location,getComputedStyle=(element,pseudo)=>globalThis.getComputedStyle(element,pseudo)) {
   const get=id=>document.getElementById(id);
   const text=id=>get(id)?.textContent;
   const attr=(id,name)=>get(id)?.getAttribute(name);
   const button=id=>{
     const el=get(id);if(!el)return null;
-    const style=getComputedStyle(el);
+    const style=getComputedStyle(el), frame=getComputedStyle(el,'::before');
     return {tag:el.tagName,type:el.getAttribute('type'),classes:[...el.classList],clipPath:style.clipPath,
       background:style.backgroundColor,border:parseFloat(style.borderTopWidth),
-      borderStyle:style.borderTopStyle,borderColor:style.borderTopColor};
+      borderStyle:style.borderTopStyle,borderColor:style.borderTopColor,
+      frame:{content:frame.content,clipPath:frame.clipPath,background:frame.backgroundColor}};
   };
   const panel=get('system-panel'),title=panel?.querySelector('h2'), notice=get('notice'), spinner=get('spinner')?.querySelector('[role=status]');
   const live='[aria-live="polite" i],[aria-live="assertive" i]';
@@ -291,7 +295,9 @@ async function main() {
     const nav=await send('Page.navigate',{url:origin+'/'});
     assert.ok(!nav.errorText,nav.errorText);
     await poll('actual packed SDK initial canaries',async()=>{assertInitialConsumer(await evaluate('('+initialSnapshot.toString()+')()'));return true;},health);
-    console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence');
+    await assertBrowserFont(evaluate,'#angular-button','mono');
+    await assertBrowserFont(evaluate,'#fallback-typography','body');
+    console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence and offline font stack');
 
     const checkPackedSystem=(selected,changes)=>poll('actual packed System compositions '+selected,async()=>{
       assertPackedSystemCompositions(await evaluate('('+packedSystemSnapshot.toString()+')()'),selected,changes);
@@ -318,16 +324,193 @@ async function main() {
       const state=await evaluate('(()=>{const e=document.getElementById("default-button"),s=getComputedStyle(e);return {active:document.activeElement===e,visible:e.matches(":focus-visible"),outlineStyle:s.outlineStyle,outlineWidth:s.outlineWidth,outlineColor:s.outlineColor,boxShadow:s.boxShadow}})()');
       assertVisibleKeyboardFocus({...state,beforeShadow});return true;
     },health);
+    await key('Tab','Tab',9);
+    await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:3,focused:true});
+    console.log('PASS: actual packed Angular keyboard focus perimeter');
     await click('#submit-button');await waitText('submits','1');
     await click('#reset-button');await waitText('resets','1');await waitText('input-value','initial');
     await click('#custom-dialog-trigger');
     const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
     // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
     assert.deepEqual(opened,{title:'Consumer dialog',description:'Check Escape and focus return.',contained:true},'dialog accessible name and description must commit with content');
+    const packedOverlay=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify('#custom-dialog-trigger')+')');
+    await poll('single actual packed backdrop and portal focus',async()=>{assertOverlaySnapshot(await packedOverlay(),{role:'dialog',title:'Consumer dialog',description:'Check Escape and focus return.',paint:true});return true;},health);
     assert.equal(await text('submits'),'1','dialog trigger must not submit the form');
     await key('Escape','Escape',27);
-    await poll('dialog dismissed and focus restored',()=>evaluate('!document.querySelector("[role=dialog]")&&document.activeElement?.id==="custom-dialog-trigger"'),health);
+    await poll('dialog dismissed and focus restored',async()=>{assertOverlayClosed(await packedOverlay());return true;},health);
     console.log('PASS: form, keyboard focus, native child and actual Radix custom Dialog Slot canaries');
+
+    // Actual public SDK AlertDialog Content Slot must retain the caller's
+    // single DOM node/ref with either explicit nested labels or hidden defaults.
+    for(const [kind,title,description,shape] of [
+      ['explicit','Explicit confirmation','Cancel this example.','angular-native'],
+      ['fallback','Confirmation','Confirm or cancel this action.','pill'],
+      ['labeled','Custom confirmation','Confirm or cancel this action.','angular-native'],
+    ]) {
+      const trigger='#alert-'+kind+'-trigger',host='#alert-'+kind+'-host',cancel='#alert-'+kind+'-cancel';
+      const read=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify(trigger)+')');
+      // Observe the existing real native click/trigger, not alternate clicks
+      // or a manual open. Preserve the first-modal fail-closed acceptance.
+      const probeSymbol='__arisePackedAlertWitness';
+      await evaluate(`(() => {
+        const trigger=document.querySelector(${JSON.stringify(trigger)}),selector=${JSON.stringify(host)};
+        if(!trigger||window[${JSON.stringify(probeSymbol)}])throw Error('Missing/colliding actual AlertDialog trigger');
+        const events=[],changes=[];
+        const attrs=el=>el instanceof Element?{tag:el.tagName,id:el.id,role:el.getAttribute('role'),state:el.getAttribute('data-state'),
+          expanded:el.getAttribute('aria-expanded'),controls:el.getAttribute('aria-controls'),popup:el.getAttribute('aria-haspopup'),
+          disabled:el.disabled===true,pointer:getComputedStyle(el).pointerEvents}:null;
+        const bounds=el=>{const r=el?.getBoundingClientRect();return r&&[r.left,r.top,r.right,r.bottom];};
+        const before=attrs(trigger);
+        const observe=e=>{if(events.length<24)events.push({type:e.type,trusted:e.isTrusted,target:attrs(e.target),trigger:attrs(trigger)});};
+        const types=['pointerdown','pointerup','click','focusin'];for(const type of types)document.addEventListener(type,observe,true);
+        const observer=new MutationObserver(records=>{for(const row of records)if(changes.length<24)changes.push({attribute:row.attributeName,old:row.oldValue,current:trigger.getAttribute(row.attributeName)});});
+        observer.observe(trigger,{attributes:true,attributeOldValue:true,attributeFilter:['data-state','aria-expanded','aria-controls']});
+        window[${JSON.stringify(probeSymbol)}]={snapshot:()=>{const host=document.querySelector(selector);return {before,now:attrs(trigger),triggerBounds:bounds(trigger),
+          viewport:[innerWidth,innerHeight],bodyPointer:getComputedStyle(document.body).pointerEvents,active:attrs(document.activeElement),events,changes,
+          host:attrs(host),hostBounds:bounds(host),hostHTML:host?.outerHTML.slice(0,700),
+          roles:[...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].slice(0,8).map(attrs),
+          open:[...document.querySelectorAll('[data-state="open"]')].slice(0,12).map(attrs),
+          failedLoad:document.body.textContent.includes('Failed to load')};},
+          stop:()=>{observer.disconnect();for(const type of types)document.removeEventListener(type,observe,true);}};
+      })()`);
+      let first;
+      try {
+        await click(trigger);
+        first=await poll('first actual asChild alert '+kind,async()=>{const state=await read();return state.open?state:null;},health);
+      } catch(error) {
+        try {
+          const trace=await evaluate('window['+JSON.stringify(probeSymbol)+']?.snapshot()');
+          error.message+='\nActual packed alert witness: '+JSON.stringify({trace,errors:errors.slice(-12),external:external.slice(-8)});
+        } catch(traceError) {error.message+='\nAlert witness unavailable: '+String(traceError);}
+        throw error;
+      } finally {
+        await evaluate('(()=>{const key='+JSON.stringify(probeSymbol)+';window[key]?.stop();delete window[key];})()');
+      }
+      const config={role:'alertdialog',title,description,shape};
+      const expectedFocus=kind==='labeled'?'#alert-labeled-initial-focus':cancel;
+      const assertPaintAndHost=async()=>{
+        assertOverlaySnapshot(await read(),{...config,paint:true});
+        const state=await evaluate(`(() => {
+          const el=document.querySelector(${JSON.stringify(host)}),focus=document.querySelector(${JSON.stringify(expectedFocus)});
+          return {same:el===document.querySelector('[role=alertdialog][data-state=open]'),tag:el?.tagName,
+            caller:el?.dataset.callerHost,callerRef:el?.dataset.callerRef,contentRef:el?.dataset.contentRef,
+            expectedFocused:!!focus&&el?.contains(focus)&&focus===document.activeElement};
+        })()`);
+        assert.deepEqual(state,{same:true,tag:'SECTION',caller:kind,callerRef:'SECTION',contentRef:'SECTION',expectedFocused:true});
+        return true;
+      };
+      const waitClosed=mechanism=>poll('actual asChild alert '+mechanism+' and focus return '+kind,async()=>{
+        assertOverlayClosed(await read());return true;
+      },health);
+      assertOverlaySnapshot(first,config);
+      await poll('actual asChild alert paint, host, both refs and expected autofocus '+kind,assertPaintAndHost,health);
+      if(kind==='explicit') {
+        const action='#alert-explicit-action';
+        assert.equal(await evaluate(`(() => {
+          const modal=document.querySelector(${JSON.stringify(host)}),action=document.querySelector(${JSON.stringify(action)}),
+            cancel=document.querySelector(${JSON.stringify(cancel)});
+          return !!(action&&cancel&&!action.disabled&&!cancel.disabled&&modal?.contains(action)&&modal.contains(cancel)&&
+            (action.compareDocumentPosition(cancel)&Node.DOCUMENT_POSITION_FOLLOWING));
+        })()`),true,'Cancel autofocus must beat an earlier enabled Action');
+        assert.equal(await text('alert-explicit-actions'),'0');
+        // A fullscreen backdrop's center may lie inside the modal. Prove the
+        // actual hit is a unique visible open backdrop at an outside corner.
+        const outsideProbe='__arisePackedAlertOutside';
+        const point=await evaluate(`(() => {
+          const modal=document.querySelector(${JSON.stringify(host)}),key=${JSON.stringify(outsideProbe)};
+          if(!modal||window[key])throw Error('Missing modal or colliding outside pointer witness');
+          const box=modal.getBoundingClientRect();
+          const backdrops=[...document.querySelectorAll('[data-state="open"]')].filter(el=>{
+            const s=getComputedStyle(el),r=el.getBoundingClientRect();
+            return el!==modal&&!modal.contains(el)&&s.position==='fixed'&&s.display!=='none'&&s.visibility==='visible'&&
+              Number(s.opacity)>0&&s.pointerEvents!=='none'&&r.left<=1&&r.top<=1&&r.right>=innerWidth-1&&r.bottom>=innerHeight-1;
+          });
+          if(backdrops.length!==1)throw Error('Expected one actual outside hit backdrop');
+          const backdrop=backdrops[0];
+          const corner=[[2,2],[innerWidth-3,2],[2,innerHeight-3],[innerWidth-3,innerHeight-3]].find(([x,y])=>
+            (x<box.left||x>box.right||y<box.top||y>box.bottom)&&backdrop.contains(document.elementFromPoint(x,y)));
+          if(!corner)throw Error('No hit-tested point outside actual modal');
+          const abort=new AbortController();
+          let witnessed=false;
+          document.addEventListener('pointerdown',event=>{witnessed=event.isTrusted&&backdrop.contains(event.target)&&
+            !modal.contains(event.target)&&event.clientX===corner[0]&&event.clientY===corner[1];},
+          {capture:true,once:true,signal:abort.signal});
+          // Retain only a bounded local event witness for failed acceptance.
+          // Inspect native defaultPrevented after dispatch, not just capture.
+          const describe=el=>el instanceof Element?{tag:el.tagName,id:el.id,role:el.getAttribute('role'),
+            state:el.getAttribute('data-state'),inside:modal.contains(el)}:null;
+          const activeBefore=describe(document.activeElement),events=[];
+          const record=event=>{if(events.length<24)events.push({event,type:event.type,trusted:event.isTrusted,
+            cancelable:event.cancelable,defaultPreventedAtCapture:event.defaultPrevented,target:describe(event.target),
+            relatedTarget:describe(event.relatedTarget),activeAtCapture:describe(document.activeElement)});};
+          for(const type of ['pointerdown','mousedown','focusout','focusin','pointerup','mouseup','click'])
+            document.addEventListener(type,record,{capture:true,signal:abort.signal});
+          window[key]={read:()=>witnessed,stop:()=>abort.abort(),snapshot:()=>({
+            witnessed,activeBefore,activeAfter:describe(document.activeElement),host:describe(modal),hostConnected:modal.isConnected,
+            openRoles:[...document.querySelectorAll('[role="alertdialog"][data-state="open"],[role="dialog"][data-state="open"]')].map(describe),
+            backdrop:describe(backdrop),bodyPointer:getComputedStyle(document.body).pointerEvents,
+            events:events.map(({event,...row})=>({...row,defaultPreventedAfterDispatch:event.defaultPrevented})),
+          })};
+          return {x:corner[0],y:corner[1]};
+        })()`);
+        try {
+          await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
+          await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
+          await settle();
+          assert.equal(await evaluate('window['+JSON.stringify(outsideProbe)+']?.read()'),true,'trusted outside pointer must reach the backdrop');
+          await assertPaintAndHost();
+          assert.equal(await text('alert-explicit-actions'),'0','outside pointer must not confirm');
+        } catch(error) {
+          try {
+            const trace=await evaluate('window['+JSON.stringify(outsideProbe)+']?.snapshot()');
+            error.message+='\nActual packed alert outside witness: '+JSON.stringify({trace,errors:errors.slice(-12),external:external.slice(-8)});
+          } catch(traceError) {error.message+='\nOutside witness unavailable: '+String(traceError);}
+          throw error;
+        } finally {
+          await evaluate('(()=>{const key='+JSON.stringify(outsideProbe)+';window[key]?.stop();delete window[key];})()');
+        }
+        await click(cancel);
+        await waitClosed('cancellation');
+        assert.equal(await text('alert-explicit-actions'),'0','Cancel must not confirm');
+        const reopen=async mechanism=>{
+          await click(trigger);
+          const opening=await poll('real re-opened asChild alert for '+mechanism,async()=>{
+            const state=await read();return state.open?state:null;
+          },health);
+          assertOverlaySnapshot(opening,config);
+          await poll('real alert host and autofocus before '+mechanism,assertPaintAndHost,health);
+        };
+        await reopen('default Escape');
+        await key('Escape','Escape',27);
+        await waitClosed('default Escape');
+        assert.equal(await text('alert-explicit-actions'),'0','Escape must not confirm');
+        await reopen('synthetic Action');
+        await click(action);
+        await waitText('alert-explicit-actions','1');
+        await waitClosed('synthetic Action');
+        assert.equal(await text('alert-explicit-actions'),'1','Action must confirm exactly once');
+      } else {
+        if(kind==='labeled') {
+          assert.equal(await evaluate(`(() => {
+            const cancel=document.querySelector(${JSON.stringify(cancel)}),target=document.querySelector(${JSON.stringify(expectedFocus)});
+            return !!(cancel&&target&&(cancel.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));
+          })()`),true,'custom autofocus must beat an earlier Cancel');
+          assert.equal(await text('alert-labeled-changes'),'[true]');
+          assert.equal(await text('alert-labeled-escapes'),'0');
+          await key('Escape','Escape',27);
+          await waitText('alert-labeled-escapes','1');
+          await assertPaintAndHost();
+          assert.equal(await text('alert-labeled-changes'),'[true]','prevented Escape must not request controlled close');
+        }
+        await click(cancel);
+        await waitClosed('cancellation');
+        if(kind==='labeled') {
+          assert.equal(await text('alert-labeled-changes'),'[true,false]','controlled alert must request exactly one open and close');
+          assert.equal(await text('alert-labeled-escapes'),'1');
+        }
+      }
+    }
+    console.log('PASS: packed AlertDialog explicit/fallback/custom labels, caller host and both refs, backdrop blocking, autofocus, Escape, controlled Cancel and Action');
     await click('#select-trigger');
     const selectListId=await poll('actual linked Select option menu',()=>evaluate(`(()=>{const trigger=document.getElementById('select-trigger');const id=trigger?.getAttribute('aria-controls');const list=id&&document.getElementById(id);return list?.getAttribute('role')==='listbox'&&list.getAttribute('data-state')==='open'&&[...list.querySelectorAll('[role=option]')].some(option=>option.textContent.trim()==='Beta')?id:null;})()`),health);
     await click('[id='+JSON.stringify(selectListId)+'][role=listbox] [role=option]','Beta');await waitText('select-value','beta');
@@ -386,6 +569,41 @@ async function main() {
     await closeContext();
     console.log('PASS: public default Command filtering/selection and ContextMenu right-click/keyboard/disabled item');
 
+    // Slider is a public default-only SDK export, not the versioned gallery
+    // handler. Exercise real Radix thumb lifecycle and native keyboard input.
+    const sliderState=id=>evaluate('(()=>{const root=document.getElementById('+JSON.stringify(id)+');const thumbs=[...(root?.querySelectorAll("[role=slider]")??[])];return {values:thumbs.map(el=>Number(el.getAttribute("aria-valuenow"))),focus:thumbs.indexOf(document.activeElement),focusVisible:thumbs.some(el=>el===document.activeElement&&el.matches(":focus-visible"))}})()');
+    const sliderValues=(id,expected,focus)=>poll('actual slider '+id+' values '+expected,async()=>{
+      const state=await sliderState(id);
+      assert.deepEqual(state.values,expected);
+      if(focus!==undefined){assert.equal(state.focus,focus);assert.equal(state.focusVisible,true);}
+      return true;
+    },health);
+    await sliderValues('slider-uncontrolled',[20,80]);
+    await click('#slider-rerender-default');
+    await waitText('slider-default-props','40');
+    await sliderValues('slider-uncontrolled',[20,80]);
+    await sliderValues('slider-controlled',[20,80]);
+    await click('#slider-set-controlled');
+    await waitText('slider-controlled-values','10,50,90');
+    await sliderValues('slider-controlled',[10,50,90]);
+    const secondThumb='#slider-controlled [role=slider][aria-valuenow="50"]';
+    const beforeSliderShadow=await evaluate('getComputedStyle(document.querySelector('+JSON.stringify(secondThumb)+')).boxShadow');
+    await key('Tab','Tab',9);
+    await sliderValues('slider-controlled',[10,50,90],0);
+    await key('Tab','Tab',9);
+    await sliderValues('slider-controlled',[10,50,90],1);
+    const sliderFocus=await evaluate('(()=>{const e=document.querySelector('+JSON.stringify(secondThumb)+'),s=getComputedStyle(e);return {active:document.activeElement===e,visible:e.matches(":focus-visible"),outlineStyle:s.outlineStyle,outlineWidth:s.outlineWidth,outlineColor:s.outlineColor,boxShadow:s.boxShadow}})()');
+    assertVisibleKeyboardFocus({...sliderFocus,beforeShadow:beforeSliderShadow});
+    await key('ArrowRight','ArrowRight',39);
+    await waitText('slider-controlled-values','10,55,90');
+    await sliderValues('slider-controlled',[10,55,90],1);
+
+    const vertical=await evaluate('(()=>{const root=document.getElementById("slider-vertical"),track=root?.querySelector(":scope > span[data-orientation=vertical]"),range=track?.querySelector(":scope > span[data-orientation=vertical]"),thumb=root?.querySelector("[role=slider]");if(!track||!range||!thumb)return null;const t=track.getBoundingClientRect(),r=range.getBoundingClientRect();return {orientation:thumb.getAttribute("aria-orientation"),value:thumb.getAttribute("aria-valuenow"),width:t.width,height:t.height,rangeWidth:r.width,rangeHeight:r.height}})()');
+    assert.ok(vertical&&vertical.orientation==='vertical'&&vertical.value==='55','actual vertical slider semantics');
+    assert.ok(vertical.height>vertical.width&&vertical.width>0,'actual vertical track must be tall');
+    assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
+    console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
@@ -421,10 +639,18 @@ async function main() {
     assertFrameEffect(await frame(),false);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();assertFrameEffect(await frame(),true);
     await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();assertFrameEffect(await frame(),false);
-    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory'];
+    const ids=['system-panel','default-button','angular-button','consumer-input','custom-dialog-trigger','select-trigger','radio-second','native-pagination','router-link','consumer-command','context-region','lease-region','consumer-metrics','consumer-quest','consumer-inventory','consumer-angular-frame','consumer-quantum-frame','consumer-slider-region','slider-uncontrolled','slider-controlled','slider-vertical'];
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
+      await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
+      if(width!==768) {
+        for(const id of ['consumer-angular-frame','consumer-quantum-frame']){
+          assert.equal(await evaluate('document.getElementById('+JSON.stringify(id)+')?.dataset.type'),'outline','packed card must render the requested outline: '+id);
+        }
+        await assertBrowserOutline(send,evaluate,{selector:'#consumer-angular-frame',cuts:[12,12,12,12],stroke:2,pseudo:'::after'});
+        await assertBrowserOutline(send,evaluate,{selector:'#consumer-quantum-frame',cuts:[20,0,20,0],stroke:1,pseudo:'::after'});
+      }
       console.log('PASS: actual consumer width '+width);
     }
     await checkPackedSystem('markers','1');

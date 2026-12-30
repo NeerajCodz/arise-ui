@@ -46,15 +46,23 @@ export interface LabelBaseProps
 export const LabelBase = React.forwardRef<
   React.ComponentRef<typeof LabelPrimitive.Root>,
   LabelBaseProps
->(({ size = 'md', required = false, disabled = false, invalid = false, ...props }, ref) => (
+>(({ size = 'md', required = false, disabled = false, invalid = false, asChild = false, children, ...props }, ref) => (
   <LabelPrimitive.Root
     ref={ref}
+    asChild={asChild}
     data-size={size}
     data-required={required ? '' : undefined}
     data-disabled={disabled ? '' : undefined}
     data-invalid={invalid ? '' : undefined}
     {...props}
-  />
+  >
+    {asChild || props.dangerouslySetInnerHTML ? children : (
+      <>
+        {children}
+        {required && <span aria-hidden="true" className="ms-1">*</span>}
+      </>
+    )}
+  </LabelPrimitive.Root>
 ));
 LabelBase.displayName = 'LabelBase';
 

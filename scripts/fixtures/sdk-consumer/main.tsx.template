@@ -2,10 +2,10 @@ import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef 
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
-  Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
+  AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
-  RadioGroup, RadioGroupItem, Select, Spinner, SystemNotification, SystemPanel,
+  RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
 } from '@arise-ui/sdk-preview';
@@ -84,6 +84,11 @@ function Consumer() {
   const [submits, setSubmits] = useState(0);
   const [resets, setResets] = useState(0);
   const [disabledClicks, setDisabledClicks] = useState(0);
+  const [explicitAlertActions, setExplicitAlertActions] = useState(0);
+  const [labeledAlertOpen, setLabeledAlertOpen] = useState(false);
+  const [labeledAlertChanges, setLabeledAlertChanges] = useState<boolean[]>([]);
+  const [labeledAlertEscapes, setLabeledAlertEscapes] = useState(0);
+  const labeledAlertFocus = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState('alpha');
   const [radio, setRadio] = useState('first');
   const [inventorySelection, setInventorySelection] = useState<string|null>('map');
@@ -93,6 +98,8 @@ function Consumer() {
   const [commandCount, setCommandCount] = useState(0);
   const [contextAction, setContextAction] = useState('none');
   const [contextCount, setContextCount] = useState(0);
+  const [sliderDefaults,setSliderDefaults] = useState([20,80]);
+  const [sliderControlled,setSliderControlled] = useState([20,80]);
   useEffect(() => { setPanelRef(panel.current?.tagName ?? 'missing'); }, []);
 
   return <main style={{ maxWidth: '60rem', margin: '0 auto', padding: '1rem', display: 'grid', gap: '1rem' }}>
@@ -117,6 +124,9 @@ function Consumer() {
 
     {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
+
+    <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
+    <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
 
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
@@ -154,6 +164,47 @@ function Consumer() {
         </form>
       </CardContent>
     </Card>
+
+    <AlertDialog version="angular-corner">
+      <AlertDialog.Trigger asChild><button id="alert-explicit-trigger" type="button">Open explicit alert</button></AlertDialog.Trigger>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}>
+        <section id="alert-explicit-host" data-caller-host="explicit" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
+          <AlertDialog.Header>
+            <AlertDialog.Title>Explicit confirmation</AlertDialog.Title>
+            <AlertDialog.Description>Cancel this example.</AlertDialog.Description>
+          </AlertDialog.Header>
+          <AlertDialog.Action id="alert-explicit-action" onClick={()=>setExplicitAlertActions(n=>n+1)}>Confirm example</AlertDialog.Action>
+          <AlertDialog.Cancel id="alert-explicit-cancel">Cancel</AlertDialog.Cancel>
+        </section>
+      </AlertDialog.Content>
+    </AlertDialog>
+    <AlertDialog version="pill">
+      <AlertDialog.Trigger asChild><button id="alert-fallback-trigger" type="button">Open fallback alert</button></AlertDialog.Trigger>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}>
+        <section id="alert-fallback-host" data-caller-host="fallback" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
+          <p>Optional example content.</p>
+          <AlertDialog.Cancel id="alert-fallback-cancel">Cancel</AlertDialog.Cancel>
+        </section>
+      </AlertDialog.Content>
+    </AlertDialog>
+
+    <AlertDialog version="angular-corner" open={labeledAlertOpen} onOpenChange={open=>{
+      setLabeledAlertOpen(open);setLabeledAlertChanges(changes=>[...changes,open]);
+    }}>
+      <AlertDialog.Trigger asChild><button id="alert-labeled-trigger" type="button">Open custom labeled alert</button></AlertDialog.Trigger>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}
+        onOpenAutoFocus={event=>{event.preventDefault();labeledAlertFocus.current?.focus({preventScroll:true});}}
+        onEscapeKeyDown={event=>{event.preventDefault();setLabeledAlertEscapes(n=>n+1);}}>
+        <section id="alert-labeled-host" aria-label="Custom confirmation" data-caller-host="labeled" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
+          <p>Custom host label.</p>
+          <AlertDialog.Cancel id="alert-labeled-cancel">Cancel</AlertDialog.Cancel>
+          <button id="alert-labeled-initial-focus" type="button" ref={labeledAlertFocus}>Review example</button>
+        </section>
+      </AlertDialog.Content>
+    </AlertDialog>
+    <output id="alert-explicit-actions">{explicitAlertActions}</output>
+    <output id="alert-labeled-changes">{JSON.stringify(labeledAlertChanges)}</output>
+    <output id="alert-labeled-escapes">{labeledAlertEscapes}</output>
 
     <Select version="default" value={selected} onValueChange={setSelected}>
       <Select.Trigger id="select-trigger" aria-label="Choose option"><Select.Value /></Select.Trigger>
@@ -201,6 +252,16 @@ function Consumer() {
       </ContextMenu>
       <output id="context-action">{contextAction}</output>
       <output id="context-count">{contextCount}</output>
+    </section>
+
+    <section id="consumer-slider-region" aria-label="Packed range controls" style={{display:'grid',gap:'1rem'}}>
+      <button id="slider-rerender-default" type="button" onClick={()=>setSliderDefaults([40])}>Change uncontrolled defaults</button>
+      <output id="slider-default-props">{sliderDefaults.join(',')}</output>
+      <Slider id="slider-uncontrolled" defaultValue={sliderDefaults} min={0} max={100} step={5} />
+      <button id="slider-set-controlled" type="button" onClick={()=>setSliderControlled([10,50,90])}>Add controlled thumb</button>
+      <Slider id="slider-controlled" value={sliderControlled} onValueChange={setSliderControlled} min={0} max={100} step={5} />
+      <output id="slider-controlled-values">{sliderControlled.join(',')}</output>
+      <Slider id="slider-vertical" defaultValue={[55]} min={0} max={100} orientation="vertical" className="h-32" />
     </section>
 
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>

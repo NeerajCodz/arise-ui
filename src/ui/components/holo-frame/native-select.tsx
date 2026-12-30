@@ -13,7 +13,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
     return (
       <NativeSelectBase
         className={cn(holoFrameEffectsClass(effects), 
-          'flex h-10 w-full items-center justify-between border border-[var(--hf-border-dim)] bg-[var(--hf-surface)] px-3 py-2 text-sm placeholder:text-[var(--hf-text)] focus:outline-none focus:ring-1 focus:ring-[var(--hf-border-main)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--hf-text)] appearance-none',
+          'flex h-10 w-full items-center justify-between border border-[var(--hf-border-dim)] bg-[var(--hf-surface)] px-3 py-2 text-sm placeholder:text-[var(--hf-text)] arise-forced-focus focus:outline-none focus:ring-1 focus:ring-[var(--hf-border-main)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--hf-text)]',
           className
         )}
         style={{ '--corner': '6px' } as React.CSSProperties}

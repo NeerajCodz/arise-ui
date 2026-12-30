@@ -26,9 +26,9 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'soft':
       return 'bg-[var(--th-primary)]/5 border border-[var(--th-primary)]/10 text-[var(--th-primary)]';
     case 'neutral':
-      return 'bg-[var(--th-surface)] border border-[var(--th-muted)] text-[var(--th-muted)]';
+      return 'bg-[var(--th-surface)] border border-[var(--th-text-dim)] text-[var(--th-text-dim)]';
     case 'subtle':
-      return 'bg-[var(--th-surface)]/30 border-none text-[var(--th-muted)]';
+      return 'bg-[var(--th-surface)]/30 border-none text-[var(--th-text-dim)]';
     case 'elevated':
       return 'bg-[var(--th-surface)] border border-[var(--th-primary)] text-[var(--th-primary)] shadow-[0_4px_20px_rgba(0,0,0,0.5)]';
     case 'flat':
@@ -38,7 +38,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'link':
       return 'bg-transparent border-none text-[var(--th-primary)] hover:underline p-0 clip-path-none';
     case 'disabled':
-      return 'bg-[var(--th-bg)] border border-[var(--th-muted)]/50 text-[var(--th-muted)] opacity-50 cursor-not-allowed';
+      return 'bg-[var(--th-bg)] border border-[var(--th-text-dim)]/50 text-[var(--th-text-dim)] opacity-50 cursor-not-allowed';
     case 'unstyled':
       return '';
     default:

@@ -916,11 +916,11 @@ CardFooter:  padding-top = ½ CardContent padding; flex row; gap --space-4
         <AlertDialogAction>
 ```
 
-**Rules:** Title + Description + Cancel are REQUIRED. NO Escape close by default.
+**Rules:** Title + Description + Cancel are REQUIRED. Outside click does not dismiss; Escape closes by default without confirming unless the caller prevents it.
 
-**Focus:** Opens to Action or Cancel. Trapped. Returns to trigger.
+**Focus:** Opens to Cancel (least destructive action) unless the caller prevents default autofocus. Trapped. Returns to trigger by default.
 
-**Accessibility:** `role="alertdialog"` (NOT `role="dialog"`), `aria-labelledby`, `aria-describedby`, `aria-modal="true"`
+**Accessibility:** `role="alertdialog"` (NOT `role="dialog"`), `aria-labelledby`, `aria-describedby`; modal focus trap and surrounding document hidden from assistive technology.
 
 **Types:** Content: `default`|`elevated`|`contrast`|`soft`|`neutral`. Cancel: `ghost`/`outline`/`neutral`. Action: `solid`/`contrast`.
 

@@ -1,12 +1,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { shouldUseShapeFrame } from "../_shared/shape-frame";
 
 interface AnalogClockProps extends React.HTMLAttributes<HTMLDivElement> {
   value?: Date
 }
 
 const AnalogClock = React.forwardRef<HTMLDivElement, AnalogClockProps>(
-  ({ className, value = new Date(), ...props }, ref) => {
+  ({ className, style, value = new Date(), ...props }, ref) => {
     const [time, setTime] = React.useState(value)
 
     React.useEffect(() => {
@@ -18,11 +19,14 @@ const AnalogClock = React.forwardRef<HTMLDivElement, AnalogClockProps>(
     const minutes = time.getMinutes()
     const hours = time.getHours() % 12
 
+    const framed = shouldUseShapeFrame(style);
     return (
       <div
         ref={ref}
+        style={style}
         className={cn(
-          "relative flex h-32 w-32 items-center justify-center rounded-full border-2 border-[var(--hc-border)] bg-[var(--hc-surface)] shadow-lg [clip-path:polygon(50%_0%,100%_25%,100%_75%,50%_100%,0%_75%,0%_25%)]",
+          "relative flex h-32 w-32 items-center justify-center bg-[var(--hc-surface)] shadow-lg",
+          framed ? "cyber-shape-frame cyber-shape-hex-pointed [--cyber-hex-pointed-inset:0%] [--cyber-border-width:2px] [--cyber-border-color:var(--hc-border)]" : "rounded-full border-2 border-[var(--hc-border)] [clip-path:polygon(50%_0%,100%_25%,100%_75%,50%_100%,0%_75%,0%_25%)]",
           className
         )}
         {...props}

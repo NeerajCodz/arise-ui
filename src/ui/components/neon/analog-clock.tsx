@@ -1,10 +1,10 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 interface AnalogClockProps extends React.HTMLAttributes<HTMLDivElement> {
-    effects?: boolean;
+    effects?: NeonEffects;
 }
 
 const AnalogClock = React.forwardRef<HTMLDivElement, AnalogClockProps>(

@@ -36,3 +36,16 @@ test('all canonical family elements retain their real classNames under handler-s
     assert.deepEqual(caller.toastOptions?.classNames, { ...defaultParts, toast: 'caller-toast' }, version);
   }
 });
+
+test('Honey Sonner keeps native perimeter variables and lets caller style win field by field', async()=>{
+  const family=(await import('../../components/honey-comb/sonner.tsx')).Toaster as Family;
+  const defaults=family({}).props;
+  const expected={ '--border-radius':'0.375rem', '--normal-bg':'var(--hc-surface, var(--color-card))', '--normal-border':'var(--hc-border, var(--color-border))', '--normal-text':'var(--hc-text-primary, var(--color-foreground))' };
+  assert.deepEqual(defaults.style,expected);
+  assert.match(defaults.toastOptions?.classNames?.toast ?? '',/group-\[\.toaster\]:shadow-lg/);
+  assert.doesNotMatch(defaults.toastOptions?.classNames?.toast ?? '',/clip-path|cyber-shape-frame/);
+  const callerStyle={ '--normal-border':'#123456','--border-radius':'1rem',marginTop:7 } as ToasterProps['style'];
+  const caller=family({style:callerStyle,toastOptions:{classNames:{description:'caller-description'}}}).props;
+  assert.deepEqual(caller.style,{...expected,...callerStyle});
+  assert.deepEqual(caller.toastOptions?.classNames,{...defaults.toastOptions?.classNames,description:'caller-description'});
+});

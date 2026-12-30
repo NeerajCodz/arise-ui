@@ -4,16 +4,23 @@ import { Toaster as Sonner } from "sonner";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ style, ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="dark"
+      style={{
+        '--border-radius': '0.375rem',
+        '--normal-bg': 'var(--hc-surface, var(--color-card))',
+        '--normal-border': 'var(--hc-border, var(--color-border))',
+        '--normal-text': 'var(--hc-text-primary, var(--color-foreground))',
+        ...style,
+      } as React.CSSProperties}
       {...mergeSonnerStyleProps({
         className: "toaster group",
         toastOptions: {
           classNames: {
             toast:
-              "group toast group-[.toaster]:bg-[var(--hc-surface)] group-[.toaster]:text-[var(--hc-text)] group-[.toaster]:border-[var(--hc-border)] group-[.toaster]:shadow-lg [clip-path:polygon(3%_0%,97%_0%,100%_15%,100%_85%,97%_100%,3%_100%,0%_85%,0%_15%)]",
+              "group toast group-[.toaster]:shadow-lg",
             description: "group-[.toast]:text-muted-foreground",
             actionButton:
               "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { DrawerPrimitive } from '../_base/drawer';
+import { angularFrame } from '../_shared/angular-frame';
 
 
 const Drawer = ({
@@ -26,7 +27,7 @@ const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-50 bg-black/80', className)}
+    className={cn('fixed inset-0 z-50 bg-black/80 motion-reduce:animate-none! motion-reduce:transition-none!', className)}
     {...props}
   />
 ));
@@ -41,14 +42,16 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col border border-[var(--ac-border)] bg-[var(--ac-surface)] text-[var(--text-primary)] shadow-2xl',
+        angularFrame(props, className),
+        'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)] shadow-2xl [--corner:20px] [--cyber-cut-tl:var(--corner)] [--cyber-cut-tr:var(--corner)] motion-reduce:animate-none! motion-reduce:transition-none!',
         className
       )}
-      style={{ clipPath: 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% 100%, 0% 100%)', '--corner': '20px' } as React.CSSProperties}
       {...props}
     >
+      {props.asChild ? children : <>
       <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-[var(--ac-border)] opacity-50" />
       {children}
+      </>}
     </DrawerPrimitive.Content>
   </DrawerPortal>
 ));

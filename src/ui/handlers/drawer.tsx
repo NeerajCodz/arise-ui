@@ -12,34 +12,43 @@ export type DrawerProps = React.ComponentPropsWithoutRef<typeof DrawerPrimitive.
   shouldScaleBackground?: boolean;
 };
 
+// Commit the modal and its lazy accessible descendants together.
+const DrawerContentBoundaryContext = React.createContext(false);
+
 const DrawerContentHandler = createHandler<React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & BaseUIProps>({
   componentName: "drawer",
-  exportName: "DrawerContent"
+  exportName: "DrawerContent",
+  parentSuspenseContext: DrawerContentBoundaryContext
 });
 
 const DrawerOverlayHandler = createHandler<React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Overlay> & BaseUIProps>({
   componentName: "drawer",
-  exportName: "DrawerOverlay"
+  exportName: "DrawerOverlay",
+  parentSuspenseContext: DrawerContentBoundaryContext
 });
 
 const DrawerHeaderHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "drawer",
-  exportName: "DrawerHeader"
+  exportName: "DrawerHeader",
+  parentSuspenseContext: DrawerContentBoundaryContext
 });
 
 const DrawerFooterHandler = createHandler<React.HTMLAttributes<HTMLDivElement> & BaseUIProps>({
   componentName: "drawer",
-  exportName: "DrawerFooter"
+  exportName: "DrawerFooter",
+  parentSuspenseContext: DrawerContentBoundaryContext
 });
 
 const DrawerTitleHandler = createHandler<React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Title> & BaseUIProps>({
   componentName: "drawer",
-  exportName: "DrawerTitle"
+  exportName: "DrawerTitle",
+  parentSuspenseContext: DrawerContentBoundaryContext
 });
 
 const DrawerDescriptionHandler = createHandler<React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Description> & BaseUIProps>({
   componentName: "drawer",
-  exportName: "DrawerDescription"
+  exportName: "DrawerDescription",
+  parentSuspenseContext: DrawerContentBoundaryContext
 });
 
 const DrawerContext = React.createContext<{
@@ -98,21 +107,24 @@ const DrawerContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & BaseUIProps
 >(({ className, children, ...props }, ref) => {
   const context = React.useContext(DrawerContext);
+  // Keep the closed-state lazy gate; the active family owns the visible backdrop.
   return (
-    <DrawerPortal>
-      <DrawerOverlay />
-      <DrawerContentHandler
-        ref={ref}
-        className={className}
-        version={context.version}
-        variant={context.variant}
-        effects={context.effects}
-        {...props}
-      >
-        <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
-        {children}
-      </DrawerContentHandler>
-    </DrawerPortal>
+    <React.Suspense fallback={null}>
+      <DrawerContentBoundaryContext.Provider value={true}>
+        <DrawerPortal>
+          <DrawerContentHandler
+            ref={ref}
+            className={className}
+            version={context.version}
+            variant={context.variant}
+            effects={context.effects}
+            {...props}
+          >
+            {children}
+          </DrawerContentHandler>
+        </DrawerPortal>
+      </DrawerContentBoundaryContext.Provider>
+    </React.Suspense>
   );
 });
 DrawerContent.displayName = "DrawerContent";

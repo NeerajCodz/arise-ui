@@ -115,7 +115,7 @@ path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
             } as React.CSSProperties
           }
           className={cn(
-            "group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-sidebar font-sans",
+            "group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-[var(--pd-bg)] font-sans",
             className
           )}
           ref={ref}
@@ -276,7 +276,7 @@ const SidebarRail = React.forwardRef<
         "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-[rgba(255,255,255,0.1)] group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
         "[[data-side=left]_&]:cursor-w-resize [[data-side=right]_&]:cursor-e-resize",
         "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-        "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full group-data-[collapsible=offcanvas]:hover:bg-sidebar",
+        "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full group-data-[collapsible=offcanvas]:hover:bg-[var(--pd-bg)]",
         "[[data-side=left][data-collapsible=offcanvas]_&]:-right-2",
         "[[data-side=right][data-collapsible=offcanvas]_&]:-left-2",
         className
@@ -314,7 +314,7 @@ const SidebarInput = React.forwardRef<
       ref={ref}
       data-sidebar="input"
       className={cn(
-        "flex h-10 w-full rounded-[8px] bg-[rgba(255,255,255,0.05)] px-4 py-2 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--pd-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        "flex h-10 w-full rounded-[8px] bg-[rgba(255,255,255,0.05)] px-4 py-2 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[var(--pd-muted)] focus-visible:outline-none arise-forced-focus focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
@@ -412,7 +412,7 @@ const SidebarGroupLabel = React.forwardRef<
       ref={ref}
       data-sidebar="group-label"
       className={cn(
-        "duration-200 flex h-10 shrink-0 items-center rounded-[8px] px-4 text-xs font-medium text-[var(--pd-muted)] outline-none ring-sidebar-ring transition-[margin,opa] ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0 uppercase tracking-widest",
+        "duration-200 flex h-10 shrink-0 items-center rounded-[8px] px-4 text-xs font-medium text-[var(--pd-muted)] outline-none ring-[var(--pd-accent)] transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0 uppercase tracking-widest",
         "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
         className
       )}
@@ -433,7 +433,7 @@ const SidebarGroupAction = React.forwardRef<
       ref={ref}
       data-sidebar="group-action"
       className={cn(
-        "absolute right-3 top-4 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-sidebar-ring transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-3 top-4 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "group-data-[collapsible=icon]:hidden",
@@ -491,13 +491,13 @@ const SidebarMenuItem = React.forwardRef<
 SidebarMenuItem.displayName = "SidebarMenuItem"
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-3 overflow-hidden rounded-[8px] text-left text-sm font-medium outline-none ring-sidebar-ring transition-[width,height,padding] hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground focus-visible:ring-2 active:bg-[rgba(255,255,255,0.1)] active:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:font-medium data-[active=true]:text-accent-foreground data-[state=open]:hover:bg-[rgba(255,255,255,0.05)] data-[state=open]:hover:text-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button flex w-full items-center gap-3 overflow-hidden rounded-[8px] text-left text-sm font-medium outline-none ring-[var(--pd-accent)] transition-[width,height,padding] hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground arise-forced-focus focus-visible:ring-2 active:bg-[rgba(255,255,255,0.1)] active:text-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:font-medium data-[active=true]:text-accent-foreground data-[state=open]:hover:bg-[rgba(255,255,255,0.05)] data-[state=open]:hover:text-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground",
         outline:
-          "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
+          "bg-background shadow-[0_0_0_1px_var(--pd-border)] hover:bg-[var(--pd-accent)]/10 hover:text-[var(--pd-accent)] hover:shadow-[0_0_0_1px_var(--pd-accent)]",
       },
       size: {
         default: "h-10 px-4 text-sm", // Padded button
@@ -576,7 +576,7 @@ const SidebarMenuAction = React.forwardRef<
       ref={ref}
       data-sidebar="menu-action"
       className={cn(
-        "absolute right-1 top-2.5 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-sidebar-ring transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "absolute right-1 top-2.5 flex aspect-square w-5 items-center justify-center rounded-[6px] p-0 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] transition-transform hover:bg-[rgba(255,255,255,0.05)] hover:text-accent-foreground arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         // Increases the hit area of the button on mobile.
         "after:absolute after:-inset-2 after:md:hidden",
         "peer-data-[size=sm]/menu-button:top-2",
@@ -584,7 +584,7 @@ const SidebarMenuAction = React.forwardRef<
         "peer-data-[size=lg]/menu-button:top-4.5",
         "group-data-[collapsible=icon]:hidden",
         showOnHover &&
-          "group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:opacity-100 peer-data-[active=true]/menu-button:text-sidebar-accent-foreground md:opacity-0",
+          "group-focus-within/menu-item:opacity-100 group-hover/menu-item:opacity-100 data-[state=open]:opacity-100 peer-data-[active=true]/menu-button:text-[var(--pd-accent)] md:opacity-0",
         className
       )}
       {...props}
@@ -603,7 +603,7 @@ const SidebarMenuBadge = React.forwardRef<
       data-sidebar="menu-badge"
       className={cn(
         "pointer-events-none absolute right-1 flex h-5 min-w-5 items-center justify-center rounded-[6px] px-1 text-xs font-medium tabular-nums text-muted-foreground select-none",
-        "peer-hover/menu-button:text-sidebar-accent-foreground peer-data-[active=true]/menu-button:text-sidebar-accent-foreground",
+        "peer-hover/menu-button:text-[var(--pd-accent)] peer-data-[active=true]/menu-button:text-[var(--pd-accent)]",
         "peer-data-[size=sm]/menu-button:top-2",
         "peer-data-[size=default]/menu-button:top-2.5",
         "peer-data-[size=lg]/menu-button:top-4.5",
@@ -693,8 +693,8 @@ const SidebarMenuSubButton = React.forwardRef<
       data-size={size}
       data-active={isActive}
       className={cn(
-        "flex h-8 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-[6px] px-2 text-sidebar-foreground outline-none ring-sidebar-ring hover:bg-[rgba(255,255,255,0.05)] hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-[rgba(255,255,255,0.05)] active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-sidebar-accent-foreground",
-        "data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:text-sidebar-accent-foreground",
+        "flex h-8 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-[6px] px-2 text-[var(--pd-text)] outline-none ring-[var(--pd-accent)] hover:bg-[rgba(255,255,255,0.05)] hover:text-[var(--pd-accent)] arise-forced-focus focus-visible:ring-2 active:bg-[rgba(255,255,255,0.05)] active:text-[var(--pd-accent)] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-[var(--pd-accent)]",
+        "data-[active=true]:bg-[rgba(255,255,255,0.05)] data-[active=true]:text-[var(--pd-accent)]",
         size === "sm" && "text-xs",
         size === "md" && "text-sm",
         "group-data-[collapsible=icon]:hidden",

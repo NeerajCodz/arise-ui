@@ -5,7 +5,7 @@
 import { NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger } from '@/ui/handlers/navigation-menu';
 import { ShowcaseTemplate } from '../_components';
 
-const NAV_MENU_TYPES = ['default', 'horizontal'];
+const NAV_MENU_TYPES = ['default'];
 
 export function NavigationMenuShowcase() {
   return (
@@ -13,6 +13,7 @@ export function NavigationMenuShowcase() {
       componentName="NavigationMenu"
       availableTypes={NAV_MENU_TYPES}
       defaultType="default"
+      typeNotice="Horizontal navigation is already the default preview."
       columns={3}
       renderComponent={({ version, variant, effects }) => (
         <NavigationMenu version={version} variant={variant} effects={effects}>

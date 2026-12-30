@@ -6,7 +6,7 @@ import { Button } from '@/ui/handlers/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/ui/handlers/dialog';
 import { ShowcaseTemplate } from '../_components';
 
-const DIALOG_TYPES = ['default', 'modal'];
+const DIALOG_TYPES = ['default'];
 
 export function DialogShowcase() {
   return (
@@ -14,15 +14,16 @@ export function DialogShowcase() {
       componentName="Dialog"
       availableTypes={DIALOG_TYPES}
       defaultType="default"
+      typeNotice="The default dialog preview is already modal."
       columns={4}
       renderComponent={({ version, variant, effects }) => (
-        <Dialog>
+        <Dialog version={version} variant={variant} effects={effects ?? 'off'}>
           <DialogTrigger asChild>
-            <Button version={version} variant="outline" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open Dialog
             </Button>
           </DialogTrigger>
-          <DialogContent version={version} variant={variant} effects={effects}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Dialog Title</DialogTitle>
               <DialogDescription>

@@ -13,11 +13,14 @@ export function TextareaShowcase() {
       componentName="Textarea"
       availableTypes={TEXTAREA_TYPES}
       defaultType="outline"
-      renderComponent={({ version, variant, effects }) => (
+      typeNotice="Filled and outline apply to Angular Corner; other families keep their default style."
+      renderComponent={({ version, type, variant, effects }) => (
         <Textarea
           version={version}
           variant={variant}
           effects={effects}
+          uiType={version === 'angular-corner' ? (type === 'filled' ? 'solid' : type === 'outline' ? 'outline' : 'default') : undefined}
+          aria-label={`${version} multi-line text input`}
           placeholder="Enter multi-line text..."
           rows={3}
         />

@@ -20,7 +20,7 @@ export function ProgressShowcase() {
           variant={variant}
           effects={effects}
           value={65}
-          className="w-64"
+          className="w-full max-w-64 min-w-0"
         />
       )}
     />

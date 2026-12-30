@@ -27,7 +27,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-mono font-bold  tracking-normal ring-offset-[var(--cp-bg)] transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--cp-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--cp-accent)] data-[state=active]:text-[var(--cp-bg)] data-[state=active]:shadow-sm ',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-mono font-bold  tracking-normal ring-offset-[var(--cp-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--cp-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--cp-accent)] data-[state=active]:text-[var(--cp-bg)] data-[state=active]:shadow-sm ',
       className
     )}
     style={{ borderRadius: '2px' } as React.CSSProperties}
@@ -43,7 +43,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      'mt-4 ring-offset-[var(--cp-bg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--cp-accent)] focus-visible:ring-offset-2 p-4 border border-[var(--cp-border)] bg-[var(--cp-bg)] ',
+      'mt-4 ring-offset-[var(--cp-bg)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--cp-accent)] focus-visible:ring-offset-2 p-4 border border-[var(--cp-border)] bg-[var(--cp-bg)] ',
       className
     )}
     style={{ borderRadius: '2px' } as React.CSSProperties}

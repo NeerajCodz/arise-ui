@@ -8,7 +8,7 @@ export interface SkeletonTextProps extends SkeletonTextBaseProps {}
 const getTypeStyles = (type: string = 'pulse') => {
     switch(type) {
         case 'pulse': return 'animate-pulse bg-[var(--df-border)]/50';
-        case 'wave': return 'relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-[var(--df-surface)]/50 before:to-transparent bg-[var(--df-border)]/30';
+        case 'wave': return 'bg-[var(--df-border)]/30';
         case 'none': return 'bg-[var(--df-border)]/50';
         default: return 'animate-pulse bg-[var(--df-border)]/50';
     }

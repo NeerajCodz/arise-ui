@@ -34,7 +34,7 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         size={size}
         variant={variant}
         className={cn(
-          'animate-spin rounded-full border-t-transparent',
+          'animate-spin motion-reduce:animate-none rounded-full',
           getSizeStyles(size),
           getVariantStyles(variant),
           className

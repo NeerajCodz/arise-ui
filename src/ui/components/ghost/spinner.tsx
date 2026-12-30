@@ -11,7 +11,7 @@ interface SpinnerProps extends React.HTMLAttributes<HTMLDivElement> {
 const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
   ({ className, effects = "on", ...props }, ref) => (
     <div ref={ref} className={cn(ghostEffectsClass(effects), "flex items-center justify-center", className)} {...props}>
-      <Loader2 className="h-6 w-6 animate-spin text-[var(--gh-text)] opacity-50" />
+      <Loader2 className="h-6 w-6 animate-spin motion-reduce:animate-none text-[var(--gh-text)] opacity-50" />
     </div>
   )
 )

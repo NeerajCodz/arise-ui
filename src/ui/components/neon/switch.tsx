@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { SwitchPrimitive } from '../_base/switch';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Switch = React.forwardRef<
   React.ElementRef<typeof SwitchPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SwitchPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof SwitchPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <SwitchPrimitive.Root
     className={cn(

@@ -9,15 +9,12 @@ export type CalendarProps = React.ComponentProps<typeof DayPicker> & {
     variant?: string;
 };
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
   ({ className, classNames, showOutsideDays = true, visualType = 'default', variant, ...props }, _ref) => {
     return (
       <DayPicker
         showOutsideDays={showOutsideDays}
-        className={cn('p-3 bg-[var(--ac-surface)] border border-[var(--ac-border)] font-mono', className)}
-        style={{ clipPath: AC_CLIP_PATH, '--corner': '12px' } as React.CSSProperties}
+        className={cn('p-3 bg-[var(--ac-surface)] rounded-[1.75rem] border border-[var(--ac-border)] font-mono', className)}
         classNames={{
           months: 'flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0',
           month: 'space-y-4',
@@ -25,7 +22,7 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
           caption_label: 'text-sm font-bold uppercase tracking-wider font-mono',
           nav: 'space-x-1 flex items-center',
           nav_button: cn(
-            'h-7 w-7 bg-transparent p-0 hover:bg-[var(--ac-accent)]/20 hover:text-[var(--ac-accent)] border border-[var(--ac-border)] flex items-center justify-center transition-colors'
+            'rounded-full h-7 w-7 bg-transparent p-0 hover:bg-[var(--ac-accent)]/20 hover:text-[var(--ac-accent)] border border-[var(--ac-border)] flex items-center justify-center transition-colors'
           ),
           nav_button_previous: 'absolute left-1',
           nav_button_next: 'absolute right-1',
@@ -36,7 +33,7 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
           row: 'flex w-full mt-2',
           cell: 'h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-[var(--ac-accent)]/10 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20',
           day: cn(
-            'h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-[var(--ac-accent)]/20 hover:text-[var(--ac-accent)] transition-colors data-[selected]:bg-[var(--ac-accent)] data-[selected]:text-[var(--ac-bg)]'
+            'rounded-full h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-[var(--ac-accent)]/20 hover:text-[var(--ac-accent)] transition-colors data-[selected]:bg-[var(--ac-accent)] data-[selected]:text-[var(--ac-bg)]'
           ),
           day_range_end: 'day-range-end',
           day_selected:

@@ -7,6 +7,10 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { opaqueColor } from './sdk-consumer-browser-contract.mjs';
+import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
+import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus, svgStrokeWitnesses, assertBrowserSvgStroke } from './outline-pixel-contract.mjs';
+import { VERSIONS } from '../packages/core/src/versions.ts';
+import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -155,6 +159,216 @@ test('inventory witness rejects wrong selection, detail and focus or clipped til
     {...good,items:[good.items[0],{...good.items[1],name:'other'}]}]) {
     assert.throws(()=>assertInventorySnapshot(bad,'merit',true));
   }
+});
+
+
+function assertNavigationChrome(state) {
+  const positiveRect=rect=>Array.isArray(rect)&&rect.length===4&&rect.every(Number.isFinite)&&rect[0]<rect[2]&&rect[1]<rect[3];
+  const inside=(outer,inner)=>inner[0]>=outer[0]-.75&&inner[1]>=outer[1]-.75&&inner[2]<=outer[2]+.75&&inner[3]<=outer[3]+.75;
+  const disjoint=(a,b)=>a[2]<=b[0]+.75||b[2]<=a[0]+.75||a[3]<=b[1]+.75||b[3]<=a[1]+.75;
+  assert.ok([state.rail,state.brand,state.links].every(positiveRect), 'missing nav rail/brand/links bounds');
+  assert.ok(inside(state.rail,state.brand)&&inside(state.rail,state.links),'nav region overflows rail');
+  assert.ok(disjoint(state.brand,state.links),'nav brand overlaps links');
+  assert.equal(state.parts.length,2,'missing brand mark or caption');
+  for(const part of state.parts) {
+    assert.ok(positiveRect(part.box)&&positiveRect(part.text)&&inside(state.brand,part.box)&&inside(part.box,part.text),'brand label is clipped or outside its region');
+    assert.ok(disjoint(part.text,state.links)&&part.hit,'brand label obscured by navigation');
+  }
+  assert.deepEqual(state.active,['/ui'],'showcase route must identify exactly one active top navigation link');
+}
+
+test('responsive nav canary rejects overlapping 832/900-style tracks, clipped brand and inactive current route', () => {
+  const good={rail:[12,10,820,120],brand:[24,24,176,100],links:[192,24,808,100],
+    parts:[{box:[24,24,172,48],text:[31,27,112,42],hit:true},{box:[24,56,172,80],text:[28,58,150,77],hit:true}],active:['/ui']};
+  assert.doesNotThrow(()=>assertNavigationChrome(good));
+  assert.throws(()=>assertNavigationChrome({...good,brand:[24,24,202,100]}),/overlaps links/);
+  assert.throws(()=>assertNavigationChrome({...good,parts:[{...good.parts[0],text:[31,27,200,42]},good.parts[1]]}),/clipped/);
+  assert.throws(()=>assertNavigationChrome({...good,parts:[{...good.parts[0],hit:false},good.parts[1]]}),/obscured/);
+  assert.throws(()=>assertNavigationChrome({...good,active:[]}),/active top navigation/);
+});
+
+
+const cutDistance = (box, cuts, px, py) => {
+  const x = px - box.left, y = py - box.top;
+  const right = box.width - x, bottom = box.height - y;
+  const axis = Math.min(x, y, right, bottom);
+  const cut = Math.min(x + y - cuts[0], right + y - cuts[1], right + bottom - cuts[2], x + bottom - cuts[3]) / Math.SQRT2;
+  return { axis, distance: Math.min(axis, cut) };
+};
+
+// Supersampled ideal paint used only as positive and deliberately bad
+// classifier controls. This is not browser execution or a CSS oracle.
+function measured(box, cuts, width, witnesses, variant) {
+  const coverage = (x, y) => {
+    let ink = 0;
+    for (let row = 0; row < 8; row++) for (let column = 0; column < 8; column++) {
+      const px = x + (column + .5) / 8, py = y + (row + .5) / 8;
+      const { axis, distance } = cutDistance(box, cuts, px, py);
+      const hit = ({
+        ring: distance >= 0 && distance < width,
+        thin: distance >= 0 && distance < 2,
+        clippedRectangle: distance >= 0 && axis < width,
+        detached: distance >= 0 && distance < width && Math.hypot(px - box.left - cuts[0], py - box.top) > 2.5,
+        square: axis >= 0 && axis < width,
+        flooded: distance >= 0,
+      })[variant];
+      if (hit) ink++;
+    }
+    return Math.round(255 * ink / 64);
+  };
+  return witnesses.map(probe => {
+    const values = outlinePoints(probe).map(([x, y]) => coverage(x,y));
+    return probe.thickness ? values.reduce((sum, value) => sum + value, 0) : Math.max(...values);
+  });
+}
+
+test('outline classifier accepts genuine joins at fractional offsets, multiple widths and mixed corners', () => {
+  for (const [width, height, cuts, stroke] of [
+    [336, 56, [16, 16, 16, 16], 1],
+    [69, 44, [8, 8, 0, 0], 1],
+    [83, 36, [12, 12, 12, 12], 2],
+    [110, 36, [12, 12, 12, 12], 3],
+    [36, 36, [18, 18, 18, 18], 1],
+    [160, 90, [20, 0, 20, 0], 1],
+    [420, 90, [0, 0, 0, 0], 1],
+  ]) {
+    for (const delta of [0, .1, .23, .5, .67, .9]) {
+      const box = { left: 16 + delta, top: 25 + (1 - delta) % 1, width: width + delta, height: height + delta };
+      const witnesses = outlineWitnesses(box, cuts, stroke);
+      assertOutlinePixels(witnesses, measured(box, cuts, stroke, witnesses, 'ring'), 'synthetic continuous outline');
+    }
+  }
+});
+
+test('outline classifier rejects the historical clipped rectangle, detached join, wrong cut, filled ring and missing paint', () => {
+  const box = { left: 31.4, top: 25.6, width: 128.2, height: 42.1 };
+  const cuts = [12, 12, 12, 12], stroke = 2;
+  const probes = outlineWitnesses(box, cuts, stroke);
+  for (const variant of ['clippedRectangle', 'detached', 'square', 'flooded']) {
+    assert.throws(() => assertOutlinePixels(probes, measured(box, cuts, stroke, probes, variant), variant), /gap|unexpected paint/);
+  }
+  const focused = outlineWitnesses(box, cuts, 3);
+  assert.throws(() => assertOutlinePixels(focused, measured(box, cuts, 3, focused, 'thin'), 'thin focus'), /has a gap|thickness/);
+  assert.throws(() => assertOutlinePixels(probes, probes.map(() => 0), 'no paint'), /has a gap|thickness/);
+  assert.throws(() => assertOutlinePixels(probes, [], 'missing image'), /witness count/);
+});
+
+
+test('normal palette witness rejects absent, insufficient or incomplete real-paint contrast',()=>{
+  const pair=[[0,0,0],[255,255,255]];
+  const good=Array.from({length:4},()=>[pair,pair,pair]);
+  assert.deepEqual(assertNaturalEdgeContrast(good,'high contrast'),[21,21,21,21]);
+  const flat=good.map((edge,i)=>i===2?[[[71,85,105],[100,116,139]],[[71,85,105],[100,116,139]],[[71,85,105],[100,116,139]]]:edge);
+  assert.throws(()=>assertNaturalEdgeContrast(flat,'muted'),/below 3:1/);
+  assert.throws(()=>assertNaturalEdgeContrast(good.slice(0,3),'missing side'),/missing edge/);
+  assert.throws(()=>assertNaturalEdgeContrast(good.map((edge,i)=>i===2?[]:edge),'missing samples'),/missing edge/);
+  assert.throws(()=>assertNaturalEdgeContrast(good.map((edge,i)=>i===1?[...edge,[[NaN,0,0],[0,0,0]]]:edge),'bad RGB'),/invalid RGB/);
+});
+
+test('forced keyboard focus witness rejects wrong system paint and invisible outline',async()=>{
+  const config={selector:'#real'};
+  const state={forced:true,focus:true,color:'rgb(0, 0, 128)',systemColor:'rgb(0, 0, 128)',rgba:[0,0,128,255],stroke:2,outlineStyle:'solid',outlineOffset:1};
+  const fake=value=>async()=>value;
+  await assert.doesNotReject(assertForcedFocus(fake(state),config));
+  for(const bad of [{...state,forced:false},{...state,focus:false},{...state,color:'rgb(0, 0, 0)'},{...state,rgba:[0,0,128,0]},{...state,stroke:1},{...state,outlineStyle:'none'}])
+    await assert.rejects(assertForcedFocus(fake(bad),config));
+});
+
+
+const legacyPanelShapes = ['v1','v2','v3','v4','v5','v6','v7'];
+
+// Ideal centered stroke coverage only tests the classifier, not browser paint.
+// Deliberate missing diagonal, concave join and flooded width cannot pass.
+test('legacy SVG stroke classifier rejects concave gaps and wrong stroke width',()=>{
+  const distance=(x,y,a,b)=>{
+    const vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy)));
+    return Math.hypot(x-a[0]-t*vx,y-a[1]-t*vy);
+  };
+  const measure=(points,probes,mode)=>probes.map(probe=>Math.max(...outlinePoints(probe).map(([x,y])=>{
+    let count=0;
+    for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+      const px=x+(i+.5)/8,py=y+(j+.5)/8;
+      const covered=points.some((a,k)=>{
+        const b=points[(k+1)%points.length];
+        if(mode==='missingDiagonal'&&a[0]!==b[0]&&a[1]!==b[1])return false;
+        return distance(px,py,a,b)<(mode==='wide'?3.5:.5);
+      });
+      if(covered&&!(mode==='missingJoin'&&points.some(([vx,vy])=>Math.hypot(px-vx,py-vy)<2.5)))count++;
+    }
+    return Math.round(count*255/64);
+  })));
+  for(const shape of ['v1','v3','v7'])for(const d of [0,.23,.5,.67,.9]){
+    const points=getLegacyFramePoints(shape,236+d,192).split(' ').map(p=>p.split(',').map(Number)).map(([x,y])=>[x+12+d,y+25+d]);
+    const probes=svgStrokeWitnesses(points);
+    assertOutlinePixels(probes,measure(points,probes,'good'),'ideal legacy '+shape);
+    for(const bad of ['missingDiagonal','missingJoin','wide'])assert.throws(()=>assertOutlinePixels(probes,measure(points,probes,bad),bad),/gap|unexpected paint/);
+  }
+});
+
+function legacyPanelsSnapshot() {
+  const probe=document.createElement('span');probe.hidden=true;probe.style.forcedColorAdjust='none';document.body.append(probe);
+  const resolve=color=>{probe.style.color=color;return getComputedStyle(probe).color;};
+  const canvas=resolve('Canvas'),canvasText=resolve('CanvasText');probe.remove();
+  const frames=[...document.querySelectorAll('main [data-legacy-frame]')].map(frame=>{
+    const box=frame.getBoundingClientRect(),svg=frame.querySelector('svg'),polygon=svg?.querySelector('polygon');
+    const svgBox=svg?.getBoundingClientRect(),style=polygon?getComputedStyle(polygon):null;
+    return {shape:frame.dataset.legacyFrame,left:box.left,right:box.right,width:box.width,height:box.height,
+      svgWidth:svgBox?.width,svgHeight:svgBox?.height,points:polygon?.getAttribute('points'),
+      pointerEvents:getComputedStyle(frame).pointerEvents,ariaHidden:frame.getAttribute('aria-hidden'),vectorEffect:polygon?.getAttribute('vector-effect'),fill:style?.fill,stroke:style?.stroke,strokeWidth:style?.strokeWidth};
+  });
+  return {frames,viewport:innerWidth,forced:matchMedia('(forced-colors: active)').matches,canvas,canvasText};
+}
+
+function assertLegacyPanels(state,width,forced) {
+  assert.equal(state.viewport,width);assert.equal(state.forced,forced);
+  assert.deepEqual(state.frames.map(row=>row.shape),legacyPanelShapes);
+  for(const row of state.frames) {
+    assert.ok([row.left,row.right,row.width,row.height,row.svgWidth,row.svgHeight].every(Number.isFinite),row.shape+' missing laid-out SVG');
+    assert.ok(row.left>=-1&&row.right<=width+1&&row.width>0&&row.height>0,row.shape+' horizontally clipped');
+    assert.ok(Math.abs(row.width-row.svgWidth)<.02&&Math.abs(row.height-row.svgHeight)<.02,row.shape+' SVG does not fill observer box');
+    assert.equal(row.pointerEvents,'none');assert.equal(row.ariaHidden,'true');assert.equal(row.vectorEffect,'non-scaling-stroke');assert.equal(parseFloat(row.strokeWidth),1);
+    const parse=points=>String(points??'').trim().split(/\s+/).map(pair=>pair.split(',').map(Number));
+    const actual=parse(row.points),expected=parse(getLegacyFramePoints(row.shape,row.width,row.height));
+    assert.equal(actual.length,expected.length,row.shape+' wrong number of points');
+    for(let i=0;i<actual.length;i++) assert.ok(actual[i].length===2&&actual[i].every((v,j)=>Number.isFinite(v)&&Math.abs(v-expected[i][j])<.02),row.shape+' stale or malformed polygon coordinate '+i);
+    if(forced){assert.equal(row.fill,state.canvas,row.shape+' forced fill not Canvas');assert.equal(row.stroke,state.canvasText,row.shape+' forced stroke not CanvasText');assert.notEqual(row.fill,row.stroke,row.shape+' invisible forced stroke');}
+  }
+}
+
+test('legacy SVG layout canary rejects stale points, clipped bounds, intercepted input and missing forced-color contrast',()=>{
+  const good={viewport:320,forced:true,canvas:'rgb(255, 255, 255)',canvasText:'rgb(0, 0, 0)',frames:legacyPanelShapes.map(shape=>({shape,left:12,right:308,width:296,height:192,svgWidth:296,svgHeight:192,points:getLegacyFramePoints(shape,296,192),pointerEvents:'none',ariaHidden:'true',vectorEffect:'non-scaling-stroke',fill:'rgb(255, 255, 255)',stroke:'rgb(0, 0, 0)',strokeWidth:'1px'}))};
+  assert.doesNotThrow(()=>assertLegacyPanels(good,320,true));
+  for(const bad of [{points:getLegacyFramePoints('v1',352,192)},{svgWidth:288},{right:330},{pointerEvents:'auto'},{stroke:'rgb(255, 255, 255)'},{points:'NaN,0'}]){
+    assert.throws(()=>assertLegacyPanels({...good,frames:[{...good.frames[0],...bad},...good.frames.slice(1)]},320,true));
+  }
+  assert.throws(()=>assertLegacyPanels({...good,frames:good.frames.slice(1)},320,true));
+});
+
+
+test('actual overlay witness rejects duplicate modal/backdrop, uncovered portal and failed close return',()=>{
+  const config={role:'dialog',title:'Title',description:'Description',paint:true,shape:'angular'};
+  const modal={role:'dialog',box:{left:10,top:20,right:300,bottom:110,width:290,height:90},title:'Title',description:'Description',contained:true,portal:true,focused:true,display:'grid',visibility:'visible',opacity:1,clipPath:'polygon(0 0, 100% 0, 100% 100%)',radius:0,border:0,backdropHit:true,handles:0};
+  const backdrop={state:'open',display:'block',visibility:'visible',opacity:1,background:'rgba(0,0,0,0.8)',filter:'none',pointer:'auto',portal:true};
+  const good={viewport:[320,900],roles:1,open:1,backdrops:[backdrop],triggerFocused:false,modal};
+  assert.doesNotThrow(()=>assertOverlaySnapshot(good,config));
+  // A caller-owned Slot deliberately uses a native border; it must not be
+  // clipped or lose the stroke while ordinary unslotted Angular stays polygonal.
+  const native={...good,modal:{...modal,clipPath:'none',border:2,borderStyle:'solid',borderColor:'rgb(40,200,220)'}};
+  const nativeConfig={...config,shape:'angular-native'};
+  assert.doesNotThrow(()=>assertOverlaySnapshot(native,nativeConfig));
+  for(const bad of [{clipPath:modal.clipPath},{border:0},{borderStyle:'none'},{borderColor:'rgba(0,0,0,0)'}])
+    assert.throws(()=>assertOverlaySnapshot({...native,modal:{...native.modal,...bad}},nativeConfig));
+  for(const bad of [
+    {...good,roles:2},{...good,open:2},{...good,backdrops:[backdrop,backdrop]},
+    {...good,modal:{...modal,description:undefined}},{...good,modal:{...modal,portal:false}},
+    {...good,modal:{...modal,focused:false}},{...good,modal:{...modal,backdropHit:false}},
+    {...good,modal:{...modal,clipPath:'none'}},{...good,backdrops:[{...backdrop,pointer:'none'}]},
+    {...good,backdrops:[{...backdrop,background:'rgba(0,0,0,0)'}]},
+  ]) assert.throws(()=>assertOverlaySnapshot(bad,config));
+  const closed={viewport:[320,900],roles:0,open:0,backdrops:[],triggerFocused:true};
+  assert.doesNotThrow(()=>assertOverlayClosed(closed));
+  assert.throws(()=>assertOverlayClosed({...closed,backdrops:[backdrop]}));
+  assert.throws(()=>assertOverlayClosed({...closed,triggerFocused:false}));
 });
 
 function validSnapshot() {
@@ -343,6 +557,24 @@ async function connect(url, onEvent) {
   return { send, close: () => socket.close() };
 }
 
+
+function navigationChromeSnapshot() {
+  const rail = document.querySelector('.arise-docs-nav-rail');
+  const brand = rail?.querySelector('.arise-docs-nav-brand');
+  const links = rail?.querySelector('.arise-docs-nav-links');
+  const rect = box => box && [box.left,box.top,box.right,box.bottom];
+  const bounds = el => rect(el?.getBoundingClientRect());
+  const parts=[...(brand?.children??[])].map(el=>{
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    const box=range.getBoundingClientRect();
+    const hit=el.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+    return {box:bounds(el),text:rect(box),hit};
+  });
+  return {rail:bounds(rail),brand:bounds(brand),links:bounds(links),parts,
+    active:[...(links?.querySelectorAll('a[aria-current="page"]')??[])].map(el=>el.getAttribute('href'))};
+}
+
 function pageSnapshot() {
   const preview = document.querySelector('.arise-system-preview');
   const nav = document.querySelector('nav[aria-label="Primary"]');
@@ -512,7 +744,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     async function captureTop(width) {
       await evaluate('window.scrollTo({top: 0, left: 0, behavior: "instant"})');
       await settle();
-      assertSnapshot(await evaluate('(' + pageSnapshot.toString() + ')()'), width);
+      const state=await evaluate('(' + pageSnapshot.toString() + ')()');
+      assertSnapshot(state,width);
+      assertNavigationChrome(await evaluate('(' + navigationChromeSnapshot.toString() + ')()'));
+      await assertBrowserOutline(send,evaluate,{selector:'nav[aria-label="Primary"] > .arise-docs-nav-rail',cuts:[16,16,16,16],stroke:1,scroll:false});
+      await assertBrowserOutline(send,evaluate,{selector:'nav[aria-label="Primary"] a[aria-current="page"] > .arise-docs-nav-face',cuts:[8,8,0,0],stroke:1,scroll:false});
     }
     async function checkFrameState(effects, forced, reduced) {
       assertFrameState(await evaluate('(' + frameSnapshot.toString() + ')()'), effects, forced, reduced);
@@ -598,12 +834,229 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: actual inventory pointer selection, linked details and radio keyboard focus');
 
 
-    for (const width of [768, 320]) {
+    for (const width of [900, 832, 768, 320]) {
       await viewport(width);
       await captureTop(width);
       await checkInventory('merit');
       console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
     }
+
+    // Visit actual lazy showcase routes; no generated replacement elements.
+    await viewport(1440);
+    async function visit(path, predicate) {
+      const navigation=await send('Page.navigate',{url:origin+path});
+      assert.ok(!navigation.errorText,navigation.errorText);
+      await poll('real showcase '+path,()=>evaluate('location.pathname === '+JSON.stringify(path)+' && ('+predicate+')'));
+      await delay(1800); // route/grid stagger and asynchronous lazy mounts
+    }
+    await visit('/ui/button','document.querySelectorAll("[data-showcase-family] button").length === 21');
+    const families=await evaluate('[...document.querySelectorAll("[data-showcase-family]")].map(el=>el.dataset.showcaseFamily)');
+    assert.deepEqual(families,[...VERSIONS],'native button gallery must expose every canonical family');
+    assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed gallery button');
+    const angular='[data-showcase-family="angular-corner"] .arise-angular-button';
+    await assertBrowserOutline(send,evaluate,{selector:angular,cuts:[12,12,12,12],stroke:2});
+    await assertBrowserFont(evaluate,angular,'mono');
+    console.log('PASS: 21 actual button family mounts and angular gallery perimeter with fallback font stack');
+
+    await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
+    await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
+    console.log('PASS: input showcase header perimeter');
+
+    // Native keyboard navigation across actual header controls. The normal
+    // contrast witness compares unchanged pixels with a paint-only peer,
+    // not the diagnostic ring colors used by geometric acceptance.
+    const navAnchor='nav[aria-label="Primary"] a[aria-current="page"]';
+    const navFace=navAnchor+' > .arise-docs-nav-face';
+    const typeField='.arise-docs-showcase-controls select';
+    const effectsButton='.arise-docs-showcase-controls button[aria-label="Effects"]';
+    await assertActualNormalPaint(send,evaluate,{selector:navFace,scroll:false});
+    await assertActualNormalPaint(send,evaluate,{selector:typeField,pseudo:'',paint:'border-color'});
+    async function headerKeyboard(forced) {
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[href="/elements"]')+').focus()');
+      await tab();
+      if(forced) await assertForcedFocus(evaluate,{selector:navAnchor});
+      else await assertActualNormalPaint(send,evaluate,{selector:navAnchor,pseudo:'',paint:'outline-color',focused:true,minWidth:2,scroll:false});
+      await tab(); // Type
+      if(forced) await assertForcedFocus(evaluate,{selector:typeField});
+      else await assertActualNormalPaint(send,evaluate,{selector:typeField,pseudo:'',paint:'outline-color',focused:true,minWidth:2});
+      // Variant, Animation In, Animation Out, Effects. Genuine Tab events.
+      for(let i=0;i<4;i++) await tab();
+      assert.equal(await evaluate('document.querySelector('+JSON.stringify(effectsButton)+')?.getAttribute("aria-pressed")'),'false','focus must not toggle Effects');
+      if(forced) await assertForcedFocus(evaluate,{selector:effectsButton,pseudo:'::before',minWidth:3});
+      else {
+        await assertBrowserOutline(send,evaluate,{selector:effectsButton,cuts:[6,0,6,0],stroke:3,focused:true});
+        await assertActualNormalPaint(send,evaluate,{selector:effectsButton,focused:true,minWidth:3});
+      }
+    }
+    await headerKeyboard(false);
+    await setMedia(true,false);
+    await assertForcedFocus(evaluate,{selector:navFace,pseudo:'::before',minWidth:2,focused:false});
+    await headerKeyboard(true);
+    await setMedia(false,false);
+    console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
+
+
+    await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
+    for(const [family,cuts,stroke] of [
+      ['angular-corner',[12,12,12,12],2],
+      ['quantum-gate',[20,0,20,0],1],
+      ['honey-comb',[20,0,20,0],1],
+    ]) {
+      const selector='[data-showcase-family="'+family+'"] .cyber-shape-frame-after';
+      if(family==='angular-corner'||family==='quantum-gate') {
+        assert.equal(await evaluate('document.querySelector('+JSON.stringify(selector)+')?.dataset.type'),'outline','gallery must render the selected outline variant: '+family);
+      }
+      await assertBrowserOutline(send,evaluate,{selector,cuts,stroke,pseudo:'::after'});
+    }
+    console.log('PASS: actual symmetric and opposing cut card perimeters in three gallery families');
+
+    // Effects is a real setting: folded shimmer changes while the structural
+    // ring remains recognizable and normally painted in both states.
+    const qg='[data-showcase-family="quantum-gate"] .cyber-shape-frame-after';
+    const qgState=()=>evaluate('(()=>{const c=document.querySelector('+JSON.stringify(qg)+'),b=document.querySelector('+JSON.stringify(effectsButton)+'),fold=getComputedStyle(c,"::before"),ring=getComputedStyle(c,"::after");return {pressed:b.getAttribute("aria-pressed"),fold:fold.display,opacity:Number(fold.opacity),image:fold.backgroundImage,ring:ring.clipPath,color:ring.backgroundColor}})()');
+    const off=await qgState();
+    assert.equal(off.pressed,'false');assert.equal(off.fold,'none');assert.match(off.ring,/^polygon\(/);assert.ok(opaqueColor(off.color));
+    await click(effectsButton);
+    await poll('actual quantum card effects on',async()=>{const s=await qgState();return s.pressed==='true'&&s.fold!=='none'&&s.opacity>0&&s.image.startsWith('conic-gradient(')&&s.ring===off.ring&&s.color===off.color});
+    await click(effectsButton);
+    await poll('actual quantum card effects off',async()=>{const s=await qgState();return s.pressed==='false'&&s.fold==='none'&&s.ring===off.ring&&s.color===off.color});
+    console.log('PASS: actual Quantum Card optional shimmer toggles without losing the structural contour');
+
+    // The same actual gallery controls must select different structural and
+    // semantic variants. A source token check cannot prove visible contrast on
+    // the surrounding docs surface; inspect normal paint without diagnostic dye.
+    const angularCard='[data-showcase-family="angular-corner"] .cyber-shape-frame-after';
+    const honeyCard='[data-showcase-family="honey-comb"] .cyber-shape-frame-after';
+    const variantField='.arise-docs-showcase-controls select:has(option[value="neutral"])';
+    const cardSelection=()=>evaluate(`(() => {
+      const type=document.querySelector(${JSON.stringify(typeField)}),variant=document.querySelector(${JSON.stringify(variantField)});
+      const angular=document.querySelector(${JSON.stringify(angularCard)}),honey=document.querySelector(${JSON.stringify(honeyCard)});
+      const a=getComputedStyle(angular),h=getComputedStyle(honey);
+      return {controls:[type.value,variant.value],angularType:angular.dataset.type,angularVariant:angular.dataset.variant,
+        honeyType:honey.dataset.type,angularSurface:a.backgroundColor,honeyGrid:h.backgroundImage};
+    })()`);
+    async function chooseCard(type,variant) {
+      // Establish fixture state through the real controlled select events, not
+      // class/style mutation or direct component state injection.
+      for(const [selector,value] of [[typeField,type],[variantField,variant]]) {
+        await evaluate(`(() => {
+          const select=document.querySelector(${JSON.stringify(selector)}),value=${JSON.stringify(value)};
+          if(!select||![...select.options].some(option=>option.value===value)) throw Error('Missing real card option: '+value);
+          if(select.value!==value){select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));}
+        })()`);
+      }
+      await poll('actual card '+type+' / '+variant,async()=>{
+        const s=await cardSelection();
+        return s.controls[0]===type&&s.controls[1]===variant&&s.angularType===type&&s.angularVariant===variant&&s.honeyType===type;
+      });
+      await delay(400); // allow the actual cards' 300ms color transitions
+      const s=await cardSelection();
+      assert.deepEqual(s.controls,[type,variant]);
+      assert.equal(s.angularType,type);assert.equal(s.angularVariant,variant);assert.equal(s.honeyType,type);
+      assert.equal(opaqueColor(s.angularSurface),type==='default','actual Angular structural surface');
+      if(type==='outline') assert.equal(s.honeyGrid,'none','Honey outline must not retain the filled lattice');
+      else assert.match(s.honeyGrid,/radial-gradient\(.*linear-gradient\(/,'Honey default must retain its actual lattice');
+      await assertActualNormalPaint(send,evaluate,{selector:angularCard,pseudo:'::after',minWidth:2});
+    }
+    for(const variant of ['default','neutral']) for(const type of ['outline','default']) await chooseCard(type,variant);
+    // Restore the original route settings before other independent witnesses.
+    await chooseCard('outline','default');
+    console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+
+    // Actual pointerless gallery backdrops are not substitute hit masks.
+    const backingLayout=await evaluate(`(() => {
+      const card=document.querySelector('[data-showcase-family="angular-corner"]');
+      const label=card.querySelector('.arise-docs-version-tag');
+      const backing=card.querySelector('.arise-docs-version-backdrop');
+      const parent=getComputedStyle(backing.parentElement);
+      return {labelBottom:label.getBoundingClientRect().bottom,frameTop:backing.getBoundingClientRect().top,overflowX:parent.overflowX,overflowY:parent.overflowY};
+    })()`);
+    assert.ok(backingLayout.labelBottom<=backingLayout.frameTop+.5,'version tag must not cover the top perimeter');
+    assert.equal(backingLayout.overflowX,'visible','decorative frame shell must not clip its outline');
+    assert.equal(backingLayout.overflowY,'visible','decorative frame shell must not clip its outline');
+    await assertBrowserOutline(send,evaluate,{selector:'[data-showcase-family="angular-corner"] .arise-docs-version-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
+    await viewport(1440);
+    await visit('/ui','!!document.querySelector(".arise-docs-index-backdrop.cyber-shape-frame")');
+    await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-index-backdrop.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
+    console.log('PASS: actual gallery index and version card backing perimeters');
+
+    await viewport(1440);
+    await setMedia(false,false);
+    await visit('/panels','document.querySelectorAll("main [data-legacy-frame]").length === 7');
+    const legacy=(width,forced)=>poll('legacy panels '+width+' forced='+forced,async()=>{
+      const state=await evaluate('('+legacyPanelsSnapshot.toString()+')()');assertLegacyPanels(state,width,forced);return state;
+    });
+    const wide=await legacy(1440,false);
+    const paintLegacyNotches=async()=>{
+      for(const shape of ['v1','v3','v7']) await assertBrowserSvgStroke(send,evaluate,{
+        selector:'[data-legacy-frame="'+shape+'"]',expectedPoints:(w,h)=>getLegacyFramePoints(shape,w,h),
+      });
+    };
+    await paintLegacyNotches();
+    await viewport(320);
+    const narrow=await legacy(320,false);
+    assert.ok(narrow.frames.every((row,i)=>row.width < wide.frames[i].width && row.points!==wide.frames[i].points),'legacy SVG did not resize after viewport change');
+    await paintLegacyNotches();
+    console.log('PASS: actual irregular legacy SVG stroke joins and notches at 1440px and 320px');
+    await setMedia(true,false);
+    await legacy(320,true);
+    await setMedia(false,false);
+    console.log('PASS: actual seven legacy SVG panels, ResizeObserver geometry and forced-color stroke');
+
+
+
+    // Open actual gallery controls and validate portal ownership, accessible
+    // modal content, exactly one painted backdrop, real dismissal and focus.
+    await setMedia(false,true);
+    await viewport(1440);
+    async function overlayCase(family,config,closeText) {
+      const trigger='[data-showcase-family="'+family+'"] button';
+      const read=()=>evaluate('('+overlaySnapshot.toString()+')('+JSON.stringify(trigger)+')');
+      await click(trigger);
+      const first=await poll('first actual '+family+' '+config.title,async()=>{
+        const state=await read();return state.open?state:null;
+      });
+      assertOverlaySnapshot(first,config);
+      await poll('painted single '+family+' '+config.title,async()=>{
+        const state=await read();assertOverlaySnapshot(state,{...config,paint:true});return true;
+      });
+      if(config.geometry){
+        await assertBrowserOutline(send,evaluate,{selector:'[role="'+config.role+'"][data-state="open"]',...config.geometry,scroll:false});
+      }
+      if(closeText) {
+        const point=await evaluate('(()=>{const options=[...document.querySelectorAll('+JSON.stringify('[role="'+config.role+'"][data-state="open"] button')+')];const el=options.find(b=>b.textContent.trim()==='+JSON.stringify(closeText)+');if(!el)throw Error("Missing modal close action");const r=el.getBoundingClientRect();const x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,hit:el.contains(document.elementFromPoint(x,y))}})()');
+        assert.equal(point.hit,true,'actual modal close action is obscured');
+        const {x,y}=point;
+        await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+        await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+      } else {
+        const esc={key:'Escape',code:'Escape',windowsVirtualKeyCode:27,nativeVirtualKeyCode:27};
+        await send('Input.dispatchKeyEvent',{type:'keyDown',...esc});
+        await send('Input.dispatchKeyEvent',{type:'keyUp',...esc});
+      }
+      await poll('close and restore '+family+' '+config.title,async()=>{
+        const state=await read();assertOverlayClosed(state);return true;
+      });
+    }
+    const dialog={role:'dialog',title:'Dialog Title',description:'This is a dialog description with some sample text.'};
+    await visit('/ui/dialog','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{...dialog,shape:'angular',geometry:{cuts:[20,20,20,20],stroke:1}});
+    await overlayCase('pill',{...dialog,shape:'pill'},'Close');
+    await overlayCase('honey-comb',dialog);
+    await viewport(320);
+    await overlayCase('angular-corner',{...dialog,shape:'angular',geometry:{cuts:[20,20,20,20],stroke:1}},'Close');
+    await viewport(1440);
+    const alert={role:'alertdialog',title:'Are you sure?',description:'This action cannot be undone. This will permanently delete the item.'};
+    await visit('/ui/alert-dialog','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{...alert,shape:'angular',geometry:{cuts:[16,16,16,16],stroke:2}},'Cancel');
+    await overlayCase('pill',{...alert,shape:'pill'},'Cancel');
+    await visit('/ui/drawer','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{role:'dialog',title:'Drawer Title',description:'Drawer description and content.',handles:1,expectFocus:false});
+    await visit('/ui/sheet','document.querySelectorAll("[data-showcase-family] button").length===21');
+    await overlayCase('angular-corner',{role:'dialog',title:'Sheet Title',description:'Sheet description and content goes here.',shape:'angular'},'Close');
+    await setMedia(false,false);
+    console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));

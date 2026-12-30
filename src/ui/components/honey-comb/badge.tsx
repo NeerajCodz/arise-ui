@@ -1,21 +1,25 @@
+import { shapeFrameClass } from "../_shared/shape-frame";
+import { honeyBadgeVariant } from "./_panel-paint";
 
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+const badgeFrame = "cyber-shape-frame-after [--cyber-cut-tl:5px] [--cyber-cut-tr:0px] [--cyber-cut-br:5px] [--cyber-cut-bl:0px]";
+
 const badgeVariants = cva(
-  "inline-flex items-center border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 uppercase tracking-wider font-display",
+  `${badgeFrame} [--cyber-border-width:1px] inline-flex items-center px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 forced-colors:focus-visible:outline-solid forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-[-2px] forced-colors:focus-visible:[outline-color:Highlight] uppercase tracking-wider font-display`,
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-[var(--hc-accent)] text-black hover:bg-[var(--hc-accent)]/80",
+          "[--cyber-border-color:transparent] bg-[color-mix(in_srgb,var(--hc-accent)_40%,var(--hc-accent-bright))] text-black hover:brightness-110",
         secondary:
-          "border-transparent bg-[var(--hc-surface)] text-[var(--hc-accent)] hover:bg-[var(--hc-surface)]/80 border-[var(--hc-border)]",
+          "bg-[var(--hc-surface)] text-[var(--hc-text,var(--hc-text-primary))] hover:bg-[var(--hc-surface)]/80 [--cyber-border-color:color-mix(in_srgb,var(--hc-border)_40%,var(--hc-text,var(--hc-accent-bright)))]",
         destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-[var(--hc-accent)] border-[var(--hc-accent)]",
+          "[--cyber-border-color:transparent] bg-destructive text-black hover:brightness-110",
+        outline: "text-[var(--hc-text,var(--hc-text-primary))] [--cyber-border-color:color-mix(in_srgb,var(--hc-accent)_40%,var(--hc-text,var(--hc-accent-bright)))]",
       },
     },
     defaultVariants: {
@@ -28,13 +32,12 @@ export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof badgeVariants> {}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
+function Badge({ className, variant: requestedVariant, style, ...props }: BadgeProps) {
+  const variant = honeyBadgeVariant(requestedVariant);
   return (
     <div
-      className={cn(badgeVariants({ variant }), className)}
-      style={{
-        clipPath: "polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)",
-      }}
+      className={cn(badgeVariants({ variant }).replace(badgeFrame, shapeFrameClass(style, badgeFrame)), className)}
+      style={style}
       {...props}
     />
   )

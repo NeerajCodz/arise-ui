@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { ButtonProps, buttonVariants } from './button';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Pagination = ({ className, ...props }: React.ComponentProps<'nav'>) => (
   <nav
@@ -38,7 +38,7 @@ PaginationItem.displayName = 'PaginationItem';
 
 type PaginationLinkProps = {
   isActive?: boolean;
-  effects?: boolean;
+  effects?: NeonEffects;
 } & Pick<ButtonProps, 'size'> &
   React.ComponentProps<'a'>;
 
@@ -56,7 +56,7 @@ const PaginationLink = ({
         variant: isActive ? 'outline' : 'ghost',
         size,
       }),
-      isActive && effects && getNeonGlow(true),
+      isActive && getNeonGlow(effects),
       className
     )}
     {...paginationDomProps(props)}

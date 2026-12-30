@@ -18,9 +18,10 @@ export function TableShowcase() {
       componentName="Table"
       availableTypes={TABLE_TYPES}
       defaultType="default"
+      typeNotice="Striped rows are available in the Default family; other families retain their own row style."
       columns={3}
-      renderComponent={({ version, variant, effects }) => (
-        <Table version={version} variant={variant} effects={effects}>
+      renderComponent={({ version, type, variant, effects }) => (
+        <Table version={version} variant={variant} effects={effects} type={type === 'striped' && version === 'default' ? 'striped' : 'default'}>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>

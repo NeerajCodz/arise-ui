@@ -50,6 +50,9 @@ export function SonnerShowcase() {
         componentName="Sonner (Toast)"
         availableTypes={SONNER_TYPES}
         defaultType="default"
+        typeNotice="Choose a toast family below; separate color and effects controls are not connected to this toast preview."
+        availableVariants={['default']}
+        showEffectsControl={false}
         columns={4}
         versions={[...SONNER_SOURCE_VERSIONS]}
         renderComponent={({ version }) => (

@@ -20,7 +20,7 @@ const getVariantStyles = (variant: string = 'default') => {
     case 'primary': return 'border-[var(--ac-accent)]/30 border-t-[var(--ac-accent)]';
     case 'secondary': return 'border-[var(--text-secondary)]/30 border-t-[var(--text-secondary)]';
     case 'accent': return 'border-[var(--ac-accent)]/30 border-t-[var(--ac-accent)]';
-    case 'destructive': return 'border-[var(--ac-destructive)]/30 border-t-[var(--ac-destructive)]';
+    case 'destructive': return 'border-[var(--ac-danger)]/30 border-t-[var(--ac-danger)]';
     case 'ghost': return 'border-[var(--text-muted)]/30 border-t-[var(--text-muted)]';
     default: return 'border-[var(--ac-accent)]/30 border-t-[var(--ac-accent)]';
   }
@@ -34,7 +34,7 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         size={size}
         variant={variant}
         className={cn(
-          'animate-spin rounded-full border-t-transparent',
+          'animate-spin motion-reduce:animate-none rounded-full',
           getSizeStyles(size),
           getVariantStyles(variant),
           className

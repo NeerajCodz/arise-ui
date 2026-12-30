@@ -13,7 +13,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
       <div className={cn(terminalWindowEffectsClass(effects), 'relative')}>
         <NativeSelectBase
           className={cn(
-            'flex h-10 w-full appearance-none items-center justify-between rounded-none border border-[var(--tm-phosphor)] bg-[var(--tm-bg)] px-3 py-2 text-sm placeholder:text-[var(--tm-phosphor-dim)] focus:outline-none focus:ring-1 focus:ring-[var(--tm-phosphor)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--tm-phosphor)]',
+            'flex h-10 w-full items-center justify-between rounded-none border border-[var(--tm-phosphor)] bg-[var(--tm-bg)] px-3 py-2 text-sm placeholder:text-[var(--tm-phosphor-dim)] arise-forced-focus focus:outline-none focus:ring-1 focus:ring-[var(--tm-phosphor)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--tm-phosphor)]',
             className
           )}
           ref={ref}

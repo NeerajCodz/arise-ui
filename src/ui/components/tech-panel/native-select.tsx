@@ -14,7 +14,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
     return (
       <NativeSelectBase
         className={cn(techPanelEffectsClass(effects), 
-          'flex h-10 w-full items-center justify-between border border-[var(--tp-border-inner)] bg-[var(--tp-inset)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--tp-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] appearance-none rounded-none',
+          'flex h-10 w-full items-center justify-between border border-[var(--tp-border-inner)] bg-[var(--tp-inset)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] arise-forced-focus focus:outline-none focus:ring-1 focus:ring-[var(--tp-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] rounded-none',
           className
         )}
         style={{ } as React.CSSProperties}

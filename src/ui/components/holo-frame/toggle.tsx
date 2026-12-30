@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -5,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { holoFrameEffectsClass, type HoloFrameEffects } from './_effects';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-colors hover:bg-[var(--hf-surface)] hover:text-[var(--hf-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--hf-border-main)] data-[state=on]:text-[var(--hf-bg)] border border-[var(--hf-border-dim)] ring-offset-[var(--hf-bg)] ',
+  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-colors hover:bg-[var(--hf-surface)] hover:text-[var(--hf-text)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--hf-border-main)] data-[state=on]:text-[var(--hf-bg)] border border-[var(--hf-border-dim)] ring-offset-[var(--hf-bg)] ',
   {
     variants: {
       variant: {
@@ -29,11 +30,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> & { effects?: HoloFrameEffects } &
-    VariantProps<typeof toggleVariants>
->(({ className, effects = 'on', variant, size, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, effects = 'on', visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(holoFrameEffectsClass(effects), toggleVariants({ variant, size, className }))}
+    className={cn(holoFrameEffectsClass(effects), toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     style={{ } as React.CSSProperties}
     {...props}
   />

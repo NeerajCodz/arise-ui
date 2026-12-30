@@ -16,6 +16,8 @@ export interface ShowcaseTemplateProps {
   
   /** Available types for this component */
   availableTypes: string[];
+  typeNotice?: string;
+  showEffectsControl?: boolean;
   
   /** Default type */
   defaultType?: string;
@@ -38,12 +40,14 @@ export interface ShowcaseTemplateProps {
   columns?: 3 | 4 | 5;
   
   /** Custom versions list (defaults to ALL_VERSIONS) */
-  versions?: Version[];
+  versions?: readonly Version[];
 }
 
 export function ShowcaseTemplate({
   componentName,
   availableTypes,
+  typeNotice,
+  showEffectsControl = true,
   defaultType,
   availableVariants,
   defaultVariant = 'default',
@@ -83,7 +87,7 @@ export function ShowcaseTemplate({
         version,
         type: selectedType,
         variant: selectedVariant,
-        effects: effectsEnabled ? 'on' : undefined,
+        effects: effectsEnabled ? 'on' : 'off',
       });
 
       const effectClass = effectsEnabled ? 'transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]' : '';
@@ -99,10 +103,11 @@ export function ShowcaseTemplate({
   );
 
   return (
-    <div className="w-full flex flex-col items-center px-8 py-12">
+    <div className="w-full flex flex-col items-center px-0 sm:px-4 py-4 sm:py-8">
       <ShowcaseHeader
         componentName={componentName}
         availableTypes={availableTypes}
+        typeNotice={typeNotice}
         selectedType={selectedType}
         onTypeChange={setSelectedType}
         availableVariants={availableVariants}
@@ -112,6 +117,7 @@ export function ShowcaseTemplate({
         onAnimateIn={handleAnimateIn}
         onAnimateOut={handleAnimateOut}
         effectsEnabled={effectsEnabled}
+        showEffectsControl={showEffectsControl}
         onEffectsToggle={handleEffectsToggle}
       />
 

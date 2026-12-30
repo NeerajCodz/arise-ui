@@ -1,10 +1,10 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 interface DigitalClockProps extends React.HTMLAttributes<HTMLDivElement> {
-    effects?: boolean;
+    effects?: NeonEffects;
 }
 
 const DigitalClock = React.forwardRef<HTMLDivElement, DigitalClockProps>(
@@ -22,7 +22,7 @@ const DigitalClock = React.forwardRef<HTMLDivElement, DigitalClockProps>(
         className={cn(
           "flex items-center justify-center rounded-none border-2 border-[var(--ne-primary)] bg-[var(--ne-bg)] px-4 py-2 font-mono text-2xl text-[var(--ne-primary)]",
           getNeonGlow(effects, 'text'),
-          effects && getNeonGlow(true),
+          getNeonGlow(effects),
           className
         )}
         {...props}

@@ -26,7 +26,7 @@ const getGlassEffects = (visualType: string | null | undefined, effects: HoloFra
 };
 
 export const buttonVariants = cva(
-  'font-sans font-medium tracking-wide transition-all duration-300 ease-out inline-flex items-center justify-center whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--hf-bg)] disabled:opacity-50 disabled:pointer-events-none rounded-md backdrop-blur-md',
+  'font-sans font-medium tracking-wide transition-all duration-300 ease-out inline-flex items-center justify-center whitespace-nowrap arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--hf-bg)] disabled:opacity-50 disabled:pointer-events-none rounded-md backdrop-blur-md',
   {
     variants: {
       visualType: {

@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { ToggleGroupPrimitive } from '../_base/toggle-group';
 import { VariantProps } from 'class-variance-authority';
@@ -8,14 +9,14 @@ import { terminalWindowEffectsClass, type TerminalWindowEffects } from './_effec
 const ToggleGroup = React.forwardRef<
   React.ComponentRef<typeof ToggleGroupPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof ToggleGroupPrimitive.Root> &
-    VariantProps<typeof toggleVariants> & { effects?: TerminalWindowEffects }
->(({ className, variant, size, children, effects = 'on', ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput & { effects?: TerminalWindowEffects }
+>(({ className, visualType, variant, size, children, effects = 'on', ...props }, ref) => (
   <ToggleGroupPrimitive.Root
     ref={ref}
-    className={cn(terminalWindowEffectsClass(effects), 'flex items-center justify-center gap-1', className)}
+    className={cn(terminalWindowEffectsClass(effects), 'flex data-[orientation=vertical]:flex-col items-center justify-center gap-1', className)}
     {...props}
   >
-    <ToggleGroupContext.Provider value={{ variant, size }}>
+    <ToggleGroupContext.Provider value={{ variant, size, visualType }}>
       {children}
     </ToggleGroupContext.Provider>
   </ToggleGroupPrimitive.Root>
@@ -23,7 +24,7 @@ const ToggleGroup = React.forwardRef<
 ToggleGroup.displayName = ToggleGroupPrimitive.Root.displayName;
 
 const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants>
+  VariantProps<typeof toggleVariants> & ToggleStructureInput
 >({
   size: 'default',
   variant: 'default',
@@ -32,8 +33,8 @@ const ToggleGroupContext = React.createContext<
 const ToggleGroupItem = React.forwardRef<
   React.ComponentRef<typeof ToggleGroupPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof ToggleGroupPrimitive.Item> &
-    VariantProps<typeof toggleVariants> & { effects?: TerminalWindowEffects }
->(({ className, children, variant, size, effects = 'on', ...props }, ref) => {
+    VariantProps<typeof toggleVariants> & ToggleStructureInput & { effects?: TerminalWindowEffects }
+>(({ className, children, visualType, variant, size, effects = 'on', ...props }, ref) => {
   const context = React.useContext(ToggleGroupContext);
 
   return (
@@ -41,7 +42,7 @@ const ToggleGroupItem = React.forwardRef<
       ref={ref}
       className={cn(terminalWindowEffectsClass(effects), 
         toggleVariants({
-          variant: context.variant || variant,
+          variant: resolveToggleStructure(context.visualType ?? visualType, context.variant || variant),
           size: context.size || size,
         }),
         className

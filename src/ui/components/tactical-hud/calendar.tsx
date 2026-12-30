@@ -34,20 +34,20 @@ export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
           table: 'w-full border-collapse space-y-1',
           head_row: 'flex',
           head_cell:
-            'text-[var(--th-muted)] w-9 font-normal text-[0.8rem] uppercase tracking-wide font-sans',
+            'text-[var(--th-text-dim)] w-9 font-normal text-[0.8rem] uppercase tracking-wide font-sans',
           row: 'flex w-full mt-2',
           cell: 'h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected])]:bg-[var(--th-primary)]/10 first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20',
           day: cn(
             buttonVariants({ visualType: 'ghost' }),
-            'h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-[var(--th-primary)]/20 hover:text-[var(--th-active)] transition-colors data-[selected]:bg-[var(--th-primary)] data-[selected]:text-[var(--th-bg)]'
+            'h-9 w-9 p-0 font-normal aria-selected:opacity-100 hover:bg-[var(--th-primary)]/20 hover:text-[var(--th-accent)] transition-colors data-[selected]:bg-[var(--th-primary)] data-[selected]:text-[var(--th-bg)]'
           ),
           day_range_end: 'day-range-end',
           day_selected:
             'bg-[var(--th-primary)] text-[var(--th-bg)] hover:bg-[var(--th-primary)] hover:text-[var(--th-bg)] focus:bg-[var(--th-primary)] focus:text-[var(--th-bg)] font-bold',
           day_today: 'bg-[var(--th-surface)] text-[var(--th-primary)] ring-1 ring-[var(--th-primary)]',
           day_outside:
-            'day-outside text-[var(--th-muted)] opacity-50 aria-selected:bg-[var(--th-primary)]/50 aria-selected:text-[var(--th-muted)] aria-selected:opacity-30',
-          day_disabled: 'text-[var(--th-muted)] opacity-50',
+            'day-outside text-[var(--th-text-dim)] opacity-50 aria-selected:bg-[var(--th-primary)]/50 aria-selected:text-[var(--th-text-dim)] aria-selected:opacity-30',
+          day_disabled: 'text-[var(--th-text-dim)] opacity-50',
           day_range_middle:
             'aria-selected:bg-[var(--th-primary)]/10 aria-selected:text-[var(--th-primary)]',
           day_hidden: 'invisible',

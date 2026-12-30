@@ -13,7 +13,7 @@ export const AspectRatio = React.forwardRef<React.ComponentRef<typeof AspectRati
     <AspectRatioBase
       ref={ref}
       style={{ ...style }}
-      className={cn(tacticalHudEffectsClass(effects), ' overflow-hidden bg-[var(--th-surface)] border border-[var(--th-hex-line)]', className)}
+      className={cn(tacticalHudEffectsClass(effects), ' overflow-hidden bg-[var(--th-surface)] border border-[var(--th-bracket)]', className)}
       {...props}
     />
   )

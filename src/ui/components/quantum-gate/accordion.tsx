@@ -26,10 +26,11 @@ const AccordionItem = React.forwardRef<React.ComponentRef<typeof AccordionPrimit
       ref={ref}
       style={{ '--fold': '12px', ...style } as React.CSSProperties}
       className={cn(quantumGateEffectsClass(effects), 
-        'border border-(--qg-border) bg-(--qg-surface) transition-all',
-        'data-[state=open]:border-(--qg-iris-1) data-[state=open]:bg-(--qg-surface)/80',
-        'relative before:absolute before:inset-0 before:bg-linear-to-r before:from-transparent before:via-(--qg-iris-1)/10 before:to-transparent before:opacity-0 hover:before:opacity-100 before:transition-opacity',
-        '[clip-path:polygon(var(--fold)_0%,100%_0%,100%_calc(100%-var(--fold)),calc(100%-var(--fold))_100%,0%_100%,0%_var(--fold))]',
+        '[--cyber-border-width:1px] [--cyber-border-color:var(--qg-border)] bg-(--qg-surface) transition-all',
+        'data-[state=open]:[--cyber-border-color:var(--qg-iris-1)] data-[state=open]:bg-(--qg-surface)/80',
+        effects === 'off' && 'before:!hidden',
+        'relative before:pointer-events-none before:absolute before:inset-0 before:bg-linear-to-r before:from-transparent before:via-(--qg-iris-1)/10 before:to-transparent before:opacity-0 hover:before:opacity-100 before:transition-opacity',
+        'cyber-shape-frame-after [--cyber-cut-tl:var(--fold)] [--cyber-cut-tr:0px] [--cyber-cut-br:var(--fold)] [--cyber-cut-bl:0px]',
         className
       )}
       {...props}
@@ -44,7 +45,7 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
       <AccordionTriggerBase
         ref={ref}
         className={cn(quantumGateEffectsClass(effects), 
-          'flex flex-1 items-center justify-between px-6 py-4 font-sans font-bold uppercase tracking-wider transition-all hover:text-(--qg-iris-1) [&[data-state=open]>svg]:rotate-180 text-(--text-primary)',
+          'focus-visible:outline-2 focus-visible:outline-offset-[-9px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-6 py-4 font-sans font-bold uppercase tracking-wider transition-all hover:text-(--qg-iris-1) [&[data-state=open]>svg]:rotate-180 text-(--text-primary)',
           className
         )}
         {...props}

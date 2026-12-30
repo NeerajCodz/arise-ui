@@ -17,10 +17,10 @@ export function CardShowcase() {
       renderComponent={({ version, type, variant, effects }) => (
         <Card
           version={version}
-          uiType={type}
+          type={type === 'outline' || type === 'solid' ? type : 'default'}
           variant={variant}
           effects={effects}
-          className="w-64"
+          className="w-full max-w-64 min-w-0"
         >
           <div className="p-6">
             <h3 className="text-lg font-bold mb-2">Card Title</h3>

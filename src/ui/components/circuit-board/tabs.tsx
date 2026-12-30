@@ -23,7 +23,7 @@ const TabsTrigger = React.forwardRef<React.ComponentRef<typeof TabsTriggerBase>,
     <TabsTriggerBase
       ref={ref}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-none px-3 py-1.5 text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--cb-trace-dim)]/20 data-[state=active]:text-[var(--cb-trace-lit)] data-[state=active]:shadow-[0_0_10px_var(--cb-trace)] font-mono uppercase tracking-widest',
+        'inline-flex items-center justify-center whitespace-nowrap rounded-none px-3 py-1.5 text-sm font-medium ring-offset-background transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--cb-trace-dim)]/20 data-[state=active]:text-[var(--cb-trace-lit)] data-[state=active]:shadow-[0_0_10px_var(--cb-trace)] font-mono uppercase tracking-widest',
         className
       )}
       {...props}
@@ -37,7 +37,7 @@ const TabsContent = React.forwardRef<React.ComponentRef<typeof TabsContentBase>,
     <TabsContentBase
       ref={ref}
       className={cn(
-        'mt-2 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] focus-visible:ring-offset-2 font-mono',
+        'mt-2 ring-offset-background arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] focus-visible:ring-offset-2 font-mono',
         className
       )}
       {...props}

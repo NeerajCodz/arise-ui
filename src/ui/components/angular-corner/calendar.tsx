@@ -8,15 +8,12 @@ export type CalendarProps = React.ComponentProps<typeof DayPicker> & {
     variant?: string;
 };
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 export const Calendar = React.forwardRef<HTMLDivElement, CalendarProps>(
   ({ className, classNames, showOutsideDays = true, visualType = 'default', variant, ...props }, _ref) => {
     return (
       <DayPicker
         showOutsideDays={showOutsideDays}
-        className={cn('p-3 bg-[var(--ac-surface)] border border-[var(--ac-border)] font-mono', className)}
-        style={{ clipPath: AC_CLIP_PATH, '--corner': '12px' } as React.CSSProperties}
+        className={cn('p-3 bg-[var(--ac-surface)] cyber-shape-frame-after [--cyber-cut-tl:12px] [--cyber-cut-tr:12px] [--cyber-cut-br:12px] [--cyber-cut-bl:12px] [--cyber-border-width:1px] [--cyber-border-color:var(--ac-border)] font-mono', className)}
         classNames={{
           months: 'flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0',
           month: 'space-y-4',

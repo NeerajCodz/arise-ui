@@ -2,7 +2,7 @@ import * as React from 'react';
 import { AlertDialogPrimitive } from '../_base/alert-dialog';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from './button';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const AlertDialog = AlertDialogPrimitive.Root;
 
@@ -27,7 +27,7 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <AlertDialogPortal>
     <AlertDialogOverlay />
@@ -76,7 +76,7 @@ AlertDialogFooter.displayName = 'AlertDialogFooter';
 
 const AlertDialogTitle = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Title> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Title> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <AlertDialogPrimitive.Title
     ref={ref}

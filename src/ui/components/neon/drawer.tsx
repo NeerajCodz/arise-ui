@@ -2,7 +2,7 @@ import * as React from 'react';
 import { DrawerPrimitive } from '../_base/drawer';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Drawer = ({
   shouldScaleBackground = true,
@@ -35,7 +35,7 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, children, effects = true, ...props }, ref) => (
   <DrawerPortal>
     <DrawerOverlay />
@@ -80,7 +80,7 @@ DrawerFooter.displayName = 'DrawerFooter';
 
 const DrawerTitle = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Title> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Title> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <DrawerPrimitive.Title
     ref={ref}

@@ -29,7 +29,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(tacticalHudEffectsClass(effects), 
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--th-bg)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--th-primary)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--th-primary)] data-[state=active]:text-[var(--th-bg)] data-[state=active]:shadow-sm ',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--th-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--th-primary)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--th-primary)] data-[state=active]:text-[var(--th-bg)] data-[state=active]:shadow-sm ',
       className
     )}
     style={{ ...bracketsStyle, '--corner': '2px', '--width': '1px', '--pip': '0px' } as React.CSSProperties}
@@ -45,7 +45,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(tacticalHudEffectsClass(effects), 
-      'mt-4 ring-offset-[var(--th-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--th-primary)] focus-visible:ring-offset-2 p-4 bg-[var(--th-surface)] ',
+      'mt-4 ring-offset-[var(--th-bg)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--th-primary)] focus-visible:ring-offset-2 p-4 bg-[var(--th-surface)] ',
       className
     )}
     style={{ ...bracketsStyle, ...style }}

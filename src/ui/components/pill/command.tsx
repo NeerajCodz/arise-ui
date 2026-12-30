@@ -4,8 +4,6 @@ import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent } from './dialog';
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const Command = React.forwardRef<
   React.ComponentRef<typeof CommandPrimitive>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive>
@@ -13,10 +11,9 @@ const Command = React.forwardRef<
   <CommandPrimitive
     ref={ref}
     className={cn(
-      'flex h-full w-full flex-col overflow-hidden bg-[var(--ac-surface)] text-[var(--text-primary)] border border-[var(--ac-border)]',
+      'rounded-xl border border-[var(--ac-border,var(--color-border))] flex h-full w-full flex-col overflow-hidden bg-[var(--ac-surface,var(--color-card))] text-[var(--text-primary)]',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}
     {...props}
   />
 ));
@@ -45,7 +42,7 @@ const CommandInput = React.forwardRef<
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        'flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono',
+        'flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono',
         className
       )}
       {...props}
@@ -112,7 +109,7 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none aria-selected:bg-[var(--ac-accent)] aria-selected:text-[var(--ac-bg)] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 font-mono transition-colors',
+      'group relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none aria-selected:bg-[var(--ac-accent)] aria-selected:text-[var(--df-accent-foreground,var(--color-accent-foreground))] aria-selected:outline-solid aria-selected:outline-2 aria-selected:outline-offset-[-2px] aria-selected:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:aria-selected:[outline:2px_solid_Highlight] forced-colors:aria-selected:[outline-offset:-2px] data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 font-mono transition-colors',
       className
     )}
     {...props}
@@ -127,7 +124,7 @@ const CommandShortcut = ({
   return (
     <span
       className={cn(
-        'ml-auto text-xs tracking-widest text-[var(--text-muted)] group-aria-selected:text-[var(--ac-bg)]',
+        'ml-auto text-xs tracking-widest text-[var(--text-muted)] group-aria-selected:text-[var(--df-accent-foreground,var(--color-accent-foreground))]',
         className
       )}
       {...props}

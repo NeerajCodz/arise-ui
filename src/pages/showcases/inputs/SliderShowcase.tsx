@@ -5,7 +5,7 @@
 import { Slider } from '@/ui/handlers/slider';
 import { ShowcaseTemplate } from '../_components';
 
-const SLIDER_TYPES = ['default', 'outline'];
+const SLIDER_TYPES = ['default', 'vertical'];
 
 export function SliderShowcase() {
   return (
@@ -13,7 +13,7 @@ export function SliderShowcase() {
       componentName="Slider"
       availableTypes={SLIDER_TYPES}
       defaultType="default"
-      renderComponent={({ version, variant, effects }) => (
+      renderComponent={({ version, type, variant, effects }) => (
         <Slider
           version={version}
           variant={variant}
@@ -21,7 +21,8 @@ export function SliderShowcase() {
           defaultValue={[50]}
           max={100}
           step={1}
-          className="w-full"
+          orientation={type === 'vertical' ? 'vertical' : 'horizontal'}
+          className={type === 'vertical' ? 'h-32' : 'w-full'}
         />
       )}
     />

@@ -37,7 +37,7 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         size={size}
         variant={variant}
         className={cn(holoFrameEffectsClass(effects), 
-          'animate-spin rounded-full border-t-transparent',
+          'animate-spin motion-reduce:animate-none rounded-full',
           getSizeStyles(size),
           getVariantStyles(variant),
           className

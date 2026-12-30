@@ -2,10 +2,10 @@ import * as React from 'react';
 import { KbdBase } from '../_base/kbd';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 export interface KbdProps extends React.HTMLAttributes<HTMLElement> {
-  effects?: boolean;
+  effects?: NeonEffects;
 }
 
 const Kbd = React.forwardRef<HTMLElement, KbdProps>(

@@ -103,7 +103,7 @@ export const Sidebar = React.forwardRef<HTMLDivElement, SidebarWithEffects<Sideb
       return (
         <div
           className={cn(tacticalHudEffectsClass(effects), 
-            "flex h-full w-[var(--sidebar-width)] flex-col bg-[var(--th-surface)] text-[var(--text-primary)] border-r border-[var(--th-hex-line)]",
+            "flex h-full w-[var(--sidebar-width)] flex-col bg-[var(--th-surface)] text-[var(--text-primary)] border-r border-[var(--th-bracket)]",
             className
           )}
           ref={ref}
@@ -159,14 +159,14 @@ export const Sidebar = React.forwardRef<HTMLDivElement, SidebarWithEffects<Sideb
               : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+_2px)]"
-              : "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[side=left]:border-r group-data-[side=right]:border-l border-[var(--th-hex-line)]",
+              : "group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] group-data-[side=left]:border-r group-data-[side=right]:border-l border-[var(--th-bracket)]",
             className
           )}
           {...props}
         >
           <div
             data-sidebar="sidebar"
-            className="flex h-full w-full flex-col bg-[var(--th-surface)] group-data-[variant=floating]:rounded-md group-data-[variant=floating]:border group-data-[variant=floating]:border-[var(--th-hex-line)] group-data-[variant=floating]:shadow"
+            className="flex h-full w-full flex-col bg-[var(--th-surface)] group-data-[variant=floating]:rounded-md group-data-[variant=floating]:border group-data-[variant=floating]:border-[var(--th-bracket)] group-data-[variant=floating]:shadow"
           >
             {children}
           </div>
@@ -213,7 +213,7 @@ export const SidebarRail = React.forwardRef<HTMLButtonElement, SidebarWithEffect
         onClick={toggleSidebar}
         title="Toggle Sidebar"
         className={cn(tacticalHudEffectsClass(effects), 
-          "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-[var(--th-hex-line)] group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
+          "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-[var(--th-bracket)] group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
           "[[data-side=left]_&]:cursor-w-resize [[data-side=right]_&]:cursor-e-resize",
           "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
           "group-data-[collapsible=offcanvas]:hover:bg-[var(--th-surface)]",
@@ -315,7 +315,7 @@ export const SidebarGroupLabel = React.forwardRef<HTMLDivElement, SidebarWithEff
         ref={ref}
         data-sidebar="group-label"
         className={cn(tacticalHudEffectsClass(effects), 
-          "duration-200 flex h-8 shrink-0 items-center rounded px-2 text-xs font-sans font-medium text-[var(--text-muted)] uppercase tracking-wider outline-none ring-[var(--th-plasma-1)] transition-[margin,opa] ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+          "duration-200 flex h-8 shrink-0 items-center rounded px-2 text-xs font-sans font-medium text-[var(--text-muted)] uppercase tracking-wider outline-none ring-[var(--th-accent)] transition-[margin,opa] ease-linear arise-forced-focus focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className
         )}
@@ -400,7 +400,7 @@ export const SidebarMenuButton = React.forwardRef<
         data-size={size}
         data-active={isActive}
         className={cn(tacticalHudEffectsClass(effects), 
-          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-sm p-2 text-left text-sm outline-none ring-[var(--th-plasma-1)] transition-[width,height,padding] hover:bg-[var(--th-surface)] hover:text-[var(--text-primary)] focus-visible:ring-2 active:bg-[var(--th-surface)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--th-plasma-1)] data-[active=true]:font-medium data-[active=true]:text-[var(--th-bg)]",
+          "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-sm p-2 text-left text-sm outline-none ring-[var(--th-accent)] transition-[width,height,padding] hover:bg-[var(--th-surface)] hover:text-[var(--text-primary)] arise-forced-focus focus-visible:ring-2 active:bg-[var(--th-surface)] active:text-[var(--text-primary)] disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-[var(--th-accent)] data-[active=true]:font-medium data-[active=true]:text-[var(--th-bg)]",
           "data-[state=open]:hover:bg-[var(--th-surface)] data-[state=open]:hover:text-[var(--text-primary)]",
           "font-sans",
           size === "sm" && "text-xs h-7",
@@ -440,7 +440,7 @@ export const SidebarMenuSub = React.forwardRef<HTMLUListElement, SidebarWithEffe
         ref={ref}
         data-sidebar="menu-sub"
         className={cn(tacticalHudEffectsClass(effects), 
-          "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-[var(--th-hex-line)] px-2.5 py-0.5",
+          "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-l border-[var(--th-bracket)] px-2.5 py-0.5",
           "group-data-[collapsible=icon]:hidden",
           className
         )}

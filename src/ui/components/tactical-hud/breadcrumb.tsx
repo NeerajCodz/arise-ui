@@ -19,7 +19,7 @@ const BreadcrumbList = React.forwardRef<HTMLOListElement, React.ComponentPropsWi
   ({ className, effects = 'on', ...props }, ref) => (
     <BreadcrumbListBase
       ref={ref}
-      className={cn(tacticalHudEffectsClass(effects), 'flex flex-wrap items-center gap-1.5 break-words text-sm text-[var(--th-muted)]', className)}
+      className={cn(tacticalHudEffectsClass(effects), 'flex flex-wrap items-center gap-1.5 break-words text-sm text-[var(--th-text-dim)]', className)}
       {...props}
     />
   )

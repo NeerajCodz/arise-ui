@@ -4,7 +4,7 @@ import * as React from 'react';
 import { ButtonBase, type ButtonBaseProps } from '../_base/button';
 
 export const buttonVariants = cva(
-  'font-mono font-bold uppercase tracking-wider transition-all duration-300 ease-out inline-flex items-center justify-center whitespace-nowrap rounded-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--dp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-bg)] disabled:opacity-50 disabled:pointer-events-none',
+  'font-mono font-bold uppercase tracking-wider transition-all duration-300 ease-out inline-flex items-center justify-center whitespace-nowrap rounded-none arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--dp-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--dp-bg)] disabled:opacity-50 disabled:pointer-events-none',
   {
     variants: {
       visualType: {

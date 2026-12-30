@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
 const textareaVariants = cva(
-  'flex w-full rounded-none border px-3 py-2 text-sm shadow-sm font-mono placeholder:text-[var(--text-muted)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--br-accent)] disabled:cursor-not-allowed disabled:opacity-50',
+  'flex w-full rounded-none border px-3 py-2 text-sm shadow-sm font-mono placeholder:text-[var(--text-muted)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--br-accent)] disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       type: {

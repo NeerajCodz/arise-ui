@@ -51,7 +51,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         inputSize={inputSize}
         invalid={invalid}
         className={cn(
-          'w-full transition-all duration-150 outline-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--df-text)]',
+          'w-full transition-all duration-150 arise-forced-focus outline-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--df-text)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
           'focus:ring-2 focus:ring-offset-0 focus:ring-offset-[var(--df-bg)]', // Ring styles
           getVisualTypeStyles(visualType, invalid),

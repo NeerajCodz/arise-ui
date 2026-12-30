@@ -3,8 +3,6 @@ import { MenubarPrimitive } from '../_base/menubar';
 import { CheckIcon, ChevronRightIcon, DotFilledIcon } from '../_base/menubar';
 import { cn } from '@/lib/utils';
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
-
 const Menubar = React.forwardRef<
   React.ComponentRef<typeof MenubarPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof MenubarPrimitive.Root>
@@ -12,10 +10,9 @@ const Menubar = React.forwardRef<
   <MenubarPrimitive.Root
     ref={ref}
     className={cn(
-      'flex h-12 items-center space-x-1 border border-[var(--ac-border)] bg-[var(--ac-surface)] p-1 [--corner:6px]',
+      'flex h-12 items-center space-x-1 border border-[color:color-mix(in_srgb,var(--ac-border,var(--color-border))_40%,var(--ac-text,var(--ac-edge-light,var(--color-foreground))))] bg-[var(--ac-surface)] p-1 rounded-full',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
@@ -38,10 +35,9 @@ const MenubarTrigger = React.forwardRef<
   <MenubarPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex cursor-default select-none items-center px-3 py-1 text-sm font-mono font-medium outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--ac-bg)] [--corner:4px]',
+      'flex cursor-default select-none items-center px-3 py-1 text-sm font-mono font-medium outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--df-accent-foreground,var(--color-accent-foreground))] rounded-full',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
@@ -56,15 +52,16 @@ const MenubarSubTrigger = React.forwardRef<
   <MenubarPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      'flex cursor-default select-none items-center px-2 py-1.5 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--ac-bg)] [--corner:4px]',
+      'flex cursor-default select-none items-center px-2 py-1.5 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--df-accent-foreground,var(--color-accent-foreground))] rounded-full',
       inset && 'pl-8',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   >
-    {children}
-    <ChevronRightIcon className="ml-auto h-4 w-4" />
+    {props.asChild ? children : <>
+      {children}
+      <ChevronRightIcon className="ml-auto h-4 w-4" />
+    </>}
   </MenubarPrimitive.SubTrigger>
 ));
 MenubarSubTrigger.displayName = MenubarPrimitive.SubTrigger.displayName;
@@ -76,10 +73,9 @@ const MenubarSubContent = React.forwardRef<
   <MenubarPrimitive.SubContent
     ref={ref}
     className={cn(
-      'z-50 min-w-[8rem] overflow-hidden border border-[var(--ac-border)] bg-[var(--ac-surface)] p-1 text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [--corner:8px]',
+      'z-50 min-w-[8rem] overflow-hidden border border-[color:color-mix(in_srgb,var(--ac-border,var(--color-border))_40%,var(--ac-text,var(--ac-edge-light,var(--color-foreground))))] bg-[var(--ac-surface)] p-1 text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none rounded-xl',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
@@ -100,10 +96,9 @@ const MenubarContent = React.forwardRef<
         alignOffset={alignOffset}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 min-w-[12rem] overflow-hidden border border-[var(--ac-border)] bg-[var(--ac-surface)] p-1 text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [--corner:8px]',
+          'z-50 min-w-[12rem] overflow-hidden border border-[color:color-mix(in_srgb,var(--ac-border,var(--color-border))_40%,var(--ac-text,var(--ac-edge-light,var(--color-foreground))))] bg-[var(--ac-surface)] p-1 text-[var(--text-primary)] shadow-md data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none rounded-xl',
           className
         )}
-        style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
         {...props}
       />
     </MenubarPrimitive.Portal>
@@ -120,11 +115,10 @@ const MenubarItem = React.forwardRef<
   <MenubarPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [--corner:2px]',
+      'relative flex cursor-default select-none items-center px-2 py-1.5 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 rounded-lg',
       inset && 'pl-8',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   />
 ));
@@ -137,19 +131,21 @@ const MenubarCheckboxItem = React.forwardRef<
   <MenubarPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [--corner:2px]',
+      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 rounded-lg',
       className
     )}
     checked={checked}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <MenubarPrimitive.ItemIndicator>
-        <CheckIcon className="h-4 w-4" />
-      </MenubarPrimitive.ItemIndicator>
-    </span>
-    {children}
+    {props.asChild ? children : <>
+      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+        <MenubarPrimitive.ItemIndicator className="group/choice-indicator">
+          <CheckIcon aria-hidden="true" className="h-4 w-4 group-data-[state=indeterminate]/choice-indicator:hidden" />
+          <span aria-hidden="true" className="hidden h-0.5 w-3 bg-current group-data-[state=indeterminate]/choice-indicator:block forced-colors:bg-[CanvasText] forced-colors:[forced-color-adjust:none]" />
+        </MenubarPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </>}
   </MenubarPrimitive.CheckboxItem>
 ));
 MenubarCheckboxItem.displayName = MenubarPrimitive.CheckboxItem.displayName;
@@ -161,18 +157,19 @@ const MenubarRadioItem = React.forwardRef<
   <MenubarPrimitive.RadioItem
     ref={ref}
     className={cn(
-      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [--corner:2px]',
+      'relative flex cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm font-mono outline-none focus:bg-[var(--ac-accent)] focus:text-[var(--df-accent-foreground,var(--color-accent-foreground))] focus:outline-solid focus:outline-2 focus:outline-offset-[-2px] focus:outline-[var(--df-accent-foreground,var(--color-accent-foreground))] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 rounded-lg',
       className
     )}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
     {...props}
   >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <MenubarPrimitive.ItemIndicator>
-        <DotFilledIcon className="h-4 w-4 fill-current" />
-      </MenubarPrimitive.ItemIndicator>
-    </span>
-    {children}
+    {props.asChild ? children : <>
+      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+        <MenubarPrimitive.ItemIndicator>
+          <DotFilledIcon className="h-4 w-4 fill-current" />
+        </MenubarPrimitive.ItemIndicator>
+      </span>
+      {children}
+    </>}
   </MenubarPrimitive.RadioItem>
 ));
 MenubarRadioItem.displayName = MenubarPrimitive.RadioItem.displayName;

@@ -1,10 +1,11 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center rounded-xl text-base font-medium ring-offset-[var(--lg-bg)] transition-colors hover:bg-[var(--lg-surface)] hover:text-[var(--lg-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--lg-accent)] data-[state=on]:text-white',
+  'inline-flex items-center justify-center rounded-xl text-base font-medium ring-offset-[var(--lg-bg)] transition-colors hover:bg-[var(--lg-surface)] hover:text-[var(--lg-text)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lg-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--lg-accent)] data-[state=on]:text-white',
   {
     variants: {
       variant: {
@@ -28,11 +29,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
-    VariantProps<typeof toggleVariants>
->(({ className, variant, size, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(toggleVariants({ variant, size, className }))}
+    className={cn(toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     {...props}
   />
 ));

@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 import { ChevronDown } from 'lucide-react';
 import { NavigationMenuBase, NavigationMenuListBase, NavigationMenuItemBase, NavigationMenuContentBase, NavigationMenuTriggerBase, NavigationMenuLinkBase, NavigationMenuIndicatorBase, NavigationMenuViewportBase } from '@/ui/components/_base/navigation-menu';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const navigationMenuTriggerStyle = cva(
   'group inline-flex h-10 w-max items-center justify-center bg-[var(--ne-bg)] px-4 py-2 text-sm font-medium transition-colors hover:bg-[var(--ne-primary)]/10 hover:text-[var(--ne-primary)] focus:bg-[var(--ne-primary)]/10 focus:text-[var(--ne-primary)] focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-[var(--ne-primary)]/20 data-[state=open]:bg-[var(--ne-primary)]/20 font-display uppercase tracking-widest'
@@ -47,7 +47,7 @@ const NavigationMenuItem = NavigationMenuItemBase;
 const NavigationMenuTrigger = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuTriggerBase>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuTriggerBase> & {
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 >(({ className, children, effects = true, ...props }, ref) => (
   <NavigationMenuTriggerBase
@@ -89,7 +89,7 @@ const NavigationMenuLink = NavigationMenuLinkBase;
 const NavigationMenuViewport = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuViewportBase>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuViewportBase> & {
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 >(({ className, effects = true, ...props }, ref) => (
   <div className={cn('absolute left-0 top-full flex justify-center')}>
@@ -109,7 +109,7 @@ NavigationMenuViewport.displayName = 'NavigationMenuViewport';
 const NavigationMenuIndicator = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuIndicatorBase>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuIndicatorBase> & {
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 >(({ className, effects = true, ...props }, ref) => (
   <NavigationMenuIndicatorBase

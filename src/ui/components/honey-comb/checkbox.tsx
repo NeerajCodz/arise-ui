@@ -1,8 +1,9 @@
 "use client"
 
+import { overlayFrame, overlayFocus } from '../_shared/overlay-frame';
 import * as React from "react";
 import { CheckboxPrimitive } from '../_base/checkbox';
-import { Check } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,19 +14,19 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      "peer h-5 w-5 shrink-0 border border-[var(--hc-border)] bg-[var(--hc-bg)] ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-[var(--hc-accent)] data-[state=checked]:text-black transition-all",
+      overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame cyber-shape-hex-flat'),
+      overlayFocus(props, '[--cyber-focus-color:var(--hc-text-primary,var(--color-foreground))]'),
+      "[&:is([data-state=checked],[data-state=indeterminate])]:[--cyber-focus-color:var(--df-accent-foreground,var(--color-accent-foreground))] peer h-5 w-5 shrink-0 bg-[var(--hc-bg)] disabled:cursor-not-allowed disabled:opacity-50 [&:is([data-state=checked],[data-state=indeterminate])]:bg-[var(--hc-accent)] [&:is([data-state=checked],[data-state=indeterminate])]:[color:var(--df-accent-foreground,var(--color-accent-foreground))] transition-colors motion-reduce:transition-none",
       className
     )}
-    style={{
-      clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
-    }}
     {...props}
   >
-    <CheckboxPrimitive.Indicator
-      className={cn("flex items-center justify-center text-current")}
+    {props.asChild ? props.children : <CheckboxPrimitive.Indicator
+      className={cn("group/choice-indicator flex items-center justify-center text-current")}
     >
-      <Check className="h-3 w-3" />
-    </CheckboxPrimitive.Indicator>
+      <Check aria-hidden="true" className="h-3 w-3 group-data-[state=indeterminate]/choice-indicator:hidden" />
+      <Minus aria-hidden="true" className="hidden h-3 w-3 group-data-[state=indeterminate]/choice-indicator:block" />
+    </CheckboxPrimitive.Indicator>}
   </CheckboxPrimitive.Root>
 ))
 Checkbox.displayName = CheckboxPrimitive.Root.displayName

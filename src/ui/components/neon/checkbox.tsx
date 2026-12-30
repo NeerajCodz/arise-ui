@@ -3,11 +3,11 @@ import { CheckboxPrimitive } from '../_base/checkbox';
 import { Check } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Checkbox = React.forwardRef<
   React.ElementRef<typeof CheckboxPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <CheckboxPrimitive.Root
     ref={ref}

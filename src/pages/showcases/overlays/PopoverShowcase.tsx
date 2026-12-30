@@ -6,7 +6,7 @@ import { Button } from '@/ui/handlers/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/handlers/popover';
 import { ShowcaseTemplate } from '../_components';
 
-const POPOVER_TYPES = ['default', 'floating'];
+const POPOVER_TYPES = ['default'];
 
 export function PopoverShowcase() {
   return (
@@ -14,15 +14,16 @@ export function PopoverShowcase() {
       componentName="Popover"
       availableTypes={POPOVER_TYPES}
       defaultType="default"
+      typeNotice="The default popover is already a floating overlay."
       columns={5}
       renderComponent={({ version, variant, effects }) => (
-        <Popover>
+        <Popover version={version} variant={variant} effects={effects ?? 'off'}>
           <PopoverTrigger asChild>
-            <Button version={version} variant="outline" size="sm">
+            <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open
             </Button>
           </PopoverTrigger>
-          <PopoverContent version={version} variant={variant} effects={effects}>
+          <PopoverContent>
             <div className="space-y-2">
               <h4 className="font-medium text-sm">Popover Title</h4>
               <p className="text-sm text-muted-foreground">

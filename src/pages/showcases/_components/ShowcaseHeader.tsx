@@ -10,12 +10,14 @@
 import type { Variant } from '@/ui/types/common';
 import { Play, Rewind, Sparkles, SparklesIcon } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useId } from 'react';
 
 export interface ShowcaseHeaderProps {
   componentName: string;
   
   // Type controls
   availableTypes: string[];
+  typeNotice?: string;
   selectedType: string;
   onTypeChange: (type: string) => void;
   
@@ -31,6 +33,7 @@ export interface ShowcaseHeaderProps {
   
   // Effects controls
   effectsEnabled: boolean;
+  showEffectsControl?: boolean;
   onEffectsToggle: () => void;
 }
 
@@ -48,6 +51,7 @@ const DEFAULT_VARIANTS: Variant[] = [
 export function ShowcaseHeader({
   componentName,
   availableTypes,
+  typeNotice,
   selectedType,
   onTypeChange,
   availableVariants = DEFAULT_VARIANTS,
@@ -57,8 +61,13 @@ export function ShowcaseHeader({
   onAnimateIn,
   onAnimateOut,
   effectsEnabled,
+  showEffectsControl = true,
   onEffectsToggle,
 }: ShowcaseHeaderProps) {
+  const typeId = useId();
+  const variantId = useId();
+  const animationId = useId();
+
   return (
     <motion.div
       initial={{ opacity: 0, y: -20 }}
@@ -68,27 +77,31 @@ export function ShowcaseHeader({
     >
       {/* Component Title */}
       <div className="mb-6">
-        <h1 className="text-4xl font-black tracking-tight text-cyber-blue uppercase">
+        <p className="arise-docs-showcase-tag cyber-shape-tag">Component Showcase</p>
+        <h1 className="text-4xl font-black tracking-tight text-[color:var(--docs-ink)] uppercase">
           {componentName}
         </h1>
-        <p className="text-sm text-cyber-blue/60 mt-2 tracking-wider">
+        <p className="text-sm text-[color:var(--docs-ink)] mt-2 tracking-wider">
           Displaying all versions with interactive controls
         </p>
       </div>
 
       {/* Controls Grid */}
-      <div className="bg-cyber-panel/50 border border-cyber-blue/30 p-6 rounded-lg backdrop-blur-sm">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="arise-docs-showcase-controls cyber-shape-frame p-4 sm:p-6">
+        <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${showEffectsControl ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
           
           {/* Type Selector */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-cyber-blue/80 uppercase tracking-widest">
+            <label htmlFor={typeId} className="text-xs font-bold text-[color:var(--docs-ink)] uppercase tracking-widest">
               Type
             </label>
             <select
+              id={typeId}
+              disabled={availableTypes.length < 2}
+              aria-describedby={typeNotice ? `${typeId}-notice` : undefined}
               value={selectedType}
               onChange={(e) => onTypeChange(e.target.value)}
-              className="w-full bg-cyber-panel border border-cyber-blue/30 text-cyber-blue text-xs px-3 py-2 rounded focus:outline-none focus:border-cyber-blue uppercase tracking-wider font-bold"
+              className="arise-docs-showcase-field w-full text-xs px-3 py-2 uppercase tracking-wider font-bold"
             >
               {availableTypes.map((type) => (
                 <option key={type} value={type}>
@@ -96,17 +109,20 @@ export function ShowcaseHeader({
                 </option>
               ))}
             </select>
+            {typeNotice && <p id={`${typeId}-notice`} className="text-xs leading-snug">{typeNotice}</p>}
           </div>
 
           {/* Variant Selector */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-cyber-blue/80 uppercase tracking-widest">
+            <label htmlFor={variantId} className="text-xs font-bold text-[color:var(--docs-ink)] uppercase tracking-widest">
               Variant
             </label>
             <select
+              id={variantId}
+              disabled={availableVariants.length < 2}
               value={selectedVariant}
               onChange={(e) => onVariantChange(e.target.value as Variant)}
-              className="w-full bg-cyber-panel border border-cyber-blue/30 text-cyber-blue text-xs px-3 py-2 rounded focus:outline-none focus:border-cyber-blue uppercase tracking-wider font-bold"
+              className="arise-docs-showcase-field w-full text-xs px-3 py-2 uppercase tracking-wider font-bold"
             >
               {availableVariants.map((variant) => (
                 <option key={variant} value={variant}>
@@ -118,48 +134,49 @@ export function ShowcaseHeader({
 
           {/* Animation Controls */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-cyber-blue/80 uppercase tracking-widest">
+            <p id={animationId} className="text-xs font-bold text-[color:var(--docs-ink)] uppercase tracking-widest">
               Animation
-            </label>
-            <div className="flex gap-2">
+            </p>
+            <div role="group" aria-labelledby={animationId} className="flex gap-2">
               <button
+                type="button"
                 onClick={onAnimateIn}
                 disabled={isAnimating}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-cyber-panel/50 text-cyber-blue border border-cyber-blue/30 hover:bg-cyber-blue/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="arise-docs-showcase-action cyber-shape-frame flex-1 flex items-center justify-center gap-2 px-2 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Play size={14} />
+                <Play size={14} aria-hidden="true" />
                 <span className="text-xs font-bold uppercase tracking-wider">In</span>
               </button>
               <button
+                type="button"
                 onClick={onAnimateOut}
                 disabled={isAnimating}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-cyber-panel/50 text-cyber-blue border border-cyber-blue/30 hover:bg-cyber-blue/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                className="arise-docs-showcase-action cyber-shape-frame flex-1 flex items-center justify-center gap-2 px-2 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Rewind size={14} />
+                <Rewind size={14} aria-hidden="true" />
                 <span className="text-xs font-bold uppercase tracking-wider">Out</span>
               </button>
             </div>
           </div>
 
           {/* Effects Toggle */}
-          <div className="space-y-2">
-            <label className="text-xs font-bold text-cyber-blue/80 uppercase tracking-widest">
+          {showEffectsControl && <div className="space-y-2">
+            <p className="text-xs font-bold text-[color:var(--docs-ink)] uppercase tracking-widest">
               Effects
-            </label>
+            </p>
             <button
+              type="button"
+              aria-label="Effects"
+              aria-pressed={effectsEnabled}
               onClick={onEffectsToggle}
-              className={`w-full flex items-center justify-center gap-2 px-4 py-2 transition-all ${
-                effectsEnabled
-                  ? 'bg-cyber-blue text-cyber-dark'
-                  : 'bg-cyber-panel/50 text-cyber-blue border border-cyber-blue/30 hover:bg-cyber-blue/10'
-              }`}
+              className="arise-docs-showcase-action cyber-shape-frame w-full flex items-center justify-center gap-2 px-4 py-2"
             >
-              {effectsEnabled ? <Sparkles size={16} /> : <SparklesIcon size={16} />}
+              {effectsEnabled ? <Sparkles size={16} aria-hidden="true" /> : <SparklesIcon size={16} aria-hidden="true" />}
               <span className="text-xs font-bold uppercase tracking-wider">
                 {effectsEnabled ? 'ON' : 'OFF'}
               </span>
             </button>
-          </div>
+          </div>}
         </div>
       </div>
     </motion.div>

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { angularFrame, angularCorners, angularFocus } from '../_shared/angular-frame';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './command';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 
@@ -13,8 +14,6 @@ interface ComboboxProps {
     className?: string;
     visualType?: string; // Kept for compatibility, though mainly styles popover trigger
 }
-
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
 
 export function Combobox({ 
     options, 
@@ -33,10 +32,12 @@ export function Combobox({
             role='combobox'
             aria-expanded={open}
             className={cn(
-                'flex h-10 w-full items-center justify-between border border-[var(--ac-border)] bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10',
+                angularFrame({}, className),
+                angularCorners,
+                angularFocus({}),
+                'flex h-10 w-full items-center justify-between bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [--corner:6px] motion-reduce:transition-none',
                 className
             )}
-            style={{ clipPath: AC_CLIP_PATH, '--corner': '6px' } as React.CSSProperties}
           >
             {value
               ? options.find((option) => option.value === value)?.label
@@ -44,15 +45,8 @@ export function Combobox({
             <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
           </button>
         </PopoverTrigger>
-        <PopoverContent className='w-[200px] p-0 border-none bg-transparent shadow-none' style={{ clipPath: 'none' }}>
-           {/* PopoverContent already has style, but here we want the Command to handle the shape if needed, or just let PopoverContent handle it.
-               Actually PopoverContent in angular-corner has the clip-path. So we can just put Command inside.
-               But Command also has a border. We might want to remove border from Command if PopoverContent has it.
-               However, our Command component is designed to be standalone.
-               Let's just put Command inside. The PopoverContent has padding p-4, we might want p-0 for combobox.
-           */}
-           <div className="w-full" style={{ clipPath: AC_CLIP_PATH, '--corner': '8px' } as React.CSSProperties}>
-              <Command className="border-none">
+        <PopoverContent style={{ clipPath: 'none', border: 0, padding: 0, width: 200, background: 'transparent', boxShadow: 'none' }}>
+              <Command aria-label={placeholder}>
                 <CommandInput placeholder={placeholder} />
                 <CommandList>
                   <CommandEmpty>{emptyText}</CommandEmpty>
@@ -78,7 +72,6 @@ export function Combobox({
                   </CommandGroup>
                 </CommandList>
               </Command>
-           </div>
         </PopoverContent>
       </Popover>
     )
@@ -90,10 +83,12 @@ export const ComboboxTrigger = React.forwardRef<HTMLButtonElement, React.ButtonH
         <button
             ref={ref}
             className={cn(
-                'flex h-10 w-full items-center justify-between border border-[var(--ac-border)] bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--ac-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10',
+                angularFrame(props, className),
+                angularCorners,
+                angularFocus(props),
+                'flex h-10 w-full items-center justify-between bg-[var(--ac-surface)] px-3 py-2 text-sm placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-50 font-mono text-[var(--text-primary)] transition-colors hover:bg-[var(--ac-accent)]/10 [--corner:6px] motion-reduce:transition-none',
                 className
             )}
-            style={{ clipPath: AC_CLIP_PATH, '--corner': '6px' } as React.CSSProperties}
             {...props}
         >
             {children}

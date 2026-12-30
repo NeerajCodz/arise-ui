@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { X } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Sheet = SheetPrimitive.Root;
 
@@ -51,7 +51,7 @@ const sheetVariants = cva(
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {
-    effects?: boolean;
+    effects?: NeonEffects;
 }
 
 const SheetContent = React.forwardRef<
@@ -108,7 +108,7 @@ SheetFooter.displayName = 'SheetFooter';
 
 const SheetTitle = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Title>,
-  React.ComponentPropsWithoutRef<typeof SheetPrimitive.Title> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof SheetPrimitive.Title> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}

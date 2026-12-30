@@ -17,7 +17,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
 
     return (
       <div ref={ref} className={cn("flex justify-center", className)} {...props}>
-        <Loader2 className={cn("animate-spin text-[var(--pd-accent)]", sizeClasses[size])} />
+        <Loader2 className={cn("animate-spin motion-reduce:animate-none text-[var(--pd-accent)]", sizeClasses[size])} />
         <span className="sr-only">Loading...</span>
       </div>
     )

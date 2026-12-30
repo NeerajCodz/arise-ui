@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { TooltipPrimitive } from '../_base/tooltip';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const TooltipProvider = TooltipPrimitive.Provider;
 
@@ -11,7 +11,7 @@ const TooltipTrigger = TooltipPrimitive.Trigger;
 
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, sideOffset = 4, effects = true, ...props }, ref) => (
   <TooltipPrimitive.Content
     ref={ref}

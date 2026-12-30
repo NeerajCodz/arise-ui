@@ -1,4 +1,4 @@
-import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+import * as AlertDialogPrimitive from './alert-dialog-primitives';
 import * as React from 'react';
 /**
  * AlertDialog type variants
@@ -42,8 +42,8 @@ export interface AlertDialogBaseProps extends AlertDialogPrimitive.AlertDialogPr
  * 
  * Unlike Dialog, AlertDialog:
  * - Cannot be dismissed by clicking outside
- * - Cannot be dismissed with Escape key
- * - Requires explicit action (Confirm/Cancel)
+ * - Escape follows the modal Dialog behavior unless the caller prevents it
+ * - Confirm and Cancel are explicit actions; Escape closes without confirming
  * - Used for destructive or irreversible actions
  * 
  * Accessibility:

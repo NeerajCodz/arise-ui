@@ -1,10 +1,11 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import { cn } from '@/lib/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center text-sm font-mono font-medium  tracking-normal transition-colors hover:bg-[var(--cp-bg)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--cp-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--cp-accent)] data-[state=on]:text-[var(--cp-bg)] border border-[var(--cp-border)] ring-offset-[var(--cp-bg)] ',
+  'inline-flex items-center justify-center text-sm font-mono font-medium  tracking-normal transition-colors hover:bg-[var(--cp-bg)] hover:text-[var(--text-primary)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--cp-accent)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--cp-accent)] data-[state=on]:text-[var(--cp-bg)] border border-[var(--cp-border)] ring-offset-[var(--cp-bg)] ',
   {
     variants: {
       variant: {
@@ -28,11 +29,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
-    VariantProps<typeof toggleVariants>
->(({ className, variant, size, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(toggleVariants({ variant, size, className }))}
+    className={cn(toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     style={{ borderRadius: '2px' } as React.CSSProperties}
     {...props}
   />

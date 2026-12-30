@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -6,7 +7,7 @@ import { tacticalHudEffectsClass, type TacticalHudEffects, bracketsStyle } from 
 
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--th-primary)]/20 data-[state=on]:text-[var(--th-primary)] text-[var(--th-muted)] hover:text-[var(--th-primary)] hover:bg-[var(--th-primary)]/10',
+  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--th-primary)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--th-primary)]/20 data-[state=on]:text-[var(--th-primary)] text-[var(--th-muted)] hover:text-[var(--th-primary)] hover:bg-[var(--th-primary)]/10',
   {
     variants: {
       variant: {
@@ -29,11 +30,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> & { effects?: TacticalHudEffects } &
-    VariantProps<typeof toggleVariants>
->(({ className, effects = 'on', variant, size, style, ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput
+>(({ className, effects = 'on', visualType, variant, size, style, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(tacticalHudEffectsClass(effects), toggleVariants({ variant, size, className }))}
+    className={cn(tacticalHudEffectsClass(effects), toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     style={{ ...bracketsStyle, '--corner': '6px', ...style } as React.CSSProperties}
     {...props}
   />

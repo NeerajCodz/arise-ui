@@ -3,7 +3,7 @@ import { LabelPrimitive } from '../_base/label';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const labelVariants = cva(
   'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 font-display uppercase tracking-widest text-[var(--ne-primary)]'
@@ -12,7 +12,7 @@ const labelVariants = cva(
 const Label = React.forwardRef<
   React.ElementRef<typeof LabelPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
-    VariantProps<typeof labelVariants> & { effects?: boolean }
+    VariantProps<typeof labelVariants> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <LabelPrimitive.Root
     ref={ref}

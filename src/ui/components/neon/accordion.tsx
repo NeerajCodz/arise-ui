@@ -3,7 +3,7 @@ import { AccordionPrimitive } from '../_base/accordion';
 import { ChevronDown } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Accordion = AccordionPrimitive.Root;
 
@@ -21,7 +21,7 @@ AccordionItem.displayName = 'AccordionItem';
 
 const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger> & { effects?: NeonEffects }
 >(({ className, children, effects = true, ...props }, ref) => (
   <AccordionPrimitive.Header className="flex">
     <AccordionPrimitive.Trigger

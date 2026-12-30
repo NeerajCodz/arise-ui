@@ -1,11 +1,12 @@
 import { mergeSonnerStyleProps } from '../_shared/sonner-style-props';
+import { isNeonEffectEnabled, type NeonEffects } from './_effects';
 import * as React from 'react';
 import { SonnerBase } from '@/ui/components/_base/sonner';
 import { cn } from '@/lib/utils';
 
 type ToasterProps = React.ComponentProps<typeof SonnerBase>;
 
-const Toaster = ({ effects = true, ...props }: ToasterProps & { effects?: boolean }) => (
+const Toaster = ({ effects = true, ...props }: ToasterProps & { effects?: NeonEffects }) => (
   <SonnerBase
     {...mergeSonnerStyleProps({
       className: 'toaster group',
@@ -13,7 +14,7 @@ const Toaster = ({ effects = true, ...props }: ToasterProps & { effects?: boolea
         classNames: {
           toast: cn(
             'group toast group-[.toaster]:bg-[var(--ne-bg)] group-[.toaster]:text-[var(--ne-text)] group-[.toaster]:border-2 group-[.toaster]:border-[var(--ne-primary)] rounded-none font-body tracking-wide',
-            effects && 'group-[.toaster]:shadow-[0_0_10px_var(--ne-primary)]'
+            isNeonEffectEnabled(effects) && 'group-[.toaster]:shadow-[0_0_10px_var(--ne-primary)]'
           ),
           description: 'group-[.toast]:text-[var(--ne-text)]/70',
           actionButton:

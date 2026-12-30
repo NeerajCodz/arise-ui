@@ -28,7 +28,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(holoFrameEffectsClass(effects), 
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--hf-bg)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--hf-border-main)] data-[state=active]:text-[var(--hf-bg)] data-[state=active]:shadow-sm ',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--hf-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--hf-border-main)] data-[state=active]:text-[var(--hf-bg)] data-[state=active]:shadow-sm ',
       className
     )}
     style={{ } as React.CSSProperties}
@@ -44,7 +44,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(holoFrameEffectsClass(effects), 
-      'mt-4 ring-offset-[var(--hf-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 p-4 border border-[var(--hf-border-dim)] bg-[var(--hf-surface)] ',
+      'mt-4 ring-offset-[var(--hf-bg)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hf-border-main)] focus-visible:ring-offset-2 p-4 border border-[var(--hf-border-dim)] bg-[var(--hf-surface)] ',
       className
     )}
     style={{ } as React.CSSProperties}

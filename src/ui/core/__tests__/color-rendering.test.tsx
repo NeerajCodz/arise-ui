@@ -216,3 +216,45 @@ test('VariantStyleProvider outputs both df and version token css vars', () => {
   assert.equal(html.includes('--tp-bg:'), true);
   assert.equal(html.includes('--tp-accent:'), true);
 });
+
+test('actual provider default and neutral aliases support readable panel edge and ink', () => {
+  const rgb = (hex: string) => {
+    assert.match(hex, /^#[0-9a-f]{6}$/i);
+    return [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255);
+  };
+  const mix=(a:number[], b:number[], f:number)=>a.map((v,i)=>v*(1-f)+b[i]*f);
+  const light=(c:number[])=>c.reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+  const contrast=(a:number[],b:number[])=>{ const [lo,hi]=[light(a),light(b)].sort((x,y)=>x-y); return (hi+.05)/(lo+.05); };
+  for(const variant of ['default','neutral'] as const) {
+    for(const [version,prefix] of [['angular-corner','ac'],['pill','ac'],['honey-comb','hc']] as const) {
+      const vars=createVariantCssVariables(variant,version);
+      const surface=rgb(vars[`--${prefix}-surface`]), border=rgb(vars[`--${prefix}-border`]), ink=rgb(vars[`--${prefix}-text`]);
+      assert.ok(contrast(mix(border,ink,.60),surface)>=3,`${version}/${variant} edge`);
+      assert.ok(contrast(ink,surface)>=4.5,`${version}/${variant} ink`);
+      if(version==='honey-comb') {
+        const bright=getVersionCssVariables('honey-comb')['--hc-accent-bright'];
+        assert.equal(bright,'#ffd040'); assert.equal(vars['--hc-accent-bright'],bright);
+        assert.ok(contrast(rgb('#000000'),mix(rgb(vars['--hc-accent']),rgb(bright),.60))>=4.5,`${version}/${variant} filled badge`);
+      }
+    }
+  }
+  const danger=createVariantCssVariables('destructive','angular-corner');
+  const info=createVariantCssVariables('info','angular-corner');
+  assert.ok(contrast(rgb('#000000'),rgb(danger['--ac-danger']))>=4.5);
+  assert.ok(contrast(rgb('#000000'),rgb(info['--ac-accent']))>=4.5);
+  for(const color of ['#44ff44','#ffaa00','#00ccff','#ff0099']) assert.ok(contrast(rgb('#000000'),rgb(color))>=4.5);
+});
+
+test('opaque choice accent ink maximizes actual provider contrast without guessing translucency', () => {
+  const lum=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+  const contrast=(a:string,b:string)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+  for(const v of ['angular-corner','pill','honey-comb','quantum-gate','default'] as const) for(const variant of ['default','primary','secondary','accent','neutral','info','success','warning','destructive','inverse','danger-soft','warning-soft','success-soft'] as const) {
+    const vars=createVariantCssVariables(variant,v), bg=vars['--df-accent'], ink=vars['--df-accent-foreground'];
+    if (/^#[0-9a-f]{6}$/i.test(bg)) {
+      assert.ok(contrast(bg,ink)>=4.5,`${v}/${variant}`);
+      assert.equal(contrast(bg,ink),Math.max(contrast(bg,'#000000'),contrast(bg,'#ffffff')));
+    } else assert.equal(ink,'#ffffff',`${v}/${variant} unknown/translucent fallback`);
+  }
+  assert.equal(createVariantCssVariables('primary','honey-comb')['--df-accent-foreground'],'#000000');
+  assert.equal(getVersionCssVariables('quantum-gate')['--df-accent-foreground'],'hsl(0 0% 0%)');
+});

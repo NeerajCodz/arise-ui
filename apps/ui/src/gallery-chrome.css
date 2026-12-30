@@ -1,0 +1,337 @@
+/* Gallery-only chrome; the public SDK stylesheet does not import this file. */
+.arise-docs-app {
+  /* ColorProvider's unprefixed palette channels are not version-owned --df-* aliases. */
+  --docs-accent: hsl(var(--accent-base, 190 100% 50%));
+  --docs-ink: hsl(var(--surface-foreground, 190 100% 90%));
+  --docs-surface: hsl(var(--container-background, 240 10% 12%));
+  --docs-background: hsl(var(--surface-background, 240 10% 8%));
+  --docs-visible-accent: color-mix(in srgb, var(--docs-accent) 30%, var(--docs-ink));
+  --docs-frame: var(--docs-visible-accent);
+  --docs-focus: var(--docs-ink);
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--docs-accent) 5%, transparent), transparent 70%), var(--docs-background);
+  color: var(--docs-ink);
+}
+
+/* Ensure keyboard navigation does not scroll focused controls beneath the sticky rail. */
+:root:has(.arise-docs-app) {
+  scroll-padding-block-start: 9rem;
+}
+
+.arise-docs-nav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
+  padding: 0.625rem clamp(0.625rem, 2vw, 1.5rem) 0.875rem;
+}
+
+.arise-docs-nav-rail {
+  --cyber-cut-tl: 16px;
+  --cyber-cut-tr: 16px;
+  --cyber-cut-br: 16px;
+  --cyber-cut-bl: 16px;
+  --cyber-border-color: var(--docs-frame);
+  display: grid;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.6875rem;
+  background: linear-gradient(115deg, color-mix(in srgb, var(--docs-surface) 90%, var(--docs-accent)), var(--docs-surface) 55%);
+}
+
+.arise-docs-nav-brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.875rem;
+  color: var(--docs-ink);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+.arise-docs-nav-mark {
+  --cyber-cut-tl: 6px;
+  --cyber-cut-tr: 6px;
+  --cyber-cut-br: 6px;
+  --cyber-cut-bl: 6px;
+  --cyber-border-color: var(--docs-frame);
+  padding: 0.4375rem 0.75rem;
+  background: color-mix(in srgb, var(--docs-surface) 83%, var(--docs-accent));
+  font-size: 0.6875rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.arise-docs-nav-caption {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.arise-docs-nav-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.arise-docs-nav-link {
+  min-width: 0;
+  color: var(--docs-ink);
+}
+
+.arise-docs-nav-link:focus-visible {
+  outline: 2px solid var(--docs-focus);
+  outline-offset: 1px;
+}
+
+.arise-docs-nav-face {
+  --cyber-cut-tl: 8px;
+  --cyber-cut-tr: 8px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 0px;
+  --cyber-border-color: var(--docs-frame);
+  display: flex;
+  height: 100%;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1875rem;
+  padding: 0.25rem;
+  background: var(--docs-surface);
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.arise-docs-nav-face svg {
+  flex: none;
+  color: var(--docs-visible-accent);
+}
+
+.arise-docs-nav-link:is(:hover, :focus-visible, [aria-current="page"]) .arise-docs-nav-face {
+  --cyber-border-color: var(--docs-visible-accent);
+  background: color-mix(in srgb, var(--docs-surface) 78%, var(--docs-accent));
+}
+
+.arise-docs-nav-link[aria-current="page"] .arise-docs-nav-face {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.arise-docs-main {
+  padding-inline: clamp(0.75rem, 3vw, 2rem);
+  padding-top: 1rem;
+}
+
+.arise-docs-showcase-tag {
+  --cyber-border-color: var(--docs-frame);
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  padding: 0.375rem 1.5rem 0.375rem 0.6875rem;
+  background: var(--docs-surface);
+  color: var(--docs-ink);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.arise-docs-showcase-controls {
+  --cyber-cut-tl: 12px;
+  --cyber-cut-tr: 12px;
+  --cyber-cut-br: 12px;
+  --cyber-cut-bl: 12px;
+  --cyber-border-color: var(--docs-frame);
+  background: var(--docs-surface);
+}
+
+.arise-docs-showcase-field,
+.arise-docs-showcase-action {
+  min-height: 44px;
+  background: var(--docs-background);
+  color: var(--docs-ink);
+}
+
+.arise-docs-showcase-field {
+  border: 1px solid var(--docs-frame);
+}
+
+.arise-docs-showcase-field option {
+  background: var(--docs-background);
+  color: var(--docs-ink);
+}
+
+.arise-docs-showcase-field:focus-visible {
+  outline: 2px solid var(--docs-focus);
+  outline-offset: 1px;
+}
+
+.arise-docs-showcase-action {
+  --cyber-cut-tl: 6px;
+  --cyber-cut-tr: 0px;
+  --cyber-cut-br: 6px;
+  --cyber-cut-bl: 0px;
+  --cyber-border-color: var(--docs-frame);
+  --cyber-focus-color: var(--docs-focus);
+}
+
+.arise-docs-showcase-action:is(:enabled:hover, [aria-pressed="true"]) {
+  --cyber-border-color: var(--docs-visible-accent);
+  background: color-mix(in srgb, var(--docs-surface) 78%, var(--docs-accent));
+}
+
+@media (min-width: 52rem) {
+  :root:has(.arise-docs-app) {
+    scroll-padding-block-start: 7rem;
+  }
+
+  .arise-docs-nav-rail {
+    grid-template-columns: minmax(12rem, 1fr) minmax(25rem, 44rem);
+    padding-inline: 1rem;
+  }
+
+  .arise-docs-nav-face {
+    flex-direction: row;
+    gap: 0.5rem;
+    padding-inline: 0.625rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.075em;
+  }
+}
+
+/* Recover the old demo silhouettes without drawing clipped rectangular strokes. */
+.arise-docs-legacy {
+  --legacy-accent-bright: color-mix(in srgb, var(--docs-accent) 60%, transparent);
+  --legacy-accent-muted: color-mix(in srgb, var(--docs-accent) 20%, transparent);
+  --legacy-accent-quiet: color-mix(in srgb, var(--docs-accent) 10%, transparent);
+  --legacy-accent-subtle: color-mix(in srgb, var(--docs-accent) 5%, transparent);
+}
+
+.arise-docs-legacy-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.arise-docs-legacy-frame > svg > polygon {
+  fill: var(--docs-surface);
+  stroke: var(--docs-frame);
+  stroke-width: 1px;
+}
+
+.arise-docs-legacy-button {
+  --cyber-cut-tl: 0px;
+  --cyber-cut-tr: 0px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 10px;
+  --cyber-border-color: var(--docs-frame);
+  --cyber-focus-color: var(--docs-focus);
+  min-height: 44px;
+  background: var(--docs-surface);
+  color: var(--docs-ink);
+}
+
+.arise-docs-legacy-button:hover {
+  --cyber-border-color: var(--docs-visible-accent);
+}
+
+.arise-docs-legacy-button-icon,
+.arise-docs-legacy-title,
+.arise-docs-legacy-live-label {
+  background: color-mix(in srgb, var(--docs-surface) 82%, var(--docs-accent));
+  color: var(--docs-ink);
+}
+
+.arise-docs-legacy-button-icon {
+  flex: none;
+  clip-path: polygon(0 0, 100% 0, 75% 100%, 0 100%);
+}
+
+.arise-docs-legacy-title {
+  clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%);
+}
+
+.arise-docs-legacy-live-label {
+  flex: none;
+  clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%);
+}
+
+.arise-docs-legacy-live-status {
+  padding-inline-start: 1.5rem;
+}
+
+@media (forced-colors: active) {
+  .arise-docs-legacy-frame > svg > polygon {
+    forced-color-adjust: none;
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+  .arise-docs-nav-link:focus-visible,
+  .arise-docs-showcase-field:focus-visible {
+    outline-color: Highlight;
+  }
+  .arise-docs-nav-link[aria-current="page"] .arise-docs-nav-face,
+  .arise-docs-showcase-action[aria-pressed="true"] {
+    --cyber-border-width: 2px;
+  }
+}
+
+.arise-docs-catalog {
+  color: var(--docs-ink);
+}
+
+.arise-docs-index-backdrop,
+.arise-docs-version-backdrop {
+  --cyber-cut-tl: 12px;
+  --cyber-cut-tr: 12px;
+  --cyber-cut-br: 12px;
+  --cyber-cut-bl: 12px;
+  --cyber-border-color: var(--docs-frame);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--docs-surface);
+}
+
+.arise-docs-version-backdrop {
+  --docs-gridline: color-mix(in srgb, var(--docs-accent) 6%, transparent);
+  background-image:
+    linear-gradient(var(--docs-gridline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--docs-gridline) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.arise-docs-index-category:is(:hover, :focus-within) .arise-docs-index-backdrop,
+.arise-docs-version-card:is(:hover, :focus-within) .arise-docs-version-backdrop {
+  --cyber-border-color: var(--docs-ink);
+}
+
+.arise-docs-version-tag {
+  --cyber-border-color: var(--docs-frame);
+  padding: 0.25rem 1.5rem 0.25rem 0.625rem;
+  max-inline-size: calc(100% - 1rem);
+  overflow-wrap: anywhere;
+  background: var(--docs-surface);
+}
+
+.arise-docs-index-link {
+  --cyber-cut-tl: 0px;
+  --cyber-cut-tr: 6px;
+  --cyber-cut-br: 0px;
+  --cyber-cut-bl: 6px;
+  --cyber-border-color: var(--docs-frame);
+  --cyber-focus-color: var(--docs-focus);
+  min-height: 44px;
+  background: var(--docs-background);
+}
+
+.arise-docs-index-link:is(:hover, :focus-visible) {
+  --cyber-border-color: var(--docs-ink);
+  background: color-mix(in srgb, var(--docs-surface) 88%, var(--docs-accent));
+}

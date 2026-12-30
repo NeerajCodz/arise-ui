@@ -16,13 +16,13 @@ export function AlertDialogShowcase() {
       defaultType="default"
       columns={4}
       renderComponent={({ version, variant, effects }) => (
-        <AlertDialog>
+        <AlertDialog version={version} variant={variant} effects={effects ?? 'off'}>
           <AlertDialogTrigger asChild>
-            <Button version={version} variant="destructive" size="sm">
+            <Button version={version} variant="destructive" effects={effects ?? 'off'} size="sm">
               Delete Item
             </Button>
           </AlertDialogTrigger>
-          <AlertDialogContent version={version} variant={variant} effects={effects}>
+          <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Are you sure?</AlertDialogTitle>
               <AlertDialogDescription>

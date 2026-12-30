@@ -1,5 +1,6 @@
 "use client"
 
+import { overlayFrame, overlayFocus } from '../_shared/overlay-frame';
 import * as React from "react";
 import { SelectPrimitive } from '../_base/select';
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
@@ -19,18 +20,19 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between border border-[var(--hc-border)] bg-[var(--hc-surface)] px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-[var(--hc-accent)] disabled:cursor-not-allowed disabled:opacity-50 font-body text-[var(--hc-text-primary)]",
+      overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame'),
+      overlayFocus(props, '[--cyber-focus-color:var(--hc-text-primary,var(--color-foreground))]'),
+      "[--cyber-cut-tl:5px] [--cyber-cut-tr:0px] [--cyber-cut-br:5px] [--cyber-cut-bl:0px] flex h-10 w-full items-center justify-between bg-[var(--hc-surface)] px-3 py-2 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 font-body text-[var(--hc-text-primary)] motion-reduce:transition-none",
       className
     )}
-    style={{
-        clipPath: "polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)",
-    }}
     {...props}
   >
+    {props.asChild ? children : <>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown className="h-4 w-4 opacity-50 text-[var(--hc-accent)]" />
     </SelectPrimitive.Icon>
+    </>}
   </SelectPrimitive.Trigger>
 ))
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName
@@ -78,17 +80,16 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-96 min-w-[8rem] overflow-hidden border border-[var(--hc-border)] bg-[var(--hc-bg)] text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame'),
+        "[--cyber-cut-tl:5px] [--cyber-cut-tr:0px] [--cyber-cut-br:5px] [--cyber-cut-bl:0px] relative z-50 max-h-96 min-w-[8rem] overflow-hidden bg-[var(--hc-bg)] text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className
       )}
       position={position}
-      style={{
-          clipPath: "polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px)",
-      }}
       {...props}
     >
+      {props.asChild ? children : <>
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
@@ -100,6 +101,7 @@ const SelectContent = React.forwardRef<
         {children}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
+      </>}
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
 ))
@@ -124,7 +126,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-[var(--hc-text-primary)] font-body",
+      "relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 text-[var(--hc-text-primary)] font-body forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
       className
     )}
     {...props}

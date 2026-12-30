@@ -57,3 +57,28 @@ test('spinner showcase forwards canonical versions without a stale identity map'
     assert.match(implementation, /\bexport\s+(?:\{\s*Spinner\b|(?:const|function)\s+Spinner\b)/, version);
   }
 });
+
+test('gallery inherits the canonical supported order and accepts restricted showcase inventories', () => {
+  const grid=readFileSync(new URL('../../../pages/showcases/_components/VersionGrid.tsx',import.meta.url),'utf8');
+  const template=readFileSync(new URL('../../../pages/showcases/_components/ShowcaseTemplate.tsx',import.meta.url),'utf8');
+  assert.match(grid,/import \{ VERSIONS, type Version \} from '@\/ui\/types\/common';/);
+  assert.match(grid,/const ALL_VERSIONS = VERSIONS;/);
+  assert.match(grid,/data-showcase-family=\{version\}/);
+  assert.match(grid,/versions: readonly Version\[\]/);
+  assert.match(template,/versions\?: readonly Version\[\]/);
+  assert.match(template,/versions = ALL_VERSIONS/);
+  assert.match(template,/versions=\{versions\}/);
+  assert.ok(VERSIONS.includes('honey-comb') && VERSIONS.includes('raised'));
+});
+
+test('every NavigationMenu gallery family supplies the parts that the demo mounts', () => {
+  const parts=['NavigationMenu','NavigationMenuList','NavigationMenuItem','NavigationMenuTrigger','NavigationMenuContent','NavigationMenuLink'];
+  for(const version of VERSIONS){
+    const source=readFileSync(new URL('../../components/'+version+'/navigation-menu.tsx',import.meta.url),'utf8');
+    for(const part of parts){
+      const direct=new RegExp('\\bexport\\s+(?:const|function|class)\\s+'+part+'\\b').test(source);
+      const exported=[...source.matchAll(/\bexport\s*\{([^}]*)\}/g)].some(([,names])=>names.split(',').some(item=>item.trim().split(/\s+as\s+/).at(-1)===part));
+      assert.ok(direct||exported,version+' missing showcase part '+part);
+    }
+  }
+});

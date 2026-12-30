@@ -4,11 +4,10 @@ import { cn } from '@/lib/utils';
 
 export interface InputProps extends InputBaseProps {}
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
 
 const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = false) => {
   if (invalid) {
-    return 'border-[var(--ac-danger)] text-[var(--ac-danger)] placeholder:text-[var(--ac-danger)]/50 focus:border-[var(--ac-danger)] focus:ring-[var(--ac-danger)]/20 bg-[var(--ac-danger)]/5';
+    return 'border-[var(--ac-danger)] text-[var(--ac-danger)] placeholder:text-[var(--ac-danger)]/50 focus:border-[var(--ac-danger)] focus-visible:outline-[var(--ac-danger)] bg-[var(--ac-danger)]/5';
   }
 
   switch (visualType) {
@@ -37,32 +36,27 @@ const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = 
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
-    case 'sm': return 'h-8 px-3 text-xs [--corner:6px]';
-    case 'md': return 'h-10 px-4 text-sm [--corner:8px]';
-    case 'lg': return 'h-12 px-6 text-base [--corner:10px]';
-    default: return 'h-10 px-4 text-sm [--corner:8px]';
+    case 'sm': return 'h-8 px-3 text-xs';
+    case 'md': return 'h-10 px-4 text-sm';
+    case 'lg': return 'h-12 px-6 text-base';
+    default: return 'h-10 px-4 text-sm';
   }
 };
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, visualType = 'default', inputSize = 'md', invalid = false, style, ...props }, ref) => {
-    // Merge custom style with clip-path, unless it's unstyled
-    const componentStyle = visualType !== 'unstyled'
-      ? { ...style, clipPath: AC_CLIP_PATH } 
-      : style;
-
     return (
       <InputBase
         ref={ref}
         visualType={visualType}
         inputSize={inputSize}
         invalid={invalid}
-        style={componentStyle}
+        style={style}
         className={cn(
           'w-full font-mono font-medium',
-          'transition-all duration-200 outline-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--text-primary)]',
+          'transition-all duration-200 motion-reduce:transition-none file:bg-transparent file:text-sm file:font-medium file:text-[var(--text-primary)]',
           'disabled:opacity-50 disabled:cursor-not-allowed',
-          'focus:ring-2 focus:ring-offset-2 focus:ring-offset-[var(--ac-bg)] focus:ring-transparent', // Hide default ring, use border
+          visualType !== 'unstyled' && 'rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ac-accent)]',
           getVisualTypeStyles(visualType, invalid),
           getSizeStyles(inputSize),
           className

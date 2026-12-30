@@ -2,10 +2,10 @@ import * as React from 'react';
 import { FileQuestion } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 export interface EmptyProps extends React.HTMLAttributes<HTMLDivElement> {
-  effects?: boolean;
+  effects?: NeonEffects;
 }
 
 const Empty = React.forwardRef<HTMLDivElement, EmptyProps>(
@@ -34,7 +34,7 @@ Empty.displayName = 'Empty';
 
 const EmptyTitle = React.forwardRef<
   HTMLHeadingElement,
-  React.HTMLAttributes<HTMLHeadingElement> & { effects?: boolean }
+  React.HTMLAttributes<HTMLHeadingElement> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <h3
     ref={ref}

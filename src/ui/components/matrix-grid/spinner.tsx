@@ -21,7 +21,7 @@ const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
         className={cn('flex items-center justify-center', className)}
         {...props}
       >
-        <Loader2 className={cn('animate-spin text-[var(--mg-accent)]', sizeClasses[size])} />
+        <Loader2 className={cn('animate-spin motion-reduce:animate-none text-[var(--mg-accent)]', sizeClasses[size])} />
       </div>
     );
   }

@@ -1,12 +1,12 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 
 const Card = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & { effects?: boolean }
+  React.HTMLAttributes<HTMLDivElement> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <div
     ref={ref}
@@ -34,7 +34,7 @@ CardHeader.displayName = 'CardHeader';
 
 const CardTitle = React.forwardRef<
   HTMLParagraphElement,
-  React.HTMLAttributes<HTMLHeadingElement> & { effects?: boolean }
+  React.HTMLAttributes<HTMLHeadingElement> & { effects?: NeonEffects }
 >(({ className, effects = true, ...props }, ref) => (
   <h3
     ref={ref}

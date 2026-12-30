@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { PopoverPrimitive } from '../_base/popover';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Popover = PopoverPrimitive.Root;
 
@@ -9,7 +9,7 @@ const PopoverTrigger = PopoverPrimitive.Trigger;
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> & { effects?: NeonEffects }
 >(({ className, align = 'center', sideOffset = 4, effects = true, ...props }, ref) => (
   <PopoverPrimitive.Portal>
     <PopoverPrimitive.Content

@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import * as React from 'react';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center rounded-none font-mono text-sm font-medium transition-all hover:bg-[var(--cb-trace-dim)]/10 hover:text-[var(--cb-trace-lit)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--cb-trace-lit)] data-[state=on]:text-[var(--cb-bg)] data-[state=on]:shadow-[0_0_8px_var(--cb-trace-lit)] uppercase tracking-wider',
+  'inline-flex items-center justify-center rounded-none font-mono text-sm font-medium transition-all hover:bg-[var(--cb-trace-dim)]/10 hover:text-[var(--cb-trace-lit)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-trace-lit)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--cb-trace-lit)] data-[state=on]:text-[var(--cb-bg)] data-[state=on]:shadow-[0_0_8px_var(--cb-trace-lit)] uppercase tracking-wider',
   {
     variants: {
       visualType: {

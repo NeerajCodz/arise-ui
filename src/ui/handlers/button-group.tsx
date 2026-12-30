@@ -9,6 +9,7 @@ export interface ButtonGroupProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: BaseUIProps["variant"];
   effects?: string;
   orientation?: "horizontal" | "vertical";
+  attached?: boolean;
 }
 
 const ButtonGroupHandler = createHandler<ButtonGroupProps & BaseUIProps>({

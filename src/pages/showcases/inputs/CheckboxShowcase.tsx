@@ -5,7 +5,7 @@
 import { Checkbox } from '@/ui/handlers/checkbox';
 import { ShowcaseTemplate } from '../_components';
 
-const CHECKBOX_TYPES = ['default', 'outline'];
+const CHECKBOX_TYPES = ['default'];
 
 export function CheckboxShowcase() {
   return (
@@ -13,6 +13,7 @@ export function CheckboxShowcase() {
       componentName="Checkbox"
       availableTypes={CHECKBOX_TYPES}
       defaultType="default"
+      typeNotice="The shared checkbox preview does not expose the outline choice."
       columns={5}
       renderComponent={({ version, variant, effects }) => (
         <div className="flex items-center gap-2">

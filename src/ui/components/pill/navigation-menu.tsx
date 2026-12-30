@@ -4,22 +4,22 @@ import { cva } from 'class-variance-authority';
 import { ChevronDownIcon } from '../_base/navigation-menu';
 import { cn } from '@/lib/utils';
 
-const AC_CLIP_PATH = 'polygon(var(--corner) 0%, calc(100% - var(--corner)) 0%, 100% var(--corner), 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, var(--corner) 100%, 0% calc(100% - var(--corner)), 0% var(--corner))';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 
 const NavigationMenu = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Root>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, asChild, ...props }, ref) => (
   <NavigationMenuPrimitive.Root
     ref={ref}
+    asChild={asChild}
     className={cn(
       'relative z-10 flex max-w-max flex-1 items-center justify-center',
       className
     )}
     {...props}
   >
-    {children}
-    <NavigationViewport />
+    {asChild ? children : <>{children}<NavigationViewport /></>}
   </NavigationMenuPrimitive.Root>
 ));
 NavigationMenu.displayName = NavigationMenuPrimitive.Root.displayName;
@@ -40,25 +40,21 @@ const NavigationMenuList = React.forwardRef<
 NavigationMenuList.displayName = NavigationMenuPrimitive.List.displayName;
 
 const navigationMenuTriggerStyle = cva(
-  'group inline-flex h-9 w-max items-center justify-center px-4 py-2 text-sm font-medium font-mono uppercase tracking-wider transition-colors hover:bg-[var(--ac-accent)] hover:text-[var(--ac-bg)] focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-[var(--ac-accent)] data-[active]:text-[var(--ac-bg)] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--ac-bg)] [--corner:4px]',
+  'group inline-flex h-9 w-max items-center justify-center px-4 py-2 text-sm font-medium font-mono uppercase tracking-wider transition-colors hover:bg-[var(--ac-accent)] hover:text-[var(--ac-bg)] focus:bg-[var(--ac-accent)] focus:text-[var(--ac-bg)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-current forced-colors:focus-visible:[outline-color:Highlight] disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-[var(--ac-accent)] data-[active]:text-[var(--ac-bg)] data-[state=open]:bg-[var(--ac-accent)] data-[state=open]:text-[var(--ac-bg)]',
 );
 
 const NavigationMenuTrigger = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, style, asChild, ...props }, ref) => (
   <NavigationMenuPrimitive.Trigger
     ref={ref}
-    className={cn(navigationMenuTriggerStyle(), 'group', className)}
-    style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
+    className={cn(navigationMenuTriggerStyle(), 'group', shouldUseShapeFrame(style, asChild) && 'rounded-full', className)}
+    asChild={asChild}
+    style={style}
     {...props}
   >
-    {children}
-    {' '}
-    <ChevronDownIcon
-      className="relative top-[1px] ml-1 h-3 w-3 transition duration-300 group-data-[state=open]:rotate-180"
-      aria-hidden="true"
-    />
+    {asChild ? children : (<>{children}{' '}<ChevronDownIcon className="relative top-[1px] ml-1 h-3 w-3 transition duration-300 group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></>)}
   </NavigationMenuPrimitive.Trigger>
 ));
 NavigationMenuTrigger.displayName = NavigationMenuPrimitive.Trigger.displayName;
@@ -66,13 +62,16 @@ NavigationMenuTrigger.displayName = NavigationMenuPrimitive.Trigger.displayName;
 const NavigationMenuContent = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Content>
->(({ className, ...props }, ref) => (
+>(({ className, style, asChild, ...props }, ref) => (
   <NavigationMenuPrimitive.Content
     ref={ref}
     className={cn(
       'left-0 top-0 w-full data-[motion^=from-]:animate-in data-[motion^=to-]:animate-out data-[motion^=from-]:fade-in data-[motion^=to-]:fade-out data-[motion=from-end]:slide-in-from-right-52 data-[motion=from-start]:slide-in-from-left-52 data-[motion=to-end]:slide-out-to-right-52 data-[motion=to-start]:slide-out-to-left-52 md:absolute md:w-auto ',
+      shouldUseShapeFrame(style, asChild) && 'p-3',
       className
     )}
+    asChild={asChild}
+    style={style}
     {...props}
   />
 ));
@@ -83,15 +82,17 @@ const NavigationMenuLink = NavigationMenuPrimitive.Link;
 const NavigationViewport = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Viewport>,
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Viewport>
->(({ className, ...props }, ref) => (
+>(({ className, style, asChild, ...props }, ref) => (
   <div className={cn('absolute left-0 top-full flex justify-center')}>
     <NavigationMenuPrimitive.Viewport
       className={cn(
-        'origin-top-center relative mt-1.5 h-[var(--radix-navigation-menu-viewport-height)] w-full overflow-hidden border border-[var(--ac-border)] bg-[var(--ac-surface)] text-[var(--text-primary)] shadow data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-90 md:w-[var(--radix-navigation-menu-viewport-width)] [--corner:8px]',
+        'origin-top-center relative mt-1.5 h-[var(--radix-navigation-menu-viewport-height)] w-full overflow-hidden border border-[color:color-mix(in_srgb,var(--ac-border,var(--color-border))_40%,var(--ac-text,var(--ac-edge-light,var(--color-foreground))))] bg-[var(--ac-surface)] text-[var(--text-primary)] shadow data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-90 md:w-[var(--radix-navigation-menu-viewport-width)] motion-reduce:animate-none',
+        shouldUseShapeFrame(style, asChild) && 'rounded-2xl',
         className
       )}
       ref={ref}
-      style={{ clipPath: AC_CLIP_PATH } as React.CSSProperties}
+      asChild={asChild}
+      style={style}
       {...props}
     />
   </div>
@@ -129,4 +130,5 @@ export {
   NavigationMenuLink,
   NavigationMenuIndicator,
   NavigationViewport,
+  NavigationViewport as NavigationMenuViewport,
 };

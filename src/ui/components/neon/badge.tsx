@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 
 const badgeVariants = cva(
@@ -28,7 +28,7 @@ const badgeVariants = cva(
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>,
     VariantProps<typeof badgeVariants> {
-    effects?: boolean;
+    effects?: NeonEffects;
   }
 
 function Badge({ className, variant, effects = true, ...props }: BadgeProps) {

@@ -29,7 +29,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(techPanelEffectsClass(effects), 
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-display font-bold uppercase tracking-wider ring-offset-[var(--tp-bg)] transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--tp-panel)] data-[state=active]:text-[var(--tp-accent)] data-[state=active]:shadow-sm border border-transparent data-[state=active]:border-[var(--tp-border-inner)]',
+      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-display font-bold uppercase tracking-wider ring-offset-[var(--tp-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--tp-panel)] data-[state=active]:text-[var(--tp-accent)] data-[state=active]:shadow-sm border border-transparent data-[state=active]:border-[var(--tp-border-inner)]',
       className
     )}
     style={{ } as React.CSSProperties}
@@ -45,7 +45,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(techPanelEffectsClass(effects), 
-      'mt-4 ring-offset-[var(--tp-bg)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] p-4 border border-[var(--tp-border-outer)] bg-[var(--tp-panel)]',
+      'mt-4 ring-offset-[var(--tp-bg)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tp-accent)] p-4 border border-[var(--tp-border-outer)] bg-[var(--tp-panel)]',
       className
     )}
     style={{ } as React.CSSProperties}

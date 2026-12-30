@@ -1,3 +1,4 @@
+import { resolveToggleStructure, type ToggleStructureInput } from '../_shared/toggle-structure';
 import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -5,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { terminalWindowEffectsClass, type TerminalWindowEffects } from './_effects';
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center rounded-none text-sm font-medium transition-colors hover:bg-[var(--tm-phosphor)]/10 hover:text-[var(--tm-phosphor)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tm-phosphor)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--tm-phosphor)]/20 data-[state=on]:text-[var(--tm-phosphor)] font-mono uppercase tracking-wide',
+  'inline-flex items-center justify-center rounded-none text-sm font-medium transition-colors hover:bg-[var(--tm-phosphor)]/10 hover:text-[var(--tm-phosphor)] arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--tm-phosphor)] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--tm-phosphor)]/20 data-[state=on]:text-[var(--tm-phosphor)] font-mono uppercase tracking-wide',
   {
     variants: {
       variant: {
@@ -29,11 +30,11 @@ const toggleVariants = cva(
 const Toggle = React.forwardRef<
   React.ComponentRef<typeof TogglePrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof TogglePrimitive.Root> &
-    VariantProps<typeof toggleVariants> & { effects?: TerminalWindowEffects }
->(({ className, variant, size, effects = 'on', ...props }, ref) => (
+    VariantProps<typeof toggleVariants> & ToggleStructureInput & { effects?: TerminalWindowEffects }
+>(({ className, visualType, variant, size, effects = 'on', ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(terminalWindowEffectsClass(effects), toggleVariants({ variant, size, className }))}
+    className={cn(terminalWindowEffectsClass(effects), toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
     {...props}
   />
 ));

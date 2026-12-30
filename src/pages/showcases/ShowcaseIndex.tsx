@@ -5,6 +5,7 @@
 
 import { ArrowRight, Package } from 'lucide-react';
 import { motion } from 'motion/react';
+import { VERSIONS } from '@/ui/types/common';
 import { Link } from 'react-router-dom';
 
 interface ShowcaseCategory {
@@ -103,7 +104,7 @@ const categories: ShowcaseCategory[] = [
 
 export function ShowcaseIndex() {
   return (
-    <div className="w-full max-w-[1400px] mx-auto px-8 py-12">
+    <div className="arise-docs-catalog w-full max-w-[1400px] mx-auto sm:px-4 py-12">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -112,13 +113,13 @@ export function ShowcaseIndex() {
         className="mb-12 text-center"
       >
         <div className="flex items-center justify-center gap-3 mb-4">
-          <Package size={40} className="text-cyber-blue" />
-          <h1 className="text-5xl font-black tracking-tight text-cyber-blue uppercase">
+          <Package aria-hidden="true" className="w-7 h-7 shrink-0 sm:w-10 sm:h-10 text-[color:var(--docs-visible-accent)]" />
+          <h1 className="min-w-0 text-3xl sm:text-5xl font-black tracking-tight uppercase [overflow-wrap:anywhere]">
             Component Showcases
           </h1>
         </div>
-        <p className="text-cyber-blue/60 tracking-wider">
-          Explore all components across 19 design versions with interactive controls
+        <p className="tracking-wider">
+          Explore all components across {VERSIONS.length} design versions with interactive controls
         </p>
       </motion.div>
 
@@ -130,27 +131,29 @@ export function ShowcaseIndex() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, delay: idx * 0.1 }}
-            className="bg-cyber-panel/30 border border-cyber-blue/30 p-6 rounded-lg backdrop-blur-sm hover:border-cyber-blue/50 transition-all"
+            className="arise-docs-index-category relative p-4 sm:p-6"
           >
+            <span aria-hidden="true" className="arise-docs-index-backdrop cyber-shape-frame" />
             {/* Category Title */}
-            <h2 className="text-xl font-black text-cyber-blue uppercase tracking-wider mb-4">
+            <h2 className="relative text-xl font-black uppercase tracking-wider mb-4">
               {category.name}
             </h2>
 
             {/* Component Links */}
-            <div className="space-y-2">
+            <div className="relative space-y-2">
               {category.components.map((component) => (
                 <Link
                   key={component.slug}
                   to={`/ui/${component.slug}`}
-                  className="group flex items-center justify-between p-3 bg-cyber-panel/30 border border-cyber-blue/20 hover:border-cyber-blue/40 hover:bg-cyber-blue/5 transition-all"
+                  className="arise-docs-index-link cyber-shape-frame group flex items-center justify-between gap-2 p-3"
                 >
-                  <span className="text-sm font-bold text-cyber-blue/80 group-hover:text-cyber-blue uppercase tracking-wider">
+                  <span className="min-w-0 text-sm font-bold uppercase tracking-wider [overflow-wrap:anywhere]">
                     {component.name}
                   </span>
                   <ArrowRight
                     size={16}
-                    className="text-cyber-blue/40 group-hover:text-cyber-blue group-hover:translate-x-1 transition-all"
+                    aria-hidden="true"
+                    className="shrink-0 text-[color:var(--docs-visible-accent)]"
                   />
                 </Link>
               ))}
@@ -166,8 +169,8 @@ export function ShowcaseIndex() {
         transition={{ duration: 0.5, delay: 0.5 }}
         className="mt-12 text-center"
       >
-        <p className="text-xs text-cyber-blue/40 tracking-widest uppercase">
-          More showcases coming soon • 62+ components total
+        <p className="text-xs tracking-widest uppercase">
+          {categories.reduce((total, category) => total + category.components.length, 0)} component showcases
         </p>
       </motion.div>
     </div>

@@ -160,8 +160,13 @@ export function assertFamilyButton(button, family) {
   if (family === 'default') assert.equal(button.clipPath,'none','default family clip path');
   else assert.match(button.clipPath,/^polygon\(/,'angular family clip path');
   assert.ok(opaqueColor(button.background),'family background is transparent or missing: ' + family);
-  assert.ok(Number.isFinite(button.border) && button.border > 0 && visibleLineStyle(button.borderStyle)
-    && opaqueColor(button.borderColor), 'family visible border is missing');
+  if (family === 'angular') {
+    assert.equal(button.border,0,'angular family must not paint a redundant rectangle');
+    assert.ok(button.frame?.content === '""' && /^polygon\(/.test(button.frame.clipPath) && opaqueColor(button.frame.background), 'angular family visible polygon stroke is missing');
+  } else {
+    assert.ok(Number.isFinite(button.border) && button.border > 0 && visibleLineStyle(button.borderStyle)
+      && opaqueColor(button.borderColor), 'family visible border is missing');
+  }
 }
 
 export function assertInitialConsumer(state) {

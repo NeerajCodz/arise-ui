@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { SeparatorPrimitive } from '../_base/separator';
 import { cn } from '@/lib/utils';
-import { getNeonGlow } from './_effects';
+import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Separator = React.forwardRef<
   React.ElementRef<typeof SeparatorPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root> & { effects?: boolean }
+  React.ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root> & { effects?: NeonEffects }
 >(({ className, orientation = 'horizontal', decorative = true, effects = true, ...props }, ref) => (
   <SeparatorPrimitive.Root
     ref={ref}

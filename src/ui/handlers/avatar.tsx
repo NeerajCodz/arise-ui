@@ -63,13 +63,17 @@ AvatarImage.displayName = AvatarPrimitive.Image.displayName;
 const AvatarFallback = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Fallback>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Fallback
-    ref={ref}
-    className={`flex h-full w-full items-center justify-center rounded-full bg-muted font-mono text-xs ${className || ""}`}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const { version } = React.useContext(AvatarContext);
+  const followsRootShape = version === 'angular-corner' || version === 'honey-comb' || version === 'pill';
+  return (
+    <AvatarPrimitive.Fallback
+      ref={ref}
+      className={`flex h-full w-full items-center justify-center ${followsRootShape ? 'rounded-[inherit]' : 'rounded-full'} bg-muted font-mono text-xs ${className || ""}`}
+      {...props}
+    />
+  );
+});
 AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName;
 
 const AvatarExport = Object.assign(Avatar, {

@@ -1,5 +1,6 @@
 "use client"
 
+import { overlayFrame, overlayFocus } from '../_shared/overlay-frame';
 import * as React from "react";
 import { RadioGroupPrimitive } from '../_base/radio-group';
 
@@ -27,17 +28,16 @@ const RadioGroupItem = React.forwardRef<
     <RadioGroupPrimitive.Item
       ref={ref}
       className={cn(
-        "aspect-square h-5 w-5 border border-[var(--hc-border)] bg-[var(--hc-bg)] text-[var(--hc-accent)] ring-offset-background focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-[var(--hc-hex-active)] transition-all",
+        overlayFrame(props, className, '[--cyber-border-color:color-mix(in_srgb,var(--hc-border,var(--color-border))_40%,var(--hc-text,var(--hc-text-primary,var(--color-foreground))))]', 1, 'cyber-shape-frame cyber-shape-hex-flat'),
+        overlayFocus(props, '[--cyber-focus-color:var(--hc-text-primary,var(--color-foreground))]'),
+        "aspect-square h-5 w-5 bg-[var(--hc-bg)] text-[var(--hc-accent)] disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-[var(--hc-hex-active)] transition-colors motion-reduce:transition-none",
         className
       )}
-      style={{
-        clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)"
-      }}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
-        <div className="h-2.5 w-2.5 bg-[var(--hc-accent)]" style={{ clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)" }} />
-      </RadioGroupPrimitive.Indicator>
+      {props.asChild ? props.children : <RadioGroupPrimitive.Indicator className="flex items-center justify-center">
+        <div className="h-2.5 w-2.5 bg-[var(--hc-accent)] forced-colors:bg-[Highlight] forced-colors:[forced-color-adjust:none]" style={{ clipPath: "polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)" }} />
+      </RadioGroupPrimitive.Indicator>}
     </RadioGroupPrimitive.Item>
   )
 })
