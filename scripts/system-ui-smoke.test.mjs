@@ -1738,6 +1738,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await assertGallerySwitchMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
     console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
 
+    const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
+    await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
+    console.log('PASS: real native gallery Collapsible measured entry, immediate close and preference/cancellation lifecycle');
+
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
     const progress = await evaluate(`[...document.querySelectorAll('main [data-showcase-family]')].map(tile => {

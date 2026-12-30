@@ -937,6 +937,10 @@ async function main() {
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed controlled default native Switch form/ref, keyboard and explicit static/reduced/forced state');
 
+    const { assertPackedCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
+    await assertPackedCollapsibleMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed native Collapsible one-shot measured entry, focus/media cancellation, immediate close and caller ownership');
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
