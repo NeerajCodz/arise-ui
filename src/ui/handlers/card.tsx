@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { createHandler } from '../core/create-handler';
-import type { CardProps, CardHeaderProps, CardTitleProps, CardDescriptionProps, CardContentProps, CardFooterProps, CardType } from '../types/components/card.js';
+import type { CardProps, CardComponentProps, CardHeaderProps, CardTitleProps, CardDescriptionProps, CardContentProps, CardFooterProps, CardType } from '../types/components/card.js';
 import type { BaseUIProps } from '../types/common';
 
 const CardHandler = createHandler<CardProps & BaseUIProps>({
@@ -47,7 +47,7 @@ const CardContext = React.createContext<{
   type?: CardType;
 }>({});
 
-const Card = React.forwardRef<HTMLDivElement, CardProps & BaseUIProps>(({ 
+const Card = React.forwardRef<HTMLDivElement, CardComponentProps>(({
   version = 'default',
   variant = 'default',
   type = 'default',
