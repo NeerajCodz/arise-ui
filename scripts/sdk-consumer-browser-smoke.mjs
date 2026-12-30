@@ -832,6 +832,8 @@ async function main() {
     await click('#lease-toggle-a');
     await lease('off-off','host-external','important','host-external-secondary','important');
     console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
+    await (await import('./native-select-placeholder-browser.mjs')).assertNativeSelectPlaceholder({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: native required Select placeholder, actual keyboard selection, preserved explicit values and native reset');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
