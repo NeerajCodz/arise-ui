@@ -227,14 +227,35 @@ const consumerInventory = [
 function MeterCanary() {
   const [reading,setReading] = useState(40);
   const [refs,setRefs] = useState('');
+  const [reservedRefs,setReservedRefs] = useState('');
   const root=useRef<HTMLDivElement>(null),label=useRef<HTMLSpanElement>(null),value=useRef<HTMLSpanElement>(null);
   const track=useRef<HTMLDivElement>(null),indicator=useRef<HTMLDivElement>(null);
+  const reservedRoot=useRef<HTMLDivElement>(null),reservedLabel=useRef<HTMLSpanElement>(null),reservedValue=useRef<HTMLSpanElement>(null);
+  const reservedTrack=useRef<HTMLDivElement>(null),reservedIndicator=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const nodes=[root.current,label.current,value.current,track.current,indicator.current];
     if(root.current&&nodes.every(node=>node&&root.current!.contains(node))){
       setRefs(nodes.map(node=>node!.tagName).join('/'));
     }
+    const reservedNodes=[reservedRoot.current,reservedLabel.current,reservedValue.current,reservedTrack.current,reservedIndicator.current];
+    if(reservedRoot.current&&reservedNodes.every(node=>node&&reservedRoot.current!.contains(node))){
+      setReservedRefs(reservedNodes.map(node=>node!.tagName).join('/'));
+    }
   },[]);
+  // Deliberately emulate unchecked JS calls against the actual installed SDK.
+  // The separate strict type-contract fixture rejects these same spreads.
+  const imposter=(part:string)=>({
+    render:part==='root'||part==='track'?
+      (props:object)=><button {...props} role="slider" type="button" data-meter-imposter={part}/>:
+      <button role="slider" type="button" data-meter-imposter={part}/>,
+    tabIndex:0,
+  });
+  const rootAttack={...imposter('root'),'aria-valuetext':'forged'} as unknown as ComponentPropsWithoutRef<typeof Meter>;
+  const labelAttack={...imposter('label'),id:'forged-label'} as unknown as ComponentPropsWithoutRef<typeof MeterLabel>;
+  const valueAttack={...imposter('value'),children:'97%',dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="value-raw">97%</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterValue>;
+  const trackAttack=imposter('track') as unknown as ComponentPropsWithoutRef<typeof MeterTrack>;
+  const indicatorAttack={...imposter('indicator'),children:<button data-meter-imposter="indicator-child">Injected</button>,
+    dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="indicator-raw">Injected</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterIndicator>;
   return <section id="meter-resource-lab" aria-label="Packed resource meter" style={{
     display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'1rem',minWidth:0,maxWidth:'42rem',width:'100%'
   }}>
@@ -255,6 +276,15 @@ function MeterCanary() {
       <Meter.Value />
       <Meter.Track><Meter.Indicator /></Meter.Track>
     </Meter>
+    <Meter {...rootAttack} id="meter-adversarial" value={5} ref={reservedRoot}
+      getValueLabel={(_,detail)=>'Reserve '+detail.formatted}>
+      <MeterLabel {...labelAttack} ref={reservedLabel}>Actual reserve</MeterLabel>
+      <MeterValue {...valueAttack} ref={reservedValue} />
+      <MeterTrack {...trackAttack} ref={reservedTrack}>
+        <MeterIndicator {...indicatorAttack} ref={reservedIndicator} />
+      </MeterTrack>
+    </Meter>
+    <output id="meter-adversarial-ref-tags" hidden>{reservedRefs}</output>
     <output id="meter-ref-tags" hidden>{refs}</output>
   </section>;
 }

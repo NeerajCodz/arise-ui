@@ -290,3 +290,34 @@ test('Meter browser oracle rejects misleading accessible readings, geometry, col
   for(const meter of [forced.resource,forced.sensor])meter.indicator.background=forced.systemColors.highlight;
   assert.doesNotThrow(()=>verify(forced,{reduced:true,forced:true}));
 });
+
+test('reserved Meter runtime oracle rejects replaced hosts, fake values, broken names and hidden focusable content', async()=>{
+  const {assertMeterReservedSnapshot}=await import('../meter-browser-contract.mjs');
+  const good={slots:['meter','meter-label','meter-value','meter-track','meter-indicator'].map((slot,i)=>({
+    slot,tag:['DIV','SPAN','SPAN','DIV','DIV'][i],tab:-1,tabAttr:null,focused:false,
+  })),role:'meter',now:'5',min:'0',max:'100',valueText:'Reserve 5%',label:'Actual reserve',
+    labelId:'ui-generated-label',linked:true,value:'5%',valueHidden:'true',valueChildren:0,
+    indicatorHidden:'true',indicatorChildren:0,indicatorText:'',inlinePercent:5,trackWidth:200,fillWidth:10,
+    imposters:0,interactive:0,focusBefore:true,focusRemains:true,refs:'DIV/SPAN/SPAN/DIV/DIV'};
+  assert.doesNotThrow(()=>assertMeterReservedSnapshot(good));
+  for(const mutate of [
+    s=>{s.slots[0].tag='BUTTON';},
+    s=>{s.slots[1].tabAttr='0';},
+    s=>{s.slots[2].focused=true;},
+    s=>{s.slots[3].tab=-1;s.slots[3].tabAttr='-1';},
+    s=>{s.role='slider';},
+    s=>{s.valueText='forged';},
+    s=>{s.linked=false;},
+    s=>{s.labelId='forged-label';},
+    s=>{s.value='97%';},
+    s=>{s.valueChildren=1;},
+    s=>{s.indicatorChildren=1;},
+    s=>{s.indicatorText='Injected';},
+    s=>{s.fillWidth=194;},
+    s=>{s.imposters=1;},
+    s=>{s.interactive=1;},
+    s=>{s.focusBefore=false;},
+    s=>{s.focusRemains=false;},
+    s=>{s.refs='BUTTON/SPAN/SPAN/DIV/DIV';},
+  ]){const bad=structuredClone(good);mutate(bad);assert.throws(()=>assertMeterReservedSnapshot(bad));}
+});

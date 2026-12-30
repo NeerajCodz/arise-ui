@@ -145,3 +145,61 @@ export async function assertMeterBrowser({send,evaluate,click,settle,viewport,po
     await media(false,false);await viewport(1440);
   }
 }
+
+/** The packed fixture deliberately attempts to bypass the public TypeScript API.
+ * Observe the mounted hosts, accessible reading, native refs, and actual focus
+ * behavior (not just an absence of the tabIndex attribute).
+ */
+export function meterReservedSnapshot() {
+  const root=document.getElementById('meter-adversarial');
+  if(!root)return null;
+  const slotNames=['meter','meter-label','meter-value','meter-track','meter-indicator'];
+  const nodes=[root,...slotNames.slice(1).map(slot=>root.querySelector('[data-slot="'+slot+'"]'))];
+  if(nodes.some(node=>!node))return null;
+  const [,label,value,track,indicator]=nodes;
+  const before=document.getElementById('meter-set-68');
+  before?.focus({preventScroll:true});
+  const focusBefore=document.activeElement===before;
+  const slots=nodes.map(node=>{
+    node.focus({preventScroll:true});
+    return {slot:node.getAttribute('data-slot'),tag:node.tagName,tab:node.tabIndex,
+      tabAttr:node.getAttribute('tabindex'),focused:document.activeElement===node};
+  });
+  const labelId=root.getAttribute('aria-labelledby');
+  return {slots,role:root.getAttribute('role'),now:root.getAttribute('aria-valuenow'),
+    min:root.getAttribute('aria-valuemin'),max:root.getAttribute('aria-valuemax'),
+    valueText:root.getAttribute('aria-valuetext'),label:label.textContent.trim(),labelId,
+    linked:document.getElementById(labelId)===label,value:value.textContent.trim(),
+    valueHidden:value.getAttribute('aria-hidden'),valueChildren:value.childElementCount,
+    indicatorHidden:indicator.getAttribute('aria-hidden'),indicatorChildren:indicator.childElementCount,
+    indicatorText:indicator.textContent.trim(),inlinePercent:parseFloat(indicator.style.width),
+    trackWidth:track.getBoundingClientRect().width,fillWidth:indicator.getBoundingClientRect().width,
+    imposters:document.querySelectorAll('[data-meter-imposter]').length,
+    interactive:root.querySelectorAll('button,input,select,textarea,a[href],[contenteditable="true"],[role="slider"],[tabindex]').length,
+    focusBefore,focusRemains:document.activeElement===before,
+    refs:document.getElementById('meter-adversarial-ref-tags')?.textContent};
+}
+
+export function assertMeterReservedSnapshot(state) {
+  assert.ok(state,'missing packed adversarial Meter');
+  assert.deepEqual(state.slots,[
+    ['meter','DIV'],['meter-label','SPAN'],['meter-value','SPAN'],['meter-track','DIV'],['meter-indicator','DIV'],
+  ].map(([slot,tag])=>({slot,tag,tab:-1,tabAttr:null,focused:false})), 'actual fixed nonfocusable Meter native parts');
+  assert.deepEqual([state.role,state.now,state.min,state.max,state.valueText],['meter','5','0','100','Reserve 5%']);
+  assert.equal(state.label,'Actual reserve');
+  assert.ok(state.labelId&&state.labelId!=='forged-label'&&state.linked,'vendor-linked accessible name was overridden');
+  assert.deepEqual([state.value,state.valueHidden,state.valueChildren],['5%','true',0], 'vendor formatted value is not caller content');
+  assert.deepEqual([state.indicatorHidden,state.indicatorChildren,state.indicatorText],['true',0,''], 'decorative indicator must be empty');
+  assert.equal(state.inlinePercent,5);
+  assert.ok(state.trackWidth>0&&Math.abs(state.fillWidth-state.trackWidth*.05)<1.5,'vendor geometry changed');
+  assert.equal(state.imposters,0);assert.equal(state.interactive,0);
+  assert.equal(state.focusBefore,true,'actual focus precondition');assert.equal(state.focusRemains,true,'native parts stole focus');
+  assert.equal(state.refs,'DIV/SPAN/SPAN/DIV/DIV','actual adversarial public native ref hosts');
+}
+
+export async function assertMeterReservedBrowser({evaluate,poll,health}) {
+  await poll('actual packed Meter reserved-prop native host, range and focus boundary',async()=>{
+    assertMeterReservedSnapshot(await evaluate('('+meterReservedSnapshot.toString()+')()'));return true;
+  },health);
+  console.log('PASS: installed Arise Meter rejects unchecked render/tabIndex, forged reading/name and raw/child content; retains fixed native refs, actual linked label, formatted value and no focusable descendants');
+}

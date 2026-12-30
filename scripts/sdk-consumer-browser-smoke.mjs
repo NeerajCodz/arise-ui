@@ -16,7 +16,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
 
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { assertPackedSegmentedControls } from './segmented-control-browser-contract.mjs';
-import { assertMeterBrowser } from './meter-browser-contract.mjs';
+import { assertMeterBrowser, assertMeterReservedBrowser } from './meter-browser-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 import { runPackedQuantumIrisCanary, quantumTabsLayoutSnapshot, assertQuantumTabsLayout } from './quantum-selection-browser-contract.mjs';
 import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-contract.mjs';
@@ -587,6 +587,7 @@ async function main() {
     console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
     await assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText});
     await assertMeterBrowser({send,evaluate,click,settle,viewport,poll,health});
+    await assertMeterReservedBrowser({evaluate,poll,health});
 
     await click('#switch-version');await waitText('current-version','angular-corner');
     await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);
