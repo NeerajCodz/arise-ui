@@ -93,3 +93,42 @@ test('public Progress custom labels receive the original value and max, not a vi
   />);
   assert.equal(readProgress(markup, 'downloads').label, '5 of 20 downloads');
 });
+
+for (const family of ['border', 'circuit-board'] as const) {
+  test(`${family} Progress has a painted height but does not overrule the caller's own size`, async () => {
+    const markup = await renderProgress(<main>
+      <Progress version={family} aria-label="rail-default" value={13} max={20} />
+      <Progress version={family} aria-label="rail-custom" value={13} max={20}
+        className="h-7 size-7 md:h-8" style={{ height: 19 }} />
+    </main>);
+    const readTags = (label: string) => {
+      const match = markup.match(new RegExp(`(<div[^>]*aria-label="${label}"[^>]*>)(<div[^>]*>)`));
+      assert.ok(match, label);
+      const classes = (tag: string) => tag.match(/class="([^"]*)"/)?.[1].replaceAll('&amp;', '&').split(/\s+/) ?? [];
+      return { root: match[1], fill: match[2], rootClasses: classes(match[1]), fillClasses: classes(match[2]) };
+    };
+
+    const normal = readTags('rail-default');
+    const custom = readTags('rail-custom');
+    // Compile the real utility candidates from public Radix markup. The
+    // default selector must yield to caller utilities, regardless of order.
+    const { compile } = await import('tailwindcss');
+    const compiler = await compile('@theme { --spacing: .25rem; --breakpoint-md: 48rem; } @tailwind utilities;');
+    const railCss = compiler.build([...normal.rootClasses, ...normal.fillClasses, ...custom.rootClasses]);
+    assert.match(railCss, /:where\(&\)\s*\{\s*height: calc\(var\(--spacing\) \* 4\);/,
+      'an empty fill needs a definite default track height without claiming caller priority');
+    assert.match(railCss, /\.h-7\s*\{\s*height: calc\(var\(--spacing\) \* 7\);/);
+    assert.match(railCss, /\.size-7\s*\{\s*width:[^;]+;\s*height: calc\(var\(--spacing\) \* 7\);/);
+    assert.match(custom.root, /style="height:19px"/, 'the caller still owns inline height');
+    assert.match(normal.root, /role="progressbar"/);
+    assert.match(normal.root, /aria-valuenow="13"/);
+    assert.doesNotMatch(normal.root, /\stabindex=/i);
+    assert.match(normal.fill, /style="transform:translateX\(-35%\)"/);
+    assert.match(railCss, /border-width: 1px;/);
+    assert.match(railCss, /height: 100%;/);
+    assert.match(railCss, /@media \(forced-colors: active\)\s*\{\s*border-color: CanvasText;/);
+    assert.match(railCss, /@media \(forced-colors: active\)\s*\{\s*background-color: Highlight;/);
+    assert.match(railCss, /@media \(forced-colors: active\)\s*\{\s*forced-color-adjust: none;/);
+    assert.match(railCss, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*transition-property: none;/);
+  });
+}

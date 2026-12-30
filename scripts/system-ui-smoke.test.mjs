@@ -1679,6 +1679,79 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     }
     console.log('PASS: real Progress ranges in 21 families and 65% fill geometry in Angular Corner and Default');
 
+    const readProgressRails = ({ forced, testOverrides }) => evaluate(`(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const probe = document.createElement('span');
+      probe.style.forcedColorAdjust = 'none';
+      document.body.append(probe);
+      const resolve = color => {
+        probe.style.color = color;
+        return getComputedStyle(probe).color;
+      };
+      const canvas = resolve('Canvas'), canvasText = resolve('CanvasText'), highlight = resolve('Highlight');
+      probe.remove();
+      return ['border', 'circuit-board'].map(family => {
+        const track = document.querySelector('[data-showcase-family="' + family + '"] [role=progressbar]');
+        const fill = track.firstElementChild, railStyle = getComputedStyle(track), fillStyle = getComputedStyle(fill);
+        const rail = track.getBoundingClientRect(), range = fill.getBoundingClientRect();
+        const parseEdges = sides => sides.map(side => parseFloat(railStyle['border' + side + 'Width']));
+        const edges = parseEdges(['Top', 'Right', 'Bottom', 'Left']);
+        const visibleFill = Math.max(0, Math.min(range.right, rail.right - edges[1]) - Math.max(range.left, rail.left + edges[3]));
+        const expectedFill = .65 * (rail.width - edges[1] - edges[3]);
+        const state = {
+          family, rem, edges, visibleFill, expectedFill,
+          height: rail.height, fillHeight: range.height, tabIndex: track.tabIndex,
+          radius: parseFloat(railStyle.borderTopLeftRadius), overflow: railStyle.overflowX,
+          borderStyle: railStyle.borderTopStyle, background: railStyle.backgroundColor,
+          border: railStyle.borderTopColor, ink: fillStyle.backgroundColor, transition: fillStyle.transitionProperty,
+          canvas, canvasText, highlight,
+        };
+        if (${testOverrides}) {
+          const originalClass = track.className, originalStyle = track.getAttribute('style');
+          try {
+            track.classList.add('h-7');
+            state.heightUtility = track.getBoundingClientRect().height;
+            track.classList.remove('h-7');
+            track.classList.add('size-9');
+            state.sizeUtility = track.getBoundingClientRect().height;
+            track.style.height = '19px';
+            state.inlineHeight = track.getBoundingClientRect().height;
+          } finally {
+            track.className = originalClass;
+            if (originalStyle === null) track.removeAttribute('style');
+            else track.setAttribute('style', originalStyle);
+          }
+        }
+        return state;
+      });
+    })()`).then(rows => {
+      for (const row of rows) {
+        const label = row.family + (forced ? ' forced' : ' normal') + ': ' + JSON.stringify(row);
+        assert.ok(Math.abs(row.height - row.rem) <= 1 && Math.abs(row.fillHeight - (row.height - 2)) <= 1, label);
+        assert.ok(row.visibleFill > 0 && Math.abs(row.visibleFill - row.expectedFill) <= 1, label);
+        assert.ok(row.ink !== 'rgba(0, 0, 0, 0)' && row.ink !== row.background, label);
+        assert.deepEqual(row.edges, [1, 1, 1, 1], label);
+        assert.deepEqual([row.radius, row.overflow, row.borderStyle, row.tabIndex], [0, 'hidden', 'solid', -1], label);
+        if (forced) assert.deepEqual([row.background, row.border, row.ink, row.transition],
+          [row.canvas, row.canvasText, row.highlight, 'none'], label);
+        if (testOverrides) {
+          assert.ok(Math.abs(row.heightUtility - row.rem * 1.75) <= 1, label);
+          assert.ok(Math.abs(row.sizeUtility - row.rem * 2.25) <= 1, label);
+          assert.equal(row.inlineHeight, 19, label);
+        }
+      }
+    });
+    await readProgressRails({forced:false,testOverrides:true});
+    try {
+      await viewport(320);
+      await setMedia(true,true);
+      await readProgressRails({forced:true,testOverrides:false});
+    } finally {
+      await setMedia(false,false);
+      await viewport(1440);
+    }
+    console.log('PASS: real Border and Circuit Board Progress tracks retain a visible 65% fill, caller sizing, native edges and forced-color geometry');
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));
