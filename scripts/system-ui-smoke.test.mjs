@@ -126,8 +126,8 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   const detail = selected==='merit'?'25 merit points':'Archive access token';
   assert.equal(state.selectedDetail,detail);
   const description = selected==='merit'
-    ? 'Illustrative merit points shown before completion; not issued by this preview.'
-    : 'Illustrative access token shown before completion; not issued by this preview.';
+    ? 'Illustrative merit points; not issued by this preview.'
+    : 'Illustrative access token; not issued by this preview.';
   assert.equal(state.description,description);
   if(requireKeyboardFocus) {
     assert.equal(state.focus,selected);
@@ -141,13 +141,13 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
 
 test('inventory witness rejects wrong selection, detail and focus or clipped tiles', () => {
   const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
-    description:'Illustrative merit points shown before completion; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
+    description:'Illustrative merit points; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
     focusEvidence:{active:true,visible:true,width:'2px',style:'solid',offset:'3px',color:'rgb(0, 217, 255)',expectedColor:'rgb(0, 217, 255)' },
     items:[{id:'merit',checked:true,type:'radio',value:'merit',name:'group',labelLinked:true,detailLinked:true,left:10,right:160,height:44},
       {id:'token',checked:false,type:'radio',value:'token',name:'group',labelLinked:true,detailLinked:true,left:170,right:310,height:44}]};
   assert.doesNotThrow(()=>assertInventorySnapshot(good,'merit',true));
   for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
-    {...good,description:'Illustrative access token shown before completion; not issued by this preview.'},
+    {...good,description:'Illustrative access token; not issued by this preview.'},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(0, 0, 0, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(1, 2, 3, 0)',expectedColor:'rgba(1, 2, 3, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgb(1 2 3 / 0%)',expectedColor:'rgb(1 2 3 / 0%)'}},
@@ -633,6 +633,34 @@ function inventorySnapshot() {
     outlineWidth:focusStyle?.outlineWidth,outlineStyle:focusStyle?.outlineStyle};
 }
 
+function fieldExerciseSnapshot() {
+  const control = document.querySelector('.arise-system-preview__exercise');
+  const button = control?.querySelector('button');
+  const live = control?.querySelector('[role="status"]');
+  const quest = document.getElementById(button?.getAttribute('aria-controls') ?? '');
+  const progress = quest?.querySelector('[role="progressbar"]');
+  const rect = button?.getBoundingClientRect();
+  const scope = control?.getBoundingClientRect();
+  const bounds = rect && scope ? {
+    left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+    controlLeft: scope.left, controlRight: scope.right, controlTop: scope.top, controlBottom: scope.bottom,
+  } : undefined;
+  const buttonStyle = button && getComputedStyle(button);
+  return {
+    action: button?.textContent?.trim(), native: button?.type === 'button',
+    focused: !!button && document.activeElement === button && button.matches(':focus-visible'),
+    outline: buttonStyle && [buttonStyle.outlineStyle, buttonStyle.outlineWidth, buttonStyle.outlineColor],
+    hit: !!rect && button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+    bounds, width: document.documentElement.clientWidth,
+    noOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    status: live?.textContent, atomic: live?.getAttribute('aria-atomic'),
+    readings: [...(control?.querySelectorAll('[data-reading-recorded="true"]') ?? [])].length,
+    progress: progress?.getAttribute('aria-valuenow'), progressText: progress?.getAttribute('aria-valuetext'),
+    tasks: [...(quest?.querySelectorAll('.arise-system-objective-list li') ?? [])].map(item => item.dataset.state),
+    reward: document.querySelector('.arise-system-preview__reward .arise-system-preview__tag')?.textContent,
+  };
+}
+
 function frameSnapshot() {
   const shells = [...document.querySelectorAll('.arise-system-preview .arise-system-shell')];
   return {
@@ -840,6 +868,54 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await checkInventory('merit');
       console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
     }
+
+    for (const [width, forced] of [[1440, false], [320, true]]) {
+      await viewport(width);
+      await setMedia(forced, forced);
+      const actionButton = '.arise-system-preview__exercise button';
+      assert.equal(await evaluate('document.querySelectorAll(' + JSON.stringify(actionButton) + ').length'), 1,
+        'missing single relay exercise control');
+      await evaluate('document.querySelector(' + JSON.stringify(dismiss) + ').focus()');
+      await tab();
+      await evaluate('document.querySelector(' + JSON.stringify(actionButton) + ').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const states = [
+        ['Record sample 1',0,50,'2 of 4 tasks complete','0 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Record sample 2',1,50,'2 of 4 tasks complete','1 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Record sample 3',2,50,'2 of 4 tasks complete','2 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Submit sample report',3,75,'3 of 4 tasks complete','3 of 3 readings recorded. The sample report is ready.','Pending completion','complete','active'],
+        ['Reset exercise',3,100,'4 of 4 tasks complete','Sample report complete. Nothing was sent or issued.','Sample complete','complete','complete'],
+      ];
+      for (const [index, expected] of [...states, states[0]].entries()) {
+        if (index > 0) {
+          const key = index % 2
+            ? { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 }
+            : { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32 };
+          await send('Input.dispatchKeyEvent', { type: 'keyDown', ...key });
+          await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+          await settle();
+        }
+        const state = await evaluate('(' + fieldExerciseSnapshot.toString() + ')()');
+        const [action, readings, progress, progressText, status, reward, sampleState, reportState] = expected;
+        assert.deepEqual(
+          [state.action,state.readings,state.progress,state.progressText,state.status,state.reward,state.tasks,state.atomic],
+          [action,readings,String(progress),progressText,status,reward,['complete','complete',sampleState,reportState],'true'],
+        );
+        assert.ok(state.native && state.focused && state.hit && state.noOverflow,
+          'relay control lost native keyboard focus, hit testing or fit: ' + JSON.stringify(state));
+        assert.deepEqual(state.outline.slice(0,2), ['solid','2px']);
+        assert.ok(opaqueColor(state.outline[2]), 'relay control focus outline has no opaque paint');
+        const {left,right,top,bottom,controlLeft,controlRight,controlTop,controlBottom} = state.bounds;
+        assert.ok(right - left >= 44 && bottom - top >= 44, 'relay control below 44px');
+        assert.ok(left >= Math.max(0, controlLeft) - 1 && right <= Math.min(state.width,controlRight) + 1 &&
+          top >= controlTop - 1 && bottom <= controlBottom + 1, 'relay control exceeds its command rail');
+      }
+      if (!forced) await assertBrowserOutline(send,evaluate,{
+        selector:'.arise-system-preview__exercise-frame',cuts:[10,0,10,0],stroke:1,
+      });
+      console.log('PASS: ' + width + 'px real keyboard relay exercise, progress, focus, reset and command rail');
+    }
+    await setMedia(false, false);
 
     // Visit actual lazy showcase routes; no generated replacement elements.
     await viewport(1440);
