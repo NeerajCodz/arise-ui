@@ -96,3 +96,41 @@ export async function runPackedQuantumIrisCanary({send,evaluate,poll,health,clic
   }
   console.log(`PASS: real Quantum checked indicator ${checkRatio.toFixed(2)}:1 and selected Tab ${tabRatio.toFixed(2)}:1, native Space/Tab/hover/press/forced Highlight`);
 }
+
+// Independent of the paint witness: measure the full native labels and their
+// actual boxes at every existing consumer viewport, without hiding overflow.
+export function quantumTabsLayoutSnapshot() {
+  const describe=id=>{
+    const el=document.getElementById(id);if(!el)return null;
+    const box=el.getBoundingClientRect(),s=getComputedStyle(el);
+    return {id,tag:el.tagName,role:el.getAttribute('role'),selected:el.getAttribute('aria-selected'),
+      orientation:el.getAttribute('aria-orientation'),text:el.textContent?.trim(),
+      left:box.left,right:box.right,top:box.top,bottom:box.bottom,height:box.height,
+      clientWidth:el.clientWidth,scrollWidth:el.scrollWidth,clientHeight:el.clientHeight,scrollHeight:el.scrollHeight,
+      flexWrap:s.flexWrap,whiteSpace:s.whiteSpace,overflowWrap:s.overflowWrap,overflowX:s.overflowX,overflowY:s.overflowY,
+      textOverflow:s.textOverflow};
+  };
+  return {region:describe('quantum-iris-region'),list:describe('quantum-iris-list'),
+    tabs:['quantum-iris-tab-a','quantum-iris-tab-b'].map(describe)};
+}
+
+export function assertQuantumTabsLayout({region,list,tabs},width) {
+  assert.ok(region&&list&&tabs?.length===2&&tabs.every(Boolean),'actual Quantum tab layout hosts');
+  assert.equal(list.role,'tablist');assert.equal(list.orientation,'horizontal');assert.equal(list.flexWrap,'wrap');
+  assert.ok(list.height>=47,'Quantum list preserves the 48px visual floor: '+list.height);
+  assert.ok(list.left>=region.left-1&&list.right<=region.right+1,'Quantum list must fit its region');
+  for(const [index,tab] of tabs.entries()) {
+    assert.equal(tab.tag,'BUTTON');assert.equal(tab.role,'tab');assert.equal(tab.selected,index===0?'true':'false');
+    assert.equal(tab.text,index===0?'First option':'Second option','full actual caller tab label');
+    assert.equal(tab.whiteSpace,'normal');assert.equal(tab.overflowWrap,'anywhere');
+    assert.ok(tab.left>=list.left-1&&tab.right<=list.right+1&&tab.top>=list.top-1&&tab.bottom<=list.bottom+1,'Quantum tab must fit its list: '+tab.id);
+  }
+  for(const el of [list,...tabs]) {
+    assert.ok(el.clientWidth>0&&el.clientHeight>0&&el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1,'Quantum tab label/list contents overflow: '+JSON.stringify(el));
+    assert.ok(!['hidden','clip'].includes(el.overflowX)&&!['hidden','clip'].includes(el.overflowY)&&el.textOverflow!=='ellipsis','Quantum tab label/list must not be clipped: '+el.id);
+  }
+  if(width>=768) {
+    assert.ok(Math.abs(tabs[0].top-tabs[1].top)<=1,'desktop Quantum tabs must retain the original single row');
+    assert.ok(Math.abs(list.height-48)<=1,'desktop Quantum tab list keeps 48px height: '+list.height);
+  }
+}

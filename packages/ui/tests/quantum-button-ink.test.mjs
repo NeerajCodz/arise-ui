@@ -217,3 +217,104 @@ test('packed Quantum iris witness rejects missing native state, unrelated ink, t
   assert.throws(()=>assertQuantumIrisPaint({...tab,ink:[0,0,0,255],inkToken:[0,0,0,255]},'tab'));
   assert.throws(()=>assertQuantumIrisPaint({...tab,active:false},'tab',{hover:true,active:true}));
 });
+
+test('public Quantum tabs retain native full labels with wrapping, auto-height layout and caller sizing choices', { timeout: 60000 }, async () => {
+  const { createElement:h } = await import('react');
+  const { renderToPipeableStream } = await import('react-dom/server');
+  const { compile } = await import('tailwindcss');
+  const { register } = await import('tsx/esm/api');
+  const loader=register({namespace:'arise-quantum-responsive-tabs'});
+  try {
+    assert.match(read('src/ui/index.ts'),/export \{ default as Tabs \} from '\.\/handlers\/tabs'/);
+    const { default:Tabs }=await loader.import('../../../src/ui/handlers/tabs.tsx',import.meta.url);
+    const { renderPipeableToString }=await loader.import('../../../src/ui/core/__tests__/render-pipeable.ts',import.meta.url);
+    const version='quantum-gate';
+    const tab=(id,value,label,props={})=>h(Tabs.Trigger,{id,value,...props},label);
+    const markup=await renderPipeableToString(h('div',null,
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id:'responsive-list','aria-label':'Quantum options'},
+        tab('responsive-first','a','First option'),tab('responsive-second','b','Second option'),
+        tab('responsive-long','c','AnUnbrokenQuantumLabelLongerThanItsContainer'))),
+      h(Tabs,{version,defaultValue:'a',orientation:'vertical'},h(Tabs.List,{id:'vertical-list'},tab('vertical-active','a','Vertical selection'))),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id:'caller-list',className:'h-8 flex-nowrap max-w-none min-w-fit'},
+        tab('caller-tab','a','Caller label',{className:'whitespace-nowrap wrap-normal max-w-none min-w-fit'}))),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{id:'inline-list',style:{height:'32px'}},tab('inline-tab','a','Inline caller'))),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,{asChild:true},h('div',{id:'slotted-list',style:{height:'32px'},className:'flex-nowrap'},
+        h(Tabs.Trigger,{value:'a',asChild:true},h('button',{id:'slotted-tab',className:'whitespace-nowrap wrap-normal'},'Slotted label')))))
+    ),renderToPipeableStream,15000,'Quantum responsive tabs SSR timed out');
+    assert.doesNotMatch(markup,/Failed to load/);
+    const tag=id=>{
+      const matches=[...markup.matchAll(/<\w+\b[^>]*>/g)].map(m=>m[0]).filter(t=>t.includes(`id="${id}"`));
+      assert.equal(matches.length,1,id+' native SSR host');return matches[0];
+    };
+    // React escapes the nesting ampersand in serialized attributes; compile
+    // the actual DOM class tokens a browser decodes, not the HTML entity.
+    const classes=id=>tag(id).match(/class="([^"]+)"/)[1].replaceAll('&amp;','&').split(/\s+/);
+    const defaultTheme=readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')),'utf8');
+    const compileHost=async id=>(await compile(defaultTheme+'\n@tailwind utilities;')).build(classes(id));
+    const rule=(css,name,value,where=false)=>{
+      const matching=css.split(/\n(?=\.)/).filter(block=>block.includes(`${name}: ${value};`));
+      assert.ok(matching.some(block=>block.includes(':where(&)')===where),`${name}: ${value} ${where?'as low-specificity default':'as ordinary caller utility'}`);
+    };
+    assert.match(tag('responsive-list'),/role="tablist"/);
+    assert.match(tag('responsive-list'),/aria-orientation="horizontal"/);
+    assert.match(tag('vertical-list'),/aria-orientation="vertical"/);
+    assert.match(tag('responsive-first'),/aria-selected="true"/);
+    assert.match(tag('responsive-second'),/aria-selected="false"/);
+    for(const id of ['responsive-first','responsive-second','responsive-long','vertical-active']) {
+      assert.match(tag(id),/^<button\b/);assert.match(tag(id),/role="tab"/);assert.match(tag(id),/type="button"/);
+      assert.ok(classes(id).includes('arise-forced-focus'));
+      assert.ok(classes(id).includes('data-[state=active]:bg-[var(--qg-iris-1)]'));
+      assert.ok(classes(id).includes('data-[state=active]:text-[var(--qg-iris-1-foreground)]'));
+      const css=await compileHost(id);
+      rule(css,'min-width','calc(var(--spacing) * 0)',true);rule(css,'max-width','100%',true);
+      rule(css,'white-space','normal',true);rule(css,'overflow-wrap','anywhere',true);
+      assert.doesNotMatch(css,/overflow:\s*(?:hidden|clip)|text-overflow:\s*ellipsis/);
+      assert.ok(!classes(id).includes('whitespace-nowrap'),id+' default must allow full wrapping');
+    }
+    assert.match(markup,/>First option<\/button>/);assert.match(markup,/>Second option<\/button>/);
+    assert.match(markup,/>AnUnbrokenQuantumLabelLongerThanItsContainer<\/button>/);
+    const list=await compileHost('responsive-list');
+    rule(list,'display','inline-flex');rule(list,'flex-wrap','wrap',true);
+    rule(list,'min-width','calc(var(--spacing) * 0)',true);rule(list,'max-width','100%',true);
+    rule(list,'height','auto',true);rule(list,'min-height','calc(var(--spacing) * 12)',true);
+    assert.ok(!classes('responsive-list').includes('h-12'),'single-line visual floor is min-height, never fixed height');
+    assert.doesNotMatch(list,/overflow:\s*(?:hidden|clip)/);
+    const caller=await compileHost('caller-list');
+    for(const [name,value] of [['height','calc(var(--spacing) * 8)'],['flex-wrap','nowrap'],['max-width','none'],['min-width','fit-content']])rule(caller,name,value);
+    assert.doesNotMatch(caller,/min-height: calc\(var\(--spacing\) \* 12\)/,'explicit height may shrink below default 48px floor');
+    const callerTab=await compileHost('caller-tab');
+    for(const [name,value] of [['white-space','nowrap'],['overflow-wrap','normal'],['max-width','none'],['min-width','fit-content']])rule(callerTab,name,value);
+    for(const id of ['inline-list','slotted-list']) {
+      assert.match(tag(id),/style="[^"]*\bheight:32px(?:;|")/);
+      assert.doesNotMatch(await compileHost(id),/min-height: calc\(var\(--spacing\) \* 12\)/,id+' honors inline caller height');
+      assert.match(tag(id),/role="tablist"/);
+    }
+    const slotted=await compileHost('slotted-tab');
+    rule(slotted,'white-space','nowrap');rule(slotted,'overflow-wrap','normal');
+    assert.match(tag('slotted-tab'),/^<button\b/);assert.match(tag('slotted-tab'),/role="tab"/);
+  } finally { await loader.unregister(); }
+});
+
+test('actual Quantum layout witness accepts a wrapped row and rejects clipping or altered native labels', async () => {
+  const { assertQuantumTabsLayout }=await import('../../../scripts/quantum-selection-browser-contract.mjs');
+  const element=(id,left,right,top,bottom)=>({id,left,right,top,bottom,height:bottom-top,clientWidth:right-left-2,
+    scrollWidth:right-left-2,clientHeight:bottom-top-2,scrollHeight:bottom-top-2,overflowX:'visible',overflowY:'visible',textOverflow:'clip'});
+  const region=element('quantum-iris-region',16,304,0,200);
+  const list={...element('quantum-iris-list',20,300,30,112),role:'tablist',orientation:'horizontal',flexWrap:'wrap'};
+  const makeTab=(id,label,selected,l,r,t,b)=>({...element(id,l,r,t,b),text:label,tag:'BUTTON',role:'tab',selected,whiteSpace:'normal',overflowWrap:'anywhere'});
+  const a=makeTab('quantum-iris-tab-a','First option','true',70,250,35,71),b=makeTab('quantum-iris-tab-b','Second option','false',60,260,71,107);
+  const good={region,list,tabs:[a,b]};
+  assert.doesNotThrow(()=>assertQuantumTabsLayout(good,320));
+  for(const bad of [
+    {...good,list:{...list,flexWrap:'nowrap'}},{...good,list:{...list,scrollWidth:330}},
+    {...good,tabs:[{...a,scrollHeight:90},b]},{...good,tabs:[{...a,overflowX:'hidden'},b]},
+    {...good,tabs:[{...a,text:'First'},b]},{...good,tabs:[{...a,selected:'false'},b]},
+    {...good,tabs:[a,{...b,right:330}]},{...good,tabs:[{...a,textOverflow:'ellipsis'},b]},
+  ])assert.throws(()=>assertQuantumTabsLayout(bad,320));
+  assert.throws(()=>assertQuantumTabsLayout(good,768),'large viewport should preserve a single-row height');
+  const wide={region:element('quantum-iris-region',16,752,0,200),
+    list:{...element('quantum-iris-list',20,370,30,78),role:'tablist',orientation:'horizontal',flexWrap:'wrap'},
+    tabs:[makeTab('quantum-iris-tab-a','First option','true',25,190,36,72),makeTab('quantum-iris-tab-b','Second option','false',190,365,36,72)]};
+  assert.doesNotThrow(()=>assertQuantumTabsLayout(wide,768));
+  assert.doesNotThrow(()=>assertQuantumTabsLayout(wide,1440));
+});

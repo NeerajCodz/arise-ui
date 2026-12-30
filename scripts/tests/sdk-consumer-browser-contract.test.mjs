@@ -99,7 +99,10 @@ test('width, Router context and effect assertions reject clipped controls, docum
   const good = { viewport: 320, client: 320, scroll: 320, bounds: [[5,315],[20,110],[12,200]] };
   assert.doesNotThrow(() => assertConsumerWidth(good,320,3));
   assert.throws(() => assertConsumerWidth({...good,scroll:350},320,3));
-  assert.throws(() => assertConsumerWidth({...good,bounds:[[5,330],[20,110],[12,200]]},320,3));
+  assert.throws(() => assertConsumerWidth({...good,scroll:350,offenders:[{id:'quantum-iris-list',right:350}]},320,3), /consumer horizontal overflow: .*"scroll":350.*quantum-iris-list/);
+  assert.doesNotThrow(() => assertConsumerWidth({...good,scroll:321},320,3));
+  assert.throws(() => assertConsumerWidth({...good,scroll:322},320,3));
+  assert.throws(() => assertConsumerWidth({...good,boundIds:['quantum-iris-list','b','c'],bounds:[[5,330],[20,110],[12,200]]},320,3),/consumer control outside viewport: .*quantum-iris-list.*330/);
   assert.throws(() => assertConsumerWidth({...good,bounds:[]},320,3));
   assert.doesNotThrow(() => assertRouterNavigation({ before:'http://127.0.0.1:4174/#target', after:'http://127.0.0.1:4174/#target', location:'/second' }));
   assert.throws(() => assertRouterNavigation({ before:'http://127.0.0.1:4174/#target', after:'http://127.0.0.1:4174/second', location:'/second' }));

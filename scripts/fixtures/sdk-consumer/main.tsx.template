@@ -286,7 +286,7 @@ function Consumer() {
       <Checkbox id="quantum-iris-check" version="quantum-gate" defaultChecked aria-label="Selected Quantum choice"
         ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}} />
       <Tabs version="quantum-gate" defaultValue="a">
-        <Tabs.List aria-label="Quantum options">
+        <Tabs.List id="quantum-iris-list" aria-label="Quantum options">
           <Tabs.Trigger value="a" asChild ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>
             <ForwardedButton id="quantum-iris-tab-a">First option</ForwardedButton>
           </Tabs.Trigger>
