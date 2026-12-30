@@ -116,9 +116,10 @@ async function observeTerminal({evaluate,send,poll,settle,health=()=>{}},selecto
 }
 
 export async function assertPackedTerminalMutedForeground(api) {
-  const {evaluate,send,poll,settle,click,key,health}=api;
-  const previous=await evaluate('({x:scrollX,y:scrollY,id:document.activeElement?.id??""})');
+  const {evaluate,send,poll,settle,click,key,health,viewport}=api;
+  const previous=await evaluate('({x:scrollX,y:scrollY,width:innerWidth,id:document.activeElement?.id??""})');
   try {
+    await viewport(320);
     const measured=[];
     for(const mode of ['on','off']) {
       const base='#terminal-'+mode;
@@ -154,6 +155,7 @@ export async function assertPackedTerminalMutedForeground(api) {
     console.log('PASS: actual packed Terminal default ghost and inactive native tab pixel contrast, CRT on/off, caller paint and real forced keyboard selection '+JSON.stringify(measured));
   } finally {
     await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});
+    await viewport(previous.width);
     await evaluate('(()=>{const p='+JSON.stringify(previous)+';if(p.id)document.getElementById(p.id)?.focus({preventScroll:true});window.scrollTo({left:p.x,top:p.y,behavior:"instant"})})()');
     await settle();
   }
@@ -178,4 +180,3 @@ export async function assertGalleryTerminalMutedForeground(api) {
   const measured=await observeTerminal(api,ghost,null,'ghost',0);
   console.log('PASS: real Terminal gallery default inactive tab on actual slate surface, CRT layers and transparent ghost actual native pixel contrast '+JSON.stringify([ordinary,crt,measured]));
 }
-
