@@ -591,7 +591,7 @@ Multi-line text entry.
 
 **Props:**
 - `resize`: none | vertical | horizontal | both
-- `autoGrow`: Auto-expand to fit content
+- `autoGrow`: Expand to fit content where native CSS field sizing is supported; the configured manual resize remains available as a fallback. Use `maxHeight` to limit growth.
 
 ---
 

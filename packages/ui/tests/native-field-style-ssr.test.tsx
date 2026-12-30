@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './textarea-autogrow.test.tsx';
 import type { CSSProperties } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Input as AngularInput } from '../../../src/ui/components/angular-corner/input';
