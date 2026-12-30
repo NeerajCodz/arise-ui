@@ -586,6 +586,7 @@ function Consumer() {
     </section>
 
     <TerminalMutedControls />
+    <NeonChoiceControls />
 
     <SwitchMotionFixture />
 
@@ -656,6 +657,37 @@ function Consumer() {
     <NativeSelectPlaceholderCanary />
     <SelectTriggerSlotCanary />
   </main>;
+}
+
+function NeonChoiceControls() {
+  return <section id="neon-choice-region" aria-label="Neon native selected choices">
+    <button id="neon-choice-origin" type="button">Neon choices</button>
+    <Checkbox version="neon" id="neon-choice-check" defaultChecked aria-label="Neon selected choice"
+      effects="off" ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}} />
+    <Tabs version="neon" defaultValue="a" effects="off">
+      <Tabs.List id="neon-choice-list" aria-label="Neon options">
+        <Tabs.Trigger value="a" id="neon-choice-a" ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>Start</Tabs.Trigger>
+        <Tabs.Trigger value="disabled" id="neon-choice-disabled" disabled>Locked</Tabs.Trigger>
+        <Tabs.Trigger value="b" id="neon-choice-b">Next</Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content value="a">Start panel</Tabs.Content>
+      <Tabs.Content value="b">Next panel</Tabs.Content>
+    </Tabs>
+    <Checkbox version="neon" defaultChecked effects="off" id="neon-caller-check" aria-label="Neon caller choice"
+      className="data-[state=checked]:text-[#abcdef]" />
+    <Checkbox version="neon" defaultChecked effects="off" id="neon-caller-inline" aria-label="Neon inline choice"
+      style={{color:'#334455'}} />
+    <Tabs version="neon" effects="off" defaultValue="a">
+      <Tabs.List asChild ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>
+        <section id="neon-caller-list" className="text-[#aabbcc]" aria-label="Neon caller options">
+          <Tabs.Trigger value="a" asChild ref={node=>{if(node)node.dataset.nativeRef=node.tagName;}}>
+            <ForwardedButton id="neon-caller-tab" className="data-[state=active]:text-[#123456]">First</ForwardedButton>
+          </Tabs.Trigger>
+          <Tabs.Trigger value="b" id="neon-caller-inactive">Second</Tabs.Trigger>
+        </section>
+      </Tabs.List>
+    </Tabs>
+  </section>;
 }
 
 function TerminalMutedControls() {

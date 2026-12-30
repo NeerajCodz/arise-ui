@@ -38,6 +38,17 @@ function accentInk(color: string): string {
   return contrastRatio(luminance, 0) >= contrastRatio(luminance, 1) ? '#000000' : '#ffffff';
 }
 
+// The Neon choice controls have a known opaque list/fill in the opaque
+// showcase variants. Keep an already-readable authored label; choose the
+// established neutral foreground only when its actual surface requires it.
+function neonChoiceSurfaceInk(surface: string, preferred: string): string {
+  const backing = luminanceOfOpaqueHex(surface);
+  const ink = luminanceOfOpaqueHex(preferred);
+  if (backing === undefined) return preferred;
+  if (ink !== undefined && contrastRatio(backing, ink) >= 4.5) return preferred;
+  return accentInk(surface);
+}
+
 function focusRingColor(preferred: readonly (string | undefined)[], adjacentSurfaces: readonly string[]): string {
   const adjacent = adjacentSurfaces
     .map(luminanceOfOpaqueHex)
@@ -121,6 +132,14 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
     [prefixed('destructive')]: destructive.accent?.primary || destructive.base || '#ef4444',
     [prefixed('danger')]: destructive.accent?.primary || destructive.base || '#ef4444',
     [prefixed('critical')]: destructive.accent?.primary || destructive.base || '#ef4444',
+    // Keep the full accent/surface colors and existing aliases untouched:
+    // the choice indicator and selected tab text need separate foregrounds.
+    // Translucent variants retain their authored text; we do not claim
+    // backdrop-independent contrast for those colors.
+    ...(tokenPrefix === 'ne' ? {
+      '--ne-choice-selected-foreground': luminanceOfOpaqueHex(accentPrimary) === undefined ? text : accentForeground,
+      '--ne-choice-surface-foreground': neonChoiceSurfaceInk(colors.background || '#0a0b14', text),
+    } : {}),
   };
 }
 
