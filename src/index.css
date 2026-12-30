@@ -6,6 +6,7 @@
 @import "./ui/components/holo-frame/card-frame.css";
 @import "./ui/styles/angular-buttons.css";
 @import "./ui/styles/angular-inputs.css";
+@import "./ui/components/data-panel/header-tab.css";
 @import "./ui/styles/skeleton-motion.css";
 @import "./ui/styles/switch-motion.css";
 @import "./ui/components/default/segmented-control.css";

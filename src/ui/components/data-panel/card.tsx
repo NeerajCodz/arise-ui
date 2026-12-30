@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { CardBase, CardContentBase, CardDescriptionBase, CardFooterBase, CardHeaderBase, CardTitleBase, type CardBaseProps } from '../_base/card';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 
 export interface CardProps extends CardBaseProps {}
 
@@ -78,10 +79,33 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
 );
 Card.displayName = 'Card';
 
-const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <CardHeaderBase ref={ref} className={cn('flex flex-col space-y-1.5', className)} {...props} />
-  )
+type DataPanelHeaderProps = React.HTMLAttributes<HTMLDivElement> & { type?: CardBaseProps['type'] };
+
+// Native caller paint, unknown classes and custom positioning must not be
+// silently overridden by a new header shape. The ordinary compound header
+// keeps its meaningful content unskewed, with an independent paint target.
+const safeHeaderUtility = /^(?:(?:[\w-]+):)*!?(?:(?:w-full|min-w-0|text-(?:xs|sm|base|lg|xl|[2-9]xl))!?$|(?:font|leading|tracking|items|justify|self)-)/;
+const callerHeaderGeometry = /^(?:padding|margin|background|color|boxShadow|outline|overflow|mask|WebkitMask|filter|WebkitFilter|position|display|height|width|minHeight|maxHeight|minWidth|maxWidth|clip|transform)/;
+
+const CardHeader = React.forwardRef<HTMLDivElement, DataPanelHeaderProps>(
+  ({ className, style, children, ...props }, ref) => {
+    const type=props.type??'default';
+    const tab=(type==='default'||type==='outline')
+      && shouldUseShapeFrame(style)
+      && !props.dangerouslySetInnerHTML
+      && !Object.keys(style??{}).some(key=>callerHeaderGeometry.test(key))
+      && (!className?.trim()||className.trim().split(/\s+/).every(token=>safeHeaderUtility.test(token)));
+    return (
+      <CardHeaderBase ref={ref}
+        className={cn('flex flex-col',tab?'gap-1.5 arise-data-panel-header-tab':'space-y-1.5',className)}
+        style={style} data-data-panel-header-type={tab?type:undefined} {...props}>
+        {props.dangerouslySetInnerHTML ? children : <>
+          {children}
+          {tab && <span aria-hidden="true" className="arise-data-panel-header-tab__paint" />}
+        </>}
+      </CardHeaderBase>
+    );
+  }
 );
 CardHeader.displayName = 'CardHeader';
 

@@ -9,6 +9,7 @@ import { Card as HoneyCard } from '../../honey-comb/card';
 import { Card as CircuitBoardCard } from '../../circuit-board/card';
 import '../../holo-frame/__tests__/card-frame.test.tsx';
 import { Badge as AngularBadge } from '../../angular-corner/badge';
+import '../../data-panel/__tests__/header-tab.test.tsx';
 import { Badge as QuantumBadge } from '../../quantum-gate/badge';
 import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';

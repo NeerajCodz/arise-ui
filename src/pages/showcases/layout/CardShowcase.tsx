@@ -2,7 +2,7 @@
  * Card Showcase
  */
 
-import Card from '@/ui/handlers/card';
+import Card, { CardHeader, CardTitle, CardDescription, CardContent } from '@/ui/handlers/card';
 import { ShowcaseTemplate } from '../_components';
 
 const CARD_TYPES = ['default', 'outline', 'solid'];
@@ -22,11 +22,17 @@ export function CardShowcase() {
           effects={effects}
           className="w-full max-w-64 min-w-0"
         >
-          <div className="p-6">
+          {version === 'data-panel' ? <>
+            <CardHeader>
+              <CardTitle>Card Title</CardTitle>
+              <CardDescription>Card description goes here</CardDescription>
+            </CardHeader>
+            <CardContent>Card content area</CardContent>
+          </> : <div className="p-6">
             <h3 className="text-lg font-bold mb-2">Card Title</h3>
             <p className="text-sm text-muted-foreground mb-4">Card description goes here</p>
             <p className="text-sm">Card content area</p>
-          </div>
+          </div>}
         </Card>
       )}
     />
