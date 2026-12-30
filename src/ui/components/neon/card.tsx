@@ -1,23 +1,63 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
-import { getNeonGlow, type NeonEffects } from './_effects';
+import { twMerge } from 'tailwind-merge';
+import { getNeonGlow, isNeonEffectEnabled, type NeonEffects } from './_effects';
 
+// A real tube has a concentrated edge and increasingly diffuse exterior
+// light. Keep its native rectangular border separate from optional paint.
+const opaqueVariants = new Set(['default', 'secondary', 'info', 'success', 'warning', 'destructive', 'neutral', 'inverse', 'primary', 'accent']);
+function getCardTube(type: string, effects: NeonEffects, variant?: string) {
+  if (!isNeonEffectEnabled(effects)) return '';
+  // Inward light is bounded to the established opaque provider pairs. For
+  // soft or unknown semantic fills, retain the exterior tube only.
+  const inset = variant === undefined || opaqueVariants.has(variant);
+  switch (type) {
+    case 'default':
+      return inset
+        ? 'shadow-[inset_0_0_6px_color-mix(in_srgb,transparent_80%,var(--ne-primary)),0_0_4px_var(--ne-primary),0_0_12px_color-mix(in_srgb,transparent_55%,var(--ne-primary)),0_0_24px_color-mix(in_srgb,transparent_80%,var(--ne-primary))]'
+        : 'shadow-[0_0_4px_var(--ne-primary),0_0_12px_color-mix(in_srgb,transparent_55%,var(--ne-primary)),0_0_24px_color-mix(in_srgb,transparent_80%,var(--ne-primary))]';
+    case 'solid':
+      return inset
+        ? 'shadow-[inset_0_0_6px_color-mix(in_srgb,transparent_70%,var(--ne-primary)),0_0_8px_var(--ne-primary),0_0_20px_color-mix(in_srgb,transparent_45%,var(--ne-primary)),0_0_40px_color-mix(in_srgb,transparent_80%,var(--ne-primary))]'
+        : 'shadow-[0_0_8px_var(--ne-primary),0_0_20px_color-mix(in_srgb,transparent_45%,var(--ne-primary)),0_0_40px_color-mix(in_srgb,transparent_80%,var(--ne-primary))]';
+    case 'outline':
+      return 'shadow-[0_0_8px_color-mix(in_srgb,transparent_55%,var(--ne-primary)),0_0_20px_color-mix(in_srgb,transparent_82%,var(--ne-primary))]';
+    default:
+      return getNeonGlow(effects, 'high');
+  }
+}
 
 const Card = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement> & { effects?: NeonEffects }
->(({ className, effects = true, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      'rounded-none border-2 border-[var(--ne-primary)] bg-[var(--ne-bg)] text-[var(--ne-text)]',
-      getNeonGlow(effects, 'high'),
-      className
-    )}
-    {...props}
-  />
-));
+  React.HTMLAttributes<HTMLDivElement> & {
+    effects?: NeonEffects;
+    type?: string;
+    visualType?: string;
+    uiType?: string;
+    variant?: string;
+  }
+>(({ className, effects = true, ...props }, ref) => {
+  const type = props.visualType ?? props.uiType ?? props.type ?? 'default';
+  const tube = getCardTube(type, effects, props.variant);
+  const owned = tube ? cn(tube, 'forced-colors:shadow-none') : '';
+  const survivors = new Set(twMerge(owned, className).split(/\s+/));
+  // Resolve only the Card's own shadow tokens. Caller classes and all other
+  // inline/native attributes are forwarded in their original order.
+  const resolved = owned.split(/\s+/).filter(token => survivors.has(token)).join(' ');
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        'rounded-none border-2 border-[var(--ne-primary)] bg-[var(--ne-bg)] text-[var(--ne-text)]',
+        resolved,
+        className
+      )}
+      {...props}
+    />
+  );
+});
 Card.displayName = 'Card';
 
 const CardHeader = React.forwardRef<
