@@ -3,7 +3,7 @@ import { ProgressBase, ProgressIndicatorBase, type ProgressBaseProps } from '@/u
 import * as React from 'react';
 
 const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, ProgressBaseProps>(
-  ({ className, value, ...props }, ref) => (
+  ({ className, ...props }, ref) => (
     <ProgressBase
       ref={ref}
       className={cn('relative w-full overflow-hidden rounded-none bg-[var(--cb-trace-dim)]/20 border border-[var(--cb-trace-dim)]/50', className)}
@@ -11,7 +11,6 @@ const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, Progr
     >
       <ProgressIndicatorBase
         className="h-full w-full flex-1 bg-[var(--cb-trace-lit)] shadow-[0_0_8px_var(--cb-trace-lit)] transition-all"
-        style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
       />
     </ProgressBase>
   )
