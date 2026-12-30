@@ -304,7 +304,7 @@ export function UniversalHandler({
   // Default skeleton
   const defaultSkeleton = (
     <div 
-      className="animate-pulse bg-muted/20 rounded"
+      className="arise-handler-loading bg-muted/20 rounded"
       style={{ 
         width: '100%', 
         height: size === 'sm' ? '2rem' : size === 'lg' ? '3rem' : '2.5rem' 

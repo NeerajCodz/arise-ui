@@ -1,0 +1,22 @@
+/* Private default async placeholders only. Supplied loading components and
+ * the coordinated overlay boundaries retain their existing behavior. */
+.arise-handler-loading {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arise-handler-loading {
+    animation: arise-handler-loading-pulse 1.2s ease-in-out 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-handler-loading {
+    animation: none;
+  }
+}
+
+@keyframes arise-handler-loading-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
