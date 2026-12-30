@@ -35,9 +35,8 @@ test('Tech Panel ordinary Card retains explicitly requested lights and original 
 
 test('public dispatcher passes sole Tech Panel Slot host through for both explicit lights settings', {timeout:30_000}, async () => {
   for(const showLights of [false,true]) {
-    const opts={asChild:true,showLights};
     const html=await renderPipeableToString(
-      <PublicCard type="default" version="tech-panel" {...opts} data-frame-prop="yes">{caller}</PublicCard>,
+      <PublicCard type="default" version="tech-panel" asChild showLights={showLights} data-frame-prop="yes">{caller}</PublicCard>,
       renderToPipeableStream,
     );
     assert.match(html,/<section\b[^>]*data-type="default"/);

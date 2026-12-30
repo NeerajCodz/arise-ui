@@ -1072,6 +1072,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
 
+    const { assertDefaultFieldPlaceholderPaint } = await import('./default-field-placeholder-browser.mjs');
+    const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
+    console.log('PASS: Default Input and Textarea native placeholder contrast at 1440px and 320px (min '
+      + fieldContrast.toFixed(2) + ':1)');
+
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
     for(const [family,cuts,stroke] of [
@@ -1439,6 +1444,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await chooseCard('outline','default');
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
+    await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
     const backingLayout=await evaluate(`(() => {
