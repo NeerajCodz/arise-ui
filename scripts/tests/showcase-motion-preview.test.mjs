@@ -217,3 +217,42 @@ test('empty or unsupported browser boundaries complete without arming animation'
   assert.equal(f.calls.length, 0);
   assert.equal(done, 1);
 });
+
+test('real preview keyboard path supplies a character-bearing Enter and never focuses the In button synthetically', () => {
+  const witness = readFileSync(new URL('../showcase-preview-motion-browser.mjs', import.meta.url), 'utf8');
+  assert.match(witness, /modifiers:\s*8/);
+  assert.match(witness, /text:\s*'\\r',\s*unmodifiedText:\s*'\\r'/);
+  assert.match(witness, /matches\(['"]:focus-visible['"]\)/);
+  assert.doesNotMatch(witness, /\.focus\(\)/);
+});
+
+test('preview keyboard commands use native Shift+Tab and character-bearing Enter', async () => {
+  const { previewKeyboardEvents } = await import('../showcase-preview-motion-browser.mjs');
+  assert.deepEqual(previewKeyboardEvents('Shift+Tab'), [
+    { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers: 8 },
+    { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers: 8 },
+  ]);
+  assert.deepEqual(previewKeyboardEvents('Enter'), [
+    { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' },
+    { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 },
+  ]);
+});
+
+test('preview keyboard trace rejects missing characters, wrong target, simulated or duplicate clicks', async () => {
+  const { assertPreviewKeyboardTrace } = await import('../showcase-preview-motion-browser.mjs');
+  const events = [
+    { type: 'keydown', direction: 'out', key: 'Tab', shift: true, trusted: true, charCode: 0 },
+    { type: 'keyup', direction: 'in', key: 'Tab', shift: true, trusted: true, charCode: 0 },
+    { type: 'keydown', direction: 'in', key: 'Enter', shift: false, trusted: true, charCode: 0 },
+    { type: 'keypress', direction: 'in', key: 'Enter', shift: false, trusted: true, charCode: 13 },
+    { type: 'click', direction: 'in', key: null, shift: null, trusted: true, charCode: null },
+    { type: 'keyup', direction: 'in', key: 'Enter', shift: false, trusted: true, charCode: 0 },
+  ];
+  assert.doesNotThrow(() => assertPreviewKeyboardTrace(events));
+  assert.throws(() => assertPreviewKeyboardTrace(events.filter(event => event.type !== 'keypress')));
+  assert.throws(() => assertPreviewKeyboardTrace(events.map(event => event.type === 'keypress' ? { ...event, charCode: 0 } : event)));
+  assert.throws(() => assertPreviewKeyboardTrace(events.map(event => event.type === 'click' ? { ...event, trusted: false } : event)));
+  assert.throws(() => assertPreviewKeyboardTrace(events.map(event => event.type === 'click' ? { ...event, direction: 'out' } : event)));
+  assert.throws(() => assertPreviewKeyboardTrace(events.map((event, i) => i === 0 ? { ...event, shift: false } : event)));
+  assert.throws(() => assertPreviewKeyboardTrace([...events, events[4]]));
+});

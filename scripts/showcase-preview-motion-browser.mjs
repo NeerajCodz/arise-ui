@@ -1,5 +1,62 @@
 import assert from 'node:assert/strict';
 
+// Native CDP keyDown needs a carriage-return character to deliver Chromium's
+// Enter keypress/default button action. Tab is a physical non-character key.
+export function previewKeyboardEvents(name) {
+  if (name === 'Shift+Tab') {
+    const key = { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers: 8 };
+    return [{ type: 'keyDown', ...key }, { type: 'keyUp', ...key }];
+  }
+  assert.equal(name, 'Enter');
+  const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
+  return [{ type: 'keyDown', ...key, text: '\r', unmodifiedText: '\r' }, { type: 'keyUp', ...key }];
+}
+
+export function assertPreviewKeyboardTrace(events) {
+  assert.deepEqual(events.map(({ type, direction, key, shift }) => [type, direction, key, shift]), [
+    ['keydown', 'out', 'Tab', true],
+    ['keyup', 'in', 'Tab', true],
+    ['keydown', 'in', 'Enter', false],
+    ['keypress', 'in', 'Enter', false],
+    ['click', 'in', null, null],
+    ['keyup', 'in', 'Enter', false],
+  ], 'native preview keyboard activation: ' + JSON.stringify(events));
+  assert.ok(events.every(event => event.trusted === true), 'preview keyboard input/click must be trusted: ' + JSON.stringify(events));
+  assert.equal(events[3].charCode, 13, 'missing Enter keypress character');
+}
+
+// Passive event capture on the real controls; never dispatch or simulate a
+// DOM event. The native Shift+Tab must start at the existing Out focus.
+function beginPreviewKeyboardTrace(inSelector, outSelector) {
+  const inward = document.querySelector(inSelector), outward = document.querySelector(outSelector);
+  if (!inward || !outward || document.activeElement !== outward) throw Error('Expected existing Out keyboard origin');
+  if (window.__arisePreviewKeyboardTrace) throw Error('Previous preview keyboard trace was not disposed');
+  const events = [];
+  const types = ['keydown', 'keypress', 'keyup', 'click'];
+  const listener = event => {
+    if ((event.target !== inward && event.target !== outward) || events.length >= 12) return;
+    const keyboard = event instanceof KeyboardEvent;
+    events.push({
+      type: event.type, direction: event.target === inward ? 'in' : 'out', trusted: event.isTrusted,
+      key: keyboard ? event.key : null, shift: keyboard ? event.shiftKey : null,
+      charCode: keyboard ? event.charCode : null,
+    });
+  };
+  for (const type of types) document.addEventListener(type, listener, true);
+  window.__arisePreviewKeyboardTrace = {
+    events,
+    stop() { for (const type of types) document.removeEventListener(type, listener, true); },
+  };
+}
+
+function finishPreviewKeyboardTrace() {
+  const trace = window.__arisePreviewKeyboardTrace;
+  if (!trace) return [];
+  trace.stop();
+  delete window.__arisePreviewKeyboardTrace;
+  return trace.events;
+}
+
 // Evaluate on the production Input showcase after all canonical families
 // mount. Save actual DOM objects so replacing them cannot fake value parity.
 function installPreviewWitness() {
@@ -172,11 +229,14 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     await settle();
     assert.equal((await waitRest()).captures.length, count, 'forced-colors restoration replayed a preview');
 
-    // Real keyboard activation retains focus while rearming on this same page.
-    await evaluate('document.querySelector(' + JSON.stringify(inButton) + ').focus()');
-    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
-    await send('Input.dispatchKeyEvent', { ...enter, type: 'keyDown' });
-    await send('Input.dispatchKeyEvent', { ...enter, type: 'keyUp' });
+    // The previously witnessed Out button is still focused; use an actual
+    // backward Tab so In gains keyboard focus without a synthetic focus call.
+    await evaluate('(' + beginPreviewKeyboardTrace.toString() + ')(' + JSON.stringify(inButton) + ',' + JSON.stringify(outButton) + ')');
+    for (const event of previewKeyboardEvents('Shift+Tab')) await send('Input.dispatchKeyEvent', event);
+    assert.equal(await evaluate('document.activeElement === document.querySelector(' + JSON.stringify(inButton) + ') && document.activeElement.matches(":focus-visible")'), true,
+      'trusted backward Tab did not produce focus-visible on In');
+    for (const event of previewKeyboardEvents('Enter')) await send('Input.dispatchKeyEvent', event);
+    assertPreviewKeyboardTrace(await evaluate('(' + finishPreviewKeyboardTrace.toString() + ')()'));
     state = await waitCapture(count + 1);
     captured(state, 'in', count + 1);
     await send('Animation.setPlaybackRate', { playbackRate });
@@ -184,12 +244,14 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     identity(state, 'completed fresh entrance');
     assert.equal(state.preferenceNotice, false);
     assert.equal(state.focus, 'in');
+    assert.equal(await evaluate('document.activeElement.matches(":focus-visible")'), true, 'native Enter lost keyboard focus visibility');
     assert.equal(state.captures.length, count + 1);
     assert.equal(state.captures.at(-1).idle, true);
   } finally {
     await send('Animation.setPlaybackRate', { playbackRate });
     await send('Animation.disable');
     await setMedia(false, false);
+    await evaluate('(' + finishPreviewKeyboardTrace.toString() + ')()');
     await evaluate('window.__ariseFamilyPreviewMotion?.dispose()');
   }
 }
