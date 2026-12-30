@@ -40,6 +40,13 @@ export function handleQuantumTabListFocus(event: FocusEvent<HTMLDivElement>, cal
   queueMicrotask(() => {
     list.removeEventListener(NATIVE_ENTRY, markNativeEntry, true);
     if (nativeEntry || prevented() || !entryRootIsActive()) return;
+    // Radix skipped its entry dispatch. Preserve the same cancelable native
+    // entry hook before focusing, including a listener that vetoes or moves
+    // focus elsewhere. Never duplicate an entry that Radix already emitted.
+    const view = list.ownerDocument.defaultView;
+    if (!view) return;
+    const entry = new view.CustomEvent(NATIVE_ENTRY, { bubbles: false, cancelable: true });
+    if (!list.dispatchEvent(entry) || entry.defaultPrevented || prevented() || !entryRootIsActive()) return;
     const tabs = [...list.querySelectorAll<HTMLElement>(REGISTERED_TAB)].filter(tab => eligible(tab, list));
     const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
     const current = tabs.find(tab => tab.tabIndex === 0);

@@ -441,9 +441,11 @@ function quantumEntryFixture() {
     focus(){this.hits++;if(this.canFocus)this.ownerDocument.activeElement=this;}
     addEventListener(name,handler,capture){this.listeners.push({name,handler,capture});}
     removeEventListener(name,handler,capture){this.listeners=this.listeners.filter(item=>item.name!==name||item.handler!==handler||item.capture!==capture);}
-    dispatchEntry(){for(const item of [...this.listeners])if(item.name==='rovingFocusGroup.onEntryFocus')item.handler({target:this,defaultPrevented:true});}
+    dispatchEvent(event){event.target=this;for(const item of [...this.listeners])if(item.name===event.type)item.handler(event);return !event.defaultPrevented;}
+    dispatchEntry(){const event=new this.ownerDocument.defaultView.CustomEvent('rovingFocusGroup.onEntryFocus',{bubbles:false,cancelable:true});event.preventDefault();return this.dispatchEvent(event);}
   }
-  const doc={defaultView:{HTMLElement:Host,getComputedStyle:node=>node.css}};
+  class EntryEvent {constructor(type,options){this.type=type;this.bubbles=options.bubbles;this.cancelable=options.cancelable;this.defaultPrevented=false;}preventDefault(){if(this.cancelable)this.defaultPrevented=true;}}
+  const doc={defaultView:{HTMLElement:Host,CustomEvent:EntryEvent,getComputedStyle:node=>node.css}};
   const make=attrs=>new Host(doc,attrs);doc.body=make({});
   const list=make({role:'tablist','data-orientation':'horizontal',tabindex:'0'});
   const tab=(id,selected=false,index=-1)=>make({id,role:'tab','data-radix-collection-item':'',tabindex:String(index),'aria-selected':String(selected)});
@@ -504,4 +506,20 @@ test('Quantum re-entry defers to native dispatch, caller prevention and intentio
   const prevented=quantumEntryFixture();let parentCalls=0;handleQuantumTabListFocus(prevented.event(),event=>{parentCalls++;event.preventDefault();});await Promise.resolve();
   assert.equal(parentCalls,1);assert.equal(prevented.doc.activeElement,prevented.list);assert.equal(prevented.selected.hits,0);
   const moved=quantumEntryFixture();handleQuantumTabListFocus(moved.event(),()=>moved.outside.focus());await Promise.resolve();assert.equal(moved.doc.activeElement,moved.outside);
+
+  // A caller's cancelable native entry hook must still be consulted when
+  // the stale pointer flag skips Radix's own dispatch. Do not duplicate
+  // that event when Radix already dispatched it.
+  const hook='rovingFocusGroup.onEntryFocus';
+  const blocked=quantumEntryFixture();let blockedEvents=0;
+  blocked.list.addEventListener(hook,event=>{blockedEvents++;assert.equal(event.bubbles,false);assert.equal(event.cancelable,true);event.preventDefault();},false);
+  handleQuantumTabListFocus(blocked.event());await Promise.resolve();
+  assert.equal(blockedEvents,1,'missing native entry still gives caller its veto');assert.equal(blocked.doc.activeElement,blocked.list);
+  const allowed=quantumEntryFixture();let allowedEvents=0;allowed.list.addEventListener(hook,()=>allowedEvents++,false);
+  handleQuantumTabListFocus(allowed.event());await Promise.resolve();assert.equal(allowedEvents,1);assert.equal(allowed.doc.activeElement,allowed.selected);
+  const alternate=quantumEntryFixture();let alternateEvents=0;alternate.list.addEventListener(hook,()=>{alternateEvents++;alternate.outside.focus();},false);
+  handleQuantumTabListFocus(alternate.event());await Promise.resolve();assert.equal(alternateEvents,1);assert.equal(alternate.doc.activeElement,alternate.outside);assert.equal(alternate.selected.hits,0,'entry listener alternate focus is not stolen');
+  const native=quantumEntryFixture();let nativeEvents=0;native.list.addEventListener(hook,()=>nativeEvents++,false);
+  handleQuantumTabListFocus(native.event());native.list.dispatchEntry();await Promise.resolve();
+  assert.equal(nativeEvents,1,'do not duplicate an actual native entry event');assert.equal(native.doc.activeElement,native.list);
 });
