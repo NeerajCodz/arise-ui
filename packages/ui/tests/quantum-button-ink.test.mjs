@@ -348,3 +348,49 @@ test('actual Quantum layout witness accepts a wrapped row and rejects clipping o
   assert.doesNotThrow(()=>assertQuantumTabsLayout(wide,768));
   assert.doesNotThrow(()=>assertQuantumTabsLayout(wide,1440));
 });
+
+test('Quantum forced focus witness requires exact active native tab, media, selection and visible Highlight', async () => {
+  const { assertQuantumNativeFocus, assertQuantumForcedTabFocus }=await import('../../../scripts/quantum-selection-browser-contract.mjs');
+  const id='quantum-iris-tab-a',highlight=[0,95,204,255];
+  const good={id,tag:'BUTTON',type:'button',role:'tab',ref:'BUTTON',state:'active',selected:'true',forced:true,
+    focused:true,focusVisible:true,forcedAdjust:'auto',highlight,outline:{style:'solid',width:'2px',color:highlight},
+    activeElement:{id,tag:'BUTTON',role:'tab',selected:'true',focusVisible:true}};
+  assert.doesNotThrow(()=>assertQuantumForcedTabFocus(good,id));
+  for(const bad of [
+    {...good,forced:false},{...good,focused:false},{...good,focusVisible:false},{...good,selected:'false'},
+    {...good,activeElement:{id:'quantum-iris-list',role:'tablist',tag:'DIV',selected:null,focusVisible:true}},
+    {...good,activeElement:{...good.activeElement,focusVisible:false}},
+    {...good,highlight:null,outline:{...good.outline,color:null}},
+    {...good,outline:{...good.outline,width:'0px'}},
+    {...good,outline:{...good.outline,color:[1,2,3,255]}},
+  ]) assert.throws(()=>assertQuantumForcedTabFocus(bad,id));
+  assert.throws(()=>assertQuantumNativeFocus({...good,focused:false,activeElement:{id:'quantum-iris-list',role:'tablist'}},id,{forced:true,role:'tab',selected:'true',focusVisible:true}),/quantum-iris-list.*tablist/);
+});
+
+test('forced keyboard journey enables media before trusted input and never accepts a list-root detour', async () => {
+  const { runQuantumForcedKeyboardJourney }=await import('../../../scripts/quantum-selection-browser-contract.mjs');
+  // Orchestration contract only; actual focus and native events are measured
+  // by the separately executed packed/generated-wrapper Chrome witness.
+  const harness=stale=>{
+    const events=[],diagnostics=[];let forced=false,active='previous';
+    const origin='quantum-iris-before',check='quantum-iris-check',tab='quantum-iris-tab-a',list='quantum-iris-list';
+    const role=id=>id===check?'checkbox':id===tab?'tab':id===list?'tablist':null;
+    const snapshot=async id=>({id,tag:'BUTTON',type:'button',ref:id===origin?undefined:'BUTTON',role:role(id),forced,
+      state:id===check?'checked':id===tab?'active':undefined,checked:id===check?'true':null,selected:id===tab?'true':null,
+      focused:active===id,focusVisible:active===id&&id!==origin,forcedAdjust:'auto',highlight:[0,95,204,255],
+      outline:{style:'solid',width:'2px',color:[0,95,204,255]},activeElement:{id:active,tag:active===list?'DIV':'BUTTON',role:role(active),
+        selected:active===tab?'true':null,checked:active===check?'true':null,focusVisible:active!==origin}});
+    const send=async(method,args)=>{assert.equal(method,'Emulation.setEmulatedMedia');forced=args.features.find(f=>f.name==='forced-colors').value==='active';events.push('media:'+forced);};
+    const click=async selector=>{assert.ok(forced,'forced mode before real pointer origin');assert.equal(selector,'#'+origin);active=origin;events.push('click:'+active);};
+    const key=async(name,code,native)=>{assert.ok(forced);assert.deepEqual([name,code,native],['Tab','Tab',9]);active=active===origin?check:active===check?(stale?list:tab):active===list?tab:'unexpected';events.push('key:'+active);};
+    const poll=async(_label,fn)=>{assert.equal(await fn(),true);return true;};
+    return {events,diagnostics,inputs:{send,click,key,poll,snapshot,diagnostic:message=>diagnostics.push(message),settle:async()=>{},health:()=>{}}};
+  };
+  const first=harness(false);await runQuantumForcedKeyboardJourney(first.inputs,'first forced keyboard',false);
+  assert.deepEqual(first.events,['media:true','click:quantum-iris-before','key:quantum-iris-check','key:quantum-iris-tab-a','media:false']);
+  assert.deepEqual(first.diagnostics,[]);
+  const stale=harness(true);
+  await assert.rejects(()=>runQuantumForcedKeyboardJourney(stale.inputs,'post-pointer re-entry',true),/quantum-iris-list.*tablist/);
+  assert.deepEqual(stale.events,['media:true','click:quantum-iris-before','key:quantum-iris-check','key:quantum-iris-list','key:quantum-iris-tab-a','media:false'],'extra trusted Tab is characterization only and strict journey still fails');
+  assert.equal(stale.diagnostics.length,1);assert.match(stale.diagnostics[0],/strict first-Tab gate FAILED.*quantum-iris-list.*tablist.*next=.*quantum-iris-tab-a/);
+});

@@ -4,8 +4,12 @@ import { relativePixelContrast } from './outline-pixel-contract.mjs';
 // Runs in the actual packed fixture's Chrome document; there is no synthetic
 // control or color swatch substituted for the original button/indicator.
 export function quantumIrisSnapshot(id) {
-  const el=document.getElementById(id);
-  if(!el)return null;
+  const el=document.getElementById(id),active=document.activeElement;
+  const forced=matchMedia('(forced-colors: active)').matches;
+  const activeElement=active?{id:active.id||null,tag:active.tagName,role:active.getAttribute('role'),
+    state:active.getAttribute('data-state'),checked:active.getAttribute('aria-checked'),selected:active.getAttribute('aria-selected'),
+    tabIndex:active.tabIndex,focusVisible:active.matches(':focus-visible')}:null;
+  if(!el)return {id,missing:true,forced,activeElement};
   const style=getComputedStyle(el), indicator=el.querySelector('svg');
   const glyph=indicator?.querySelector('path,polyline,line');
   const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
@@ -15,13 +19,12 @@ export function quantumIrisSnapshot(id) {
     ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);
     return [...ctx.getImageData(0,0,1,1).data];
   };
-  const forced=matchMedia('(forced-colors: active)').matches;
   let highlight=null;
   if(forced){
     const probe=document.createElement('span');probe.style.cssText='color:Highlight;forced-color-adjust:none';
     document.body.append(probe);highlight=rgba(getComputedStyle(probe).color);probe.remove();
   }
-  return {tag:el.tagName,type:el.type,ref:el.dataset.nativeRef,role:el.getAttribute('role'),state:el.dataset.state,
+  return {id,activeElement,tag:el.tagName,type:el.type,ref:el.dataset.nativeRef,role:el.getAttribute('role'),state:el.dataset.state,
     checked:el.getAttribute('aria-checked'),selected:el.getAttribute('aria-selected'),
     focused:document.activeElement===el,focusVisible:el.matches(':focus-visible'),hover:el.matches(':hover'),active:el.matches(':active'),
     background:rgba(style.backgroundColor),ink:rgba(style.color),
@@ -37,7 +40,7 @@ export function assertQuantumIrisPaint(state,role,expected={}) {
   assert.equal(state.role,role);assert.equal(state.forced,false);assert.equal(state.opacity,'1');
   assert.equal(state.state,role==='checkbox'?'checked':'active');
   assert.equal(role==='checkbox'?state.checked:state.selected,'true');
-  for(const [name,value] of Object.entries(expected))assert.equal(state[name],value,name+' for '+role);
+  for(const [name,value] of Object.entries(expected))assert.equal(state[name],value,name+' for '+role+': '+focusDiagnostic(state));
   for(const paint of [state.fillToken,state.inkToken,state.background,state.ink])assert.ok(paint?.length===4&&paint[3]===255,'opaque selected paint');
   assert.deepEqual(state.background,state.fillToken,'actual selected iris surface');
   assert.deepEqual(state.ink,state.inkToken,'actual selected paired text paint');
@@ -52,6 +55,74 @@ export function assertQuantumIrisPaint(state,role,expected={}) {
   return ratio;
 }
 
+// Keep a timeout diagnostic small and specific to native focus state. Never
+// print user text or use programmatic focus to repair a failed witness.
+function focusDiagnostic(state) {
+  return JSON.stringify({id:state?.id,missing:state?.missing,tag:state?.tag,role:state?.role,ref:state?.ref,
+    checked:state?.checked,selected:state?.selected,state:state?.state,forced:state?.forced,
+    focused:state?.focused,focusVisible:state?.focusVisible,activeElement:state?.activeElement,
+    forcedAdjust:state?.forcedAdjust,outline:state?.outline,highlight:state?.highlight}).slice(0,1200);
+}
+
+export function assertQuantumNativeFocus(state,id,expected) {
+  const evidence=id+': '+focusDiagnostic(state);
+  assert.ok(state&&!state.missing,'actual native Quantum host missing: '+evidence);
+  assert.equal(state.id,id,evidence);assert.equal(state.tag,'BUTTON',evidence);assert.equal(state.type,'button',evidence);
+  assert.equal(state.role,expected.role,evidence);assert.equal(state.forced,expected.forced,evidence);
+  assert.equal(state.focused,true,evidence);assert.equal(state.activeElement?.id,id,evidence);
+  assert.equal(state.activeElement?.tag,'BUTTON',evidence);assert.equal(state.activeElement?.role,expected.role,evidence);
+  if(expected.role!==null)assert.equal(state.ref,'BUTTON',evidence);
+  for(const attr of ['checked','selected','focusVisible'])if(attr in expected){
+    assert.equal(state[attr],expected[attr],evidence);assert.equal(state.activeElement?.[attr],expected[attr],evidence);
+  }
+  return true;
+}
+
+export function assertQuantumForcedTabFocus(state,id) {
+  assertQuantumNativeFocus(state,id,{role:'tab',forced:true,selected:'true',focusVisible:true});
+  const evidence=focusDiagnostic(state);
+  assert.equal(state.state,'active',evidence);assert.equal(state.forcedAdjust,'auto',evidence);
+  assert.equal(state.outline.style,'solid',evidence);assert.equal(state.outline.width,'2px',evidence);
+  assert.ok(state.highlight?.length===4&&state.highlight[3]===255,'opaque Highlight evidence: '+evidence);
+  assert.deepEqual(state.outline.color,state.highlight,'forced Highlight outline: '+evidence);return true;
+}
+
+export async function runQuantumForcedKeyboardJourney({send,poll,health,click,key,settle,snapshot,diagnostic=console.log},label,characterize=false) {
+  const origin='quantum-iris-before',check='quantum-iris-check',tab='quantum-iris-tab-a';
+  const setForced=value=>send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value},{name:'prefers-reduced-motion',value:'no-preference'}]});
+  await setForced('active');
+  try {
+    await settle();
+    await poll(label+' forced media before input',async()=>{
+      const state=await snapshot(origin);assert.equal(state?.forced,true,focusDiagnostic(state));return true;
+    },health);
+    await click('#'+origin);
+    await poll(label+' actual native origin focus',async()=>assertQuantumNativeFocus(await snapshot(origin),origin,{role:null,forced:true}),health);
+    await key('Tab','Tab',9);
+    await poll(label+' actual native checkbox focus',async()=>assertQuantumNativeFocus(await snapshot(check),check,{role:'checkbox',forced:true,checked:'true',focusVisible:true}),health);
+    await key('Tab','Tab',9);await settle();
+    try {
+      await poll(label+' first native selected tab focus and Highlight',async()=>assertQuantumForcedTabFocus(await snapshot(tab),tab),health);
+    } catch(error) {
+      // Locked Radix's mouse-entry bookkeeping is only a hypothesis until
+      // proven. If a real re-entry stops on the list itself, characterize one
+      // additional trusted Tab but NEVER accept that detour as a passing test.
+      if(characterize){
+        const first=await snapshot(tab);
+        if(first?.activeElement?.id==='quantum-iris-list'&&first.activeElement.role==='tablist'){
+          try {
+            await key('Tab','Tab',9);await settle();const next=await snapshot(tab);
+            diagnostic('DIAGNOSTIC '+label+' extra tab stop (strict first-Tab gate FAILED): first='+focusDiagnostic(first)+' next='+focusDiagnostic(next));
+          } catch(observationError) {
+            diagnostic('DIAGNOSTIC '+label+' list-root stop: '+focusDiagnostic(first)+'; next trusted Tab observation failed: '+String(observationError).slice(0,250));
+          }
+        }
+      }
+      throw error;
+    }
+  } finally {await setForced('none');await settle();}
+}
+
 export async function runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport}) {
   const snap=id=>evaluate('('+quantumIrisSnapshot.toString()+')('+JSON.stringify(id)+')');
   const checked='quantum-iris-check',tab='quantum-iris-tab-a';
@@ -59,7 +130,15 @@ export async function runPackedQuantumIrisCanary({send,evaluate,poll,health,clic
   // Run after every pre-existing width, keyboard and overlay assertion. A real
   // Tab enters the checkbox and Space toggles its native Radix state.
   await viewport(1440);
-  await click('#quantum-iris-before');await key('Tab','Tab',9);
+  // First entry is genuinely keyboard-driven in forced mode, before ever
+  // pressing the selected tab with the mouse. Restore ordinary paint mode
+  // before executing the original keyboard and pointer checks.
+  const forcedJourney={send,poll,health,click,key,settle,snapshot:snap};
+  await runQuantumForcedKeyboardJourney(forcedJourney,'actual Quantum first forced keyboard journey');
+  console.log('PASS: actual Quantum first forced keyboard origin, checkbox, selected tab and Highlight');
+  await click('#quantum-iris-before');
+  await poll('actual Quantum ordinary native origin focus',async()=>assertQuantumNativeFocus(await snap('quantum-iris-before'),'quantum-iris-before',{role:null,forced:false}),health);
+  await key('Tab','Tab',9);
   const checkRatio=await paint(checked,'checkbox',{focused:true,focusVisible:true});
   await key(' ','Space',32);
   await poll('actual Quantum checkbox unchecked by Space',async()=>{
@@ -79,22 +158,12 @@ export async function runPackedQuantumIrisCanary({send,evaluate,poll,health,clic
   try { await paint(tab,'tab',{hover:true,active:true}); }
   finally { await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1}); }
   await paint(tab,'tab',{hover:true,active:false});
-  // Forced-colors remains native; do not require author purple/white to
-  // override the operating system. Preserve the real Highlight focus outline.
-  await click('#quantum-iris-before');await key('Tab','Tab',9);await key('Tab','Tab',9);
-  await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'active'},{name:'prefers-reduced-motion',value:'no-preference'}]});
-  try {
-    await settle();
-    await poll('actual Quantum tab native forced-colors focus',async()=>{
-      const state=await snap(tab);
-      assert.ok(state?.forced&&state.focused&&state.focusVisible&&state.selected==='true');
-      assert.equal(state.forcedAdjust,'auto');assert.equal(state.outline.style,'solid');assert.equal(state.outline.width,'2px');
-      assert.deepEqual(state.outline.color,state.highlight,'forced Highlight focus outline');return true;
-    },health);
-  } finally {
-    await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();
-  }
-  console.log(`PASS: real Quantum checked indicator ${checkRatio.toFixed(2)}:1 and selected Tab ${tabRatio.toFixed(2)}:1, native Space/Tab/hover/press/forced Highlight`);
+  console.log(`PASS: real Quantum checked indicator ${checkRatio.toFixed(2)}:1 and selected Tab ${tabRatio.toFixed(2)}:1, native Space/Tab/hover/press`);
+  // This independent re-entry is deliberately strict after pointer press.
+  // A stale roving-focus list stop is a real failure, not a reason to silently
+  // add an extra Tab or replace the native target with script focus.
+  await runQuantumForcedKeyboardJourney(forcedJourney,'actual Quantum post-pointer forced re-entry',true);
+  console.log('PASS: actual Quantum post-pointer first native Tab re-entry and forced Highlight');
 }
 
 // Independent of the paint witness: measure the full native labels and their
