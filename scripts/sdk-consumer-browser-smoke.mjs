@@ -435,7 +435,22 @@ async function main() {
           document.addEventListener('pointerdown',event=>{witnessed=event.isTrusted&&backdrop.contains(event.target)&&
             !modal.contains(event.target)&&event.clientX===corner[0]&&event.clientY===corner[1];},
           {capture:true,once:true,signal:abort.signal});
-          window[key]={read:()=>witnessed,stop:()=>abort.abort()};
+          // Retain only a bounded local event witness for failed acceptance.
+          // Inspect native defaultPrevented after dispatch, not just capture.
+          const describe=el=>el instanceof Element?{tag:el.tagName,id:el.id,role:el.getAttribute('role'),
+            state:el.getAttribute('data-state'),inside:modal.contains(el)}:null;
+          const activeBefore=describe(document.activeElement),events=[];
+          const record=event=>{if(events.length<24)events.push({event,type:event.type,trusted:event.isTrusted,
+            cancelable:event.cancelable,defaultPreventedAtCapture:event.defaultPrevented,target:describe(event.target),
+            relatedTarget:describe(event.relatedTarget),activeAtCapture:describe(document.activeElement)});};
+          for(const type of ['pointerdown','mousedown','focusout','focusin','pointerup','mouseup','click'])
+            document.addEventListener(type,record,{capture:true,signal:abort.signal});
+          window[key]={read:()=>witnessed,stop:()=>abort.abort(),snapshot:()=>({
+            witnessed,activeBefore,activeAfter:describe(document.activeElement),host:describe(modal),hostConnected:modal.isConnected,
+            openRoles:[...document.querySelectorAll('[role="alertdialog"][data-state="open"],[role="dialog"][data-state="open"]')].map(describe),
+            backdrop:describe(backdrop),bodyPointer:getComputedStyle(document.body).pointerEvents,
+            events:events.map(({event,...row})=>({...row,defaultPreventedAfterDispatch:event.defaultPrevented})),
+          })};
           return {x:corner[0],y:corner[1]};
         })()`);
         try {
@@ -445,6 +460,12 @@ async function main() {
           assert.equal(await evaluate('window['+JSON.stringify(outsideProbe)+']?.read()'),true,'trusted outside pointer must reach the backdrop');
           await assertPaintAndHost();
           assert.equal(await text('alert-explicit-actions'),'0','outside pointer must not confirm');
+        } catch(error) {
+          try {
+            const trace=await evaluate('window['+JSON.stringify(outsideProbe)+']?.snapshot()');
+            error.message+='\nActual packed alert outside witness: '+JSON.stringify({trace,errors:errors.slice(-12),external:external.slice(-8)});
+          } catch(traceError) {error.message+='\nOutside witness unavailable: '+String(traceError);}
+          throw error;
         } finally {
           await evaluate('(()=>{const key='+JSON.stringify(outsideProbe)+';window[key]?.stop();delete window[key];})()');
         }
