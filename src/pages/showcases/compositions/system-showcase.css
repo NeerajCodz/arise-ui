@@ -84,6 +84,79 @@
   .arise-system-preview__examples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+.arise-system-preview__mission {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.arise-system-preview__exercise {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+}
+
+/* Only the decorative backing is clipped, never the button's focus outline. */
+.arise-system-preview__exercise-frame {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--preview-surface);
+  --cyber-cut-tl: 10px;
+  --cyber-cut-br: 10px;
+  --cyber-border-color: var(--preview-accent);
+}
+
+.arise-system-preview__exercise-summary {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: grid;
+  gap: 0.375rem;
+}
+
+.arise-system-preview__exercise-readings {
+  display: flex;
+  gap: 0.25rem;
+  width: min(7rem, 100%);
+}
+
+.arise-system-preview__exercise-readings > span {
+  flex: 1;
+  min-height: 0.375rem;
+  border: 1px solid var(--preview-accent);
+}
+
+.arise-system-preview__exercise-readings > [data-reading-recorded='true'] {
+  background-color: var(--preview-accent);
+}
+
+.arise-system-preview__exercise-summary p {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.arise-system-preview__exercise button {
+  flex: 0 1 11.25rem;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--preview-accent);
+  color: var(--preview-ink);
+  background-color: var(--preview-surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arise-system-preview__exercise button:hover {
+  background-color: color-mix(in srgb, var(--preview-accent) 15%, var(--preview-surface));
+}
+
 .arise-system-preview__tag {
   display: inline-block;
   border: 1px solid var(--preview-edge);
@@ -100,6 +173,13 @@
 }
 
 @media (forced-colors: active) {
-  .arise-system-preview__controls button { border-color: ButtonText; }
+  .arise-system-preview__controls button,
+  .arise-system-preview__exercise button { border-color: ButtonText; }
+  .arise-system-preview__exercise-readings > span {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background-color: Canvas;
+  }
+  .arise-system-preview__exercise-readings > [data-reading-recorded='true'] { background-color: Highlight; }
   .arise-system-preview :where(button, a):focus-visible { outline-color: Highlight; }
 }

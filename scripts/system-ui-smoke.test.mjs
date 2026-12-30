@@ -11,6 +11,7 @@ import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './o
 import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus, svgStrokeWitnesses, assertBrowserSvgStroke } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
+import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -126,8 +127,8 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   const detail = selected==='merit'?'25 merit points':'Archive access token';
   assert.equal(state.selectedDetail,detail);
   const description = selected==='merit'
-    ? 'Illustrative merit points shown before completion; not issued by this preview.'
-    : 'Illustrative access token shown before completion; not issued by this preview.';
+    ? 'Illustrative merit points; not issued by this preview.'
+    : 'Illustrative access token; not issued by this preview.';
   assert.equal(state.description,description);
   if(requireKeyboardFocus) {
     assert.equal(state.focus,selected);
@@ -139,15 +140,89 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   }
 }
 
+// Chromium's native button Enter default action is driven by its keypress
+// character, not just keydown. CDP keyDown without text omits that keypress.
+// Space likewise carries its character before the native keyup activation.
+function nativeButtonKeyEvents(name) {
+  const enter = name === 'Enter';
+  assert.ok(enter || name === 'Space', 'unknown native button activation key');
+  const keyCode = enter ? 13 : 32;
+  const key = { key:enter?'Enter':' ',code:name,windowsVirtualKeyCode:keyCode,nativeVirtualKeyCode:keyCode };
+  const text = enter ? '\r' : ' ';
+  return [{ type:'keyDown',...key,text,unmodifiedText:text }, { type:'keyUp',...key }];
+}
+
+function assertNativeButtonTrace(events, name) {
+  const enter = name === 'Enter';
+  const order = enter ? ['keydown','keypress','click','keyup'] : ['keydown','keypress','keyup','click'];
+  assert.deepEqual(events.map(event=>event.type),order,'native activation sequence: '+JSON.stringify(events));
+  assert.ok(events.every(event=>event.trusted),'native activation must be trusted: '+JSON.stringify(events));
+  assert.ok(events.filter(event=>event.type!=='click').every(event=>event.key===(enter?'Enter':' ')),
+    'unexpected native activation key: '+JSON.stringify(events));
+  assert.equal(events[1].charCode,enter?13:32,'missing native activation character');
+}
+
+// Browser-side passive witness. No event is created or dispatched by this
+// instrumentation; only the CDP keyDown/keyUp pair drives the user action.
+function beginNativeButtonTrace(selector) {
+  const button = document.querySelector(selector);
+  if (!button || button !== document.activeElement) throw Error('Keyboard activation target is not focused');
+  if (window.__ariseRelayNativeTrace) throw Error('Previous keyboard trace was not removed');
+  const events = [];
+  const types = ['keydown','keypress','keyup','click'];
+  const capture = event => {
+    if (event.target !== button || events.length >= 8) return;
+    const keyboard = event instanceof KeyboardEvent;
+    events.push({ type:event.type, trusted:event.isTrusted,
+      key:keyboard?event.key:null, charCode:keyboard?event.charCode:null });
+  };
+  for (const type of types) document.addEventListener(type,capture,true);
+  window.__ariseRelayNativeTrace = { events, stop() {
+    for (const type of types) document.removeEventListener(type,capture,true);
+  }};
+}
+
+function endNativeButtonTrace() {
+  const trace = window.__ariseRelayNativeTrace;
+  if (!trace) throw Error('Missing native keyboard activation trace');
+  trace.stop();
+  delete window.__ariseRelayNativeTrace;
+  return trace.events;
+}
+
+test('native button activation sends character-bearing Enter and Space and rejects simulated or duplicate clicks', () => {
+  assert.equal(typeof nativeButtonKeyEvents, 'function');
+  assert.deepEqual(nativeButtonKeyEvents('Enter'), [
+    {type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'},
+    {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13},
+  ]);
+  assert.deepEqual(nativeButtonKeyEvents('Space'), [
+    {type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32,text:' ',unmodifiedText:' '},
+    {type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32},
+  ]);
+  for(const name of ['Enter','Space']) {
+    const key = name === 'Enter' ? 'Enter' : ' ';
+    const down = {type:'keydown',key,trusted:true,charCode:0};
+    const press = {type:'keypress',key,trusted:true,charCode:name==='Enter'?13:32};
+    const up = {type:'keyup',key,trusted:true,charCode:0};
+    const click = {type:'click',key:null,trusted:true,charCode:null};
+    const trace = name==='Enter'?[down,press,click,up]:[down,press,up,click];
+    assert.doesNotThrow(()=>assertNativeButtonTrace(trace,name));
+    assert.throws(()=>assertNativeButtonTrace(trace.filter(row=>row.type!=='keypress'),name));
+    assert.throws(()=>assertNativeButtonTrace(trace.map(row=>row.type==='click'?{...row,trusted:false}:row),name));
+    assert.throws(()=>assertNativeButtonTrace([...trace,click],name));
+  }
+});
+
 test('inventory witness rejects wrong selection, detail and focus or clipped tiles', () => {
   const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
-    description:'Illustrative merit points shown before completion; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
+    description:'Illustrative merit points; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
     focusEvidence:{active:true,visible:true,width:'2px',style:'solid',offset:'3px',color:'rgb(0, 217, 255)',expectedColor:'rgb(0, 217, 255)' },
     items:[{id:'merit',checked:true,type:'radio',value:'merit',name:'group',labelLinked:true,detailLinked:true,left:10,right:160,height:44},
       {id:'token',checked:false,type:'radio',value:'token',name:'group',labelLinked:true,detailLinked:true,left:170,right:310,height:44}]};
   assert.doesNotThrow(()=>assertInventorySnapshot(good,'merit',true));
   for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
-    {...good,description:'Illustrative access token shown before completion; not issued by this preview.'},
+    {...good,description:'Illustrative access token; not issued by this preview.'},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(0, 0, 0, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(1, 2, 3, 0)',expectedColor:'rgba(1, 2, 3, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgb(1 2 3 / 0%)',expectedColor:'rgb(1 2 3 / 0%)'}},
@@ -633,6 +708,34 @@ function inventorySnapshot() {
     outlineWidth:focusStyle?.outlineWidth,outlineStyle:focusStyle?.outlineStyle};
 }
 
+function fieldExerciseSnapshot() {
+  const control = document.querySelector('.arise-system-preview__exercise');
+  const button = control?.querySelector('button');
+  const live = control?.querySelector('[role="status"]');
+  const quest = document.getElementById(button?.getAttribute('aria-controls') ?? '');
+  const progress = quest?.querySelector('[role="progressbar"]');
+  const rect = button?.getBoundingClientRect();
+  const scope = control?.getBoundingClientRect();
+  const bounds = rect && scope ? {
+    left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+    controlLeft: scope.left, controlRight: scope.right, controlTop: scope.top, controlBottom: scope.bottom,
+  } : undefined;
+  const buttonStyle = button && getComputedStyle(button);
+  return {
+    action: button?.textContent?.trim(), native: button?.type === 'button',
+    focused: !!button && document.activeElement === button && button.matches(':focus-visible'),
+    outline: buttonStyle && [buttonStyle.outlineStyle, buttonStyle.outlineWidth, buttonStyle.outlineColor],
+    hit: !!rect && button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+    bounds, width: document.documentElement.clientWidth,
+    noOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    status: live?.textContent, atomic: live?.getAttribute('aria-atomic'),
+    readings: [...(control?.querySelectorAll('[data-reading-recorded="true"]') ?? [])].length,
+    progress: progress?.getAttribute('aria-valuenow'), progressText: progress?.getAttribute('aria-valuetext'),
+    tasks: [...(quest?.querySelectorAll('.arise-system-objective-list li') ?? [])].map(item => item.dataset.state),
+    reward: document.querySelector('.arise-system-preview__reward .arise-system-preview__tag')?.textContent,
+  };
+}
+
 function frameSnapshot() {
   const shells = [...document.querySelectorAll('.arise-system-preview .arise-system-shell')];
   return {
@@ -782,12 +885,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     await viewport(1440);
     await setMedia(false, false);
+    const { identifier: routeMotionScript } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + recordRouteMotion.toString() + ')()' });
     const navigation = await send('Page.navigate', { url: origin + '/ui/system' });
     assert.ok(!navigation.errorText, navigation.errorText);
     await poll('System UI and both progress bars', () => evaluate('document.querySelector(".arise-system-preview h1")?.textContent === "System UI" && document.querySelectorAll(".arise-system-preview [role=progressbar]").length === 2'));
     await delay(400);
     await captureTop(1440);
     await checkFrameState('on', false, false);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: routeMotionScript });
+    await assertGalleryRouteMotion({ evaluate, click, poll, settle, setMedia });
+    console.log('PASS: brief gallery route entrance, immediate route replacement and reduced-motion navigation');
 
     const dismiss = 'button[aria-label="Dismiss sample briefing"]';
     const restore = '.arise-system-preview__controls button:not([aria-pressed])';
@@ -840,6 +947,58 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await checkInventory('merit');
       console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
     }
+
+    for (const [width, forced] of [[1440, false], [320, true]]) {
+      await viewport(width);
+      await setMedia(forced, forced);
+      const actionButton = '.arise-system-preview__exercise button';
+      assert.equal(await evaluate('document.querySelectorAll(' + JSON.stringify(actionButton) + ').length'), 1,
+        'missing single relay exercise control');
+      await evaluate('document.querySelector(' + JSON.stringify(dismiss) + ').focus()');
+      await tab();
+      await evaluate('document.querySelector(' + JSON.stringify(actionButton) + ').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const states = [
+        ['Record sample 1',0,50,'2 of 4 tasks complete','0 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Record sample 2',1,50,'2 of 4 tasks complete','1 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Record sample 3',2,50,'2 of 4 tasks complete','2 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Submit sample report',3,75,'3 of 4 tasks complete','3 of 3 readings recorded. The sample report is ready.','Pending completion','complete','active'],
+        ['Reset exercise',3,100,'4 of 4 tasks complete','Sample report complete. Nothing was sent or issued.','Sample complete','complete','complete'],
+      ];
+      for (const [index, expected] of [...states, states[0]].entries()) {
+        if (index > 0) {
+          const name = index % 2 ? 'Enter' : 'Space';
+          await evaluate('(' + beginNativeButtonTrace.toString() + ')(' + JSON.stringify(actionButton) + ')');
+          let events;
+          try {
+            for (const key of nativeButtonKeyEvents(name)) await send('Input.dispatchKeyEvent', key);
+            await settle();
+          } finally {
+            events = await evaluate('(' + endNativeButtonTrace.toString() + ')()');
+          }
+          assertNativeButtonTrace(events,name);
+        }
+        const state = await evaluate('(' + fieldExerciseSnapshot.toString() + ')()');
+        const [action, readings, progress, progressText, status, reward, sampleState, reportState] = expected;
+        assert.deepEqual(
+          [state.action,state.readings,state.progress,state.progressText,state.status,state.reward,state.tasks,state.atomic],
+          [action,readings,String(progress),progressText,status,reward,['complete','complete',sampleState,reportState],'true'],
+        );
+        assert.ok(state.native && state.focused && state.hit && state.noOverflow,
+          'relay control lost native keyboard focus, hit testing or fit: ' + JSON.stringify(state));
+        assert.deepEqual(state.outline.slice(0,2), ['solid','2px']);
+        assert.ok(opaqueColor(state.outline[2]), 'relay control focus outline has no opaque paint');
+        const {left,right,top,bottom,controlLeft,controlRight,controlTop,controlBottom} = state.bounds;
+        assert.ok(right - left >= 44 && bottom - top >= 44, 'relay control below 44px');
+        assert.ok(left >= Math.max(0, controlLeft) - 1 && right <= Math.min(state.width,controlRight) + 1 &&
+          top >= controlTop - 1 && bottom <= controlBottom + 1, 'relay control exceeds its command rail');
+      }
+      if (!forced) await assertBrowserOutline(send,evaluate,{
+        selector:'.arise-system-preview__exercise-frame',cuts:[10,0,10,0],stroke:1,
+      });
+      console.log('PASS: ' + width + 'px real keyboard relay exercise, progress, focus, reset and command rail');
+    }
+    await setMedia(false, false);
 
     // Visit actual lazy showcase routes; no generated replacement elements.
     await viewport(1440);

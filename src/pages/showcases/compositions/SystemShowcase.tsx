@@ -1,15 +1,9 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { SystemInventory, SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemInventoryItem, type SystemMetricItem, type SystemObjectiveItem } from '@arise-ui/ui';
+import { SystemInventory, SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemInventoryItem, type SystemMetricItem } from '@arise-ui/ui';
+import { advanceFieldExercise, getFieldExercise, type FieldExerciseStep } from './system-field-exercise';
 import './system-showcase.css';
-
-const tasks: readonly SystemObjectiveItem[] = [
-  { id: 'route', title: 'Review route notes', state: 'complete' },
-  { id: 'equipment', title: 'Verify equipment manifest', state: 'complete' },
-  { id: 'readings', title: 'Collect three sample readings', state: 'active' },
-  { id: 'report', title: 'Submit the field report', state: 'pending' },
-];
 
 const fieldMetrics: readonly SystemMetricItem[] = [
   { id: 'tier', label: 'Access tier', kind: 'text', value: '02' },
@@ -18,14 +12,17 @@ const fieldMetrics: readonly SystemMetricItem[] = [
 ];
 
 const rewards: readonly SystemInventoryItem[] = [
-  { id: 'merit', name: 'merit points', quantity: 25, description: 'Illustrative merit points shown before completion; not issued by this preview.' },
-  { id: 'token', name: 'Archive access token', description: 'Illustrative access token shown before completion; not issued by this preview.' },
+  { id: 'merit', name: 'merit points', quantity: 25, description: 'Illustrative merit points; not issued by this preview.' },
+  { id: 'token', name: 'Archive access token', description: 'Illustrative access token; not issued by this preview.' },
 ];
 
 export function SystemShowcase() {
   const [effects, setEffects] = useState<SystemEffects>('on');
   const [showNotice, setShowNotice] = useState(true);
   const [selectedReward, setSelectedReward] = useState<string | null>('merit');
+  const [exerciseStep, setExerciseStep] = useState<FieldExerciseStep>(0);
+  const questId = useId();
+  const { tasks, readings, submitted, status, action } = getFieldExercise(exerciseStep);
   const restoreNoticeRef = useRef<HTMLButtonElement>(null);
 
   function dismissNotice() {
@@ -81,22 +78,40 @@ export function SystemShowcase() {
           <SystemMetricList aria-label="Field metrics" items={fieldMetrics} />
         </SystemPanel>
 
-        <SystemQuestPanel
-          title="Survey the northern relay"
-          eyebrow="Quest / Objective 04"
-          description="Prepare a short sample report from the relay inspection."
-          effects={effects}
-          items={tasks}
-        />
+        <div className="arise-system-preview__mission">
+          <SystemQuestPanel
+            id={questId}
+            title="Survey the northern relay"
+            eyebrow="Quest / Objective 04"
+            description="Prepare a short sample report from the relay inspection."
+            effects={effects}
+            items={tasks}
+          />
+          <div className="arise-system-preview__exercise" role="group" aria-label="Relay exercise">
+            <span className="arise-system-preview__exercise-frame cyber-shape-frame" aria-hidden="true" />
+            <div className="arise-system-preview__exercise-summary">
+              <span className="arise-system-preview__eyebrow" aria-hidden="true">Relay exercise</span>
+              <span className="arise-system-preview__exercise-readings" aria-hidden="true">
+                {[1, 2, 3].map(reading => <span key={reading} data-reading-recorded={reading <= readings} />)}
+              </span>
+              <p role="status" aria-atomic="true">{status}</p>
+            </div>
+            <button type="button" aria-controls={questId} onClick={() => setExerciseStep(advanceFieldExercise)}>
+              {action}
+            </button>
+          </div>
+        </div>
 
         <SystemPanel
           className="arise-system-preview__reward"
           title="Reward preview"
           eyebrow="Objective / Completion grant"
-          description="Illustrative rewards shown before the final report. Nothing is issued by this preview."
+          description="Illustrative rewards for this objective. Nothing is issued by this preview."
           tone="success"
           effects={effects}
-          status={<span className="arise-system-preview__tag">Pending completion</span>}
+          status={<span className="arise-system-preview__tag" data-state={submitted ? 'complete' : undefined}>
+            {submitted ? 'Sample complete' : 'Pending completion'}
+          </span>}
         >
           <SystemInventory label="Completion grant preview" items={rewards} selectedId={selectedReward}
             onSelectionChange={setSelectedReward} />

@@ -1,0 +1,17 @@
+/* Documentation gallery only. The SDK never imports this stylesheet. */
+@media (prefers-reduced-motion: no-preference) {
+  .arise-gallery-route[data-enter] {
+    --arise-motion-route-enter: 180ms;
+    --arise-motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: arise-gallery-route-entry var(--arise-motion-route-enter) var(--arise-motion-ease-out);
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-gallery-route[data-enter] { animation: none; }
+}
+
+@keyframes arise-gallery-route-entry {
+  from { opacity: 0.9; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
