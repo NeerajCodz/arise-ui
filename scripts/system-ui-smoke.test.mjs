@@ -1235,6 +1235,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     }
     await selectCircuitType('outline');
     console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
+    await (await import('./data-panel-header-browser.mjs')).assertDataPanelHeader({send,evaluate,setMedia,click,poll,viewport,typeField,variantField:'.arise-docs-showcase-controls select:has(option[value="neutral"])',effectsButton});
 
     // Energy Shield: use the real gallery's solid Card, not a replacement
     // element or diagnostic dye, and hold the wrapper glow constant while
