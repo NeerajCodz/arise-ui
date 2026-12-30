@@ -2,6 +2,7 @@ import * as React from 'react';
 import { CardBase, CardHeaderBase, CardTitleBase, CardDescriptionBase, CardContentBase, CardFooterBase, type CardBaseProps } from '../_base/card';
 import { cn } from '@/lib/utils';
 import { holoFrameEffectsClass, type HoloFrameEffects } from './_effects';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 
 export interface CardProps extends CardBaseProps {
   effects?: HoloFrameEffects;
@@ -53,24 +54,40 @@ const getSizeStyles = (size: string = 'md') => {
   }
 };
 
+// A projected plate needs its own shape and the standard >=16px content
+// padding. Decline ambiguous caller classes and explicit perimeter, shadow,
+// padding, or clipping styles instead of overriding them with our contour.
+const safeContourUtility = /^(?:(?:[\w-]+):)*!?(?:w|min-w|max-w|m[xytrblse]?|bg|from|via|to|text|font|leading|tracking|opacity|gap|z|cursor|items|justify|self)-/;
+const nativeStyleOverride = /^(?:padding|boxShadow|outline|overflow|mask|WebkitMask|filter|WebkitFilter|position|display|height|minHeight|maxHeight|clip)/;
+
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, effects = 'on', type = 'default', size = 'md', clickable, style, ...props }, ref) => {
+  ({ className, effects = 'on', type = 'default', size = 'md', clickable, style, asChild, children, ...props }, ref) => {
+    const shape = (type === 'default' || type === 'solid' || type === 'outline')
+      && shouldUseShapeFrame(style, asChild)
+      && !props.dangerouslySetInnerHTML
+      && !Object.keys(style ?? {}).some(key => nativeStyleOverride.test(key))
+      && (!className?.trim() || className.trim().split(/\s+/).every(token => safeContourUtility.test(token)));
+
     return (
       <CardBase
         ref={ref}
         type={type}
         size={size}
         clickable={clickable}
+        asChild={asChild}
         style={style}
-        className={cn(holoFrameEffectsClass(effects), 
+        className={cn(holoFrameEffectsClass(effects),
           'transition-all duration-300 relative font-sans overflow-hidden',
           getVisualTypeStyles(type),
           getSizeStyles(size),
           clickable && 'cursor-pointer hover:border-[var(--hf-border-main)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
+          shape && 'arise-holo-card-frame motion-reduce:transition-none motion-reduce:active:scale-100',
           className
         )}
         {...props}
-      />
+      >
+        {shape ? <>{children}<span aria-hidden="true" className="arise-holo-card-frame__ring" /></> : children}
+      </CardBase>
     );
   }
 );
