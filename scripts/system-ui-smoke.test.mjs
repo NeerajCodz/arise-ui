@@ -13,6 +13,7 @@ import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
+import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -1021,6 +1022,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
     console.log('PASS: input showcase header perimeter');
+    await assertShowcasePreviewMotion({ evaluate, send, click, poll, settle, setMedia, expectedFamilies: VERSIONS });
+    console.log('PASS: actual family motion previews preserve mounted inputs, focus, layout and media preferences');
 
     // Native keyboard navigation across actual header controls. The normal
     // contrast witness compares unchanged pixels with a paint-only peer,

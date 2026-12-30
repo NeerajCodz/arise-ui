@@ -6,9 +6,10 @@
 
 import { VariantStyleProvider } from '@/ui/core/variant-style-provider';
 import type { Variant, Version } from '@/ui/types/common';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ShowcaseHeader } from './ShowcaseHeader';
 import { ALL_VERSIONS, VersionGrid } from './VersionGrid';
+import type { ShowcasePreviewDirection, ShowcasePreviewRequest } from './showcase-preview-motion';
 
 export interface ShowcaseTemplateProps {
   /** Component name for display */
@@ -59,20 +60,18 @@ export function ShowcaseTemplate({
   const [selectedType, setSelectedType] = useState(defaultType || availableTypes[0]);
   const [selectedVariant, setSelectedVariant] = useState<Variant>(defaultVariant);
   const [effectsEnabled, setEffectsEnabled] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const [animationDirection, setAnimationDirection] = useState<'in' | 'out'>('in');
+  const [animationRequest, setAnimationRequest] = useState<ShowcasePreviewRequest | null>(null);
+  const requestId = useRef(0);
 
-  // Animation handlers
-  const handleAnimateIn = useCallback(() => {
-    setIsAnimating(true);
-    setAnimationDirection('in');
-    setTimeout(() => setIsAnimating(false), 1000);
+  // A new activation supersedes any earlier request. Ignore stale completion
+  // callbacks without resetting either the preview or its component state.
+  const startPreview = useCallback((direction: ShowcasePreviewDirection) => {
+    setAnimationRequest({ id: ++requestId.current, direction });
   }, []);
-
-  const handleAnimateOut = useCallback(() => {
-    setIsAnimating(true);
-    setAnimationDirection('out');
-    setTimeout(() => setIsAnimating(false), 1000);
+  const handleAnimateIn = useCallback(() => startPreview('in'), [startPreview]);
+  const handleAnimateOut = useCallback(() => startPreview('out'), [startPreview]);
+  const finishPreview = useCallback((id: number) => {
+    setAnimationRequest(current => current?.id === id ? null : current);
   }, []);
 
   // Effects toggle
@@ -113,7 +112,6 @@ export function ShowcaseTemplate({
         availableVariants={availableVariants}
         selectedVariant={selectedVariant}
         onVariantChange={setSelectedVariant}
-        isAnimating={isAnimating}
         onAnimateIn={handleAnimateIn}
         onAnimateOut={handleAnimateOut}
         effectsEnabled={effectsEnabled}
@@ -124,8 +122,8 @@ export function ShowcaseTemplate({
       <VersionGrid
         versions={versions}
         renderComponent={renderWithSettings}
-        isAnimating={isAnimating}
-        animationDirection={animationDirection}
+        animationRequest={animationRequest}
+        onAnimationComplete={finishPreview}
         columns={columns}
       />
     </div>

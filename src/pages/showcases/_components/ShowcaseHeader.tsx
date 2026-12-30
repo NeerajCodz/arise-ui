@@ -9,7 +9,6 @@
 
 import type { Variant } from '@/ui/types/common';
 import { Play, Rewind, Sparkles, SparklesIcon } from 'lucide-react';
-import { motion } from 'motion/react';
 import { useId } from 'react';
 
 export interface ShowcaseHeaderProps {
@@ -27,7 +26,6 @@ export interface ShowcaseHeaderProps {
   onVariantChange: (variant: Variant) => void;
   
   // Animation controls
-  isAnimating: boolean;
   onAnimateIn: () => void;
   onAnimateOut: () => void;
   
@@ -57,7 +55,6 @@ export function ShowcaseHeader({
   availableVariants = DEFAULT_VARIANTS,
   selectedVariant,
   onVariantChange,
-  isAnimating,
   onAnimateIn,
   onAnimateOut,
   effectsEnabled,
@@ -69,10 +66,7 @@ export function ShowcaseHeader({
   const animationId = useId();
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+    <div
       className="w-full max-w-[1600px] mb-8"
     >
       {/* Component Title */}
@@ -140,23 +134,26 @@ export function ShowcaseHeader({
             <div role="group" aria-labelledby={animationId} className="flex gap-2">
               <button
                 type="button"
+                data-preview-motion="in"
                 onClick={onAnimateIn}
-                disabled={isAnimating}
-                className="arise-docs-showcase-action cyber-shape-frame flex-1 flex items-center justify-center gap-2 px-2 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="arise-docs-showcase-action cyber-shape-frame flex-1 flex items-center justify-center gap-2 px-2 py-2"
               >
                 <Play size={14} aria-hidden="true" />
                 <span className="text-xs font-bold uppercase tracking-wider">In</span>
               </button>
               <button
                 type="button"
+                data-preview-motion="out"
                 onClick={onAnimateOut}
-                disabled={isAnimating}
-                className="arise-docs-showcase-action cyber-shape-frame flex-1 flex items-center justify-center gap-2 px-2 py-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="arise-docs-showcase-action cyber-shape-frame flex-1 flex items-center justify-center gap-2 px-2 py-2"
               >
                 <Rewind size={14} aria-hidden="true" />
                 <span className="text-xs font-bold uppercase tracking-wider">Out</span>
               </button>
             </div>
+            <p data-preview-motion-notice className="text-xs leading-snug">
+              Preview motion is off for your display preferences.
+            </p>
           </div>
 
           {/* Effects Toggle */}
@@ -179,6 +176,6 @@ export function ShowcaseHeader({
           </div>}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

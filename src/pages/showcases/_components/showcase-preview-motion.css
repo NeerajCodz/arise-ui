@@ -1,0 +1,16 @@
+/* Gallery-only feedback and an immediate OS-preference visual guard. */
+.arise-docs-showcase-controls [data-preview-motion-notice] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .arise-docs-showcase-controls [data-preview-motion-notice] {
+    display: block;
+  }
+  /* Neutralize an in-flight native animation even before the MediaQueryList
+     change event cancels it. This dedicated face has no other transforms. */
+  [data-showcase-motion-grid] [data-showcase-preview] {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

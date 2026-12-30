@@ -5,15 +5,15 @@
  */
 
 import { VERSIONS, type Version } from '@/ui/types/common';
-import { AnimatePresence, motion } from 'motion/react';
-import React from 'react';
-import { staggerContainerVariant, staggerItemVariant } from './animations';
+import React, { useLayoutEffect, useRef } from 'react';
+import { playShowcasePreview, type ShowcasePreviewRequest } from './showcase-preview-motion';
+import './showcase-preview-motion.css';
 
 export interface VersionGridProps {
   versions: readonly Version[];
   renderComponent: (version: Version) => React.ReactNode;
-  isAnimating: boolean;
-  animationDirection: 'in' | 'out';
+  animationRequest: ShowcasePreviewRequest | null;
+  onAnimationComplete: (id: number) => void;
   columns?: 3 | 4 | 5;
 }
 
@@ -22,8 +22,8 @@ const ALL_VERSIONS = VERSIONS;
 export function VersionGrid({
   versions = ALL_VERSIONS,
   renderComponent,
-  isAnimating,
-  animationDirection,
+  animationRequest,
+  onAnimationComplete,
   columns = 4,
 }: VersionGridProps) {
   const gridColsClass = {
@@ -32,18 +32,29 @@ export function VersionGrid({
     5: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5',
   }[columns];
 
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!animationRequest) return;
+    const complete = () => onAnimationComplete(animationRequest.id);
+    if (!grid.current || typeof window.matchMedia !== 'function') {
+      complete();
+      return;
+    }
+    const faces = Array.from(grid.current.querySelectorAll<HTMLElement>(':scope > [data-showcase-family] [data-showcase-preview]'));
+    return playShowcasePreview(faces, animationRequest.direction, query => window.matchMedia(query), complete);
+  }, [animationRequest, onAnimationComplete]);
+
   return (
-    <motion.div
-      variants={staggerContainerVariant}
-      initial="hidden"
-      animate="visible"
+    <div
+      ref={grid}
+      data-showcase-motion-grid
+      data-preview-direction={animationRequest?.direction}
       className={`arise-docs-catalog grid ${gridColsClass} gap-6 w-full max-w-[1600px]`}
     >
       {versions.map((version) => (
-        <motion.div
+        <div
           key={version}
           data-showcase-family={version}
-          variants={staggerItemVariant}
           className="arise-docs-version-card group relative min-w-0"
         >
           {/* Version Label */}
@@ -59,35 +70,15 @@ export function VersionGrid({
             <div className="relative z-10 p-4 sm:p-8 min-h-[200px] flex items-center justify-center overflow-hidden">
               {/* Render Component */}
               <div className="relative z-10 w-full flex items-center justify-center">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={`${version}-${isAnimating ? animationDirection : 'idle'}`}
-                    initial={
-                      isAnimating
-                        ? animationDirection === 'in'
-                          ? { opacity: 0, y: 14, scale: 0.96 }
-                          : { opacity: 1, y: 0, scale: 1 }
-                        : { opacity: 1, y: 0, scale: 1 }
-                    }
-                    animate={
-                      isAnimating
-                        ? animationDirection === 'in'
-                          ? { opacity: 1, y: 0, scale: 1 }
-                          : { opacity: 0.25, y: -12, scale: 0.98 }
-                        : { opacity: 1, y: 0, scale: 1 }
-                    }
-                    transition={{ duration: 0.35, ease: 'easeOut' }}
-                    className="w-full flex items-center justify-center"
-                  >
-                    {renderComponent(version)}
-                  </motion.div>
-                </AnimatePresence>
+                <div data-showcase-preview className="w-full flex items-center justify-center">
+                  {renderComponent(version)}
+                </div>
               </div>
             </div>
           </div>
-        </motion.div>
+        </div>
       ))}
-    </motion.div>
+    </div>
   );
 }
 
