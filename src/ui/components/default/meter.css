@@ -1,0 +1,63 @@
+/* Default-only Arise measurement skin; actual range and width belong to UI SDK. */
+.arise-meter {
+  --_meter-bg: var(--arise-meter-track, var(--df-surface, #101922));
+  --_meter-fill: var(--arise-meter-fill, var(--df-ring, #8ce3ff));
+  --_meter-ink: var(--arise-meter-ink, var(--df-text, #f1f7ff));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: .375rem .75rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--_meter-ink);
+}
+
+.arise-meter__label,
+.arise-meter__value {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.arise-meter__value {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.arise-meter__track {
+  --cyber-cut-tl: .375rem;
+  --cyber-cut-br: .375rem;
+  --cyber-border-width: 1px;
+  --cyber-border-color: var(--arise-meter-border, var(--df-border, #7693a5));
+  position: relative;
+  isolation: isolate;
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: .875rem;
+  background: var(--_meter-bg);
+}
+
+.arise-meter__indicator {
+  position: absolute;
+  inset-block: 0;
+  background: var(--_meter-fill);
+  transition: width 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arise-meter__indicator {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .arise-meter__track {
+    --cyber-border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .arise-meter__indicator {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

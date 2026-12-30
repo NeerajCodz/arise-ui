@@ -58,6 +58,11 @@ export {
   type SegmentedControlProps, type SegmentedControlItemProps, type SegmentedControlIndicatorProps,
   type SegmentedControlChangeReason, type SegmentedControlChangeDetails,
 } from './components/default/segmented-control';
+export {
+  Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
+  type MeterProps, type MeterIndicatorProps, type MeterLabelProps, type MeterTrackProps,
+  type MeterValueProps, type MeterValueLabelDetails,
+} from './components/default/meter';
 export { default as Separator } from './handlers/separator';
 export { default as Sheet } from './handlers/sheet';
 export { default as Skeleton } from './handlers/skeleton';
