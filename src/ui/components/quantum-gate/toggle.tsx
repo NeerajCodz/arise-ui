@@ -3,11 +3,12 @@ import * as React from 'react';
 import { TogglePrimitive } from '../_base/toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
+import { preserveSelectedIrisCallerInk } from './_selected-iris-ink';
 import { quantumGateEffectsClass, type QuantumGateEffects } from './_effects';
 
 
 const toggleVariants = cva(
-  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-colors hover:bg-[var(--qg-surface)] hover:text-[var(--text-primary)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--qg-iris-1)] data-[state=on]:text-[var(--qg-bg)] border border-[var(--qg-border)] ring-offset-[var(--qg-bg)] ',
+  'inline-flex items-center justify-center text-sm font-sans font-medium uppercase tracking-wider transition-colors hover:bg-[var(--qg-surface)] hover:text-[var(--text-primary)] arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-[var(--qg-iris-1)] data-[state=on]:text-[var(--qg-iris-1-foreground)] border border-[var(--qg-border)] ring-offset-[var(--qg-bg)] ',
   {
     variants: {
       variant: {
@@ -35,7 +36,7 @@ const Toggle = React.forwardRef<
 >(({ className, effects = 'on', visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(quantumGateEffectsClass(effects), toggleVariants({ variant: resolveToggleStructure(visualType, variant), size, className }))}
+    className={cn(quantumGateEffectsClass(effects), preserveSelectedIrisCallerInk(toggleVariants({ variant: resolveToggleStructure(visualType, variant), size }), className, props.asChild ? props.children : undefined), className)}
     style={{ } as React.CSSProperties}
     {...props}
   />

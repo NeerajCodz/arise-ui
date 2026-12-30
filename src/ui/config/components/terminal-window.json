@@ -2,6 +2,7 @@
   "theme": {
     "--tm-phosphor": "135 100% 60%",
     "--tm-phosphor-dim": "141 68% 16%",
+    "--tm-phosphor-muted-foreground": "141 90% 64%",
     "--tm-bg": "160 60% 2%",
     "--tm-scanline": "0 0% 0%",
     "--df-bg": "160 60% 2%",
