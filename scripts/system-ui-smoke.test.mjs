@@ -1054,6 +1054,173 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await selectCircuitType('outline');
     console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
 
+    // Energy Shield: use the real gallery's solid Card, not a replacement
+    // element or diagnostic dye, and hold the wrapper glow constant while
+    // comparing the new plasma shadow with a same-host paint-only peer.
+    const energyCard='[data-showcase-family="energy-shield"] [data-type][data-size]';
+    const energyState=()=>evaluate(`(() => {
+      const c=document.querySelector(${JSON.stringify(energyCard)}),b=document.querySelector(${JSON.stringify(effectsButton)});
+      if(!c||!b) return null;
+      const style=getComputedStyle(c),title=c.querySelector('h3'),rect=c.getBoundingClientRect();
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+      const ctx=canvas.getContext('2d'),rgba=color=>{
+        ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);
+      };
+      return {type:c.dataset.type,variant:c.dataset.variant,pressed:b.getAttribute('aria-pressed'),
+        forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+        fill:style.backgroundColor,ink:style.color,titleInk:getComputedStyle(title).color,
+        fillRgba:rgba(style.backgroundColor),titleRgba:rgba(getComputedStyle(title).color),
+        shadow:style.boxShadow,twShadow:style.getPropertyValue('--tw-shadow').trim(),
+        edges:['Top','Right','Bottom','Left'].map(side=>[style['border'+side+'Width'],style['border'+side+'Style'],style['border'+side+'Color']]),
+        clip:style.clipPath,box:[rect.left,rect.top,rect.right,rect.bottom],size:[rect.width,rect.height],
+        role:c.getAttribute('role'),tabIndex:c.getAttribute('tabindex')};
+    })()`);
+    const energyNativeEdge=s=>assert.ok(s.clip==='none'&&s.edges.every(([width,line,color])=>width==='1px'&&line==='solid'&&opaqueColor(color)),
+      'Energy Card native perimeter missing: '+JSON.stringify(s.edges));
+    const energyQuiet=s=>!/(?:^|\W)(?:12|16|24)px\b/.test(s.twShadow)&&!/(?:^|\W)(?:12|16|24)px\b/.test(s.shadow);
+    function energyContrast(s) {
+      assert.equal(s.fillRgba[3],255,'solid shield backing must be opaque');
+      assert.equal(s.titleRgba[3],255,'solid shield title must be opaque');
+      const lum=rgba=>rgba.slice(0,3).reduce((sum,byte,i)=>{
+        const c=byte/255;return sum+(c<=.04045?c/12.92:((c+.055)/1.055)**2.4)*[.2126,.7152,.0722][i];
+      },0);
+      const values=[lum(s.fillRgba),lum(s.titleRgba)];
+      const ratio=(Math.max(...values)+.05)/(Math.min(...values)+.05);
+      assert.ok(ratio>=4.5,'actual Energy solid title contrast: '+ratio.toFixed(2)+':1');
+      return ratio;
+    }
+    async function selectEnergyType(type) {
+      await evaluate(`(() => {const select=document.querySelector(${JSON.stringify(typeField)});select.value=${JSON.stringify(type)};
+        select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await poll('actual Energy Card '+type,async()=>(await energyState())?.type===type);
+    }
+    const initialEnergy=await energyState();
+    assert.equal(initialEnergy.type,'outline');assert.equal(initialEnergy.pressed,'false');
+    assert.equal(initialEnergy.forced,false);assert.equal(initialEnergy.reduced,false);
+    await selectEnergyType('solid');
+    await delay(450); // the Card's existing 400ms paint transition
+    const plainEnergy=await energyState();
+    energyNativeEdge(plainEnergy);assert.ok(energyQuiet(plainEnergy));
+    assert.equal(plainEnergy.role,null);assert.equal(plainEnergy.tabIndex,null,'static Card must not add a tab stop');
+    const solidContrast=energyContrast(plainEnergy);
+
+    await click(effectsButton);
+    await poll('actual Energy solid plasma on',async()=>{const s=await energyState();return s?.pressed==='true'&&s.twShadow.includes('inset')&&s.twShadow.includes('24px');});
+    await delay(450);
+    const chargedEnergy=await energyState();
+    energyNativeEdge(chargedEnergy);energyContrast(chargedEnergy);
+    for(const value of [chargedEnergy.twShadow,chargedEnergy.shadow]) {
+      assert.match(value,/\binset\b/);
+      for(const length of ['16px','12px','24px']) assert.ok(value.includes(length),'missing solid plasma radius '+length);
+    }
+    for(const key of ['edges','fill','ink','titleInk','size','role','tabIndex']) assert.deepEqual(chargedEnergy[key],plainEnergy[key],'Energy plasma changed '+key);
+
+    await evaluate('document.querySelector('+JSON.stringify(energyCard)+').scrollIntoView({block:"center",behavior:"instant"})');
+    await settle();
+    const energyBox=(await energyState()).box,[el,et,er,eb]=energyBox;
+    const emx=(el+er)/2,emy=(et+eb)/2;
+    const insetPoints=[[el+4,emy],[er-4,emy],[emx,et+4],[emx,eb-4]];
+    const outerPoints=[[el-4,emy],[er+4,emy],[emx,et-4],[emx,eb+4]];
+    const energyViewport=await evaluate('[innerWidth,innerHeight,devicePixelRatio]');
+    assert.equal(energyViewport[2],1);
+    const energyPoints=[...insetPoints,...outerPoints];
+    assert.ok(energyPoints.every(([x,y])=>x>=2&&y>=2&&x<energyViewport[0]-2&&y<energyViewport[1]-2),'Energy paint probes must be onscreen');
+    const energyShot=async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);return data;};
+    const actualEnergyPixels=await energyShot();
+    const originalEnergyAttrs=await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});
+      return {style:c.getAttribute('style'),className:c.getAttribute('class')};})()`);
+    async function restoreEnergyAttrs() {
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)}),attrs=${JSON.stringify(originalEnergyAttrs)};
+        for(const [name,value] of [['style',attrs.style],['class',attrs.className]]) {
+          if(value===null)c.removeAttribute(name);else c.setAttribute(name,value);
+        }})()`);
+      await settle();
+    }
+    try {
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});
+        c.style.transition='none';c.style.setProperty('--tw-shadow','0 0 #0000');})()`);
+      await settle();
+      const peer=await energyState();
+      assert.ok(energyQuiet(peer));assert.deepEqual(peer.box,energyBox);assert.deepEqual(peer.edges,chargedEnergy.edges);assert.equal(peer.fill,chargedEnergy.fill);
+      const peerEnergyPixels=await energyShot();
+      const energyDeltas=await evaluate(`(async () => {
+        const points=${JSON.stringify(energyPoints)},viewport=${JSON.stringify(energyViewport)};
+        async function sample(png) {
+          const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
+          try {
+            if(bitmap.width!==viewport[0]||bitmap.height!==viewport[1]) throw Error('Energy screenshot viewport mismatch');
+            const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+            const ctx=canvas.getContext('2d');ctx.drawImage(bitmap,0,0);
+            return points.map(([x,y])=>Array.from(ctx.getImageData(Math.floor(x)-1,Math.floor(y)-1,3,3).data));
+          } finally {bitmap.close();}
+        }
+        const [on,off]=await Promise.all([sample(${JSON.stringify(actualEnergyPixels)}),sample(${JSON.stringify(peerEnergyPixels)})]);
+        return on.map((colors,i)=>Math.max(...colors.map((value,j)=>j%4===3?0:Math.abs(value-off[i][j]))));
+      })()`);
+      assert.equal(energyDeltas.length,8);
+      // The ordinary soft glow must change visible RGB channels in all four
+      // inner and all four outer edge neighborhoods; no added diagnostic ink.
+      assert.ok(energyDeltas.every(delta=>delta>=10),'Energy visible inset/edge pixels missing: '+JSON.stringify(energyDeltas));
+
+      // Browser CSS probes complement the direct/public Card-prop SSR checks.
+      // Apply the ordinary compiled shadow-none utility and then a caller
+      // inline shadow on the same host, restoring all attributes afterward.
+      await restoreEnergyAttrs();
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.style.transition='none';c.classList.add('shadow-none');})()`);
+      await settle();
+      const callerNone=await energyState();
+      assert.ok(energyQuiet(callerNone),'compiled caller shadow-none must suppress plasma');
+      assert.deepEqual(callerNone.edges,chargedEnergy.edges);assert.equal(callerNone.fill,chargedEnergy.fill);
+      await restoreEnergyAttrs();
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.style.transition='none';
+        c.style.boxShadow='rgb(12, 34, 56) 1px 2px 3px 4px';})()`);
+      await settle();
+      const callerInline=await energyState();
+      assert.equal(callerInline.shadow,'rgb(12, 34, 56) 1px 2px 3px 4px','inline caller shadow must win');
+      assert.deepEqual(callerInline.edges,chargedEnergy.edges);assert.equal(callerInline.fill,chargedEnergy.fill);
+    } finally {
+      await restoreEnergyAttrs();
+      await delay(450);
+    }
+
+    await setMedia(true,false);
+    await delay(450);
+    try {
+      const forcedEnergy=await energyState();
+      assert.equal(forcedEnergy.pressed,'true');assert.equal(forcedEnergy.forced,true);assert.ok(energyQuiet(forcedEnergy));
+      energyNativeEdge(forcedEnergy);
+      // The ordinary gallery card is static. Exercise only a caller's opt-in
+      // focus affordance with a temporary root tabindex and existing ring /
+      // forced-outline utilities, preserving the real Card and original content.
+      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.tabIndex=-1;
+        c.classList.add('arise-forced-focus','focus-visible:ring-2','focus-visible:ring-[var(--es-plasma-1)]');
+        document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
+      try {
+        await tab();
+        await evaluate('document.querySelector('+JSON.stringify(energyCard)+').focus({preventScroll:true})');
+        await assertForcedFocus(evaluate,{selector:energyCard});
+        assert.ok(energyQuiet(await energyState()),'forced focus must not restore plasma decoration');
+      } finally {
+        await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.removeAttribute('tabindex');
+          document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
+        await restoreEnergyAttrs();
+      }
+    } finally {
+      await setMedia(false,false);
+    }
+    await click(effectsButton);
+    await delay(450);
+    await poll('actual Energy solid plasma off',async()=>{const s=await energyState();return s?.pressed==='false'&&energyQuiet(s);});
+    const restoredEnergy=await energyState();
+    energyNativeEdge(restoredEnergy);energyContrast(restoredEnergy);
+    for(const key of ['edges','fill','ink','titleInk','size','role','tabIndex']) assert.deepEqual(restoredEnergy[key],plainEnergy[key],'Energy effects off did not restore '+key);
+    await selectEnergyType(initialEnergy.type);
+    const finalEnergy=await energyState();
+    assert.deepEqual([finalEnergy.type,finalEnergy.variant,finalEnergy.pressed,finalEnergy.forced,finalEnergy.reduced],
+      [initialEnergy.type,initialEnergy.variant,initialEnergy.pressed,initialEnergy.forced,initialEnergy.reduced]);
+    console.log('PASS: actual Energy Shield solid text contrast '+solidContrast.toFixed(2)+':1, visible inset and outer plasma pixels, caller shadows, native border and forced-color focus');
+
+
     // The same actual gallery controls must select different structural and
     // semantic variants. A source token check cannot prove visible contrast on
     // the surrounding docs surface; inspect normal paint without diagnostic dye.
