@@ -206,3 +206,102 @@ test('family-specific gallery choices map only to real existing implementations'
   assert.match(sonner,/availableVariants=\{\['default'\]\}/);
   assert.match(sonner,/showEffectsControl=\{false\}/);
 });
+
+const showcaseFilter = await import('../../../src/pages/showcases/showcase-index-filter.ts').catch(error => {
+  if (error.code === 'ERR_MODULE_NOT_FOUND' && error.url?.endsWith('/showcase-index-filter.ts')) return undefined;
+  throw error;
+});
+
+const directoryFixture = Object.freeze([
+  Object.freeze({ name: 'Buttons & Actions', components: Object.freeze([
+    Object.freeze({ name: 'Button', slug: 'button' }),
+    Object.freeze({ name: 'Button Group', slug: 'button-group' }),
+    Object.freeze({ name: 'Toggle', slug: 'toggle' }),
+  ]) }),
+  Object.freeze({ name: 'Data Display', components: Object.freeze([
+    Object.freeze({ name: 'Table', slug: 'table' }),
+    Object.freeze({ name: 'Data Table', slug: 'data-table' }),
+  ]) }),
+]);
+
+test('gallery search matches names, slugs and whole categories without inventing results', () => {
+  assert.ok(showcaseFilter, 'missing gallery directory filter');
+  const { filterShowcaseCategories } = showcaseFilter;
+  const slugs = query => filterShowcaseCategories(directoryFixture, query)
+    .flatMap(category => category.components.map(component => component.slug));
+  assert.deepEqual(slugs(''), ['button','button-group','toggle','table','data-table']);
+  assert.deepEqual(slugs('  \t   '), slugs(''));
+  assert.deepEqual(slugs('BUTTON'), ['button','button-group']);
+  assert.deepEqual(slugs('  group   button  '), ['button-group']);
+  assert.deepEqual(slugs('button-group'), ['button-group']);
+  assert.deepEqual(slugs('buttons & actions'), ['button','button-group','toggle']);
+  assert.deepEqual(slugs('data display'), ['table','data-table']);
+  assert.deepEqual(slugs('data table'), ['data-table']);
+  assert.deepEqual(slugs('nonexistent'), []);
+  assert.deepEqual(slugs(''), ['button','button-group','toggle','table','data-table']);
+  assert.equal(directoryFixture[0].components.length, 3);
+});
+
+test('gallery query decodes shared links and changes only the q parameter', () => {
+  assert.ok(showcaseFilter, 'missing gallery query helper');
+  const { getShowcaseQuery, withShowcaseQuery } = showcaseFilter;
+  assert.equal(getShowcaseQuery(''), '');
+  assert.equal(getShowcaseQuery('?mode=grid&q=BUTTON+GROUP'), 'BUTTON GROUP');
+  assert.equal(getShowcaseQuery('?q=first&q=second'), 'first');
+  const changed = withShowcaseQuery('?q=old&keep=1&keep=2&q=duplicate&mode=grid', 'A & / + ⊙');
+  const params = new URLSearchParams(changed);
+  assert.deepEqual(params.getAll('q'), ['A & / + ⊙']);
+  assert.deepEqual(params.getAll('keep'), ['1','2']);
+  assert.equal(params.get('mode'), 'grid');
+  assert.equal(getShowcaseQuery(changed), 'A & / + ⊙');
+  assert.equal(withShowcaseQuery(changed, ''), '?keep=1&keep=2&mode=grid');
+  assert.equal(withShowcaseQuery('?q=button', ''), '');
+  assert.equal(getShowcaseQuery(withShowcaseQuery('', '  ')), '  ');
+});
+
+test('gallery search is a local URL-controlled native field with stable focus and responsive targets', () => {
+  const page = read('src/pages/showcases/ShowcaseIndex.tsx');
+  const css = read('src/pages/showcases/showcase-index-search.css');
+  assert.match(page, /const \[query, setQuery\] = useState\(\(\) => getShowcaseQuery\(location\.search\)\)/);
+  assert.match(page, /function changeQuery\(value: string\)\s*\{\s*setQuery\(value\);/);
+  assert.match(page, /shouldSyncShowcaseQuery\(location\.search, pendingSearch\.current, navigationType\)/);
+  assert.match(page, /filterShowcaseCategories\(categories, query\)/);
+  assert.match(page, /navigate\(\{ pathname: location\.pathname, search, hash: location\.hash \},\s*\{ replace: true, state: location\.state, preventScrollReset: true \}\)/);
+  assert.match(page, /role="search" aria-label="Filter component showcases"/);
+  assert.match(page, /<label htmlFor=\{searchId\}>Find a showcase<\/label>/);
+  assert.match(page, /<input\b[^>]*id=\{searchId\}[^>]*type="search"[^>]*value=\{query\}[^>]*aria-controls=\{resultsId\}[^>]*onChange=\{event => changeQuery\(event\.currentTarget\.value\)\}/);
+  assert.match(page, /<button type="button" disabled=\{!query\} onClick=\{clearQuery\}>Clear filter<\/button>/);
+  assert.match(page, /function clearQuery\(\)\s*\{\s*changeQuery\(''\);\s*searchRef\.current\?\.focus\(\);/);
+  assert.match(page, /<p role="status" aria-atomic="true">/);
+  assert.match(page, /<div id=\{resultsId\}[^>]*>[\s\S]*?visibleCategories\.map\(/);
+  assert.match(page, /No showcases match your filter/);
+  assert.match(page, /to=\{\x60\/ui\/\$\{component\.slug\}\x60\}/);
+  assert.match(page, /aria-hidden="true" className="arise-docs-search-frame cyber-shape-frame"/);
+  assert.match(css, /\.arise-docs-search-controls\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) auto;/s);
+  assert.match(css, /\.arise-docs-search-controls\s*:\s*is\(input, button\)\s*\{[^}]*min-block-size:\s*44px;/s);
+  assert.match(css, /\.arise-docs-search-controls\s*:\s*is\(input, button\):focus-visible\s*\{[^}]*outline:/s);
+  assert.doesNotMatch(css, /clip-path:/);
+});
+
+test('gallery query does not let a delayed router replace erase a newer edit', () => {
+  assert.ok(showcaseFilter);
+  const { shouldSyncShowcaseQuery } = showcaseFilter;
+  assert.equal(typeof shouldSyncShowcaseQuery, 'function');
+  assert.equal(shouldSyncShowcaseQuery('?q=a', '?q=abc', 'REPLACE'), false);
+  assert.equal(shouldSyncShowcaseQuery('?q=abc', '?q=abc', 'REPLACE'), true);
+  assert.equal(shouldSyncShowcaseQuery('?q=a', '', 'REPLACE'), false);
+  assert.equal(shouldSyncShowcaseQuery('', '', 'REPLACE'), true);
+  assert.equal(shouldSyncShowcaseQuery('?q=external', null, 'REPLACE'), true);
+  assert.equal(shouldSyncShowcaseQuery('?q=back', '?q=abc', 'POP'), true);
+  assert.equal(shouldSyncShowcaseQuery('?q=link', '?q=abc', 'PUSH'), true);
+});
+
+test('gallery search results do not restart entrance motion while editing or clearing, and honor reduced motion', () => {
+  const page = read('src/pages/showcases/ShowcaseIndex.tsx');
+  assert.match(page, /const reducedMotion = useReducedMotion\(\)/);
+  assert.match(page, /const \[hasFiltered, setHasFiltered\] = useState\(false\)/);
+  assert.match(page, /const skipEntryMotion = hasFiltered \|\| Boolean\(query\) \|\| Boolean\(reducedMotion\)/);
+  assert.match(page, /function changeQuery\(value: string\)\s*\{\s*setQuery\(value\);\s*setHasFiltered\(true\);/);
+  assert.match(page, /initial=\{skipEntryMotion \? false : \{ opacity: 0, y: 20 \}\}/);
+  assert.match(page, /transition=\{skipEntryMotion \? \{ duration: 0 \} : \{ duration: 0\.3, delay: idx \* 0\.1 \}\}/);
+});
