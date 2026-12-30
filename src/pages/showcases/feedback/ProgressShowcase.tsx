@@ -19,7 +19,10 @@ export function ProgressShowcase() {
           version={version}
           variant={variant}
           effects={effects}
-          value={65}
+          aria-label={`${version.replaceAll('-', ' ')} objective progress`}
+          value={13}
+          max={20}
+          getValueLabel={(value, max) => `${value} of ${max} objectives`}
           className="w-full max-w-64 min-w-0"
         />
       )}

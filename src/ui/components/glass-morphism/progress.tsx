@@ -1,15 +1,15 @@
 import * as React from "react";
-import { ProgressPrimitive } from '../_base/progress';
+import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { cn } from "@/lib/utils";
 import { glassEffectsClass, type GlassEffects } from "./_effects";
 
 const Progress = React.forwardRef<
-  React.ComponentRef<typeof ProgressPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & {
+  React.ComponentRef<typeof ProgressRoot>,
+  React.ComponentPropsWithoutRef<typeof ProgressRoot> & {
     effects?: GlassEffects
   }
->(({ className, value, effects = "on", ...props }, ref) => (
-  <ProgressPrimitive.Root
+>(({ className, effects = "on", ...props }, ref) => (
+  <ProgressRoot
     ref={ref}
     className={cn(
       "relative h-4 w-full overflow-hidden rounded-full bg-[var(--gl-glass-bg)]/30 border border-[var(--gl-glass-border)]/20",
@@ -18,12 +18,11 @@ const Progress = React.forwardRef<
     )}
     {...props}
   >
-    <ProgressPrimitive.Indicator
+    <ProgressIndicatorBase
       className="h-full w-full flex-1 bg-[var(--df-accent)] transition-all"
-      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
     />
-  </ProgressPrimitive.Root>
+  </ProgressRoot>
 ))
-Progress.displayName = ProgressPrimitive.Root.displayName
+Progress.displayName = ProgressRoot.displayName
 
 export { Progress }

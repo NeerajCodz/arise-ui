@@ -11,6 +11,7 @@ import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './o
 import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus, svgStrokeWitnesses, assertBrowserSvgStroke } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
+import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4173';
@@ -127,8 +128,8 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   const detail = selected==='merit'?'25 merit points':'Archive access token';
   assert.equal(state.selectedDetail,detail);
   const description = selected==='merit'
-    ? 'Illustrative merit points shown before completion; not issued by this preview.'
-    : 'Illustrative access token shown before completion; not issued by this preview.';
+    ? 'Illustrative merit points; not issued by this preview.'
+    : 'Illustrative access token; not issued by this preview.';
   assert.equal(state.description,description);
   if(requireKeyboardFocus) {
     assert.equal(state.focus,selected);
@@ -140,15 +141,89 @@ function assertInventorySnapshot(state, selected, requireKeyboardFocus = false) 
   }
 }
 
+// Chromium's native button Enter default action is driven by its keypress
+// character, not just keydown. CDP keyDown without text omits that keypress.
+// Space likewise carries its character before the native keyup activation.
+function nativeButtonKeyEvents(name) {
+  const enter = name === 'Enter';
+  assert.ok(enter || name === 'Space', 'unknown native button activation key');
+  const keyCode = enter ? 13 : 32;
+  const key = { key:enter?'Enter':' ',code:name,windowsVirtualKeyCode:keyCode,nativeVirtualKeyCode:keyCode };
+  const text = enter ? '\r' : ' ';
+  return [{ type:'keyDown',...key,text,unmodifiedText:text }, { type:'keyUp',...key }];
+}
+
+function assertNativeButtonTrace(events, name) {
+  const enter = name === 'Enter';
+  const order = enter ? ['keydown','keypress','click','keyup'] : ['keydown','keypress','keyup','click'];
+  assert.deepEqual(events.map(event=>event.type),order,'native activation sequence: '+JSON.stringify(events));
+  assert.ok(events.every(event=>event.trusted),'native activation must be trusted: '+JSON.stringify(events));
+  assert.ok(events.filter(event=>event.type!=='click').every(event=>event.key===(enter?'Enter':' ')),
+    'unexpected native activation key: '+JSON.stringify(events));
+  assert.equal(events[1].charCode,enter?13:32,'missing native activation character');
+}
+
+// Browser-side passive witness. No event is created or dispatched by this
+// instrumentation; only the CDP keyDown/keyUp pair drives the user action.
+function beginNativeButtonTrace(selector) {
+  const button = document.querySelector(selector);
+  if (!button || button !== document.activeElement) throw Error('Keyboard activation target is not focused');
+  if (window.__ariseRelayNativeTrace) throw Error('Previous keyboard trace was not removed');
+  const events = [];
+  const types = ['keydown','keypress','keyup','click'];
+  const capture = event => {
+    if (event.target !== button || events.length >= 8) return;
+    const keyboard = event instanceof KeyboardEvent;
+    events.push({ type:event.type, trusted:event.isTrusted,
+      key:keyboard?event.key:null, charCode:keyboard?event.charCode:null });
+  };
+  for (const type of types) document.addEventListener(type,capture,true);
+  window.__ariseRelayNativeTrace = { events, stop() {
+    for (const type of types) document.removeEventListener(type,capture,true);
+  }};
+}
+
+function endNativeButtonTrace() {
+  const trace = window.__ariseRelayNativeTrace;
+  if (!trace) throw Error('Missing native keyboard activation trace');
+  trace.stop();
+  delete window.__ariseRelayNativeTrace;
+  return trace.events;
+}
+
+test('native button activation sends character-bearing Enter and Space and rejects simulated or duplicate clicks', () => {
+  assert.equal(typeof nativeButtonKeyEvents, 'function');
+  assert.deepEqual(nativeButtonKeyEvents('Enter'), [
+    {type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,text:'\r',unmodifiedText:'\r'},
+    {type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13},
+  ]);
+  assert.deepEqual(nativeButtonKeyEvents('Space'), [
+    {type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32,text:' ',unmodifiedText:' '},
+    {type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32},
+  ]);
+  for(const name of ['Enter','Space']) {
+    const key = name === 'Enter' ? 'Enter' : ' ';
+    const down = {type:'keydown',key,trusted:true,charCode:0};
+    const press = {type:'keypress',key,trusted:true,charCode:name==='Enter'?13:32};
+    const up = {type:'keyup',key,trusted:true,charCode:0};
+    const click = {type:'click',key:null,trusted:true,charCode:null};
+    const trace = name==='Enter'?[down,press,click,up]:[down,press,up,click];
+    assert.doesNotThrow(()=>assertNativeButtonTrace(trace,name));
+    assert.throws(()=>assertNativeButtonTrace(trace.filter(row=>row.type!=='keypress'),name));
+    assert.throws(()=>assertNativeButtonTrace(trace.map(row=>row.type==='click'?{...row,trusted:false}:row),name));
+    assert.throws(()=>assertNativeButtonTrace([...trace,click],name));
+  }
+});
+
 test('inventory witness rejects wrong selection, detail and focus or clipped tiles', () => {
   const good = {label:'Completion grant preview', clientWidth:320, selectedDetail:'25 merit points',
-    description:'Illustrative merit points shown before completion; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
+    description:'Illustrative merit points; not issued by this preview.',focus:'merit',focusVisible:true,outlineWidth:'2px',outlineStyle:'solid',
     focusEvidence:{active:true,visible:true,width:'2px',style:'solid',offset:'3px',color:'rgb(0, 217, 255)',expectedColor:'rgb(0, 217, 255)' },
     items:[{id:'merit',checked:true,type:'radio',value:'merit',name:'group',labelLinked:true,detailLinked:true,left:10,right:160,height:44},
       {id:'token',checked:false,type:'radio',value:'token',name:'group',labelLinked:true,detailLinked:true,left:170,right:310,height:44}]};
   assert.doesNotThrow(()=>assertInventorySnapshot(good,'merit',true));
   for(const bad of [{...good,selectedDetail:'Archive access token'}, {...good,focus:'token'}, {...good,focusVisible:false},
-    {...good,description:'Illustrative access token shown before completion; not issued by this preview.'},
+    {...good,description:'Illustrative access token; not issued by this preview.'},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(0, 0, 0, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgba(1, 2, 3, 0)',expectedColor:'rgba(1, 2, 3, 0)'}},
     {...good,focusEvidence:{...good.focusEvidence,color:'rgb(1 2 3 / 0%)',expectedColor:'rgb(1 2 3 / 0%)'}},
@@ -634,6 +709,34 @@ function inventorySnapshot() {
     outlineWidth:focusStyle?.outlineWidth,outlineStyle:focusStyle?.outlineStyle};
 }
 
+function fieldExerciseSnapshot() {
+  const control = document.querySelector('.arise-system-preview__exercise');
+  const button = control?.querySelector('button');
+  const live = control?.querySelector('[role="status"]');
+  const quest = document.getElementById(button?.getAttribute('aria-controls') ?? '');
+  const progress = quest?.querySelector('[role="progressbar"]');
+  const rect = button?.getBoundingClientRect();
+  const scope = control?.getBoundingClientRect();
+  const bounds = rect && scope ? {
+    left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+    controlLeft: scope.left, controlRight: scope.right, controlTop: scope.top, controlBottom: scope.bottom,
+  } : undefined;
+  const buttonStyle = button && getComputedStyle(button);
+  return {
+    action: button?.textContent?.trim(), native: button?.type === 'button',
+    focused: !!button && document.activeElement === button && button.matches(':focus-visible'),
+    outline: buttonStyle && [buttonStyle.outlineStyle, buttonStyle.outlineWidth, buttonStyle.outlineColor],
+    hit: !!rect && button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
+    bounds, width: document.documentElement.clientWidth,
+    noOverflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    status: live?.textContent, atomic: live?.getAttribute('aria-atomic'),
+    readings: [...(control?.querySelectorAll('[data-reading-recorded="true"]') ?? [])].length,
+    progress: progress?.getAttribute('aria-valuenow'), progressText: progress?.getAttribute('aria-valuetext'),
+    tasks: [...(quest?.querySelectorAll('.arise-system-objective-list li') ?? [])].map(item => item.dataset.state),
+    reward: document.querySelector('.arise-system-preview__reward .arise-system-preview__tag')?.textContent,
+  };
+}
+
 function frameSnapshot() {
   const shells = [...document.querySelectorAll('.arise-system-preview .arise-system-shell')];
   return {
@@ -783,12 +886,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     await viewport(1440);
     await setMedia(false, false);
+    const { identifier: routeMotionScript } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + recordRouteMotion.toString() + ')()' });
     const navigation = await send('Page.navigate', { url: origin + '/ui/system' });
     assert.ok(!navigation.errorText, navigation.errorText);
     await poll('System UI and both progress bars', () => evaluate('document.querySelector(".arise-system-preview h1")?.textContent === "System UI" && document.querySelectorAll(".arise-system-preview [role=progressbar]").length === 2'));
     await delay(400);
     await captureTop(1440);
     await checkFrameState('on', false, false);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: routeMotionScript });
+    await assertGalleryRouteMotion({ evaluate, click, poll, settle, setMedia });
+    console.log('PASS: brief gallery route entrance, immediate route replacement and reduced-motion navigation');
 
     const dismiss = 'button[aria-label="Dismiss sample briefing"]';
     const restore = '.arise-system-preview__controls button:not([aria-pressed])';
@@ -841,6 +948,58 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       await checkInventory('merit');
       console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
     }
+
+    for (const [width, forced] of [[1440, false], [320, true]]) {
+      await viewport(width);
+      await setMedia(forced, forced);
+      const actionButton = '.arise-system-preview__exercise button';
+      assert.equal(await evaluate('document.querySelectorAll(' + JSON.stringify(actionButton) + ').length'), 1,
+        'missing single relay exercise control');
+      await evaluate('document.querySelector(' + JSON.stringify(dismiss) + ').focus()');
+      await tab();
+      await evaluate('document.querySelector(' + JSON.stringify(actionButton) + ').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const states = [
+        ['Record sample 1',0,50,'2 of 4 tasks complete','0 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Record sample 2',1,50,'2 of 4 tasks complete','1 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Record sample 3',2,50,'2 of 4 tasks complete','2 of 3 readings recorded.','Pending completion','active','pending'],
+        ['Submit sample report',3,75,'3 of 4 tasks complete','3 of 3 readings recorded. The sample report is ready.','Pending completion','complete','active'],
+        ['Reset exercise',3,100,'4 of 4 tasks complete','Sample report complete. Nothing was sent or issued.','Sample complete','complete','complete'],
+      ];
+      for (const [index, expected] of [...states, states[0]].entries()) {
+        if (index > 0) {
+          const name = index % 2 ? 'Enter' : 'Space';
+          await evaluate('(' + beginNativeButtonTrace.toString() + ')(' + JSON.stringify(actionButton) + ')');
+          let events;
+          try {
+            for (const key of nativeButtonKeyEvents(name)) await send('Input.dispatchKeyEvent', key);
+            await settle();
+          } finally {
+            events = await evaluate('(' + endNativeButtonTrace.toString() + ')()');
+          }
+          assertNativeButtonTrace(events,name);
+        }
+        const state = await evaluate('(' + fieldExerciseSnapshot.toString() + ')()');
+        const [action, readings, progress, progressText, status, reward, sampleState, reportState] = expected;
+        assert.deepEqual(
+          [state.action,state.readings,state.progress,state.progressText,state.status,state.reward,state.tasks,state.atomic],
+          [action,readings,String(progress),progressText,status,reward,['complete','complete',sampleState,reportState],'true'],
+        );
+        assert.ok(state.native && state.focused && state.hit && state.noOverflow,
+          'relay control lost native keyboard focus, hit testing or fit: ' + JSON.stringify(state));
+        assert.deepEqual(state.outline.slice(0,2), ['solid','2px']);
+        assert.ok(opaqueColor(state.outline[2]), 'relay control focus outline has no opaque paint');
+        const {left,right,top,bottom,controlLeft,controlRight,controlTop,controlBottom} = state.bounds;
+        assert.ok(right - left >= 44 && bottom - top >= 44, 'relay control below 44px');
+        assert.ok(left >= Math.max(0, controlLeft) - 1 && right <= Math.min(state.width,controlRight) + 1 &&
+          top >= controlTop - 1 && bottom <= controlBottom + 1, 'relay control exceeds its command rail');
+      }
+      if (!forced) await assertBrowserOutline(send,evaluate,{
+        selector:'.arise-system-preview__exercise-frame',cuts:[10,0,10,0],stroke:1,
+      });
+      console.log('PASS: ' + width + 'px real keyboard relay exercise, progress, focus, reset and command rail');
+    }
+    await setMedia(false, false);
 
     // Visit actual lazy showcase routes; no generated replacement elements.
     await viewport(1440);
@@ -925,6 +1084,138 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await poll('actual quantum card effects off',async()=>{const s=await qgState();return s.pressed==='false'&&s.fold==='none'&&s.ring===off.ring&&s.color===off.color});
     console.log('PASS: actual Quantum Card optional shimmer toggles without losing the structural contour');
 
+
+    // Circuit Board: actual gallery hosts must own their background longhands;
+    // the optional routed paint is a separate, noninteractive layer.
+    const circuitCard='[data-showcase-family="circuit-board"] [data-type][data-size]';
+    const callerUtility='bg-[linear-gradient(45deg,transparent_25%,rgba(0,255,85,0.05)_50%,transparent_75%)]';
+    const circuitState = (custom = false) => evaluate(`(() => {
+      const card=document.querySelector(${JSON.stringify(circuitCard)});
+      const effects=document.querySelector(${JSON.stringify(effectsButton)});
+      if(!card||!effects) return null;
+      const style=getComputedStyle(card),paint=getComputedStyle(card,'::before'),child=card.querySelector('h3');
+      const box=card.getBoundingClientRect(),childBox=child.getBoundingClientRect();
+      const background=()=>['backgroundImage','backgroundSize','backgroundPosition','backgroundRepeat','backgroundOrigin',
+        'backgroundClip','backgroundAttachment','backgroundColor'].map(key=>getComputedStyle(card)[key]);
+      const edges=['Top','Right','Bottom','Left'].map(side=>[style['border'+side+'Width'],style['border'+side+'Style'],style['border'+side+'Color']]);
+      const normal=background(),originalStyle=card.getAttribute('style'),originalClass=card.getAttribute('class');
+      let inline,utility;
+      if(${custom}) {
+        try {
+          // Supply only an image, exactly as an ordinary Card caller can.
+          card.style.backgroundImage='linear-gradient(55deg, rgb(13,43,113), rgb(240,220,60))';
+          inline=background();
+          if(originalStyle===null) card.removeAttribute('style');else card.setAttribute('style',originalStyle);
+          card.classList.add(${JSON.stringify(callerUtility)});
+          utility=background();
+        } finally {
+          if(originalStyle===null) card.removeAttribute('style');else card.setAttribute('style',originalStyle);
+          card.setAttribute('class',originalClass);
+        }
+      }
+      return {type:card.dataset.type,pressed:effects.getAttribute('aria-pressed'),edges,normal,inline,utility,
+        content:paint.content,display:paint.display,image:paint.backgroundImage,pointer:paint.pointerEvents,
+        position:paint.position,z:paint.zIndex,isolation:style.isolation,
+        hostPosition:style.position,hostOverflow:[style.overflowX,style.overflowY],
+        size:[box.width,box.height],childBox:[childBox.left-box.left,childBox.top-box.top,childBox.width,childBox.height]};
+    })()`);
+    const noCircuitPaint=s=>s.image==='none'&&(s.content==='none'||s.content==='normal'||s.display==='none');
+    const circuitEdges=s=>assert.ok(s.edges.every(([width,line,color])=>width==='2px'&&line==='solid'&&opaqueColor(color)),
+      'Circuit Card native perimeter must remain visible: '+JSON.stringify(s.edges));
+
+    // Compare visible natural pixels to the same frame with only its optional
+    // pseudo hidden, at each pad and each leg of both L traces (DPR=1).
+    async function circuitPixels() {
+      await evaluate('document.querySelector('+JSON.stringify(circuitCard)+').scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const geometry=await evaluate(`(() => {
+        const r=document.querySelector(${JSON.stringify(circuitCard)}).getBoundingClientRect();
+        return {box:[r.left,r.top,r.right,r.bottom],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio};
+      })()`);
+      assert.equal(geometry.dpr,1);
+      const [left,top,right,bottom]=geometry.box;
+      const points=[[right-9.5,top+9.5],[right-22,top+9.5],[right-32.5,top+12.5],
+        [left+9.5,bottom-9.5],[left+22,bottom-9.5],[left+32.5,bottom-12.5]];
+      assert.ok(points.every(([x,y])=>x>=2&&y>=2&&x<geometry.viewport[0]-2&&y<geometry.viewport[1]-2));
+      const screenshot=async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);return data;};
+      const actual=await screenshot();
+      const marker='arise-circuit-probe-style';
+      try {
+        await evaluate(`(() => { const s=document.createElement('style');s.id=${JSON.stringify(marker)};
+          s.textContent=${JSON.stringify(circuitCard+'::before{visibility:hidden!important}')};document.head.append(s); })()`);
+        await settle();
+        const peer=await screenshot();
+        const deltas=await evaluate(`(async () => {
+          const points=${JSON.stringify(points)},viewport=${JSON.stringify(geometry.viewport)};
+          async function sample(png) {
+            const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
+            try {
+              if(bitmap.width!==viewport[0]||bitmap.height!==viewport[1]) throw Error('Circuit screenshot viewport mismatch');
+              const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+              const context=canvas.getContext('2d');context.drawImage(bitmap,0,0);
+              return points.map(([x,y])=>Array.from(context.getImageData(Math.floor(x)-1,Math.floor(y)-1,3,3).data));
+            } finally {bitmap.close();}
+          }
+          const [painted,plain]=await Promise.all([sample(${JSON.stringify(actual)}),sample(${JSON.stringify(peer)})]);
+          return painted.map((colors,i)=>Math.max(...colors.map((value,j)=>j%4===3?0:Math.abs(value-plain[i][j]))));
+        })()`);
+        assert.equal(deltas.length,6);
+        assert.ok(deltas.every(delta=>delta>=30),'Circuit trace/pad visible paint missing: '+JSON.stringify(deltas));
+        assert.deepEqual(await evaluate(`(() => {const r=document.querySelector(${JSON.stringify(circuitCard)}).getBoundingClientRect();
+          return [r.left,r.top,r.right,r.bottom];})()`),geometry.box,'paint probe must not alter host geometry');
+      } finally {
+        await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');
+        await settle();
+      }
+    }
+
+    async function selectCircuitType(type) {
+      await evaluate(`(() => {const select=document.querySelector(${JSON.stringify(typeField)});select.value=${JSON.stringify(type)};
+        select.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await poll('actual Circuit Card '+type,async()=>(await circuitState())?.type===type);
+    }
+    for(const type of ['outline','default']) {
+      await selectCircuitType(type);
+      const plain=await circuitState(true);
+      assert.equal(plain.type,type);assert.equal(plain.pressed,'false');assert.ok(noCircuitPaint(plain));circuitEdges(plain);
+      assert.equal(plain.normal[0],'none');
+      assert.match(plain.inline[0],/^linear-gradient\(/);
+      assert.match(plain.utility[0],/^linear-gradient\(/,'actual compiled caller image utility missing');
+      assert.notEqual(plain.inline[0],plain.utility[0]);
+
+      await click(effectsButton);
+      await poll('actual Circuit Card paint on '+type,async()=>{const s=await circuitState();return s?.pressed==='true'&&s.content==='""'&&s.image.includes('radial-gradient(');});
+      const routed=await circuitState(true);
+      assert.equal(routed.pointer,'none');assert.equal(routed.position,'absolute');assert.equal(routed.z,'-1');assert.equal(routed.isolation,'isolate');
+      assert.equal((routed.image.match(/radial-gradient\(/g)||[]).length,2);
+      assert.equal((routed.image.match(/linear-gradient\(/g)||[]).length,4);
+      circuitEdges(routed);assert.deepEqual(routed.edges,plain.edges);
+      for(const key of ['normal','inline','utility','size','childBox','hostPosition','hostOverflow'])
+        assert.deepEqual(routed[key],plain[key],'Circuit route changed caller-owned '+key);
+      await circuitPixels();
+
+      // This is the original rendered heading, not a replacement Card. A
+      // trusted click must still reach the child through the painted surface.
+      const circuitChild=circuitCard+' h3';
+      await evaluate(`(() => {const child=document.querySelector(${JSON.stringify(circuitChild)});
+        child.addEventListener('click',e=>{if(e.isTrusted&&child.contains(e.target))child.setAttribute('data-arise-circuit-hit','');},{once:true});})()`);
+      await click(circuitChild);
+      assert.equal(await evaluate('document.querySelector('+JSON.stringify(circuitChild)+').hasAttribute("data-arise-circuit-hit")'),true);
+      await evaluate('document.querySelector('+JSON.stringify(circuitChild)+').removeAttribute("data-arise-circuit-hit")');
+
+      await setMedia(true,false);
+      const forcedCircuit=await circuitState();
+      assert.equal(forcedCircuit.pressed,'true');assert.ok(noCircuitPaint(forcedCircuit));circuitEdges(forcedCircuit);
+      await setMedia(false,false);
+      await click(effectsButton);
+      await poll('actual Circuit Card paint off '+type,async()=>{const s=await circuitState();return s?.pressed==='false'&&noCircuitPaint(s);});
+      const restored=await circuitState(true);
+      for(const key of ['edges','normal','inline','utility','size','childBox','hostPosition','hostOverflow'])
+        assert.deepEqual(restored[key],plain[key],'Circuit effects off did not restore '+key);
+    }
+    await selectCircuitType('outline');
+    console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
+
     // The same actual gallery controls must select different structural and
     // semantic variants. A source token check cannot prove visible contrast on
     // the surrounding docs surface; inspect normal paint without diagnostic dye.
@@ -1006,6 +1297,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: actual seven legacy SVG panels, ResizeObserver geometry and forced-color stroke');
 
+    // Actual native focus ink, on a known gallery backing. Separate helper
+    // keeps this late color witness independent of motion and overlay lanes.
+    await viewport(1440);
+    const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
+    await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
+
+
 
 
     // Open actual gallery controls and validate portal ownership, accessible
@@ -1060,6 +1358,39 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
 
+    // Verify the actual lazy Progress route, not the separate System metric bars.
+    await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
+    const progress = await evaluate(`[...document.querySelectorAll('main [data-showcase-family]')].map(tile => {
+      const family = tile.dataset.showcaseFamily;
+      const tracks = tile.querySelectorAll('[role="progressbar"]');
+      const track = tracks[0], fill = track?.firstElementChild;
+      const style = fill && ['angular-corner', 'default'].includes(family) ? getComputedStyle(fill) : null;
+      const geometry = style ? {
+        width: parseFloat(style.width),
+        height: parseFloat(style.height),
+        offset: new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform).m41,
+        overflow: getComputedStyle(track).overflowX,
+      } : null;
+      return {
+        family,
+        tracks: tracks.length,
+        aria: ['label', 'valuemin', 'valuemax', 'valuenow', 'valuetext'].map(name => track?.getAttribute('aria-' + name)),
+        geometry,
+      };
+    })`);
+    assert.deepEqual(progress.map(row => row.family), [...VERSIONS], 'Progress must mount every canonical family');
+    for (const { family, tracks, aria, geometry } of progress) {
+      assert.equal(tracks, 1, family + ': expected one progressbar role');
+      assert.deepEqual(aria, [family.replaceAll('-', ' ') + ' objective progress', '0', '20', '13', '13 of 20 objectives'], family);
+      if (family === 'angular-corner' || family === 'default') {
+        assert.ok(geometry && geometry.width > 0 && geometry.height > 0 && geometry.overflow === 'hidden',
+          family + ': missing clipped Progress fill geometry');
+        assert.ok(Math.abs(geometry.offset + geometry.width * .35) <= 1,
+          family + ': expected 65% visible fill: ' + JSON.stringify(geometry));
+      }
+    }
+    console.log('PASS: real Progress ranges in 21 families and 65% fill geometry in Angular Corner and Default');
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));
@@ -1089,5 +1420,58 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       failures.push(Error('Browser termination unconfirmed; retaining temporary profile'));
     }
     if (failures.length) throw new AggregateError(testError ? [testError, ...failures] : failures, 'System smoke cleanup failed');
+  }
+});
+
+test('focus ring witness rejects unreadable paint even when the mounted token exists', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [248, 250, 252], muted = [51, 65, 85], backing = [28, 28, 34];
+  const sample = { actual: ink, before: backing, adjacent: backing };
+  const side = [sample, sample, sample];
+  assert.doesNotThrow(() => assertFocusRingPixels([side, side], ink, 'valid fixture'));
+  for (const bad of [
+    { ...sample, actual: muted },
+    { ...sample, before: ink },
+    { ...sample, adjacent: ink },
+    { ...sample, actual: [255, 0, 255] },
+  ]) {
+    assert.throws(() => assertFocusRingPixels([side, [bad, bad, bad]], ink, 'bad fixture'), /focus ring/);
+  }
+  const oldRing = { actual: muted, before: backing, adjacent: backing };
+  // The original provider's real neutral #334155 must fail despite matching
+  // its own token; token equality is insufficient without visible contrast.
+  assert.throws(() => assertFocusRingPixels(Array.from({ length: 2 }, () => Array(3).fill(oldRing)), muted, 'old neutral ink'), /focus ring/);
+  assert.throws(() => assertFocusRingPixels([side], ink, 'missing side'), /focus ring/);
+});
+
+
+test('focus ring sample geometry stays within paint at fractional rects and rejects clipped backing', async () => {
+  const { focusRingSamplePositions } = await import('./focus-ring-browser-contract.mjs');
+  const data = { box: [100.25, 60.25, 140.25, 90.25], frame: [60, 20, 200, 140], viewport: [240, 180] };
+  assert.deepEqual(focusRingSamplePositions(data), [
+    [[119, 57, 54], [120, 57, 54], [121, 57, 54]],
+    [[119, 93, 96], [120, 93, 96], [121, 93, 96]],
+  ]);
+  assert.throws(() => focusRingSamplePositions({ ...data, frame: [90, 48, 160, 103] }), /visible interior gallery backing/);
+  assert.throws(() => focusRingSamplePositions({ ...data, viewport: [240, 95] }), /visible interior gallery backing/);
+});
+
+test('focus ring witness accepts high-coverage antialias paint from the real Slider receipt, not unrelated colors', async () => {
+  const { assertFocusRingPixels } = await import('./focus-ring-browser-contract.mjs');
+  const ink = [226, 232, 240], backing = [28, 28, 34];
+  const sample = actual => ({ actual, before: backing, adjacent: backing });
+  const controlSide = Array(3).fill(sample(ink));
+  // Chrome job 163079839152's actual failed circular Slider edge. These are
+  // normal paint over the unchanged backing, not fabricated full-token RGB.
+  const measured = [[217,223,230], [217,223,230], [198,204,212]].map(sample);
+  const ratios = assertFocusRingPixels([controlSide, measured], ink, 'actual antialiased Slider side');
+  assert.ok(ratios.every(value => value >= 3));
+  for (const bad of [
+    sample([157,161,168]), // high contrast but only about 65% token coverage
+    sample([217,223,214]), // high contrast but not a shared-alpha token composite
+    { ...sample([217,223,230]), before: [217,223,230] }, // pre-existing paint
+    { ...sample([217,223,230]), adjacent: [217,223,230] }, // adjacent fill, not a distinct ring
+  ]) {
+    assert.throws(() => assertFocusRingPixels([controlSide, Array(3).fill(bad)], ink, 'wrong paint'), /focus ring/);
   }
 });

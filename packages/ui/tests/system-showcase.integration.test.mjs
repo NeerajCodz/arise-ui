@@ -93,3 +93,47 @@ test('docs palette is selected from ColorProvider channels rather than last regi
     }
   }
 });
+
+const fieldExercise = await import('../../../src/pages/showcases/compositions/system-field-exercise.ts')
+  .catch(error => {
+    if (error.code === 'ERR_MODULE_NOT_FOUND' && error.url?.endsWith('/system-field-exercise.ts')) return undefined;
+    throw error;
+  });
+const { summarizeSystemQuest } = await import('../../../src/ui/compositions/system/system-objectives.ts');
+
+test('the relay exercise advances one sample at a time, then submits and resets locally', () => {
+  assert.ok(fieldExercise, 'missing gallery-only relay exercise state');
+  const { advanceFieldExercise, getFieldExercise } = fieldExercise;
+  let step = 0;
+  for (const expected of [
+    { readings: 0, percent: 50, action: 'Record sample 1', submitted: false, finalStates: ['active', 'pending'] },
+    { readings: 1, percent: 50, action: 'Record sample 2', submitted: false, finalStates: ['active', 'pending'] },
+    { readings: 2, percent: 50, action: 'Record sample 3', submitted: false, finalStates: ['active', 'pending'] },
+    { readings: 3, percent: 75, action: 'Submit sample report', submitted: false, finalStates: ['complete', 'active'] },
+    { readings: 3, percent: 100, action: 'Reset exercise', submitted: true, finalStates: ['complete', 'complete'] },
+  ]) {
+    const scene = getFieldExercise(step);
+    assert.equal(scene.readings, expected.readings);
+    assert.equal(scene.action, expected.action);
+    assert.equal(scene.submitted, expected.submitted);
+    assert.equal(summarizeSystemQuest(scene.tasks).percent, expected.percent);
+    assert.deepEqual(scene.tasks.map(item => item.id), ['route', 'equipment', 'readings', 'report']);
+    assert.deepEqual(scene.tasks.map(item => item.state), ['complete', 'complete', ...expected.finalStates]);
+    assert.ok(scene.submitted ? scene.status.includes('Nothing was sent') : scene.status.startsWith(expected.readings + ' of 3 readings'));
+    step = advanceFieldExercise(step);
+  }
+  assert.equal(step, 0);
+  assert.equal(summarizeSystemQuest(getFieldExercise(step).tasks).percent, 50);
+});
+
+test('the relay control changes the existing quest and uses one persistent native button', () => {
+  const page = read('src/pages/showcases/compositions/SystemShowcase.tsx');
+  const css = read('src/pages/showcases/compositions/system-showcase.css');
+  assert.match(page, /const \{ tasks, readings, submitted, status, action \} = getFieldExercise\(exerciseStep\)/);
+  assert.match(page, /<SystemQuestPanel\b[^>]*id=\{questId\}[^>]*items=\{tasks\}/);
+  assert.match(page, /<p\s+role="status"\s+aria-atomic="true">\{status\}<\/p>/);
+  assert.match(page, /<button\b[^>]*type="button"[^>]*aria-controls=\{questId\}[^>]*onClick=\{\(\) => setExerciseStep\(advanceFieldExercise\)\}[^>]*>\s*\{action\}\s*<\/button>/);
+  assert.match(page, /className="arise-system-preview__exercise-frame cyber-shape-frame" aria-hidden="true"/);
+  assert.match(css, /\.arise-system-preview__exercise\s*\{[^}]*flex-wrap:\s*wrap;/s);
+  assert.match(css, /\.arise-system-preview__exercise button\s*\{[^}]*min-block-size:\s*44px;/s);
+});

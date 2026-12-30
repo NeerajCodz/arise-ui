@@ -1,13 +1,13 @@
 import * as React from 'react';
-import { ProgressPrimitive } from '../_base/progress';
+import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { cn } from '@/lib/utils';
 import { getNeonGlow, type NeonEffects } from './_effects';
 
 const Progress = React.forwardRef<
-  React.ElementRef<typeof ProgressPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root> & { effects?: NeonEffects }
->(({ className, value, effects = true, ...props }, ref) => (
-  <ProgressPrimitive.Root
+  React.ElementRef<typeof ProgressRoot>,
+  React.ComponentPropsWithoutRef<typeof ProgressRoot> & { effects?: NeonEffects }
+>(({ className, effects = true, ...props }, ref) => (
+  <ProgressRoot
     ref={ref}
     className={cn(
       'relative h-4 w-full overflow-hidden rounded-none border-2 border-[var(--ne-primary)] bg-[var(--ne-bg)]',
@@ -16,15 +16,14 @@ const Progress = React.forwardRef<
     )}
     {...props}
   >
-    <ProgressPrimitive.Indicator
+    <ProgressIndicatorBase
       className={cn(
         'h-full w-full flex-1 bg-[var(--ne-primary)] transition-all',
         getNeonGlow(effects)
       )}
-      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
     />
-  </ProgressPrimitive.Root>
+  </ProgressRoot>
 ));
-Progress.displayName = ProgressPrimitive.Root.displayName;
+Progress.displayName = ProgressRoot.displayName;
 
 export { Progress };
