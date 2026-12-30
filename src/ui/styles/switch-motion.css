@@ -1,0 +1,14 @@
+/* Public generated switches retain their family cadence in normal motion.
+ * Opting out or changing motion preferences reveals the current native state
+ * immediately, without changing the track, thumb position or caller content. */
+[data-arise-switch-motion="static"].transition-colors,
+[data-arise-switch-motion="static"] > [data-state].transition-transform {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  [data-arise-switch-motion].transition-colors,
+  [data-arise-switch-motion] > [data-state].transition-transform {
+    transition: none;
+  }
+}

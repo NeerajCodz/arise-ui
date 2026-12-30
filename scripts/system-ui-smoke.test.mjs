@@ -1445,6 +1445,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
+    await (await import('./holo-frame-card-browser.mjs')).assertHoloFrameCard({send,evaluate,setMedia,click,poll,settle,tab,viewport,typeField,variantField,effectsButton});
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
     const backingLayout=await evaluate(`(() => {
@@ -1733,6 +1734,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
 
+    const { assertGallerySwitchMotion } = await import('./switch-motion-browser.mjs');
+    await assertGallerySwitchMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
+    console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
+
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
     const progress = await evaluate(`[...document.querySelectorAll('main [data-showcase-family]')].map(tile => {
@@ -1839,12 +1844,20 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     }
     console.log('PASS: real Border and Circuit Board Progress tracks retain a visible 65% fill, caller sizing, native edges and forced-color geometry');
 
+    const { assertGalleryProgressMotion } = await import('./progress-motion-browser.mjs');
+    await assertGalleryProgressMotion({ evaluate, poll, setMedia, versions: VERSIONS });
+    console.log('PASS: real 21-family generated Progress ranges keep transform-only cadence and static visible reduced/forced ranges');
+
     const { assertDigitalClockMotion } = await import('./digital-clock-motion-browser.mjs');
     await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
     console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
+
+    const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
+    await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
+    console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');

@@ -188,13 +188,20 @@ export function assertInitialConsumer(state) {
 }
 
 export function assertConsumerWidth(state,width,expectedBounds) {
-  assert.equal(state.viewport,width,'consumer viewport mismatch');
-  assert.ok(Number.isFinite(state.client) && state.client > 0 && state.client <= width+1 && state.scroll <= state.client+1,
-    'consumer horizontal overflow: '+JSON.stringify({viewport:state.viewport,client:state.client,scroll:state.scroll,offenders:(state.offenders??[]).slice(0,12)}).slice(0,4096));
-  assert.equal(state.bounds.length,expectedBounds,'missing responsive consumer controls');
+  const describe=(message,extra={})=>message+': '+JSON.stringify({requestedWidth:width,
+    viewport:state.viewport,client:state.client,scroll:state.scroll,...extra,diagnostics:state.diagnostics??null});
+  assert.equal(state.viewport,width,state.viewport===width?'consumer viewport mismatch':describe('consumer viewport mismatch'));
+  const pageFits=Number.isFinite(state.client) && state.client > 0 && state.client <= width+1 && state.scroll <= state.client+1;
+  assert.ok(pageFits,pageFits?'consumer horizontal overflow':describe('consumer horizontal overflow',{
+    offenders:(state.offenders??[]).slice(0,12),
+  }));
+  assert.equal(state.bounds.length,expectedBounds,state.bounds.length===expectedBounds?'missing responsive consumer controls':
+    describe('missing responsive consumer controls',{expectedBounds,actualBounds:state.bounds.length}));
   for (const [index,[left,right]] of state.bounds.entries()) {
-    assert.ok(Number.isFinite(left) && Number.isFinite(right) && left >= -1 && right <= state.client+1 && right > left,
-      'consumer control outside viewport: '+JSON.stringify({id:state.boundIds?.[index]??index,left,right,client:state.client}));
+    const fits=Number.isFinite(left) && Number.isFinite(right) && left >= -1 && right <= state.client+1 && right > left;
+    assert.ok(fits,fits?'consumer control outside viewport':describe('consumer control outside viewport',{
+      id:state.boundIds?.[index]??state.diagnostics?.controls?.[index]?.id??index,index,left,right,
+    }));
   }
 }
 export function assertRouterNavigation({before,after,location}) {

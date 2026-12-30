@@ -15,6 +15,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
+import { assertPackedSegmentedControls } from './segmented-control-browser-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 import { runPackedQuantumIrisCanary, quantumTabsLayoutSnapshot, assertQuantumTabsLayout } from './quantum-selection-browser-contract.mjs';
 import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-contract.mjs';
@@ -286,30 +287,91 @@ function packedSystemSnapshot() {
   };
 }
 
-function widthSnapshot(ids) {
-  const elements=ids.map(id=>document.getElementById(id)).filter(Boolean);
-  const client=document.documentElement.clientWidth,scroll=document.documentElement.scrollWidth;
-  const offenders=[];
-  // Keep the original pass/fail threshold. On failure only, report a bounded
-  // set of actual elements extending the viewport or their own content box,
-  // with no text payloads; deepest items outrank similarly wide ancestors.
-  if(scroll>client+1) {
-    for(const el of document.querySelectorAll('body, body *')) {
-      const r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;
-      const ownOverflow=Number.isFinite(el.scrollWidth)&&Number.isFinite(el.clientWidth)?el.scrollWidth-el.clientWidth:0;
-      const viewportExcess=Math.max(0,-r.left,r.right-client);
-      const excess=Math.max(viewportExcess,ownOverflow);
-      if(excess<=1)continue;
-      const s=getComputedStyle(el);
-      let depth=0;for(let p=el.parentElement;p;p=p.parentElement)depth++;
-      const entry={tag:el.tagName,id:el.id||null,role:el.getAttribute('role'),className:el.getAttribute('class')?.slice(0,120),left:Math.round(r.left*10)/10,right:Math.round(r.right*10)/10,
-        client:el.clientWidth,scroll:el.scrollWidth,display:s.display,flexWrap:s.flexWrap,minWidth:s.minWidth,maxWidth:s.maxWidth,
-        whiteSpace:s.whiteSpace,overflowWrap:s.overflowWrap,overflowX:s.overflowX,viewportExcess:Math.round(viewportExcess*10)/10,excess:Math.round(excess*10)/10,depth};
-      offenders.push(entry);offenders.sort((a,b)=>b.viewportExcess-a.viewportExcess||b.excess-a.excess||b.depth-a.depth);if(offenders.length>12)offenders.pop();
+export function widthSnapshot(ids, doc=globalThis.document, view=globalThis.window, getStyle=element=>globalThis.getComputedStyle(element)) {
+  const elements=ids.map(id=>doc.getElementById(id)).filter(Boolean);
+  // Preserve the original synchronous width/scroll and target measurements.
+  // Diagnostic traversal must not replace the measured values, await a
+  // transition or repair layout before the strict width assertion.
+  const measuredAt=view.performance?.now?.()??null;
+  const viewport=view.innerWidth,client=doc.documentElement.clientWidth,scroll=doc.documentElement.scrollWidth;
+  const rects=new Map();
+  const rectOf=element=>{
+    if(!rects.has(element)){
+      const {left,right,top,bottom,width,height}=element.getBoundingClientRect();
+      rects.set(element,{left,right,top,bottom,width,height});
     }
-  }
-  return {viewport:innerWidth,client,scroll,offenders,boundIds:elements.map(el=>el.id),
-    bounds:elements.map(el=>{const r=el.getBoundingClientRect();return [r.left,r.right];})};
+    return rects.get(element);
+  };
+  const bounds=elements.map(element=>{const r=rectOf(element);return [r.left,r.right];});
+  const page={innerWidth:viewport,clientWidth:client,scrollWidth:scroll,scrollX:view.scrollX,scrollY:view.scrollY,
+    bodyClientWidth:doc.body.clientWidth,bodyScrollWidth:doc.body.scrollWidth};
+  const box=(element,rect=rectOf(element),style=getStyle(element),sizes={clientWidth:element.clientWidth,scrollWidth:element.scrollWidth})=>({
+    id:element.id||null,tag:element.tagName,slot:element.getAttribute('data-slot'),
+    parentId:element.parentElement?.id||null,classes:(element.getAttribute('class')||'').slice(0,100),
+    rect,...sizes,position:style.position,display:style.display,overflowX:style.overflowX,overflowY:style.overflowY,
+    gridTracks:style.gridTemplateColumns,minInline:style.minInlineSize,maxInline:style.maxInlineSize,
+  });
+  const scalar=value=>value==null?null:typeof value==='number'&&Number.isFinite(value)?value:String(value).slice(0,80);
+  const segmented=[...doc.querySelectorAll('.arise-segmented-control')].slice(0,4).map(root=>{
+    const selected=root.querySelector('[role="radio"][aria-checked="true"]');
+    const indicator=root.querySelector('.arise-segmented-control__indicator');
+    const rootBox=box(root),selectedBox=selected?box(selected):null;
+    if(!indicator)return {root:rootBox,selected:selectedBox,orientation:root.getAttribute('aria-orientation'),indicator:null};
+    const style=getStyle(indicator),indicatorBox=box(indicator,rectOf(indicator),style);
+    const keys=['top','left','width','height'];
+    const values=declaration=>Object.fromEntries(keys.map(key=>[key,
+      declaration.getPropertyValue('--segmented-control-indicator-'+key).trim()||null]));
+    const activeAnimations=(indicator.getAnimations?.()??[]).filter(animation=>!['finished','idle'].includes(animation.playState))
+      .slice(0,6).map(animation=>{
+        const timing=animation.effect?.getComputedTiming?.()??{};
+        return {transitionProperty:animation.transitionProperty??null,animationName:animation.animationName??null,
+          playState:animation.playState,pending:animation.pending,playbackRate:animation.playbackRate,
+          currentTime:scalar(animation.currentTime),startTime:scalar(animation.startTime),
+          delay:scalar(timing.delay),duration:scalar(timing.duration),activeDuration:scalar(timing.activeDuration),
+          localTime:scalar(timing.localTime),progress:scalar(timing.progress)};
+      });
+    return {root:rootBox,selected:selectedBox,orientation:root.getAttribute('aria-orientation'),indicator:{
+      box:indicatorBox,visible:indicator.hasAttribute('data-visible'),direction:indicator.getAttribute('data-activation-direction'),
+      current:Object.fromEntries(keys.map(key=>[key,style[key]])),
+      target:{inline:values(indicator.style),computed:values(style)},
+      transition:{property:style.transitionProperty,duration:style.transitionDuration,delay:style.transitionDelay,
+        easing:style.transitionTimingFunction},activeAnimations,
+    }};
+  });
+  // Reuse the first synchronous rect for the controls and observed owners.
+  // Keep the six detailed descendant excursions; on actual page overflow
+  // also report at most twelve native, body-inclusive records ranked by
+  // viewport excess, overall excess and depth. Only rank/style candidates.
+  const overflowing=scroll>client+1;
+  const records=[...doc.querySelectorAll(overflowing?'body, body *':'body *')].map(element=>{
+    const rect=rectOf(element),sizes={clientWidth:element.clientWidth,scrollWidth:element.scrollWidth};
+    const viewportExcess=Math.max(0,-rect.left,rect.right-client);
+    const excess=Math.max(viewportExcess,sizes.clientWidth>0?sizes.scrollWidth-sizes.clientWidth:0);
+    return {element,rect,sizes,viewportExcess,excess};
+  }).filter(({rect})=>rect.width>0&&rect.height>0);
+  const detailed=records.filter(({element,excess})=>element!==doc.body&&excess>1)
+    .sort((a,b)=>b.excess-a.excess).slice(0,6)
+    .map(({element,rect,sizes,excess})=>({...box(element,rect,getStyle(element),sizes),excess}));
+  const round=value=>Math.round(value*10)/10;
+  const offenders=overflowing?records.flatMap(({element,rect,sizes,viewportExcess})=>{
+    const ownOverflow=Number.isFinite(sizes.scrollWidth)&&Number.isFinite(sizes.clientWidth)?
+      sizes.scrollWidth-sizes.clientWidth:0;
+    const excess=Math.max(viewportExcess,ownOverflow);
+    if(excess<=1)return [];
+    let depth=0;for(let p=element.parentElement;p;p=p.parentElement)depth++;
+    return [{element,rect,sizes,viewportExcess:round(viewportExcess),excess:round(excess),depth}];
+  }).sort((a,b)=>b.viewportExcess-a.viewportExcess||b.excess-a.excess||b.depth-a.depth).slice(0,12)
+    .map(({element,rect,sizes,viewportExcess,excess,depth})=>{
+      const s=getStyle(element);
+      return {tag:element.tagName,id:element.id||null,role:element.getAttribute('role'),
+        className:element.getAttribute('class')?.slice(0,120),left:round(rect.left),right:round(rect.right),
+        client:sizes.clientWidth,scroll:sizes.scrollWidth,display:s.display,flexWrap:s.flexWrap,minWidth:s.minWidth,maxWidth:s.maxWidth,
+        whiteSpace:s.whiteSpace,overflowWrap:s.overflowWrap,overflowX:s.overflowX,viewportExcess,excess,depth};
+    }):[];
+  const provider=doc.getElementById('root'),main=doc.querySelector('main');
+  return {viewport,client,scroll,bounds,boundIds:elements.map(element=>element.id),offenders,diagnostics:{measuredAt,page,
+    provider:provider?box(provider):null,main:main?box(main):null,
+    controls:elements.map((element,index)=>({id:element.id,bounds:bounds[index]})),segmented,offenders:detailed}};
 }
 
 async function main() {
@@ -406,6 +468,10 @@ async function main() {
     await assertBrowserFont(evaluate,'#fallback-typography','body');
     console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence and offline font stack');
 
+    const { assertPackedSpinnerMotion } = await import('./spinner-motion-browser.mjs');
+    await assertPackedSpinnerMotion({ evaluate, poll, health });
+    console.log('PASS: packed Spinner explicit animated=false is still and named without changing loading geometry');
+
     const checkPackedSystem=(selected,changes)=>poll('actual packed System compositions '+selected,async()=>{
       assertPackedSystemCompositions(await evaluate('('+packedSystemSnapshot.toString()+')()'),selected,changes);
       return true;
@@ -486,6 +552,10 @@ async function main() {
     await checkProgressSlots(true);
     console.log('PASS: packed Progress caller SECTION and inline SPAN, both refs/events, retained content and determinate/indeterminate range paint');
 
+    const { assertPackedProgressMotion } = await import('./progress-motion-browser.mjs');
+    await assertPackedProgressMotion({ send, evaluate, click, poll, settle, health });
+    console.log('PASS: packed real Progress transform transition, immediate unknown/null and reduced/forced numeric ranges');
+
 
     // Exercise the public ColorProvider in the already isolated installed SDK
     // and generated-wrapper fixture; restore Cyan before any later work.
@@ -514,6 +584,7 @@ async function main() {
       },health);
     }
     console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
+    await assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText});
 
     await click('#switch-version');await waitText('current-version','angular-corner');
     await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);
@@ -827,6 +898,10 @@ async function main() {
     assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
     console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
 
+    const { assertPackedSwitchMotion } = await import('./switch-motion-browser.mjs');
+    await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed controlled default native Switch form/ref, keyboard and explicit static/reduced/forced state');
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
@@ -899,6 +974,7 @@ async function main() {
           count:1,child:'Only caller Tech content',hidden:0},ordinary:{tag:'DIV',frameRef:'DIV',count:showLights?2:1,
           child:'Ordinary Tech content',lights:showLights?3:0}})));
         console.log('PASS: actual packed Tech Panel sole caller SECTION and both refs; explicit ordinary lights retained at '+width+'px');
+        if(width===1440)await (await import('./holo-card-reconciliation-browser.mjs')).assertHoloCardReconciliation({send,evaluate,click,key,poll,health});
       }
       console.log('PASS: actual consumer width '+width);
     }

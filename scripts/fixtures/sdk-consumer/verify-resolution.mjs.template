@@ -22,7 +22,9 @@ const lockFile = path.join(fixture, 'package-lock.json');
 assert.ok(lstatSync(lockFile).isFile(), 'fixture lock must be a regular file');
 const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
 assert.equal(lock.lockfileVersion, 3, 'expected a complete npm fixture lock');
-const lockedPeers = new Map([['react','19.2.4'], ['react-dom','19.2.4']]);
+const vendorPin = '0.1.0-beta.26';
+const lockedPeers = new Map([['react','19.2.4'], ['react-dom','19.2.4'],
+  ['@types/react', '19.2.14'], ['@ui-sdk/react', vendorPin], ['@ui-sdk/core', vendorPin]]);
 const physical = new Map([...lockedPeers.keys()].map(name => [name, []]));
 
 // Traverse the verified local install's physical package tree. npm .bin shims
@@ -81,6 +83,25 @@ const common = ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '
 for (const name of common) {
   assert.equal(esm(name,fixtureUrl), esm(name,sdkUrl), 'duplicate ESM import resolution for ' + name);
 }
+// The SDK retains a real vendor React adapter; its required core peer must
+// be the same package at the fixture, SDK and vendor ESM anchors. The two
+// exact packages and React types are also checked in the physical tree above.
+const sdkManifest = JSON.parse(readFileSync(local(path.join(dependencies, '@arise-ui/sdk-preview', 'package.json')), 'utf8'));
+const vendorManifest = JSON.parse(readFileSync(local(path.join(dependencies, '@ui-sdk/react', 'package.json')), 'utf8'));
+for (const vendor of ['@ui-sdk/react', '@ui-sdk/core']) {
+  assert.equal(sdkManifest.dependencies?.[vendor], vendorPin, 'SDK lacks an exact vendor companion: ' + vendor);
+}
+assert.equal(vendorManifest.peerDependencies?.['@ui-sdk/core'], '^' + vendorPin, 'installed vendor core peer changed');
+assert.notEqual(vendorManifest.peerDependenciesMeta?.['@ui-sdk/core']?.optional, true);
+assert.equal(lock.packages['node_modules/@ui-sdk/react'].peerDependencies?.['@ui-sdk/core'], '^' + vendorPin);
+const vendorReactUrl = pathToFileURL(esm('@ui-sdk/react/segmented-control', sdkUrl)).href;
+assert.equal(vendorReactUrl, pathToFileURL(esm('@ui-sdk/react/segmented-control', fixtureUrl)).href, 'duplicate ESM vendor adapter');
+const vendorCoreEntry = esm('@ui-sdk/core/segmented-control', vendorReactUrl);
+assert.equal(vendorCoreEntry, esm('@ui-sdk/core/segmented-control', fixtureUrl), 'vendor uses another core ESM entry');
+assert.equal(vendorCoreEntry, esm('@ui-sdk/core/segmented-control', sdkUrl), 'SDK uses another vendor core ESM entry');
+for (const name of ['react','react/jsx-runtime','react-dom','react-dom/client']) {
+  assert.equal(esm(name, fixtureUrl), esm(name, vendorReactUrl), 'vendor uses another ESM React peer: ' + name);
+}
 const routerDomUrl = pathToFileURL(esm('react-router-dom',fixtureUrl)).href;
 const sdkRouterDomUrl = pathToFileURL(esm('react-router-dom',sdkUrl)).href;
 const routerCoreUrl = pathToFileURL(esm('react-router',routerDomUrl)).href;
@@ -111,4 +132,4 @@ for (const anchor of [
   const fromAnchor = createRequire(anchor);
   for (const name of ['react','react/jsx-runtime']) assert.equal(local(appRequire.resolve(name)), local(fromAnchor.resolve(name)), 'duplicate require React at ' + anchor);
 }
-console.log('Consumer/SDK/ReactDOM/Router share one locked local React and ReactDOM tree and matching ESM/require module paths. Runtime identity still requires browser canary.');
+console.log('Consumer/SDK/ReactDOM/Router and Vercel UI SDK share the verified local locked React tree; exact vendor adapter/core and React types are singletons. Runtime behavior still requires browser canary.');

@@ -77,7 +77,22 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
   pkg(path.join(nm, 'react-dom'), 'react-dom', '19.2.4', { client: true });
   pkg(path.join(nm, 'react-router-dom'), 'react-router-dom', '7.13.1');
   pkg(path.join(nm, 'react-router'), 'react-router', '7.13.1');
-  const lock = { lockfileVersion: 3, packages: { '': {}, 'node_modules/react': { version: '19.2.4' }, 'node_modules/react-dom': { version: '19.2.4' } } };
+  const vendorPin = '0.1.0-beta.26';
+  pkg(path.join(nm, '@types/react'), '@types/react', '19.2.14');
+  pkg(path.join(nm, '@ui-sdk/react'), '@ui-sdk/react', vendorPin, { 'segmented-control': true });
+  pkg(path.join(nm, '@ui-sdk/core'), '@ui-sdk/core', vendorPin, { 'segmented-control': true });
+  function updateManifest(name, fields) {
+    const file = path.join(nm, name, 'package.json');
+    save(file, JSON.stringify({ ...JSON.parse(readFileSync(file,'utf8')), ...fields }));
+  }
+  updateManifest('@arise-ui/sdk-preview', { dependencies: { '@ui-sdk/react': vendorPin, '@ui-sdk/core': vendorPin } });
+  updateManifest('@ui-sdk/react', { peerDependencies: { '@ui-sdk/core': '^' + vendorPin } });
+
+  const lock = { lockfileVersion: 3, packages: { '': {}, 'node_modules/react': { version: '19.2.4' }, 'node_modules/react-dom': { version: '19.2.4' },
+    'node_modules/@types/react': { version:'19.2.14' },
+    'node_modules/@ui-sdk/core': { version: vendorPin },
+    'node_modules/@ui-sdk/react': { version: vendorPin, peerDependencies: { '@ui-sdk/core': '^' + vendorPin } },
+  } };
   save(path.join(root, 'package-lock.json'), JSON.stringify(lock));
   save(path.join(root, 'verify-resolution.mjs'), read('verify-resolution.mjs'));
   function run(flag = true) {
@@ -91,6 +106,17 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
     assert.notEqual(run().status, 0, owner + ' nested React was accepted');
     rmSync(path.join(nm, owner, 'node_modules'), { recursive: true });
   }
+  const vendorNested = path.join(nm,'@ui-sdk/react','node_modules');
+  pkg(path.join(vendorNested,'@ui-sdk/core'),'@ui-sdk/core',vendorPin,{'segmented-control':true});
+  const duplicateCore = run();
+  assert.notEqual(duplicateCore.status, 0);
+  assert.match(duplicateCore.stderr, /installed peer is duplicated: @ui-sdk\/core/);
+  rmSync(vendorNested,{recursive:true});
+  updateManifest('@arise-ui/sdk-preview', { dependencies: { '@ui-sdk/react': vendorPin } });
+  const missingCompanion = run();
+  assert.notEqual(missingCompanion.status,0);
+  assert.match(missingCompanion.stderr, /SDK lacks an exact vendor companion/);
+  updateManifest('@arise-ui/sdk-preview', { dependencies: { '@ui-sdk/react':vendorPin,'@ui-sdk/core':vendorPin } });
   const sdkNested = path.join(nm,'@arise-ui/sdk-preview','node_modules');
   pkg(path.join(sdkNested,'react-router-dom'),'react-router-dom','7.13.1');
   const duplicateRouter = run();
@@ -155,4 +181,59 @@ test('packed VersionColorProvider fixture mounts sibling public providers and re
   assert.match(browser, /await click\('#lease-toggle-a'\)/);
   assert.match(browser, /await click\('#lease-toggle-b'\)/);
   assert.match(browser, /await click\('#lease-host-overwrite'\)/);
+});
+
+test('narrow segmented-control witness rejects page, ancestor and item overflow with useful geometry', async () => {
+  const { assertSegmentViewport } = await import('../segmented-control-browser-contract.mjs');
+  assert.equal(typeof assertSegmentViewport,'function','actual packed witness must enforce the narrow host layout');
+  const bounds={left:16,right:304,width:288};
+  const good={
+    viewport:320,root:{...bounds},buttons:[
+      {left:20,right:112,height:44},{left:114,right:204,height:44},{left:206,right:300,height:44},
+    ],
+    layout:{
+      page:{innerWidth:320,clientWidth:320,scrollWidth:320,bodyScrollWidth:320,scrollX:0},
+      hosts:{provider:{left:0,right:320,width:320},main:{left:0,right:320,width:320,gridTracks:'288px'},section:{...bounds},form:{...bounds},root:{...bounds}},
+      offenders:[],
+    },
+  };
+  assert.doesNotThrow(()=>assertSegmentViewport(good));
+  const page=structuredClone(good);
+  page.layout.page.scrollWidth=380;page.layout.offenders=[{id:'wide-control',right:380,scrollWidth:380}];
+  assert.throws(()=>assertSegmentViewport(page),/page horizontal overflow[\s\S]*wide-control/);
+  const shifted=structuredClone(good);shifted.layout.page.scrollX=21;
+  assert.throws(()=>assertSegmentViewport(shifted),/horizontal viewport offset/);
+  const form=structuredClone(good);form.layout.hosts.form.right=380;
+  assert.throws(()=>assertSegmentViewport(form),/form escapes viewport/);
+  const root=structuredClone(good);root.root.right=380;
+  assert.throws(()=>assertSegmentViewport(root),/segmented root escapes viewport/);
+  const tiny=structuredClone(good);tiny.buttons[0].height=43;
+  assert.throws(()=>assertSegmentViewport(tiny),/segmented item escapes viewport or is too short/);
+  const missing=structuredClone(good);delete missing.layout.hosts.provider;
+  assert.throws(()=>assertSegmentViewport(missing),/provider escapes viewport/);
+});
+
+test('immediate segmented layout witness rejects the actual stale width, local overflow and still-running geometry transition', async()=>{
+  const { assertSegmentResizeSnap }=await import('../segmented-control-browser-contract.mjs');
+  const checked={id:'segment-hold',selected:true,disabled:false,tab:0,focus:true,focusVisible:true,
+    outline:'solid',outlineWidth:2,left:503,right:732,top:50,bottom:94,width:229,height:44};
+  const good={innerWidth:768,viewport:753,pageScrollWidth:753,reduced:false,forced:false,
+    root:{left:16,right:737,clientWidth:719,scrollWidth:719},
+    buttons:[{id:'segment-scan',selected:false,disabled:false,tab:-1,left:21,right:255,height:44},
+      {id:'segment-blocked',selected:false,disabled:true,tab:-1,left:259,right:499,height:44},checked],
+    value:'hold',inputs:[{checked:true,value:'hold'}],
+    indicator:{...checked,visible:true,hidden:'true',current:{top:4,left:482,width:229,height:44},
+      target:{top:4,left:482,width:229,height:44},geometryAnimations:[]}};
+  assert.doesNotThrow(()=>assertSegmentResizeSnap(good,'hold',768));
+  const stale=structuredClone(good);
+  stale.indicator.right=816.72;stale.indicator.width=313.72;stale.indicator.current.width=313.72;
+  assert.throws(()=>assertSegmentResizeSnap(stale,'hold',768),/not aligned to radio/);
+  const overflow=structuredClone(good);overflow.root.scrollWidth=800;
+  assert.throws(()=>assertSegmentResizeSnap(overflow,'hold',768),/local scroll overflow/);
+  const oldTarget=structuredClone(good);oldTarget.indicator.target.width=796;
+  assert.throws(()=>assertSegmentResizeSnap(oldTarget,'hold',768),/stale width geometry/);
+  const running=structuredClone(good);running.indicator.geometryAnimations=['width'];
+  assert.throws(()=>assertSegmentResizeSnap(running,'hold',768),/resize started a geometric transition/);
+  const page=structuredClone(good);page.pageScrollWidth=817;
+  assert.throws(()=>assertSegmentResizeSnap(page,'hold',768),/document horizontal overflow/);
 });

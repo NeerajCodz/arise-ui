@@ -1,12 +1,12 @@
 import { createRef, type ComponentProps, type ComponentPropsWithoutRef } from 'react';
 import {
-  Button, RadioGroup, RadioGroupItem, Select, SystemPanel,
+  Button, RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, SystemPanel,
   UIProvider, Typography, SystemQuestPanel, SystemMetricList, SystemInventory,
   type SystemQuestPanelProps, type SystemMetricListProps, type SystemInventoryProps,
   type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
-  Card, type CardProps, type CardComponentProps, type Version, Input,
+  Card, type CardProps, type CardComponentProps, type Version, Input, Switch,
 } from '@arise-ui/sdk-preview';
 
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
@@ -117,6 +117,16 @@ export const missingSlot = <Card version="tech-panel" asChild />;
 // @ts-expect-error Null is not a caller-owned element.
 export const nullSlot = <Card version="tech-panel" asChild>{null}</Card>;
 
+// The installed Switch is the dedicated Default-only native source, not the gallery handler.
+export const typedStaticSwitch = <Switch animated={false} name="mode" checked onCheckedChange={checked=>{const value: boolean=checked; void value;}}
+  ref={createRef<HTMLButtonElement>()} dir="rtl" />;
+// @ts-expect-error Other gallery families are not exported by the default-only SDK Switch.
+export const unsupportedSwitchVersion = <Switch version="angular-corner" />;
+// @ts-expect-error Native Switch motion is a boolean choice.
+export const invalidSwitchMotion = <Switch animated="false" />;
+// @ts-expect-error Switch ref must remain the actual native button.
+export const invalidSwitchRef = <Switch ref={createRef<HTMLDivElement>()} />;
+
 export const typedInput = <Input type="outline" htmlType="email" ref={createRef<HTMLInputElement>()}
   name="contact" inputMode="email" required />;
 export const typedLegacyVisualAlias = <Input uiType="outline" htmlType="number" min={1} max={9} defaultValue={2} />;
@@ -128,3 +138,26 @@ export const invalidInputNative = <Input htmlType="submit" />;
 export const invalidInputSlot = <Input asChild />;
 // @ts-expect-error Input ref must target the actual HTMLInputElement.
 export const invalidInputRef = <Input ref={createRef<HTMLDivElement>()} />;
+
+// The adapter exposes native React hosts and a stable Arise-owned change contract.
+export const segments = <SegmentedControl<'scan' | 'hold'> value="scan" name="mode" required form="field"
+  ref={createRef<HTMLDivElement>()} onValueChange={(value, details) => {
+    const selection: 'scan' | 'hold' | null = value;
+    if (selection === 'hold' && details.reason === 'item-press') details.cancel();
+  }}>
+  <SegmentedControlItem value="scan" ref={createRef<HTMLButtonElement>()} />
+  <SegmentedControl.Indicator ref={createRef<HTMLSpanElement>()} />
+  <SegmentedControlIndicator />
+</SegmentedControl>;
+// @ts-expect-error The controlled value must fit the caller's string choices.
+export const invalidSegmentValue = <SegmentedControl<'scan' | 'hold'> value="other" />;
+// @ts-expect-error Only horizontal or vertical orientation is supported.
+export const invalidSegmentOrientation = <SegmentedControl orientation="diagonal" />;
+// @ts-expect-error A choice is required.
+export const missingSegmentValue = <SegmentedControl.Item />;
+// @ts-expect-error Choices cannot become submit buttons or other native button types.
+export const invalidSegmentType = <SegmentedControl.Item value="scan" type="submit" />;
+// @ts-expect-error The component does not claim any alternate family.
+export const invalidSegmentVersion = <SegmentedControl version="quantum-gate" />;
+// @ts-expect-error Visible choices accept a button ref, not a div ref.
+export const invalidSegmentRef = <SegmentedControlItem value="scan" ref={createRef<HTMLDivElement>()} />;

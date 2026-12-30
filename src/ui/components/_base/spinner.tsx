@@ -53,6 +53,7 @@ export const SpinnerBase = React.forwardRef<HTMLDivElement, SpinnerBaseProps>(
       data-size={size}
       data-variant={variant}
       {...props}
+      data-arise-spinner-ring
     >
       <span className="sr-only" style={{ 
         position: 'absolute',
