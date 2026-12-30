@@ -1,0 +1,14 @@
+/* Native Collapsible entry only. Radix owns measured height and immediate
+ * closing presence. Caller animations/utilities retain cascade precedence. */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    [data-arise-collapsible-motion="entry"][data-arise-collapsible-entry-active][data-state="open"]:not([hidden]):not(:focus-within) {
+      animation: arise-collapsible-enter 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
+      overflow: hidden;
+    }
+    @keyframes arise-collapsible-enter {
+      from { height: 0; opacity: 0.85; }
+      to { height: var(--radix-collapsible-content-height); opacity: 1; }
+    }
+  }
+}

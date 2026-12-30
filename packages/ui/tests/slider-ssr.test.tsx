@@ -11,6 +11,7 @@ import { SliderThumbs } from '../../../src/ui/components/_shared/slider-thumbs';
 // values, native and opaque Slot hosts, and generated motion-marker policy.
 import './progress-ssr.test.tsx';
 import './progress-motion-ssr.test.tsx';
+import './collapsible-motion-ssr.test.tsx';
 import '../../../src/ui/components/default/__tests__/meter.test.tsx';
 
 // Actual React server rendering verifies initial structure, not Radix's

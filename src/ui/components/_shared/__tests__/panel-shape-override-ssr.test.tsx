@@ -6,6 +6,7 @@ import test from 'node:test';
 import { Card as AngularCard } from '../../angular-corner/card';
 import { Card as QuantumCard } from '../../quantum-gate/card';
 import { Card as HoneyCard } from '../../honey-comb/card';
+import '../../tactical-hud/__tests__/card-brackets.test.tsx';
 import { Card as CircuitBoardCard } from '../../circuit-board/card';
 import '../../holo-frame/__tests__/card-frame.test.tsx';
 import { Badge as AngularBadge } from '../../angular-corner/badge';

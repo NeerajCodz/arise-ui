@@ -24,7 +24,8 @@ import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-
 const origin = 'http://127.0.0.1:4174';
 function launch(command,args,cwd,env) {
   const child = spawn(command,args,{ cwd,env,stdio:['ignore','pipe','pipe'] });
-  let stdout='', stderr='', error;
+  let stdout='', stderr='', error, closed=false;
+  child.once('close',()=>{closed=true;});
   child.stdout.on('data', chunk=>{stdout=(stdout+String(chunk)).slice(-4000);});
   child.stderr.on('data', chunk=>{stderr=(stderr+String(chunk)).slice(-4000);});
   child.on('error', e=>{error=e;});
@@ -37,8 +38,37 @@ function launch(command,args,cwd,env) {
     if(!exited()) child.kill('SIGKILL');
     for(let i=0;i<50&&!exited();i++) await delay(100);
     if(!exited()) throw Error('Process exit unconfirmed: '+command);
+    // ChildProcess close follows exit and closure of inherited stdio. A
+    // profile may still be in use when only the process exit code is set.
+    for(let i=0;i<50&&!closed;i++)await delay(100);
+    if(!closed)throw Error('Process close unconfirmed: '+command);
   }};
 }
+// Do not let a cleanup exception replace the original browser assertion.
+// Await the existing browser-stop pathway first; a failed/uncertain stop
+// retains its owned scratch profile. Cleanup itself is attempted once only.
+export async function cleanupConsumerSession({cdp,browser,server,scratch,remove=rm,primary,failed=primary!==undefined}) {
+  const failures=[];
+  if(cdp){
+    // A successful Browser.close can close its CDP connection before a
+    // response arrives. The actual child close below remains the authority.
+    try {await cdp.send('Browser.close');} catch {}
+    try {cdp.close();} catch(error){failures.push(error);}
+  }
+  const results=await Promise.allSettled([(async()=>{if(browser)await browser.stop();})(),(async()=>{
+    if(server?.listening) await new Promise((resolve,reject)=>{
+      server.close(error=>error?reject(error):resolve());server.closeAllConnections();
+    });
+  })()]);
+  failures.push(...results.filter(r=>r.status==='rejected').map(r=>r.reason));
+  if(results[0].status==='fulfilled'){
+    try {await remove(scratch,{recursive:true,force:true});}catch(error){failures.push(error);}
+  }
+  if(failures.length)throw new AggregateError(failed?[primary,...failures]:failures,
+    failed?'Consumer preview/browser assertion and cleanup failed':'Consumer preview/browser cleanup failed');
+  if(failed)throw primary;
+}
+
 async function poll(label,fn,health=()=>{}) {
   const deadline=Date.now()+20_000;
   let last;
@@ -384,7 +414,7 @@ async function main() {
   assert.ok(chrome,'No preinstalled Chrome/Chromium (no download fallback)');
   const scratch=await mkdtemp(path.join(tmpdir(),'arise-consumer-browser-'));
   const env={PATH:process.env.PATH,HOME:scratch,TMPDIR:scratch,XDG_CONFIG_HOME:scratch,XDG_CACHE_HOME:scratch,NODE_OPTIONS:''};
-  let server,browser,cdp,serverError;
+  let server,browser,cdp,serverError,primary,failed=false;
   const errors=[],external=[];
   const localRequests=new Set();
   const onlineLocal=url=>{try{return new URL(url).origin===origin;}catch{return false;}};
@@ -804,6 +834,9 @@ async function main() {
     console.log('PASS: caller-owned native Select triggers, actual keyboard open/selection/close, label/ref/focus, disabled and FormData');
     await click('#radio-second');await waitText('radio-value','second');
     assert.equal(await evaluate('document.getElementById("radio-second").getAttribute("aria-checked")'),'true');
+    const { assertRadioGroupSlot } = await import('./radio-group-slot-browser.mjs');
+    await assertRadioGroupSlot({evaluate,send,key,click,poll,health,text,waitText});
+    console.log('PASS: packed RadioGroup caller buttons and both refs, trusted label and roving keyboard, native required form and submitted value');
     await click('button[aria-label="Dismiss consumer notice"]');await poll('notice removal',()=>evaluate('!document.getElementById("notice")'),health);
     await click('#slot-anchor');await poll('native Slot distinct fragment navigation',()=>evaluate('location.hash==="#slot-target"'),health);
     assert.equal(await text('submits'),'1','Slot anchor must not submit enclosing form');
@@ -907,6 +940,10 @@ async function main() {
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed controlled default native Switch form/ref, keyboard and explicit static/reduced/forced state');
 
+    const { assertPackedCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
+    await assertPackedCollapsibleMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed native Collapsible one-shot measured entry, focus/media cancellation, immediate close and caller ownership');
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
@@ -938,6 +975,9 @@ async function main() {
     console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
     await (await import('./native-select-placeholder-browser.mjs')).assertNativeSelectPlaceholder({evaluate,key,click,poll,health,text,waitText});
     console.log('PASS: native required Select placeholder, actual keyboard selection, preserved explicit values and native reset');
+    const { assertCheckboxSlot } = await import('./checkbox-slot-browser.mjs');
+    await assertCheckboxSlot({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: packed Checkbox caller buttons and both refs, trusted label/Space and Enter semantics, mixed/disabled required form, submission and reset');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
@@ -986,6 +1026,7 @@ async function main() {
     await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
     await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
     await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
+    await (await import('./neon-choice-ink-browser.mjs')).assertPackedNeonChoiceInk({evaluate,send,poll,settle,click,key,health,viewport});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');
@@ -994,16 +1035,10 @@ async function main() {
     else verifyConsumerFixture(fixture.root,fixture.receiptSha256); // Readback, never rebuild.
     if(fixture.wrapperReceiptSha256) console.log('PASS: actual generated SystemPanel wrapper browser acceptance; wrapper receipt SHA256='+fixture.wrapperReceiptSha256);
     console.log('PASS: isolated consumer browser acceptance; receipt SHA256='+fixture.receiptSha256+' tarball SHA256='+fixture.tarballSha256);
+  } catch(error) {
+    primary=error;failed=true;
   } finally {
-    if(cdp){try{await cdp.send('Browser.close');}catch{} finally{cdp.close();}}
-    const results=await Promise.allSettled([browser?.stop(),(async()=>{
-      if(server?.listening) await new Promise((resolve,reject)=>{
-        server.close(error=>error?reject(error):resolve());server.closeAllConnections();
-      });
-    })()]);
-    if(results[0].status==='fulfilled') await rm(scratch,{recursive:true,force:true});
-    const failures=results.filter(r=>r.status==='rejected').map(r=>r.reason);
-    if(failures.length)throw new AggregateError(failures,'Consumer preview/browser cleanup failed');
+    await cleanupConsumerSession({cdp,browser,server,scratch,primary,failed});
   }
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url) {
