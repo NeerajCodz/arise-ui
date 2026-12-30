@@ -238,11 +238,10 @@ function Consumer() {
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
     <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
 
-    {/* Runtime family props passed by the existing public dispatcher; the
-        current public Card TypeScript facade does not declare these extras. */}
+    {/* Typed Tech Panel host options; the caller SECTION keeps its own ref. */}
     {[false,true].map(showLights=>(
       <Card key={String(showLights)} id={'consumer-tech-slot-'+showLights} version="tech-panel" type="default"
-        {...{asChild:true,showLights}} data-tech-frame-prop={String(showLights)}
+        asChild showLights={showLights} data-tech-frame-prop={String(showLights)}
         ref={node=>{if(node)node.dataset.techFrameRef=node.tagName;}}>
         <section aria-label={'Tech caller '+showLights} data-tech-caller-panel={String(showLights)}
           ref={node=>{if(node)node.dataset.techCallerRef=node.tagName;}}>
@@ -252,7 +251,7 @@ function Consumer() {
     ))}
     {[false,true].map(showLights=>(
       <Card key={String(showLights)} id={'consumer-tech-ordinary-'+showLights} version="tech-panel" type="default"
-        {...{asChild:false,showLights}} ref={node=>{if(node)node.dataset.techFrameRef=node.tagName;}}>
+        asChild={false} showLights={showLights} ref={node=>{if(node)node.dataset.techFrameRef=node.tagName;}}>
         <p>Ordinary Tech content</p>
       </Card>
     ))}
@@ -293,6 +292,8 @@ function Consumer() {
         </form>
       </CardContent>
     </Card>
+
+    <NativeInputFormCanary />
 
     <AlertDialog version="angular-corner">
       <AlertDialog.Trigger asChild><button id="alert-explicit-trigger" type="button">Open explicit alert</button></AlertDialog.Trigger>
@@ -407,6 +408,41 @@ function Consumer() {
     <p id="target">Pagination fragment target</p>
     <VersionColorLeaseCanary />
   </main>;
+}
+
+function NativeInputFormCanary() {
+  const [submits, setSubmits] = useState(0);
+  const [resets, setResets] = useState(0);
+  const nativeRef = (node: HTMLInputElement | null) => {
+    if (node) node.dataset.nativeInputRef = node.tagName;
+  };
+  return <section id="native-input-region" aria-label="Native Input type fixture">
+    <form id="native-input-form" onSubmit={event => { event.preventDefault(); setSubmits(value => value + 1); }}
+      onReset={() => setResets(value => value + 1)} style={{display:'grid',gap:'.5rem'}}>
+      <label htmlFor="native-input-email">Email</label>
+      <Input id="native-input-email" name="email" version="default" type="outline" htmlType="email"
+        required inputMode="email" defaultValue="sample" ref={nativeRef} />
+      <label htmlFor="native-input-number">Number</label>
+      <Input id="native-input-number" name="quantity" version="angular-corner" uiType="outline" htmlType="number"
+        required min={1} max={9} step={1} defaultValue="12" ref={nativeRef} />
+      <label htmlFor="native-input-password">Password</label>
+      <Input id="native-input-password" name="password" version="ghost" htmlType="password"
+        required defaultValue="demo" ref={nativeRef} />
+      <label htmlFor="native-input-text">Text</label>
+      <Input id="native-input-text" name="text" version="honey-comb" htmlType="text"
+        required defaultValue="" ref={nativeRef} />
+      <label htmlFor="native-input-disabled">Disabled email</label>
+      <Input id="native-input-disabled" name="disabled" version="matrix-grid" htmlType="email"
+        required disabled defaultValue="invalid" ref={nativeRef} />
+      <button id="native-input-submit" type="submit">Submit native types</button>
+      <button id="native-input-reset" type="reset">Reset native types</button>
+      <output id="native-input-submits">{submits}</output>
+      <output id="native-input-resets">{resets}</output>
+    </form>
+    <label htmlFor="native-input-associated">Associated text</label>
+    <Input id="native-input-associated" form="native-input-form" name="associated" version="tech-panel"
+      htmlType="text" required defaultValue="outside" ref={nativeRef} />
+  </section>;
 }
 
 const container = document.getElementById('root');

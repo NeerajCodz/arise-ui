@@ -11,25 +11,25 @@ const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = 
 
   switch (visualType) {
     case 'default':
-      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:border-[var(--df-accent)] focus:ring-[var(--df-accent)]/20 focus:bg-[var(--df-surface)]';
+      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:border-[var(--df-accent)] focus:ring-[var(--df-accent)]/20 focus:bg-[var(--df-surface)]';
     case 'outline':
-      return 'bg-transparent border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:border-[var(--df-accent)] focus:ring-[var(--df-accent)]/20';
+      return 'bg-transparent border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:border-[var(--df-accent)] focus:ring-[var(--df-accent)]/20';
     case 'ghost':
-      return 'bg-transparent border-none text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:bg-[var(--df-surface)]';
+      return 'bg-transparent border-none text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:bg-[var(--df-surface)]';
     case 'soft':
       return 'bg-[var(--df-accent)]/10 border-none text-[var(--df-accent)] placeholder:text-[var(--df-accent)]/50 focus:bg-[var(--df-accent)]/15';
     case 'subtle':
-      return 'bg-[var(--df-surface)] border-none text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:bg-[var(--df-surface)]/80';
+      return 'bg-[var(--df-surface)] border-none text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:bg-[var(--df-surface)]/80';
     case 'flat':
-      return 'bg-transparent border-none p-0 text-[var(--df-text)] placeholder:text-[var(--df-muted)]';
+      return 'bg-transparent border-none p-0 text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground)';
     case 'neutral':
-      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:border-gray-500 focus:ring-gray-500/20';
+      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:border-gray-500 focus:ring-gray-500/20';
     case 'elevated':
-      return 'bg-[var(--df-surface)] border-none shadow-sm text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:shadow-md';
+      return 'bg-[var(--df-surface)] border-none shadow-sm text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:shadow-md';
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-[var(--df-muted)] focus:border-[var(--df-accent)]';
+      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] placeholder:text-(color:--df-muted-foreground) focus:border-[var(--df-accent)]';
   }
 };
 

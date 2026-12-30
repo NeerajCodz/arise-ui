@@ -9,6 +9,7 @@ import { Input as HoneyInput } from '../../../src/ui/components/honey-comb/input
 import { Textarea as HoneyTextarea } from '../../../src/ui/components/honey-comb/textarea';
 import { NativeSelect as HoneySelect } from '../../../src/ui/components/honey-comb/native-select';
 import { Input as QuantumInput } from '../../../src/ui/components/quantum-gate/input';
+import './input-native-rendering.test.tsx';
 
 const fields = [
   ['input', 'angular input', (style?: CSSProperties) => <AngularInput style={style} name="field" required />],
