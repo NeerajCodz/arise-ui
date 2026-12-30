@@ -38,10 +38,15 @@ function snapshot(id, formId, name) {
   return {
     root: {...bounds(root), role:root.getAttribute('role'), label:root.getAttribute('aria-label'),
       orientation:root.getAttribute('aria-orientation'), disabled:root.getAttribute('aria-disabled'),
-      required:root.getAttribute('aria-required'), readOnly:root.getAttribute('aria-readonly')},
+      required:root.getAttribute('aria-required'), readOnly:root.getAttribute('aria-readonly'),
+      clientWidth:root.clientWidth,scrollWidth:root.scrollWidth},
     indicator: {...bounds(indicator), visible:indicator.hasAttribute('data-visible'),
       hidden:indicator.getAttribute('aria-hidden'), display:style.display,
-      duration:style.transitionDuration.split(',').map(parseFloat)},
+      duration:style.transitionDuration.split(',').map(parseFloat),
+      current:Object.fromEntries(['top','left','width','height'].map(key=>[key,parseFloat(style[key])])),
+      target:Object.fromEntries(['top','left','width','height'].map(key=>[key,parseFloat(style.getPropertyValue('--segmented-control-indicator-'+key))])),
+      geometryAnimations:indicator.getAnimations().filter(animation=>!['finished','idle'].includes(animation.playState)&&
+        ['top','left','width','height'].includes(animation.transitionProperty)).map(animation=>animation.transitionProperty)},
     buttons: [...root.querySelectorAll('button[role=radio]')].map(button => ({
       ...bounds(button), id:button.id, selected:button.getAttribute('aria-checked')==='true',
       disabled:button.disabled, ariaDisabled:button.getAttribute('aria-disabled'), tab:button.tabIndex,
@@ -55,7 +60,7 @@ function snapshot(id, formId, name) {
     })),
     value:new FormData(form).get(name),
     valid:form.matches(':valid'),
-    viewport:clientWidth,
+    viewport:clientWidth,innerWidth,pageScrollWidth:document.documentElement.scrollWidth,
     layout,
     forced:matchMedia('(forced-colors: active)').matches,
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -107,6 +112,25 @@ export function assertSegmentViewport(state) {
     fail('segmented item escapes viewport or is too short'));
 }
 
+/** A responsive snap must already be at the measured radio target, not on an obsolete interpolated rectangle. */
+export function assertSegmentResizeSnap(state,value,width) {
+  const checked=selected(state,value,{keyboard:true,paint:true});
+  const diagnostic=JSON.stringify({width,viewport:state.viewport,root:state.root,indicator:state.indicator,checked});
+  assert.equal(state.innerWidth,width);
+  assert.equal(state.reduced,false);assert.equal(state.forced,false);
+  assert.ok(state.pageScrollWidth<=state.viewport+1,'document horizontal overflow after resize: '+diagnostic);
+  assert.ok(state.root.left>=-1&&state.root.right<=state.viewport+1,'root outside resized viewport: '+diagnostic);
+  assert.ok(state.root.scrollWidth<=state.root.clientWidth+1,'indicator causes local scroll overflow: '+diagnostic);
+  assert.ok(state.buttons.every(item=>item.left>=-1&&item.right<=state.viewport+1&&item.height>=44),
+    'resized radio target escapes viewport or is too short: '+diagnostic);
+  for(const key of ['top','left','width','height']){
+    const actual=state.indicator.current[key],target=state.indicator.target[key];
+    assert.ok(Number.isFinite(actual)&&Number.isFinite(target)&&Math.abs(actual-target)<1.5,
+      'resized indicator has stale '+key+' geometry: '+diagnostic);
+  }
+  assert.deepEqual(state.indicator.geometryAnimations,[],'resize started a geometric transition: '+diagnostic);
+}
+
 /** Runs unchanged in both installed private direct and generated-wrapper apps. */
 export async function assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText}) {
   const read = (id='segment-mode',form='segment-mode-form',name='mode') =>
@@ -123,8 +147,36 @@ export async function assertPackedSegmentedControls({send,evaluate,click,key,set
     {name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'},
     {name:'forced-colors',value:forced?'active':'none'},
   ]});
+  // The same real width/scroll/settle boundary used by the outer width
+  // gate. No polling or extra transition wait for a responsive resize.
+  const resizeStep=async (width,readState,value)=>{
+    await viewport(width);
+    await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');
+    await settle();
+    assertSegmentResizeSnap(await readState(),value,width);
+  };
+  const transitionRuns=(id,property)=>evaluate('window.__ariseSegmentMotion?.runs['+JSON.stringify(id+':'+property)+']??0');
   try {
     await waitText('segment-ref-tags','DIV/BUTTON/SPAN');
+    await click('#segment-swap-ref');
+    await waitText('segment-ref-events','callback:SPAN:object-clear');
+    await waitText('segment-ref-tags','DIV/BUTTON/');
+    await click('#segment-swap-ref');
+    await waitText('segment-ref-events','callback:SPAN:object-clear/callback-cleanup');
+    await waitText('segment-ref-tags','DIV/BUTTON/SPAN');
+    await evaluate(`(() => {
+      const controller=new AbortController(),runs={};
+      for(const id of ['segment-mode','segment-vertical']){
+        const indicator=document.getElementById(id).querySelector('.arise-segmented-control__indicator');
+        indicator.addEventListener('transitionrun',event=>{
+          if(event.target===indicator&&event.isTrusted){
+            const key=id+':'+event.propertyName;
+            runs[key]=(runs[key]??0)+1;
+          }
+        },{signal:controller.signal});
+      }
+      window.__ariseSegmentMotion={runs,stop:()=>controller.abort()};
+    })()`);
     await verify('empty required form and genuine native radio inputs',async()=>{
       const state=await read();
       assert.deepEqual([state.root.role,state.root.label,state.root.orientation,state.root.required],['radiogroup','Consumer mode','horizontal','true']);
@@ -156,14 +208,31 @@ export async function assertPackedSegmentedControls({send,evaluate,click,key,set
     await click('#segment-unlock');
     await focusBefore('segment-before');
     await verify('native Tab reaches accepted selected radio',async()=>selected(await read(),'scan',{keyboard:true,paint:true}));
+    const normalArrowRuns=await transitionRuns('segment-mode','left');
     await right();
     await waitText('segment-mode-state','hold');
     await waitText('segment-mode-change','list-navigation:accepted');
     await verify('trusted arrow skips disabled radio and aligns indicator',async()=>{
       const state=await read(); selected(state,'hold',{keyboard:true,paint:true});
       assert.ok(state.indicator.duration.some(value=>value>0));
+      assert.ok(await transitionRuns('segment-mode','left')>normalArrowRuns,'ordinary accepted selection did not run a real left transition');
     });
     await assertBrowserOutline(send,evaluate,{selector:'#segment-indicator',cuts:[8,0,8,0],stroke:1});
+    // The selected trailing radio moves left and shrinks at the real
+    // 768px viewport. Both the first shrink and growth must already fit.
+    await resizeStep(768,()=>read(),'hold');
+    await resizeStep(1440,()=>read(),'hold');
+    const afterResizeRuns=await transitionRuns('segment-mode','left');
+    await left();
+    await waitText('segment-mode-state','scan');
+    await verify('normal selection animation is restored after layout snap',async()=>{
+      selected(await read(),'scan',{keyboard:true,paint:true});
+      assert.ok(await transitionRuns('segment-mode','left')>afterResizeRuns,'normal left transition did not resume');
+    });
+    await right();
+    await waitText('segment-mode-state','hold');
+    await verify('restored trailing selection remains submitted as hold',async()=>selected(await read(),'hold',{keyboard:true,paint:true}));
+    console.log('PASS: actual horizontal trailing-selected indicator snaps on strict resize and later keyboard selection animates');
     await click('#segment-submit');
     await waitText('segment-submitted','hold');
     await waitText('segment-submissions','1');
@@ -234,14 +303,26 @@ export async function assertPackedSegmentedControls({send,evaluate,click,key,set
     });
     await focusBefore('segment-vertical-before');
     await verify('vertical group genuine Tab',async()=>selected(await vertical(),'one',{keyboard:true}));
+    const normalVerticalRuns=await transitionRuns('segment-vertical','top');
     await key('ArrowDown','ArrowDown',40);
     await waitText('segment-vertical-change','list-navigation');
-    await verify('vertical arrow updates real uncontrolled value',async()=>selected(await vertical(),'two',{keyboard:true,paint:true}));
+    await verify('vertical arrow updates real uncontrolled value',async()=>{
+      selected(await vertical(),'two',{keyboard:true,paint:true});
+      assert.ok(await transitionRuns('segment-vertical','top')>normalVerticalRuns,'ordinary vertical selection did not run a real top transition');
+    });
+    await resizeStep(768,vertical,'two');
+    await resizeStep(1440,vertical,'two');
+    const afterVerticalResize=await transitionRuns('segment-vertical','top');
     await click('#segment-reset');
     await waitText('segment-vertical-change','reset');
-    await verify('native form reset restores uncontrolled default',async()=>selected(await vertical(),'one',{paint:true}));
+    await verify('native form reset restores uncontrolled default',async()=>{
+      selected(await vertical(),'one',{paint:true});
+      assert.ok(await transitionRuns('segment-vertical','top')>afterVerticalResize,'normal reset transition did not resume');
+    });
+    console.log('PASS: actual vertical indicator snaps on strict resize and native reset still animates');
     console.log('PASS: installed Vercel UI SDK Arise SegmentedControl refs, native required form, cancellation, disabled/read-only, keyboard, cut perimeter, reduced/forced colors, vertical selection and native reset');
   } finally {
+    await evaluate('window.__ariseSegmentMotion?.stop(); delete window.__ariseSegmentMotion');
     await media(false,false);
     await viewport(1440);
   }

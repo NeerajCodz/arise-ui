@@ -212,3 +212,28 @@ test('narrow segmented-control witness rejects page, ancestor and item overflow 
   const missing=structuredClone(good);delete missing.layout.hosts.provider;
   assert.throws(()=>assertSegmentViewport(missing),/provider escapes viewport/);
 });
+
+test('immediate segmented layout witness rejects the actual stale width, local overflow and still-running geometry transition', async()=>{
+  const { assertSegmentResizeSnap }=await import('../segmented-control-browser-contract.mjs');
+  const checked={id:'segment-hold',selected:true,disabled:false,tab:0,focus:true,focusVisible:true,
+    outline:'solid',outlineWidth:2,left:503,right:732,top:50,bottom:94,width:229,height:44};
+  const good={innerWidth:768,viewport:753,pageScrollWidth:753,reduced:false,forced:false,
+    root:{left:16,right:737,clientWidth:719,scrollWidth:719},
+    buttons:[{id:'segment-scan',selected:false,disabled:false,tab:-1,left:21,right:255,height:44},
+      {id:'segment-blocked',selected:false,disabled:true,tab:-1,left:259,right:499,height:44},checked],
+    value:'hold',inputs:[{checked:true,value:'hold'}],
+    indicator:{...checked,visible:true,hidden:'true',current:{top:4,left:482,width:229,height:44},
+      target:{top:4,left:482,width:229,height:44},geometryAnimations:[]}};
+  assert.doesNotThrow(()=>assertSegmentResizeSnap(good,'hold',768));
+  const stale=structuredClone(good);
+  stale.indicator.right=816.72;stale.indicator.width=313.72;stale.indicator.current.width=313.72;
+  assert.throws(()=>assertSegmentResizeSnap(stale,'hold',768),/not aligned to radio/);
+  const overflow=structuredClone(good);overflow.root.scrollWidth=800;
+  assert.throws(()=>assertSegmentResizeSnap(overflow,'hold',768),/local scroll overflow/);
+  const oldTarget=structuredClone(good);oldTarget.indicator.target.width=796;
+  assert.throws(()=>assertSegmentResizeSnap(oldTarget,'hold',768),/stale width geometry/);
+  const running=structuredClone(good);running.indicator.geometryAnimations=['width'];
+  assert.throws(()=>assertSegmentResizeSnap(running,'hold',768),/resize started a geometric transition/);
+  const page=structuredClone(good);page.pageScrollWidth=817;
+  assert.throws(()=>assertSegmentResizeSnap(page,'hold',768),/document horizontal overflow/);
+});

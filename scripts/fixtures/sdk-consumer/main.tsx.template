@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
@@ -85,12 +85,23 @@ function SegmentedControlCanary() {
   const [submissions, setSubmissions] = useState(0);
   const [submitted, setSubmitted] = useState('');
   const [refs, setRefs] = useState('');
+  const [callbackIndicator, setCallbackIndicator] = useState(false);
+  const [refEvents, setRefEvents] = useState<string[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const item = useRef<HTMLButtonElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
+  const indicatorCallback = useCallback((node: HTMLSpanElement | null) => {
+    if (!node) {
+      setRefEvents(events => [...events, 'unexpected-null']);
+      return;
+    }
+    setRefEvents(events => [...events, node.tagName === 'SPAN' && indicator.current === null
+      ? 'callback:SPAN:object-clear' : 'invalid-ref-handoff']);
+    return () => { setRefEvents(events => [...events, 'callback-cleanup']); };
+  }, []);
   useEffect(() => {
     setRefs([root.current?.tagName, item.current?.tagName, indicator.current?.tagName].join('/'));
-  }, []);
+  }, [callbackIndicator]);
   return <section id="segment-contract" aria-label="Packed segmented control">
     <form id="segment-mode-form" onSubmit={event => {
       event.preventDefault();
@@ -109,7 +120,7 @@ function SegmentedControlCanary() {
           setMode(next);
           setChange(details.reason + ':accepted');
         }}>
-        <SegmentedControl.Indicator ref={indicator} id="segment-indicator" />
+        <SegmentedControl.Indicator ref={callbackIndicator ? indicatorCallback : indicator} id="segment-indicator" />
         <SegmentedControl.Item id="segment-scan" ref={item} value="scan">Scan</SegmentedControl.Item>
         <SegmentedControlItem id="segment-blocked" value="blocked" disabled>Blocked</SegmentedControlItem>
         <SegmentedControlItem id="segment-hold" value="hold">Hold</SegmentedControlItem>
@@ -119,6 +130,7 @@ function SegmentedControlCanary() {
         <button id="segment-unlock" type="button" aria-pressed={!blockHold} onClick={() => setBlockHold(false)}>Allow hold</button>
         <button id="segment-disable" type="button" aria-pressed={disabled} onClick={() => setDisabled(n => !n)}>Toggle disabled</button>
         <button id="segment-readonly" type="button" aria-pressed={readOnly} onClick={() => setReadOnly(n => !n)}>Toggle read only</button>
+        <button id="segment-swap-ref" type="button" aria-pressed={callbackIndicator} onClick={() => setCallbackIndicator(n => !n)}>Swap indicator ref</button>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.25rem', overflowWrap: 'anywhere' }}>
         <output id="segment-mode-state">{mode ?? 'none'}</output>
@@ -126,6 +138,7 @@ function SegmentedControlCanary() {
         <output id="segment-submissions">{submissions}</output>
         <output id="segment-submitted">{submitted}</output>
         <output id="segment-ref-tags">{refs}</output>
+        <output id="segment-ref-events">{refEvents.join('/')}</output>
       </div>
     </form>
     <div>
