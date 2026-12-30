@@ -13,7 +13,7 @@ function renderLazy(element: ReactElement) {
 }
 
 function tagFor(markup: string, name: string) {
-  const tags = (markup.match(/<(?:input|textarea)\b[^>]*>/g) ?? [])
+  const tags = Array.from(markup.matchAll(/<(?:input|textarea)\b[^>]*>/g), match => match[0])
     .filter(tag => tag.includes('name="' + name + '"'));
   assert.equal(tags.length, 1, 'expected exactly one native field: ' + name);
   return tags[0];
@@ -68,14 +68,16 @@ test('public Default field placeholders contrast with their scoped opaque fills'
 test('public Default fields keep caller ink, paint and native form behavior', async () => {
   const override = { '--df-muted-foreground': '#ddeeff', backgroundColor: '#121212' } as CSSProperties;
   const html = await renderLazy(<form>
-    <Input version="default" name="contact" type="email" required defaultValue="user@example.test"
+    <Input version="default" name="contact" inputMode="email" required defaultValue="user@example.test"
       className="placeholder:text-[#f0e1d2]" style={override} />
     <Textarea version="default" name="notes" rows={4} disabled defaultValue="Keep me"
       className="placeholder:text-[#f0e1d2]" style={override} />
   </form>);
   const input = tagFor(html, 'contact');
   const textarea = tagFor(html, 'notes');
-  assert.match(input, /\stype="email"/);
+  assert.match(input, /\stype="text"/);
+  assert.match(input, /\sinputmode="email"/i);
+  assert.match(input, /\sname="contact"/);
   assert.match(input, /\srequired=""/);
   assert.match(input, /\svalue="user@example\.test"/);
   assert.match(textarea, /\srows="4"/);
