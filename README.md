@@ -44,17 +44,28 @@ styles and theme preferences.
 
 ### Optional SystemPanel wrapper
 
-The verified, installed private `arise-ui-preview` CLI can dry-run the one
-SystemPanel re-export in an existing project with the private SDK already installed:
+Use the installed private `arise-ui-preview` CLI only in a canonical, stable,
+exclusively owner-controlled Linux project, not a shared or concurrently changed
+tree. The project's `package.json` must have `"private": true` and declare
+`"@arise-ui/sdk-preview": "file:./arise-ui-sdk-preview-0.0.0.tgz"` in
+`dependencies`. Keep that reviewed archive at the project root and install it
+under the verified consumer lock before running the wrapper command.
+
+The CLI is [staged and verified separately](https://github.com/NeerajCodz/arise-ui/blob/b073639b8f5b9613f6f26edab187616fb1e57ef9/.github/workflows/ci.yml#L290-L425).
+Set `ARISE_PREVIEW_BIN` to the absolute path of that installed
+`arise-ui-preview` executable. From the SDK project's root, dry-run the single
+SystemPanel re-export:
 
 ```sh
-./node_modules/.bin/arise-ui-preview generate-wrapper system-panel --project . --target src/components/SystemPanel.tsx --acknowledge-stable-project
+"$ARISE_PREVIEW_BIN" generate-wrapper system-panel --project . --target src/components/SystemPanel.tsx --acknowledge-stable-project
 ```
 
-Run it only in a stable, owner-controlled project with the target's parent
-directory already present. Add `--write` to create the file; an existing target
-is refused. It re-exports the installed SDK, rather than copying source or
-installing packages. The [generated-wrapper fixture](scripts/fixtures/sdk-consumer/README.md#separate-generated-wrapper-fixture)
+Create the target's parent directory first; it must be inside the same project,
+not a symlink or nested package. Add `--write` to create the file; an existing
+target is refused. This re-exports the installed SDK. It does not copy component
+source or install packages. It checks local SDK identity only, not provenance
+or build compatibility, and is not designed for hostile concurrent changes.
+The [generated-wrapper fixture](scripts/fixtures/sdk-consumer/README.md#separate-generated-wrapper-fixture)
 builds and tests this case separately.
 
 ## Registry source inspection
