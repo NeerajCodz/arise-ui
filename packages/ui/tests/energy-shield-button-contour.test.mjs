@@ -12,3 +12,14 @@ test('Energy Shield keeps the pointed perimeter and optional glow separate', () 
   assert.match(source, /link: '[^']*focus-visible:outline-2[^']*'/);
   assert.doesNotMatch(source, /clipPath|ES_CLIP_PATH|focus-visible:outline-none|hover:border-/);
 });
+
+test('Energy Shield Card keeps its rectangular native frame and separates plasma paint from readable solid fill', () => {
+  const source = readFileSync(new URL(
+    '../../../src/ui/components/energy-shield/card.tsx', import.meta.url
+  ), 'utf8');
+  assert.match(source, /case 'solid':\s*return '[^']*bg-\[color:color-mix\(in_srgb,black_85%,var\(--es-plasma-1\)\)\][^']*text-\[var\(--es-plasma-2\)\]/);
+  assert.match(source, /getCardPlasmaEffects\(type, effects\)/);
+  assert.match(source, /forced-colors:shadow-none/);
+  assert.match(source, /<CardBase\s+ref=\{ref\}/);
+  assert.doesNotMatch(source, /clipPath\s*:|clipPath=|cyber-shape-frame/);
+});
