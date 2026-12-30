@@ -122,7 +122,7 @@ export const ProgressIndicatorBase = React.forwardRef<
   ProgressIndicatorBaseProps
 >(({ style, ...props }, ref) => {
   const offset = React.useContext(ProgressOffsetContext);
-  return <ProgressPrimitive.Indicator ref={ref} style={{ transform: `translateX(${offset}%)`, ...style }} {...props} />;
+  return <ProgressPrimitive.Indicator ref={ref} style={{ transform: `translateX(${offset}%)`, ...style }} {...props} data-arise-progress-fill />;
 });
 ProgressIndicatorBase.displayName = 'ProgressIndicatorBase';
 
