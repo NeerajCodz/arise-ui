@@ -364,3 +364,116 @@ test('packed browser waits for both ContextMenu restorations and proves native S
   assert.match(browser,/await waitText\('context-count','1'\);\s*await closeContext\(\)/);
   assert.match(browser,/await assertNativeFocus\('#slider-set-controlled',[^\n]+\);\s*await key\('Tab','Tab',9\);\s*await sliderValues\('slider-controlled',\[10,50,90\],0\);\s*await key\('Tab','Tab',9\);\s*await sliderValues\('slider-controlled',\[10,50,90\],1\);/);
 });
+
+test('packed width snapshot retains the first viewport measurement and bounded actual overflow/indicator evidence', async () => {
+  const { widthSnapshot } = await import('../sdk-consumer-browser-smoke.mjs');
+  assert.equal(typeof widthSnapshot,'function','the real browser width snapshot must be testable');
+  const node=({id='',left=0,right=768,height=44,clientWidth=right-left,scrollWidth=clientWidth,
+    attrs={},inline={},computed={},children={},animations=[]}={})=>({
+    id, tagName:'DIV',clientWidth,scrollWidth,
+    getBoundingClientRect:()=>({left,right,top:10,bottom:10+height,width:right-left,height}),
+    getAttribute:name=>attrs[name]??null,
+    hasAttribute:name=>Object.hasOwn(attrs,name),
+    querySelector:selector=>children[selector]??null,
+    style:{getPropertyValue:name=>inline[name]??''},
+    computed:{display:'block',position:'static',overflowX:'visible',overflowY:'visible',...computed},
+    getAnimations:()=>animations,
+  });
+  const target={'--segmented-control-indicator-top':'4px','--segmented-control-indicator-left':'4px',
+    '--segmented-control-indicator-width':'320px','--segmented-control-indicator-height':'44px'};
+  const indicator=node({id:'segment-indicator',left:20,right:1020,clientWidth:1000,
+    attrs:{'data-visible':'','data-activation-direction':'right','data-slot':'segmented-control-indicator'},
+    inline:target,computed:{...target,position:'absolute',width:'1000px',height:'44px',top:'4px',left:'4px',
+      transitionProperty:'top, left, width, height',transitionDuration:'0.16s, 0.16s, 0.16s, 0.16s',
+      transitionDelay:'0s',transitionTimingFunction:'ease-out'},
+    animations:[{transitionProperty:'width',playState:'running',pending:false,currentTime:32,startTime:68,playbackRate:1,
+      effect:{getComputedTiming:()=>({duration:160,activeDuration:160,delay:0,progress:.2,localTime:32})}}]});
+  const selected=node({id:'segment-scan',left:20,right:340});
+  const root=node({id:'segment-mode',left:16,right:752,children:{
+    '[role="radio"][aria-checked="true"]':selected,'.arise-segmented-control__indicator':indicator,
+  },attrs:{'aria-orientation':'horizontal'}});
+  const main=node({id:'consumer-main',computed:{display:'grid',gridTemplateColumns:'736px'}});
+  const provider=node({id:'root'});
+  const others=Array.from({length:9},(_,i)=>node({id:'wide-'+i,right:780+i*7}));
+  let scrollReads=0;
+  const doc={
+    documentElement:{clientWidth:768,get scrollWidth(){return ++scrollReads===1?1020:768;}},
+    body:{clientWidth:768,scrollWidth:1020},
+    getElementById:id=>({root:provider,'segment-mode':root})[id]??null,
+    querySelector:selector=>selector==='main'?main:null,
+    querySelectorAll:selector=>selector==='.arise-segmented-control'?[root]:[provider,main,root,indicator,selected,...others],
+  };
+  const style=element=>({...element.computed,getPropertyValue:name=>element.computed[name]??''});
+  const state=widthSnapshot(['segment-mode'],doc,{innerWidth:768,scrollX:14,scrollY:80,performance:{now:()=>100}},style);
+  assert.deepEqual([state.viewport,state.client,state.scroll,scrollReads],[768,768,1020,1]);
+  assert.deepEqual(state.bounds,[[16,752]]);
+  assert.equal(state.diagnostics.page.scrollX,14);
+  assert.equal(state.diagnostics.page.scrollWidth,1020);
+  assert.equal(state.diagnostics.offenders.length,6);
+  assert.equal(state.diagnostics.offenders[0].id,'segment-indicator');
+  const measured=state.diagnostics.segmented[0];
+  assert.equal(measured.root.id,'segment-mode');
+  assert.equal(measured.selected.id,'segment-scan');
+  assert.equal(measured.indicator.box.rect.width,1000);
+  assert.equal(measured.indicator.direction,'right');
+  assert.equal(measured.indicator.current.width,'1000px');
+  assert.equal(measured.indicator.target.inline.width,'320px');
+  assert.equal(measured.indicator.target.computed.width,'320px');
+  assert.equal(measured.indicator.transition.duration,'0.16s, 0.16s, 0.16s, 0.16s');
+  assert.equal(measured.indicator.activeAnimations[0].transitionProperty,'width');
+  assert.equal(measured.indicator.activeAnimations[0].progress,.2);
+  assert.throws(()=>assertConsumerWidth(state,768,1),error=>
+    error.message.includes('consumer horizontal overflow')&&error.message.includes('segment-indicator')&&
+    error.message.includes('"width":"320px"')&&error.message.includes('"scrollX":14'));
+});
+
+test('packed width diagnostics retain the original strict thresholds for page and control bounds', () => {
+  const good={viewport:768,client:768,scroll:769,bounds:[[5,769]],
+    diagnostics:{controls:[{id:'actual-control'}],page:{scrollX:0},offenders:[],segmented:[]}};
+  assert.doesNotThrow(()=>assertConsumerWidth(good,768,1));
+  assert.throws(()=>assertConsumerWidth({...good,scroll:770},768,1),
+    /consumer horizontal overflow[\s\S]*"scroll":770/);
+  assert.throws(()=>assertConsumerWidth({...good,bounds:[[5,770]]},768,1),
+    /consumer control outside viewport[\s\S]*actual-control/);
+});
+
+
+test('combined width snapshot preserves first bounds and independently ranks native overflow witnesses', async () => {
+  const { widthSnapshot } = await import('../sdk-consumer-browser-smoke.mjs');
+  const node=(id,right,clientWidth=right,scrollWidth=clientWidth,parentElement=null)=>({
+    id,tagName:'DIV',clientWidth,scrollWidth,parentElement,
+    getBoundingClientRect:()=>({left:0,right,top:0,bottom:44,width:right,height:44}),
+    getAttribute:()=>null,
+  });
+  const body=node('body',920,768,920);
+  const shallow=node('shallow',900,900,900,body);
+  const deep=node('deep',900,900,900,shallow);
+  const own=node('own-overflow',750,750,1500,body);
+  const fillers=Array.from({length:15},(_,i)=>node('spill-'+i,780+i,780+i,780+i,body));
+  let reads=0, scroll=920;
+  const control={...node('control',760,755,755,body),
+    getBoundingClientRect:()=>({left:5,right:++reads===1?760:950,top:0,bottom:44,width:755,height:44})};
+  const descendants=[control,shallow,deep,own,...fillers];
+  const doc={documentElement:{clientWidth:768,get scrollWidth(){return scroll;}},body,
+    getElementById:id=>id==='control'?control:null,querySelector:()=>null,
+    querySelectorAll:selector=>selector==='.arise-segmented-control'?[]:
+      selector==='body, body *'?[body,...descendants]:descendants};
+  const view={innerWidth:768,scrollX:0,scrollY:0};
+  const getStyle=()=>({position:'static',display:'block',overflowX:'visible',overflowY:'visible'});
+  const state=widthSnapshot(['control'],doc,view,getStyle);
+  assert.deepEqual(state.boundIds,['control']);
+  assert.deepEqual(state.bounds,[[5,760]]);
+  assert.equal(reads,1,'diagnostic passes must reuse the first synchronous control rect');
+  assert.equal(state.offenders.length,12);
+  assert.deepEqual(state.offenders.slice(0,3).map(entry=>entry.id),['body','deep','shallow']);
+  assert.equal(state.diagnostics.offenders.length,6);
+  assert.equal(state.diagnostics.offenders[0].id,'own-overflow','retain the original detailed excess ranking');
+  assert.ok(!state.diagnostics.offenders.some(entry=>entry.id==='body'));
+  assert.throws(()=>assertConsumerWidth(state,768,1),error=>error.message.includes('body')&&error.message.includes('own-overflow'));
+  scroll=769; reads=0;
+  const good=widthSnapshot(['control'],doc,view,getStyle);
+  assert.deepEqual(good.offenders,[],'native offender records must only be collected on page overflow');
+  assert.equal(good.diagnostics.offenders.length,6,'preserve detailed measurements independently');
+  assert.equal(reads,1);
+  assert.doesNotThrow(()=>assertConsumerWidth(good,768,1));
+});

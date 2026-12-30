@@ -1,0 +1,37 @@
+/* A loading spinner communicates indeterminate work. Preserve regular
+ * rotation unless the caller or display preferences request stillness;
+ * target only the public spinner's built-in rotation owner. */
+[data-arise-spinner-motion="static"].animate-spin,
+[data-arise-spinner-motion="static"] > .animate-spin {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  [data-arise-spinner-motion].animate-spin,
+  [data-arise-spinner-motion] > .animate-spin {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  /* Forced colors would flatten a tinted border track and its active arc
+   * into one ring. Use the user's text ink and a transparent half-track. */
+  [data-arise-spinner-ring] {
+    forced-color-adjust: none;
+    animation: none;
+    color: CanvasText;
+    background: transparent;
+    border-color: transparent;
+    border-top-color: CanvasText;
+    border-right-color: CanvasText;
+    box-shadow: none;
+    filter: none;
+  }
+
+  [data-arise-spinner-motion] > svg.animate-spin,
+  [data-arise-spinner-motion].animate-spin > svg {
+    color: CanvasText;
+    opacity: 1;
+    filter: none;
+  }
+}

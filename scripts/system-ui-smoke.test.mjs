@@ -1445,6 +1445,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
+    await (await import('./holo-frame-card-browser.mjs')).assertHoloFrameCard({send,evaluate,setMedia,click,poll,settle,tab,viewport,typeField,variantField,effectsButton});
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
     const backingLayout=await evaluate(`(() => {
@@ -1848,6 +1849,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
+
+    const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
+    await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
+    console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');

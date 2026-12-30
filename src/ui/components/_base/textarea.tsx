@@ -57,8 +57,8 @@ export interface TextareaBaseProps
   resize?: 'none' | 'vertical' | 'horizontal' | 'both';
   
   /**
-   * Auto-grow to fit content
-   * When true, textarea height expands as user types
+   * Auto-grow using native CSS field sizing where supported.
+   * Keep the configured manual resize as a fallback.
    */
   autoGrow?: boolean;
   
@@ -111,7 +111,8 @@ export const TextareaBase = React.forwardRef<HTMLTextAreaElement, TextareaBasePr
       data-auto-grow={autoGrow || undefined}
       aria-invalid={invalid || undefined}
       style={{
-        resize: autoGrow ? 'none' : resize,
+        resize,
+        fieldSizing: autoGrow ? 'content' : undefined,
         maxHeight: maxHeight,
         ...style,
       }}

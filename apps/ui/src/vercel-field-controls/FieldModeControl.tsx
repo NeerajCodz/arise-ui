@@ -2,7 +2,7 @@ import {
   SegmentedControl,
   SegmentedControlIndicator,
   SegmentedControlItem,
-} from '@ui-sdk/react/segmented-control';
+} from '@arise-ui/ui';
 
 export const fieldModes = {
   survey: { label: 'Survey', description: 'Wide scan with steady, low-noise readings.' },
@@ -27,7 +27,7 @@ export function FieldModeControl({
         if (mode !== null) onChange(mode);
       }}
     >
-      <SegmentedControlIndicator className="arise-field-control__indicator cyber-shape-frame" />
+      <SegmentedControlIndicator className="arise-field-control__indicator" />
       {(Object.keys(fieldModes) as FieldMode[]).map((mode) => (
         <SegmentedControlItem className="arise-field-control__item" key={mode} value={mode}>
           {fieldModes[mode].label}
