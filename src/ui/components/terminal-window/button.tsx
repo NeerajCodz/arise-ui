@@ -23,7 +23,7 @@ const getVisualStyles = (visualType: string = 'default') => {
     case 'outline':
       return 'bg-transparent text-[var(--tm-phosphor)] border border-[var(--tm-phosphor)] hover:bg-[var(--tm-phosphor)]/10 hover:shadow-[0_0_10px_var(--tm-phosphor)]';
     case 'ghost':
-      return 'bg-transparent text-[var(--tm-phosphor-dim)] hover:text-[var(--tm-phosphor)] hover:bg-[var(--tm-phosphor)]/5';
+      return 'bg-transparent [:where(&)]:text-[var(--tm-phosphor-muted-foreground)] hover:text-[var(--tm-phosphor)] hover:bg-[var(--tm-phosphor)]/5';
     case 'soft':
       return 'bg-[var(--tm-phosphor)]/10 text-[var(--tm-phosphor)] border border-transparent hover:bg-[var(--tm-phosphor)]/20';
     case 'link':

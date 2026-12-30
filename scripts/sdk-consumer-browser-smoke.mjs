@@ -917,6 +917,8 @@ async function main() {
     await click('#lease-toggle-a');
     await lease('off-off','host-external','important','host-external-secondary','important');
     console.log('PASS: packed VersionColorProvider sibling custom-token cleanup and external host preservation (document-wide writes)');
+    await (await import('./native-select-placeholder-browser.mjs')).assertNativeSelectPlaceholder({evaluate,key,click,poll,health,text,waitText});
+    console.log('PASS: native required Select placeholder, actual keyboard selection, preserved explicit values and native reset');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
@@ -963,6 +965,7 @@ async function main() {
     }
     await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
     await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
+    await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');

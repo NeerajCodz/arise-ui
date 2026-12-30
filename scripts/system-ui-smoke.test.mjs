@@ -1843,6 +1843,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
     console.log('PASS: native clock separator-only motion, Terminal FX toggle and real time ticks under reduced/forced display preferences');
 
+    await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));
