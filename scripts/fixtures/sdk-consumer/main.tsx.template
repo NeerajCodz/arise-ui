@@ -5,7 +5,7 @@ import {
   AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
-  RadioGroup, RadioGroupItem, Select, Slider, Spinner, SystemNotification, SystemPanel,
+  RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion,
 } from '@arise-ui/sdk-preview';
@@ -73,6 +73,72 @@ const consumerInventory = [
   {id:'markers',name:'sample markers',quantity:2,description:'Markers preview only.'},
 ] as const satisfies readonly SystemInventoryItem[];
 
+function SegmentedControlCanary() {
+  type Mode = 'scan' | 'blocked' | 'hold';
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [blockHold, setBlockHold] = useState(true);
+  const [disabled, setDisabled] = useState(false);
+  const [readOnly, setReadOnly] = useState(false);
+  const [change, setChange] = useState('none');
+  const [verticalChange, setVerticalChange] = useState('none');
+  const [submissions, setSubmissions] = useState(0);
+  const [submitted, setSubmitted] = useState('');
+  const [refs, setRefs] = useState('');
+  const root = useRef<HTMLDivElement>(null);
+  const item = useRef<HTMLButtonElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    setRefs([root.current?.tagName, item.current?.tagName, indicator.current?.tagName].join('/'));
+  }, []);
+  return <section id="segment-contract" aria-label="Packed segmented control">
+    <form id="segment-mode-form" onSubmit={event => {
+      event.preventDefault();
+      setSubmissions(n => n + 1);
+      setSubmitted(String(new FormData(event.currentTarget).get('mode')));
+    }}>
+      <button id="segment-before" type="button">Before mode</button>
+      <SegmentedControl<Mode> ref={root} id="segment-mode" aria-label="Consumer mode" name="mode" required
+        disabled={disabled} readOnly={readOnly} value={mode}
+        onValueChange={(next, details) => {
+          if (next === 'hold' && blockHold) {
+            details.cancel();
+            setChange(details.reason + ':cancelled');
+            return;
+          }
+          setMode(next);
+          setChange(details.reason + ':accepted');
+        }}>
+        <SegmentedControl.Indicator ref={indicator} id="segment-indicator" />
+        <SegmentedControl.Item id="segment-scan" ref={item} value="scan">Scan</SegmentedControl.Item>
+        <SegmentedControlItem id="segment-blocked" value="blocked" disabled>Blocked</SegmentedControlItem>
+        <SegmentedControlItem id="segment-hold" value="hold">Hold</SegmentedControlItem>
+      </SegmentedControl>
+      <button id="segment-submit" type="submit">Submit mode</button>
+      <button id="segment-unlock" type="button" aria-pressed={!blockHold} onClick={() => setBlockHold(false)}>Allow hold</button>
+      <button id="segment-disable" type="button" aria-pressed={disabled} onClick={() => setDisabled(n => !n)}>Toggle disabled</button>
+      <button id="segment-readonly" type="button" aria-pressed={readOnly} onClick={() => setReadOnly(n => !n)}>Toggle read only</button>
+      <output id="segment-mode-state">{mode ?? 'none'}</output>
+      <output id="segment-mode-change">{change}</output>
+      <output id="segment-submissions">{submissions}</output>
+      <output id="segment-submitted">{submitted}</output>
+      <output id="segment-ref-tags">{refs}</output>
+    </form>
+    <div>
+      <button id="segment-vertical-before" type="button">Before density</button>
+      <SegmentedControl id="segment-vertical" aria-label="Consumer density" name="density" defaultValue="one"
+        form="segment-vertical-form" orientation="vertical" onValueChange={(_, details) => setVerticalChange(details.reason)}>
+        <SegmentedControlIndicator />
+        <SegmentedControl.Item id="segment-one" value="one">One</SegmentedControl.Item>
+        <SegmentedControl.Item id="segment-two" value="two">Two</SegmentedControl.Item>
+      </SegmentedControl>
+      <form id="segment-vertical-form" onSubmit={event => event.preventDefault()}>
+        <button id="segment-reset" type="reset">Reset density</button>
+      </form>
+      <output id="segment-vertical-change">{verticalChange}</output>
+    </div>
+  </section>;
+}
+
 function Consumer() {
   const { mode } = useTheme();
   const { colors, variables, currentTheme, setTheme } = useColors();
@@ -118,6 +184,7 @@ function Consumer() {
       <Button id="inherited-button">Inherited</Button>
       <SystemMetricList id="consumer-metrics" aria-label="Consumer metrics" items={consumerMetrics} />
     </SystemPanel>
+    <SegmentedControlCanary />
     <SystemQuestPanel id="consumer-quest" title="Consumer quest" items={consumerQuest} />
     <form id="consumer-inventory-form" onSubmit={event=>event.preventDefault()}>
       <SystemInventory id="consumer-inventory" label="Consumer inventory preview" name="consumer-inventory-item"

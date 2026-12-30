@@ -15,6 +15,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
   assertCommandCanary, assertContextMenuCanary, assertVersionColorLeaseCanary } from './sdk-consumer-browser-contract.mjs';
 
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
+import { assertPackedSegmentedControls } from './segmented-control-browser-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 
 const origin = 'http://127.0.0.1:4174';
@@ -420,6 +421,7 @@ async function main() {
       },health);
     }
     console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
+    await assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText});
 
     await click('#switch-version');await waitText('current-version','angular-corner');
     await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);

@@ -77,7 +77,22 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
   pkg(path.join(nm, 'react-dom'), 'react-dom', '19.2.4', { client: true });
   pkg(path.join(nm, 'react-router-dom'), 'react-router-dom', '7.13.1');
   pkg(path.join(nm, 'react-router'), 'react-router', '7.13.1');
-  const lock = { lockfileVersion: 3, packages: { '': {}, 'node_modules/react': { version: '19.2.4' }, 'node_modules/react-dom': { version: '19.2.4' } } };
+  const vendorPin = '0.1.0-beta.26';
+  pkg(path.join(nm, '@types/react'), '@types/react', '19.2.14');
+  pkg(path.join(nm, '@ui-sdk/react'), '@ui-sdk/react', vendorPin, { 'segmented-control': true });
+  pkg(path.join(nm, '@ui-sdk/core'), '@ui-sdk/core', vendorPin, { 'segmented-control': true });
+  function updateManifest(name, fields) {
+    const file = path.join(nm, name, 'package.json');
+    save(file, JSON.stringify({ ...JSON.parse(readFileSync(file,'utf8')), ...fields }));
+  }
+  updateManifest('@arise-ui/sdk-preview', { dependencies: { '@ui-sdk/react': vendorPin, '@ui-sdk/core': vendorPin } });
+  updateManifest('@ui-sdk/react', { peerDependencies: { '@ui-sdk/core': '^' + vendorPin } });
+
+  const lock = { lockfileVersion: 3, packages: { '': {}, 'node_modules/react': { version: '19.2.4' }, 'node_modules/react-dom': { version: '19.2.4' },
+    'node_modules/@types/react': { version:'19.2.14' },
+    'node_modules/@ui-sdk/core': { version: vendorPin },
+    'node_modules/@ui-sdk/react': { version: vendorPin, peerDependencies: { '@ui-sdk/core': '^' + vendorPin } },
+  } };
   save(path.join(root, 'package-lock.json'), JSON.stringify(lock));
   save(path.join(root, 'verify-resolution.mjs'), read('verify-resolution.mjs'));
   function run(flag = true) {
@@ -91,6 +106,17 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
     assert.notEqual(run().status, 0, owner + ' nested React was accepted');
     rmSync(path.join(nm, owner, 'node_modules'), { recursive: true });
   }
+  const vendorNested = path.join(nm,'@ui-sdk/react','node_modules');
+  pkg(path.join(vendorNested,'@ui-sdk/core'),'@ui-sdk/core',vendorPin,{'segmented-control':true});
+  const duplicateCore = run();
+  assert.notEqual(duplicateCore.status, 0);
+  assert.match(duplicateCore.stderr, /installed peer is duplicated: @ui-sdk\/core/);
+  rmSync(vendorNested,{recursive:true});
+  updateManifest('@arise-ui/sdk-preview', { dependencies: { '@ui-sdk/react': vendorPin } });
+  const missingCompanion = run();
+  assert.notEqual(missingCompanion.status,0);
+  assert.match(missingCompanion.stderr, /SDK lacks an exact vendor companion/);
+  updateManifest('@arise-ui/sdk-preview', { dependencies: { '@ui-sdk/react':vendorPin,'@ui-sdk/core':vendorPin } });
   const sdkNested = path.join(nm,'@arise-ui/sdk-preview','node_modules');
   pkg(path.join(sdkNested,'react-router-dom'),'react-router-dom','7.13.1');
   const duplicateRouter = run();
