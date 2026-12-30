@@ -147,19 +147,41 @@ test('public Card dispatch renders PCB paint and honors the effects switch', { t
   }
 });
 
-test('PCB trace style uses local background paint and removes only decoration in forced colors', () => {
+test('ordinary Circuit Board hosts retain caller inline and utility backgrounds, effects on and off', () => {
+  const callerUtility = 'bg-[linear-gradient(45deg,transparent_25%,rgba(0,255,85,0.05)_50%,transparent_75%)]';
+  const callerImage = 'linear-gradient(55deg, red, blue)';
+  for (const effects of ['on', 'off'] as const) {
+    const html = renderToStaticMarkup(
+      <CircuitBoardCard effects={effects} className={callerUtility} style={{ backgroundImage: callerImage }}>
+        {contents}
+      </CircuitBoardCard>,
+    );
+    assert.ok(html.includes(callerUtility), html);
+    assert.ok(html.includes(`style="background-image:${callerImage}"`), html);
+    assert.doesNotMatch(html, /background-(?:size|position|repeat):/);
+    assert.ok(html.endsWith('<button type="button">Inspect traces</button></div>'), html);
+    if (effects === 'on') assert.match(html, traces);
+    else assert.doesNotMatch(html, traces);
+  }
+});
+
+test('PCB trace background longhands belong exclusively to pointerless decorative paint', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const css = read('../../circuit-board/card-frame.css');
-  const normal = css.match(/\.arise-circuit-card-traces\s*\{([^{}]+)\}/)?.[1];
-  assert.ok(normal);
-  assert.match(normal, /var\(--cb-node\)/);
-  assert.match(normal, /var\(--cb-trace-lit\)/);
-  assert.match(normal, /background-image:/);
-  assert.match(normal, /background-repeat:\s*no-repeat/);
-  assert.ok([...normal.matchAll(/^\s*([\w-]+):/gm)].every(([, name]) =>
-    name.startsWith('--arise-circuit-') || name.startsWith('background-')),
-  'theme paint must not change geometry, focus, clipping or hit-testing');
-  assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.arise-circuit-card-traces\s*\{\s*background-image:\s*none;\s*\}/);
+  const host = css.match(/\.arise-circuit-card-traces\s*\{([^{}]+)\}/)?.[1];
+  assert.ok(host);
+  assert.doesNotMatch(host, /\bbackground(?:-[\w-]+)?:/, 'caller host must own all background longhands');
+  assert.match(host, /isolation:\s*isolate/);
+  const paint = css.match(/\.arise-circuit-card-traces::before\s*\{([^{}]+)\}/)?.[1];
+  assert.ok(paint);
+  assert.match(paint, /var\(--cb-node\)/);
+  assert.match(paint, /var\(--cb-trace-lit\)/);
+  assert.match(paint, /background-image:/);
+  assert.match(paint, /background-repeat:\s*no-repeat/);
+  assert.match(paint, /position:\s*absolute/);
+  assert.match(paint, /pointer-events:\s*none/);
+  assert.match(paint, /z-index:\s*-1/);
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.arise-circuit-card-traces::before\s*\{\s*display:\s*none;\s*background-image:\s*none;\s*\}/);
   assert.doesNotMatch(css, /forced-color-adjust/);
   assert.match(read('../../../../index.css'), /@import "\.\/ui\/components\/circuit-board\/card-frame\.css";/);
   assert.match(read('../../../../../packages/ui/src/sdk-entry.ts'), /src\/index\.css/);
