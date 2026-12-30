@@ -295,8 +295,10 @@ test('reserved Meter runtime oracle rejects replaced hosts, fake values, broken 
   const {assertMeterReservedSnapshot}=await import('../meter-browser-contract.mjs');
   const good={slots:['meter','meter-label','meter-value','meter-track','meter-indicator'].map((slot,i)=>({
     slot,tag:['DIV','SPAN','SPAN','DIV','DIV'][i],tab:-1,tabAttr:null,editAttr:null,editable:false,focused:false,
+    role:i===0?'meter':null,skin:true,callerClass:true,caller:['root','label','value','track','indicator'][i],
   })),role:'meter',now:'5',min:'0',max:'100',valueText:'Reserve 5%',label:'Actual reserve',
-    labelId:'ui-generated-label',linked:true,value:'5%',valueHidden:'true',valueChildren:0,
+    labelId:'ui-generated-label',linked:true,labelHidden:null,value:'5%',valueHidden:'true',valueChildren:0,
+    rootPercent:'5%',callerOpacity:'0.9',indicatorDisplay:'',indicatorMaxWidth:'',
     indicatorHidden:'true',indicatorChildren:0,indicatorText:'',inlinePercent:5,trackWidth:200,fillWidth:10,
     imposters:0,interactive:0,focusBefore:true,focusRemains:true,refs:'DIV/SPAN/SPAN/DIV/DIV'};
   assert.doesNotThrow(()=>assertMeterReservedSnapshot(good));
@@ -307,6 +309,15 @@ test('reserved Meter runtime oracle rejects replaced hosts, fake values, broken 
     s=>{s.slots[2].editAttr='plaintext-only';},
     s=>{s.slots[4].editable=true;},
     s=>{s.slots[3].tab=-1;s.slots[3].tabAttr='-1';},
+    s=>{s.slots[2].role='slider';},
+    s=>{s.slots[2].skin=false;},
+    s=>{s.slots[2].callerClass=false;},
+    s=>{s.slots[2].caller=null;},
+    s=>{s.labelHidden='true';},
+    s=>{s.rootPercent='97%';},
+    s=>{s.callerOpacity='';},
+    s=>{s.indicatorDisplay='none';},
+    s=>{s.indicatorMaxWidth='0px';},
     s=>{s.role='slider';},
     s=>{s.valueText='forged';},
     s=>{s.linked=false;},

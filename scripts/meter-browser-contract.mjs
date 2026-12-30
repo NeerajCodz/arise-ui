@@ -160,18 +160,24 @@ export function meterReservedSnapshot() {
   const before=document.getElementById('meter-reserved-before');
   before?.focus({preventScroll:true});
   const focusBefore=document.activeElement===before;
-  const slots=nodes.map(node=>{
+  const parts=['root','label','value','track','indicator'];
+  const slots=nodes.map((node,i)=>{
     node.focus({preventScroll:true});
+    const part=parts[i];
     return {slot:node.getAttribute('data-slot'),tag:node.tagName,tab:node.tabIndex,
       tabAttr:node.getAttribute('tabindex'),editAttr:node.getAttribute('contenteditable'),
-      editable:node.isContentEditable,focused:document.activeElement===node};
+      editable:node.isContentEditable,focused:document.activeElement===node,role:node.getAttribute('role'),
+      skin:node.classList.contains(i===0?'arise-meter':'arise-meter__'+part),
+      callerClass:node.classList.contains('meter-caller-'+part),caller:node.getAttribute('data-meter-caller')};
   });
   const labelId=root.getAttribute('aria-labelledby');
   return {slots,role:root.getAttribute('role'),now:root.getAttribute('aria-valuenow'),
     min:root.getAttribute('aria-valuemin'),max:root.getAttribute('aria-valuemax'),
     valueText:root.getAttribute('aria-valuetext'),label:label.textContent.trim(),labelId,
-    linked:document.getElementById(labelId)===label,value:value.textContent.trim(),
-    valueHidden:value.getAttribute('aria-hidden'),valueChildren:value.childElementCount,
+    linked:document.getElementById(labelId)===label,labelHidden:label.getAttribute('aria-hidden'),
+    value:value.textContent.trim(),valueHidden:value.getAttribute('aria-hidden'),valueChildren:value.childElementCount,
+    rootPercent:root.style.getPropertyValue('--meter-value'),callerOpacity:root.style.opacity,
+    indicatorDisplay:indicator.style.display,indicatorMaxWidth:indicator.style.maxWidth,
     indicatorHidden:indicator.getAttribute('aria-hidden'),indicatorChildren:indicator.childElementCount,
     indicatorText:indicator.textContent.trim(),inlinePercent:parseFloat(indicator.style.width),
     trackWidth:track.getBoundingClientRect().width,fillWidth:indicator.getBoundingClientRect().width,
@@ -185,10 +191,14 @@ export function assertMeterReservedSnapshot(state) {
   assert.ok(state,'missing packed adversarial Meter');
   assert.deepEqual(state.slots,[
     ['meter','DIV'],['meter-label','SPAN'],['meter-value','SPAN'],['meter-track','DIV'],['meter-indicator','DIV'],
-  ].map(([slot,tag])=>({slot,tag,tab:-1,tabAttr:null,editAttr:null,editable:false,focused:false})), 'fixed nonfocusable, noneditable Meter native parts');
+  ].map(([slot,tag],i)=>({slot,tag,tab:-1,tabAttr:null,editAttr:null,editable:false,focused:false,
+    role:i===0?'meter':null,skin:true,callerClass:true,caller:['root','label','value','track','indicator'][i]})),
+  'fixed nonfocusable, noneditable Meter native parts preserve owned semantics and caller styling/data');
   assert.deepEqual([state.role,state.now,state.min,state.max,state.valueText],['meter','5','0','100','Reserve 5%']);
-  assert.equal(state.label,'Actual reserve');
-  assert.ok(state.labelId&&state.labelId!=='forged-label'&&state.linked,'vendor-linked accessible name was overridden');
+  assert.deepEqual([state.label,state.labelHidden],['Actual reserve',null]);
+  assert.ok(state.labelId&&!state.labelId.includes('forged')&&state.linked,'vendor-linked accessible name was overridden');
+  assert.deepEqual([state.rootPercent,state.callerOpacity,state.indicatorDisplay,state.indicatorMaxWidth],
+    ['5%','0.9','',''],'owned vendor styles cannot be replaced; valid root inline styles still merge');
   assert.deepEqual([state.value,state.valueHidden,state.valueChildren],['5%','true',0], 'vendor formatted value is not caller content');
   assert.deepEqual([state.indicatorHidden,state.indicatorChildren,state.indicatorText],['true',0,''], 'decorative indicator must be empty');
   assert.equal(state.inlinePercent,5);
@@ -223,5 +233,5 @@ export async function assertMeterReservedBrowser({send,evaluate,poll,health}) {
   } finally {
     await evaluate('window.__ariseMeterTabWitness?.stop(); delete window.__ariseMeterTabWitness');
   }
-  console.log('PASS: installed Arise Meter rejects alternate hosts, focus/editing attributes, forged reading/name and raw/child content; native refs and trusted Tab order preserved');
+  console.log('PASS: installed Arise Meter rejects alternate hosts, focus/editing and forged semantic/style attributes; caller props, native refs and trusted Tab order preserved');
 }

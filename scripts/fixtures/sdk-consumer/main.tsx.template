@@ -252,12 +252,19 @@ function MeterCanary() {
     ...(part==='root'||part==='track' ? { TaBiNdEx:-1, CoNtEnTeDiTaBlE:'true' }
       : part==='label' ? { tabindex:0, contentEditable:true }
       : { tabindex:0, contenteditable:'plaintext-only' }),
+    ROLE:'slider', 'DaTa-SlOt':'forged-slot', CLASS:'forged-skin',
+    className:'meter-caller-'+part, 'data-meter-caller':part,
   });
-  const rootAttack={...imposter('root'),'aria-valuetext':'forged'} as unknown as ComponentPropsWithoutRef<typeof Meter>;
-  const labelAttack={...imposter('label'),id:'forged-label'} as unknown as ComponentPropsWithoutRef<typeof MeterLabel>;
-  const valueAttack={...imposter('value'),children:'97%',dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="value-raw">97%</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterValue>;
+  const rootAttack={...imposter('root'),'ARIA-VALUEMIN':-20,'aria-ValueMax':123,'ARIA-VALUENOW':97,
+    'aria-valuetext':'forged','ARIA-VALUETEXT':'forged-raw',
+    style:{opacity:.9},Style:'display:none;--meter-value:97%'} as unknown as ComponentPropsWithoutRef<typeof Meter>;
+  const labelAttack={...imposter('label'),id:'forged-label',ID:'forged-raw-label',
+    'ARIA-HIDDEN':'true'} as unknown as ComponentPropsWithoutRef<typeof MeterLabel>;
+  const valueAttack={...imposter('value'),'ARIA-HIDDEN':'false',children:'97%',
+    dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="value-raw">97%</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterValue>;
   const trackAttack=imposter('track') as unknown as ComponentPropsWithoutRef<typeof MeterTrack>;
-  const indicatorAttack={...imposter('indicator'),children:<button data-meter-imposter="indicator-child">Injected</button>,
+  const indicatorAttack={...imposter('indicator'),'ARIA-HIDDEN':'false',style:{display:'none',maxWidth:0,width:'97%'},
+    Style:'display:none',children:<button data-meter-imposter="indicator-child">Injected</button>,
     dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="indicator-raw">Injected</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterIndicator>;
   return <section id="meter-resource-lab" aria-label="Packed resource meter" style={{
     display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'1rem',minWidth:0,maxWidth:'42rem',width:'100%'
