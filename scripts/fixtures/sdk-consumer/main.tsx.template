@@ -655,7 +655,62 @@ function Consumer() {
     </section>
     <NativeSelectPlaceholderCanary />
     <SelectTriggerSlotCanary />
+    <CheckboxSlotCanary />
   </main>;
+}
+
+function CheckboxSlotCanary() {
+  const [changes,setChanges]=useState<{name:string;checked:boolean|'indeterminate'}[]>([]);
+  const [submits,setSubmits]=useState(0);
+  const [submitted,setSubmitted]=useState('');
+  const [resets,setResets]=useState(0);
+  const [labelTrusted,setLabelTrusted]=useState(false);
+  const [keys,setKeys]=useState<{key:string;id:string;trusted:boolean}[]>([]);
+  const record=(name:string)=>(checked:boolean|'indeterminate')=>setChanges(values=>[...values,{name,checked}]);
+  const controlRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.checkboxControlRef=node.tagName;};
+  const childRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.checkboxCallerRef=node.tagName;};
+  const callerMark=<span aria-hidden="true" data-checkbox-decoration>+</span>;
+  const callerStyle={display:'inline-flex',alignItems:'center',justifyContent:'center',gap:'.25rem'};
+  return <form id="checkbox-slot-form" aria-label="Caller checkbox form" style={{display:'grid',gap:'.5rem',minWidth:0}}
+    onSubmit={event=>{event.preventDefault();setSubmits(n=>n+1);setSubmitted(JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())));}}
+    onReset={()=>setResets(n=>n+1)}
+    onKeyDownCapture={event=>setKeys(values=>[...values,{key:event.key,id:(event.target as HTMLElement).id,trusted:event.nativeEvent.isTrusted}])}>
+    <button id="checkbox-slot-before" type="button">Before caller checkboxes</button>
+    <div>
+      <label id="checkbox-slot-label-required" htmlFor="checkbox-slot-required">Accept required choice</label>
+      <Checkbox version="default" asChild name="agreement" value="accepted" required defaultChecked={false}
+        className="h-10 w-24" ref={controlRef} onCheckedChange={record('agreement')}>
+        <ForwardedButton id="checkbox-slot-required" type="button" style={callerStyle} ref={childRef} data-checkbox-caller="agreement"
+          onClick={event=>setLabelTrusted(event.nativeEvent.isTrusted)}>{callerMark}<span>Accept</span></ForwardedButton>
+      </Checkbox>
+    </div>
+    <div>
+      <label id="checkbox-slot-label-disabled" htmlFor="checkbox-slot-disabled">Disabled choice</label>
+      <Checkbox version="compact" asChild name="disabled" value="blocked" disabled defaultChecked
+        className="h-10 w-24" ref={controlRef} onCheckedChange={record('disabled')}>
+        <ForwardedButton id="checkbox-slot-disabled" type="button" style={callerStyle} ref={childRef} data-checkbox-caller="disabled">
+          {callerMark}<span>Blocked</span>
+        </ForwardedButton>
+      </Checkbox>
+    </div>
+    <div>
+      <label id="checkbox-slot-label-mixed" htmlFor="checkbox-slot-mixed">Mixed choice</label>
+      <Checkbox version="angular-corner" asChild name="mixed" value="armed" defaultChecked="indeterminate"
+        className="h-10 w-24" ref={controlRef} onCheckedChange={record('mixed')}>
+        <ForwardedButton id="checkbox-slot-mixed" type="button" style={callerStyle} ref={childRef} data-checkbox-caller="mixed">
+          {callerMark}<span>Mixed</span>
+        </ForwardedButton>
+      </Checkbox>
+    </div>
+    <button id="checkbox-slot-submit" type="submit">Submit caller choices</button>
+    <button id="checkbox-slot-reset" type="reset">Reset caller choices</button>
+    <output id="checkbox-slot-changes">{JSON.stringify(changes)}</output>
+    <output id="checkbox-slot-submits">{submits}</output>
+    <output id="checkbox-slot-submitted">{submitted}</output>
+    <output id="checkbox-slot-resets">{resets}</output>
+    <output id="checkbox-slot-label-trusted">{String(labelTrusted)}</output>
+    <output id="checkbox-slot-keys">{JSON.stringify(keys)}</output>
+  </form>;
 }
 
 function TerminalMutedControls() {
