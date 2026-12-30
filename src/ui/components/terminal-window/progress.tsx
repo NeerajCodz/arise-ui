@@ -8,10 +8,9 @@ export interface ProgressProps extends ProgressBaseProps {
 }
 
 const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, ProgressProps>(
-  ({ className, effects = 'on', value = 0, ...props }, ref) => (
+  ({ className, effects = 'on', ...props }, ref) => (
     <ProgressBase
       ref={ref}
-      value={value}
       className={cn(
         terminalWindowEffectsClass(effects),
         'relative h-4 w-full overflow-hidden rounded-none border border-[var(--tm-phosphor)] bg-[var(--tm-phosphor)]/10',
@@ -21,7 +20,6 @@ const Progress = React.forwardRef<React.ComponentRef<typeof ProgressBase>, Progr
     >
       <ProgressFillBase
         className='h-full w-full flex-1 bg-[var(--tm-phosphor)] transition-all'
-        style={{ transform: `translateX(-${100 - (value ?? 0)}%)` }}
       />
     </ProgressBase>
   )

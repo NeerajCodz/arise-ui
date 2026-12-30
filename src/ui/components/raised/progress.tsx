@@ -1,12 +1,12 @@
 import * as React from 'react';
-import { ProgressPrimitive } from '../_base/progress';
+import { ProgressRoot, ProgressIndicatorBase } from '../_base/progress';
 import { cn } from '@/lib/utils';
 
 const Progress = React.forwardRef<
-  React.ComponentRef<typeof ProgressPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>
->(({ className, value, ...props }, ref) => (
-  <ProgressPrimitive.Root
+  React.ComponentRef<typeof ProgressRoot>,
+  React.ComponentPropsWithoutRef<typeof ProgressRoot>
+>(({ className, ...props }, ref) => (
+  <ProgressRoot
     ref={ref}
     className={cn(
       'relative h-4 w-full overflow-hidden rounded-[4px] bg-[var(--ra-surface)] border-2 border-[var(--ra-border)]',
@@ -14,12 +14,11 @@ const Progress = React.forwardRef<
     )}
     {...props}
   >
-    <ProgressPrimitive.Indicator
+    <ProgressIndicatorBase
       className="h-full w-full flex-1 bg-[var(--ra-accent)] transition-all shadow-[2px_2px_0_var(--ra-shadow)_inset]"
-      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
     />
-  </ProgressPrimitive.Root>
+  </ProgressRoot>
 ));
-Progress.displayName = ProgressPrimitive.Root.displayName;
+Progress.displayName = ProgressRoot.displayName;
 
 export { Progress };

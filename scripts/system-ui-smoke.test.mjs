@@ -1057,6 +1057,39 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
 
+    // Verify the actual lazy Progress route, not the separate System metric bars.
+    await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
+    const progress = await evaluate(`[...document.querySelectorAll('main [data-showcase-family]')].map(tile => {
+      const family = tile.dataset.showcaseFamily;
+      const tracks = tile.querySelectorAll('[role="progressbar"]');
+      const track = tracks[0], fill = track?.firstElementChild;
+      const style = fill && ['angular-corner', 'default'].includes(family) ? getComputedStyle(fill) : null;
+      const geometry = style ? {
+        width: parseFloat(style.width),
+        height: parseFloat(style.height),
+        offset: new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform).m41,
+        overflow: getComputedStyle(track).overflowX,
+      } : null;
+      return {
+        family,
+        tracks: tracks.length,
+        aria: ['label', 'valuemin', 'valuemax', 'valuenow', 'valuetext'].map(name => track?.getAttribute('aria-' + name)),
+        geometry,
+      };
+    })`);
+    assert.deepEqual(progress.map(row => row.family), [...VERSIONS], 'Progress must mount every canonical family');
+    for (const { family, tracks, aria, geometry } of progress) {
+      assert.equal(tracks, 1, family + ': expected one progressbar role');
+      assert.deepEqual(aria, [family.replaceAll('-', ' ') + ' objective progress', '0', '20', '13', '13 of 20 objectives'], family);
+      if (family === 'angular-corner' || family === 'default') {
+        assert.ok(geometry && geometry.width > 0 && geometry.height > 0 && geometry.overflow === 'hidden',
+          family + ': missing clipped Progress fill geometry');
+        assert.ok(Math.abs(geometry.offset + geometry.width * .35) <= 1,
+          family + ': expected 65% visible fill: ' + JSON.stringify(geometry));
+      }
+    }
+    console.log('PASS: real Progress ranges in 21 families and 65% fill geometry in Angular Corner and Default');
+
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');
     if (fontWarnings.length) console.log('Optional Google Fonts unavailable: ' + fontWarnings.join('; '));
