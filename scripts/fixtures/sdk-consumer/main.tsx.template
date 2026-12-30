@@ -84,6 +84,11 @@ function Consumer() {
   const [submits, setSubmits] = useState(0);
   const [resets, setResets] = useState(0);
   const [disabledClicks, setDisabledClicks] = useState(0);
+  const [explicitAlertActions, setExplicitAlertActions] = useState(0);
+  const [labeledAlertOpen, setLabeledAlertOpen] = useState(false);
+  const [labeledAlertChanges, setLabeledAlertChanges] = useState<boolean[]>([]);
+  const [labeledAlertEscapes, setLabeledAlertEscapes] = useState(0);
+  const labeledAlertFocus = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState('alpha');
   const [radio, setRadio] = useState('first');
   const [inventorySelection, setInventorySelection] = useState<string|null>('map');
@@ -168,6 +173,7 @@ function Consumer() {
             <AlertDialog.Title>Explicit confirmation</AlertDialog.Title>
             <AlertDialog.Description>Cancel this example.</AlertDialog.Description>
           </AlertDialog.Header>
+          <AlertDialog.Action id="alert-explicit-action" onClick={()=>setExplicitAlertActions(n=>n+1)}>Confirm example</AlertDialog.Action>
           <AlertDialog.Cancel id="alert-explicit-cancel">Cancel</AlertDialog.Cancel>
         </section>
       </AlertDialog.Content>
@@ -182,15 +188,23 @@ function Consumer() {
       </AlertDialog.Content>
     </AlertDialog>
 
-    <AlertDialog version="angular-corner">
+    <AlertDialog version="angular-corner" open={labeledAlertOpen} onOpenChange={open=>{
+      setLabeledAlertOpen(open);setLabeledAlertChanges(changes=>[...changes,open]);
+    }}>
       <AlertDialog.Trigger asChild><button id="alert-labeled-trigger" type="button">Open custom labeled alert</button></AlertDialog.Trigger>
-      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}>
+      <AlertDialog.Content asChild ref={node=>{if(node)node.dataset.contentRef=node.tagName;}}
+        onOpenAutoFocus={event=>{event.preventDefault();labeledAlertFocus.current?.focus({preventScroll:true});}}
+        onEscapeKeyDown={event=>{event.preventDefault();setLabeledAlertEscapes(n=>n+1);}}>
         <section id="alert-labeled-host" aria-label="Custom confirmation" data-caller-host="labeled" ref={node=>{if(node)node.dataset.callerRef=node.tagName;}}>
           <p>Custom host label.</p>
           <AlertDialog.Cancel id="alert-labeled-cancel">Cancel</AlertDialog.Cancel>
+          <button id="alert-labeled-initial-focus" type="button" ref={labeledAlertFocus}>Review example</button>
         </section>
       </AlertDialog.Content>
     </AlertDialog>
+    <output id="alert-explicit-actions">{explicitAlertActions}</output>
+    <output id="alert-labeled-changes">{JSON.stringify(labeledAlertChanges)}</output>
+    <output id="alert-labeled-escapes">{labeledAlertEscapes}</output>
 
     <Select version="default" value={selected} onValueChange={setSelected}>
       <Select.Trigger id="select-trigger" aria-label="Choose option"><Select.Value /></Select.Trigger>

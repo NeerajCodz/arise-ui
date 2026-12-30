@@ -387,22 +387,109 @@ async function main() {
         await evaluate('(()=>{const key='+JSON.stringify(probeSymbol)+';window[key]?.stop();delete window[key];})()');
       }
       const config={role:'alertdialog',title,description,shape};
-      assertOverlaySnapshot(first,config);
-      await poll('actual asChild alert paint, host, both refs and least destructive focus '+kind,async()=>{
+      const expectedFocus=kind==='labeled'?'#alert-labeled-initial-focus':cancel;
+      const assertPaintAndHost=async()=>{
         assertOverlaySnapshot(await read(),{...config,paint:true});
         const state=await evaluate(`(() => {
-          const el=document.querySelector(${JSON.stringify(host)}),cancel=document.querySelector(${JSON.stringify(cancel)});
+          const el=document.querySelector(${JSON.stringify(host)}),focus=document.querySelector(${JSON.stringify(expectedFocus)});
           return {same:el===document.querySelector('[role=alertdialog][data-state=open]'),tag:el?.tagName,
             caller:el?.dataset.callerHost,callerRef:el?.dataset.callerRef,contentRef:el?.dataset.contentRef,
-            cancelFocused:cancel===document.activeElement};
+            expectedFocused:!!focus&&el?.contains(focus)&&focus===document.activeElement};
         })()`);
-        assert.deepEqual(state,{same:true,tag:'SECTION',caller:kind,callerRef:'SECTION',contentRef:'SECTION',cancelFocused:true});
+        assert.deepEqual(state,{same:true,tag:'SECTION',caller:kind,callerRef:'SECTION',contentRef:'SECTION',expectedFocused:true});
         return true;
+      };
+      const waitClosed=mechanism=>poll('actual asChild alert '+mechanism+' and focus return '+kind,async()=>{
+        assertOverlayClosed(await read());return true;
       },health);
-      await click(cancel);
-      await poll('actual asChild alert cancellation and focus return '+kind,async()=>{assertOverlayClosed(await read());return true;},health);
+      assertOverlaySnapshot(first,config);
+      await poll('actual asChild alert paint, host, both refs and expected autofocus '+kind,assertPaintAndHost,health);
+      if(kind==='explicit') {
+        const action='#alert-explicit-action';
+        assert.equal(await evaluate(`(() => {
+          const modal=document.querySelector(${JSON.stringify(host)}),action=document.querySelector(${JSON.stringify(action)}),
+            cancel=document.querySelector(${JSON.stringify(cancel)});
+          return !!(action&&cancel&&!action.disabled&&!cancel.disabled&&modal?.contains(action)&&modal.contains(cancel)&&
+            (action.compareDocumentPosition(cancel)&Node.DOCUMENT_POSITION_FOLLOWING));
+        })()`),true,'Cancel autofocus must beat an earlier enabled Action');
+        assert.equal(await text('alert-explicit-actions'),'0');
+        // A fullscreen backdrop's center may lie inside the modal. Prove the
+        // actual hit is a unique visible open backdrop at an outside corner.
+        const outsideProbe='__arisePackedAlertOutside';
+        const point=await evaluate(`(() => {
+          const modal=document.querySelector(${JSON.stringify(host)}),key=${JSON.stringify(outsideProbe)};
+          if(!modal||window[key])throw Error('Missing modal or colliding outside pointer witness');
+          const box=modal.getBoundingClientRect();
+          const backdrops=[...document.querySelectorAll('[data-state="open"]')].filter(el=>{
+            const s=getComputedStyle(el),r=el.getBoundingClientRect();
+            return el!==modal&&!modal.contains(el)&&s.position==='fixed'&&s.display!=='none'&&s.visibility==='visible'&&
+              Number(s.opacity)>0&&s.pointerEvents!=='none'&&r.left<=1&&r.top<=1&&r.right>=innerWidth-1&&r.bottom>=innerHeight-1;
+          });
+          if(backdrops.length!==1)throw Error('Expected one actual outside hit backdrop');
+          const backdrop=backdrops[0];
+          const corner=[[2,2],[innerWidth-3,2],[2,innerHeight-3],[innerWidth-3,innerHeight-3]].find(([x,y])=>
+            (x<box.left||x>box.right||y<box.top||y>box.bottom)&&backdrop.contains(document.elementFromPoint(x,y)));
+          if(!corner)throw Error('No hit-tested point outside actual modal');
+          const abort=new AbortController();
+          let witnessed=false;
+          document.addEventListener('pointerdown',event=>{witnessed=event.isTrusted&&backdrop.contains(event.target)&&
+            !modal.contains(event.target)&&event.clientX===corner[0]&&event.clientY===corner[1];},
+          {capture:true,once:true,signal:abort.signal});
+          window[key]={read:()=>witnessed,stop:()=>abort.abort()};
+          return {x:corner[0],y:corner[1]};
+        })()`);
+        try {
+          await send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
+          await send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
+          await settle();
+          assert.equal(await evaluate('window['+JSON.stringify(outsideProbe)+']?.read()'),true,'trusted outside pointer must reach the backdrop');
+          await assertPaintAndHost();
+          assert.equal(await text('alert-explicit-actions'),'0','outside pointer must not confirm');
+        } finally {
+          await evaluate('(()=>{const key='+JSON.stringify(outsideProbe)+';window[key]?.stop();delete window[key];})()');
+        }
+        await click(cancel);
+        await waitClosed('cancellation');
+        assert.equal(await text('alert-explicit-actions'),'0','Cancel must not confirm');
+        const reopen=async mechanism=>{
+          await click(trigger);
+          const opening=await poll('real re-opened asChild alert for '+mechanism,async()=>{
+            const state=await read();return state.open?state:null;
+          },health);
+          assertOverlaySnapshot(opening,config);
+          await poll('real alert host and autofocus before '+mechanism,assertPaintAndHost,health);
+        };
+        await reopen('default Escape');
+        await key('Escape','Escape',27);
+        await waitClosed('default Escape');
+        assert.equal(await text('alert-explicit-actions'),'0','Escape must not confirm');
+        await reopen('synthetic Action');
+        await click(action);
+        await waitText('alert-explicit-actions','1');
+        await waitClosed('synthetic Action');
+        assert.equal(await text('alert-explicit-actions'),'1','Action must confirm exactly once');
+      } else {
+        if(kind==='labeled') {
+          assert.equal(await evaluate(`(() => {
+            const cancel=document.querySelector(${JSON.stringify(cancel)}),target=document.querySelector(${JSON.stringify(expectedFocus)});
+            return !!(cancel&&target&&(cancel.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));
+          })()`),true,'custom autofocus must beat an earlier Cancel');
+          assert.equal(await text('alert-labeled-changes'),'[true]');
+          assert.equal(await text('alert-labeled-escapes'),'0');
+          await key('Escape','Escape',27);
+          await waitText('alert-labeled-escapes','1');
+          await assertPaintAndHost();
+          assert.equal(await text('alert-labeled-changes'),'[true]','prevented Escape must not request controlled close');
+        }
+        await click(cancel);
+        await waitClosed('cancellation');
+        if(kind==='labeled') {
+          assert.equal(await text('alert-labeled-changes'),'[true,false]','controlled alert must request exactly one open and close');
+          assert.equal(await text('alert-labeled-escapes'),'1');
+        }
+      }
     }
-    console.log('PASS: packed AlertDialog explicit/fallback labels preserve custom Content host and refs, Cancel focus and return');
+    console.log('PASS: packed AlertDialog explicit/fallback/custom labels, caller host and both refs, backdrop blocking, autofocus, Escape, controlled Cancel and Action');
     await click('#select-trigger');
     const selectListId=await poll('actual linked Select option menu',()=>evaluate(`(()=>{const trigger=document.getElementById('select-trigger');const id=trigger?.getAttribute('aria-controls');const list=id&&document.getElementById(id);return list?.getAttribute('role')==='listbox'&&list.getAttribute('data-state')==='open'&&[...list.querySelectorAll('[role=option]')].some(option=>option.textContent.trim()==='Beta')?id:null;})()`),health);
     await click('[id='+JSON.stringify(selectListId)+'][role=listbox] [role=option]','Beta');await waitText('select-value','beta');
