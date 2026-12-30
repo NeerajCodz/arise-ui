@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { TabsPrimitive } from '../_base/tabs';
 import { cn } from '@/lib/utils';
+import { preserveSelectedIrisCallerInk } from './_selected-iris-ink';
 import { quantumGateEffectsClass, type QuantumGateEffects } from './_effects';
 
 
@@ -29,7 +30,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(quantumGateEffectsClass(effects), 
-      'inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--qg-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--qg-iris-1)] data-[state=active]:text-[var(--qg-bg)] data-[state=active]:shadow-sm ',
+      preserveSelectedIrisCallerInk('inline-flex items-center justify-center whitespace-nowrap px-4 py-2 text-sm font-sans font-bold uppercase tracking-wider ring-offset-[var(--qg-bg)] transition-all arise-forced-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--qg-iris-1)] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-[var(--qg-iris-1)] data-[state=active]:text-[var(--qg-iris-1-foreground)] data-[state=active]:shadow-sm ', className, props.asChild ? props.children : undefined),
       className
     )}
     style={{ } as React.CSSProperties}

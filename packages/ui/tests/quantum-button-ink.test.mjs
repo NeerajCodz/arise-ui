@@ -38,3 +38,124 @@ test('QuantumGate inverse and link labels use readable existing inks with effect
   }
   assert.ok(contrast(rgb('--qg-iris-2'), base) >= 4.5);
 });
+
+// The selected iris is a solid family paint, not the bright document accent.
+// Resolve the classes from real lazy SSR hosts using the same locked Tailwind
+// compiler that generates the SDK CSS, rather than comparing arbitrary tokens.
+test('Quantum selected checkbox, tab and gallery toggle ink contrasts against its actual compiled solid fill', { timeout: 60000 }, async () => {
+  const { createElement: h } = await import('react');
+  const { renderToPipeableStream } = await import('react-dom/server');
+  const { compile } = await import('tailwindcss');
+  const { register } = await import('tsx/esm/api');
+  const loader = register({ namespace: 'arise-quantum-selected-ink' });
+  try {
+    const entry = read('src/ui/index.ts');
+    assert.match(entry, /export \{ default as Checkbox \} from '\.\/handlers\/checkbox'/);
+    assert.match(entry, /export \{ default as Tabs \} from '\.\/handlers\/tabs'/);
+    const { default: Checkbox } = await loader.import('../../../src/ui/handlers/checkbox.tsx', import.meta.url);
+    const { default: Tabs } = await loader.import('../../../src/ui/handlers/tabs.tsx', import.meta.url);
+    const { Toggle } = await loader.import('../../../src/ui/handlers/toggle.tsx', import.meta.url);
+    const { ToggleGroup, ToggleGroupItem } = await loader.import('../../../src/ui/handlers/toggle-group.tsx', import.meta.url);
+    const { getVersionCssVariables } = await loader.import('../../../src/ui/core/version-token-loader.ts', import.meta.url);
+    const { renderPipeableToString } = await loader.import('../../../src/ui/core/__tests__/render-pipeable.ts', import.meta.url);
+    const version = 'quantum-gate';
+    const checkbox = (uiType, id, props = {}) => h(Checkbox, {version, uiType, effects:'off', id, 'aria-label':id, defaultChecked:true, ...props});
+    const markup = await renderPipeableToString(h('div', null,
+      ...['default','solid','outline'].map(type => checkbox(type,'checkbox-'+type)),
+      checkbox('tinted','checkbox-fallback'),
+      checkbox('default','checkbox-off',{defaultChecked:false}),
+      checkbox('neutral','checkbox-neutral'),
+      checkbox('default','checkbox-caller',{className:'data-[state=checked]:text-(--qg-custom-ink)',style:{'--qg-custom-ink':'#fff'}}),
+      h(Tabs,{version,defaultValue:'a',effects:'off'},h(Tabs.List,null,
+        h(Tabs.Trigger,{value:'a',id:'tab-on'},'Selected tab'),
+        h(Tabs.Trigger,{value:'b',id:'tab-off'},'Other tab'))),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,null,
+        h(Tabs.Trigger,{value:'a',asChild:true,className:'data-[state=active]:text-[var(--qg-custom-ink)]'},h('button',{id:'tab-caller',style:{'--qg-custom-ink':'#fff'}},'Caller tab')))),
+      h(Toggle,{version,defaultPressed:true,id:'toggle-on',size:'default',effects:'off'},'Selected toggle'),
+      h(Toggle,{version,defaultPressed:false,id:'toggle-off',size:'default'},'Other toggle'),
+      h(Toggle,{version,defaultPressed:true,size:'default',asChild:true,className:'data-[state=on]:text-[var(--qg-custom-ink)]'},h('button',{id:'toggle-caller',style:{'--qg-custom-ink':'#fff'}},'Caller toggle')),
+      checkbox('default','checkbox-explicit',{className:'data-[state=checked]:text-(--qg-custom-ink)!',style:{'--qg-custom-ink':'#fff'}}),
+      checkbox('default','checkbox-inline',{style:{color:'#abcdef'}}),
+      h(Tabs,{version,defaultValue:'a'},h(Tabs.List,null,
+        h(Tabs.Trigger,{value:'a',asChild:true},h('button',{id:'tab-child-caller',className:'data-[state=active]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child tab')))),
+      h(Toggle,{version,defaultPressed:true,size:'default',asChild:true},h('button',{id:'toggle-child-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child toggle')),
+      h(ToggleGroup,{version,type:'multiple',defaultValue:['a','caller','child'],size:'default'},
+        h(ToggleGroupItem,{value:'a',id:'group-on'},'Selected group item'),
+        h(ToggleGroupItem,{value:'b',id:'group-off'},'Other group item'),
+        h(ToggleGroupItem,{value:'caller',id:'group-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff'}},'Caller group item'),
+        h(ToggleGroupItem,{value:'child',asChild:true},h('button',{id:'group-child-caller',className:'data-[state=on]:text-[var(--qg-custom-ink)]',style:{'--qg-custom-ink':'#fff',color:'#abcdef'}},'Child group item')))
+    ),renderToPipeableStream,15000,'Quantum selected ink SSR timed out');
+    assert.doesNotMatch(markup,/Failed to load/);
+    const button = id => {
+      const tags = [...markup.matchAll(/<button\b[^>]*>/g)].map(match => match[0]).filter(tag => tag.includes(`id="${id}"`));
+      assert.equal(tags.length,1,id+' renders exactly one native button');
+      return tags[0];
+    };
+    const classes = id => button(id).match(/class="([^"]+)"/)[1].split(/\s+/);
+    const vars = getVersionCssVariables(version);
+    const colorRule = (css,selector,property) => {
+      // Tailwind's unminified compilation nests data/hover selectors inside
+      // one utility rule; only accept an opaque var() declaration for paint.
+      const rules = css.split(/\n(?=\.)/).filter(rule => rule.includes(selector));
+      const matches = rules.flatMap(rule => [...rule.matchAll(new RegExp(`^\\s+${property}: var\\((--[^)]+)\\);$`,'gm'))]);
+      assert.equal(matches.length,1,selector+' '+property+' in '+css);
+      return matches[0][1];
+    };
+    const cases = [
+      ...['default','solid','outline','fallback'].map(type => ['checkbox-'+type,'checked','aria-checked="true"',3]),
+      ['tab-on','active','aria-selected="true"',4.5],
+      ['toggle-on','on','aria-pressed="true"',4.5],
+      ['group-on','on','aria-pressed="true"',4.5],
+    ];
+    for(const [id,state,aria,minimum] of cases) {
+      const tag=button(id);
+      assert.ok(tag.includes(`data-state="${state}"`) && tag.includes(aria),tag);
+      assert.match(tag,/type="button"/);
+      const compiled=(await compile('@tailwind utilities;')).build(classes(id));
+      const selector=`&[data-state="${state}"]`;
+      const fill=colorRule(compiled,selector,'background-color');
+      const ink=colorRule(compiled,selector,'color');
+      assert.equal(fill,'--qg-iris-1',id+' keeps the actual iris fill');
+      assert.match(vars[fill],/^hsl\(/);
+      assert.match(vars[ink],/^hsl\(/);
+      const ratio=contrast(rgb(fill),rgb(ink));
+      assert.ok(ratio>=minimum,`${id}: ${ink} on ${fill} = ${ratio.toFixed(2)}:1, required ${minimum}:1`);
+      assert.equal(ink,'--qg-iris-1-foreground',id+' uses paired iris ink, not the document palette');
+      if(state==='on') {
+        // On and hover have equal class+pseudo/attribute specificity. The
+        // locked compiler emits selected data-state after hover, for both
+        // paint declarations. There must be no competing active paint.
+        assert.equal(colorRule(compiled,'&:hover','background-color'),'--qg-surface');
+        assert.equal(colorRule(compiled,'&:hover','color'),'--text-primary');
+        assert.ok(compiled.lastIndexOf(selector)>compiled.lastIndexOf('&:hover'),id+' selected paint wins hover');
+        const activeRules=compiled.split(/\n(?=\.)/).filter(rule=>rule.includes('&:active {'));
+        assert.ok(activeRules.every(rule=>!/^\s+(?:background-color|color):/m.test(rule)),id+' no conflicting active paint');
+      }
+      if(state==='on'||state==='active') assert.ok(classes(id).includes('arise-forced-focus'),id+' retains forced-colors focus fallback');
+    }
+    for(const [id,state,aria] of [['checkbox-off','unchecked','aria-checked="false"'],['tab-off','inactive','aria-selected="false"'],['toggle-off','off','aria-pressed="false"'],['group-off','off','aria-pressed="false"']]) {
+      assert.ok(button(id).includes(`data-state="${state}"`) && button(id).includes(aria),id+' retains unselected semantics');
+    }
+    // The checked neutral variant has a different selected fill, so it must
+    // not inherit the purple iris's selected ink.
+    const neutral=(await compile('@tailwind utilities;')).build(classes('checkbox-neutral'));
+    assert.equal(colorRule(neutral,'&[data-state="checked"]','background-color'),'--text-secondary');
+    assert.equal(colorRule(neutral,'&[data-state="checked"]','color'),'--qg-bg');
+    for(const [id,state] of [['checkbox-caller','checked'],['tab-caller','active'],['toggle-caller','on'],['group-caller','on'],['tab-child-caller','active'],['toggle-child-caller','on'],['group-child-caller','on']]) {
+      const css=(await compile('@tailwind utilities;')).build(classes(id));
+      const selector=`&[data-state="${state}"]`;
+      const callerClass=classes(id).find(cls=>cls.endsWith('--qg-custom-ink)')||cls.endsWith('--qg-custom-ink)]'));
+      assert.ok(callerClass,id+' preserves ordinary caller class');
+      const historical=callerClass.replace('--qg-custom-ink','--qg-bg');
+      const oldCss=(await compile('@tailwind utilities;')).build([historical,callerClass]);
+      assert.ok(oldCss.indexOf('color: var(--qg-bg);')<oldCss.indexOf('color: var(--qg-custom-ink);'),id+' ordinary caller historically won');
+      const winning=css.split(/\n(?=\.)/).filter(rule=>rule.includes(selector))
+        .flatMap(rule=>[...rule.matchAll(/^\s+color: var\((--[^)]+)\);$/gm)]).at(-1)?.[1];
+      assert.equal(winning,'--qg-custom-ink',id+' preserves the historical ordinary caller winner');
+      assert.match(button(id),/style="--qg-custom-ink:#fff/);
+    }
+    const explicit=(await compile('@tailwind utilities;')).build(classes('checkbox-explicit'));
+    assert.match(explicit,/color: var\(--qg-custom-ink\) !important;/,'explicit caller important ink stays authoritative');
+    for(const id of ['checkbox-inline','tab-child-caller','toggle-child-caller','group-child-caller']) assert.match(button(id),/color:#abcdef/,'actual host inline color preserved: '+id);
+  } finally { await loader.unregister(); }
+});
