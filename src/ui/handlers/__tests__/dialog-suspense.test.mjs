@@ -35,3 +35,22 @@ test('AlertDialog asChild retains one caller host and fallback labels use Radix 
  assert.match(b,/<AlertDialogPrimitive.Title className="sr-only">\{ariaLabel\?\.trim\(\) \|\| "Confirmation"\}<\/AlertDialogPrimitive.Title>/); assert.match(b,/slotProps\?\.\["aria-label"\] \?\? props\["aria-label"\]/);assert.match(b,/<AlertDialogPrimitive.Description className="sr-only">Confirm or cancel this action.<\/AlertDialogPrimitive.Description>/);
  assert.match(b,/<AlertDialogContentHandler[\s\S]*?\{\.\.\.props\}\s*>\s*\{content\}\s*<\/AlertDialogContentHandler>/);assert.doesNotMatch(b,/aria-labelledby=\{|aria-describedby=\{|React.useId\(|fallbackTitleId|fallbackDescriptionId/);
 });
+test('Alert Cancel registration isolates owner detach and preserves callback cleanup', async()=>{
+  const {registerAlertCancelRef}=await import('../../components/_base/alert-cancel-ref.ts');
+  const registration={current:null}, first={current:null}, second={current:null};
+  const firstNode={}, secondNode={}, events=[], objectRef={current:null};
+  const caller=node=>{events.push(['attach',node]);return ()=>events.push(['cleanup',node]);};
+  const cleanup=registerAlertCancelRef(registration,first,caller,firstNode);
+  assert.equal(registration.current,firstNode);assert.equal(first.current,firstNode);assert.equal(typeof cleanup,'function');
+  registerAlertCancelRef(registration,second,objectRef,secondNode);assert.equal(registration.current,secondNode);assert.equal(objectRef.current,secondNode);
+  cleanup();assert.equal(first.current,null);assert.equal(registration.current,secondNode);assert.deepEqual(events,[['attach',firstNode],['cleanup',firstNode]]);
+  registerAlertCancelRef(registration,second,objectRef,null);assert.equal(second.current,null);assert.equal(objectRef.current,null);assert.equal(registration.current,null);
+});
+test('Alert Cancel legacy callback gets null without clearing another mounted Cancel',async()=>{
+  const {registerAlertCancelRef}=await import('../../components/_base/alert-cancel-ref.ts');
+  const registration={current:null}, first={current:null}, second={current:null};
+  const firstNode={}, secondNode={}, events=[], objectRef={current:null}; const legacy=node=>{events.push(node);};
+  assert.equal(registerAlertCancelRef(registration,first,legacy,firstNode),undefined);registerAlertCancelRef(registration,second,objectRef,secondNode);
+  assert.equal(registerAlertCancelRef(registration,first,legacy,null),undefined);assert.deepEqual(events,[firstNode,null]);assert.equal(first.current,null);assert.equal(registration.current,secondNode);
+  registerAlertCancelRef(registration,second,objectRef,null);assert.equal(registration.current,null);
+});

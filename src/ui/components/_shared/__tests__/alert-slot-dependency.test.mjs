@@ -94,7 +94,7 @@ for (const [mode, sibling] of [['production false sibling', false], ['developmen
   });
 
   for (const [name, slot] of [['alert', alertSlot], ['dialog', dialogSlot]]) {
-    test('installed primitive Slot recognizes ' + name + ' copy with ' + mode, () => {
+    test('characterize installed primitive Slot with ' + name + ' copy and ' + mode, () => {
       const a = slot.Slottable.__radixId;
       const p = primitiveSlot.Slottable.__radixId;
       console.log('Exact Slot relationships', {
@@ -110,7 +110,7 @@ for (const [mode, sibling] of [['production false sibling', false], ['developmen
   }
 }
 
-test('installed raw AlertDialog asChild SSR places its modal role on the caller host', () => {
+test('characterize installed raw AlertDialog asChild SSR host projection', () => {
   // Raw open Content renders on the server without mounting a Portal.
   // This isolates upstream behavior; the packed client canary stays intact.
   characterizeProjection(() => renderToStaticMarkup(el(Alert.Root, { open: true },

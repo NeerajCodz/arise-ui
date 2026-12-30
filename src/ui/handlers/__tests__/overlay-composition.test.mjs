@@ -243,3 +243,17 @@ test('filled and selected angular and pill overlays retain contrast against actu
     }
   }
 });
+test('all Arise AlertDialog families use a single isolated real Dialog facade',()=>{
+ const facade=read('components/_base/alert-dialog-primitives.tsx');
+ assert.match(read('components/_base/alert-dialog.tsx'),/import \* as AlertDialogPrimitive from '\.\/alert-dialog-primitives'/);
+ assert.match(read('components/_base/radix-bridge.ts'),/export \* as AlertDialogPrimitive from '\.\/alert-dialog-primitives'/);
+ assert.match(read('handlers/alert-dialog.tsx'),/import \* as AlertDialogPrimitive from "\.\.\/components\/_base\/alert-dialog-primitives"/);
+ for(const family of VERSIONS) {const s=read('components/'+family+'/alert-dialog.tsx');assert.match(s,/from ['"](?:\.\.\/|@\/ui\/components\/)_base\/alert-dialog['"]/,family);assert.doesNotMatch(s,/from ['"]@radix-ui\/react-alert-dialog['"]/,family);}
+ assert.equal((facade.match(/DialogPrimitive\.createDialogScope\(\)/g)??[]).length,1);assert.equal((facade.match(/const scope = useAlertDialogScope\(undefined\)/g)??[]).length,9);
+ assert.match(facade,/<DialogPrimitive.Root \{\.\.\.scope\} \{\.\.\.props\} modal=\{true\} \/>/);assert.match(facade,/<DialogPrimitive.Portal \{\.\.\.scope\} \{\.\.\.props\} \/>/);
+ assert.match(facade,/<DialogPrimitive.WarningProvider contentName="AlertDialogContent" titleName="AlertDialogTitle" docsSlug="alert-dialog">/);
+ assert.match(facade,/<DialogPrimitive.Content\s+role="alertdialog"\s+\{\.\.\.scope\}\s+\{\.\.\.props\}[\s\S]*?>\s*\{children\}\s*<\/DialogPrimitive.Content>/);
+ assert.match(facade,/onOpenAutoFocus=\{event => \{\s*onOpenAutoFocus\?\.\(event\);\s*if \(!event.defaultPrevented\) \{\s*event.preventDefault\(\);\s*cancelRef.current\?\.focus\(\{ preventScroll: true \}\)/);
+ assert.match(facade,/onPointerDownOutside=\{event => event.preventDefault\(\)\}/);assert.match(facade,/onInteractOutside=\{event => event.preventDefault\(\)\}/);assert.doesNotMatch(facade,/onEscapeKeyDown=|onCloseAutoFocus=|<Slottable\b/);
+ assert.match(facade,/<DialogPrimitive.Close \{\.\.\.scope\} \{\.\.\.props\} ref=\{ref\} \/>/);assert.match(facade,/<DialogPrimitive.Close \{\.\.\.scope\} \{\.\.\.props\} ref=\{composedRef\} \/>/);
+});

@@ -1,5 +1,5 @@
 export * as AccordionPrimitive from '@radix-ui/react-accordion';
-export * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+export * as AlertDialogPrimitive from './alert-dialog-primitives';
 export * as AspectRatioPrimitive from '@radix-ui/react-aspect-ratio';
 export * as AvatarPrimitive from '@radix-ui/react-avatar';
 export * as CheckboxPrimitive from '@radix-ui/react-checkbox';
