@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+// Register the related range-motion source and browser-oracle contracts in
+// the existing normal CI motion source suite; the browser tests remain real
+// separate acceptance gates.
+import './progress-motion.test.mjs';
+import './progress-motion-browser.test.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
