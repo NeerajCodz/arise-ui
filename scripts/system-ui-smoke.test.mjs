@@ -11,6 +11,7 @@ import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './o
 import { assertBrowserOutline, assertBrowserFont, outlineWitnesses, outlinePoints, assertOutlinePixels, assertNaturalEdgeContrast, assertActualNormalPaint, assertForcedFocus, svgStrokeWitnesses, assertBrowserSvgStroke } from './outline-pixel-contract.mjs';
 import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
+import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -810,12 +811,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
 
     await viewport(1440);
     await setMedia(false, false);
+    const { identifier: routeMotionScript } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + recordRouteMotion.toString() + ')()' });
     const navigation = await send('Page.navigate', { url: origin + '/ui/system' });
     assert.ok(!navigation.errorText, navigation.errorText);
     await poll('System UI and both progress bars', () => evaluate('document.querySelector(".arise-system-preview h1")?.textContent === "System UI" && document.querySelectorAll(".arise-system-preview [role=progressbar]").length === 2'));
     await delay(400);
     await captureTop(1440);
     await checkFrameState('on', false, false);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: routeMotionScript });
+    await assertGalleryRouteMotion({ evaluate, click, poll, settle, setMedia });
+    console.log('PASS: brief gallery route entrance, immediate route replacement and reduced-motion navigation');
 
     const dismiss = 'button[aria-label="Dismiss sample briefing"]';
     const restore = '.arise-system-preview__controls button:not([aria-pressed])';

@@ -1,5 +1,5 @@
 import { Box, Layers, Layout } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useState } from 'react';
 import { Link, Route, BrowserRouter as Router, Routes, useLocation } from 'react-router-dom';
 import { ElementsGallery, PanelsGallery } from '@/pages/legacy';
 
@@ -8,6 +8,7 @@ import { AccordionShowcase, AlertDialogShowcase, AlertShowcase, AnalogClockShowc
 import { ShowcaseIndex } from '@/pages/showcases/ShowcaseIndex';
 import { SystemShowcase } from '@/pages/showcases/compositions/SystemShowcase';
 import './gallery-chrome.css';
+import './gallery-route-motion.css';
 
 const showcaseRoutes = [
   // Compositions
@@ -104,6 +105,14 @@ const Navigation = () => {
 };
 
 const AppContent = () => {
+  const { pathname } = useLocation();
+  const route = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  const [entry, setEntry] = useState({ route, navigating: false });
+
+  // Update before committing the next route, never through an exit delay.
+  // Replacing the keyed element replays the entrance only on a path change.
+  if (entry.route !== route) setEntry({ route, navigating: true });
+
   return (
     <div className="min-h-screen pb-12 flex flex-col items-center arise-docs-app">
       <div
@@ -117,30 +126,25 @@ const AppContent = () => {
       <Navigation />
 
       <main className="arise-docs-main w-full flex flex-col items-center relative z-10">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={window.location.pathname}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.3 }}
-            className="w-full flex flex-col items-center"
-          >
-            <Routes>
-              <Route path="/" element={<ShowcaseIndex />} />
-              <Route path="/panels" element={<PanelsGallery />} />
-              <Route path="/elements" element={<ElementsGallery />} />
-              <Route path="/ui" element={<ShowcaseIndex />} />
-              <Route path="/showcases" element={<ShowcaseIndex />} />
+        <div
+          key={route}
+          data-enter={entry.navigating ? '' : undefined}
+          className="arise-gallery-route w-full flex flex-col items-center"
+        >
+          <Routes>
+            <Route path="/" element={<ShowcaseIndex />} />
+            <Route path="/panels" element={<PanelsGallery />} />
+            <Route path="/elements" element={<ElementsGallery />} />
+            <Route path="/ui" element={<ShowcaseIndex />} />
+            <Route path="/showcases" element={<ShowcaseIndex />} />
 
-              {/* New showcase routes with version grid */}
-              {showcaseRoutes.map(({ slug, element }) => [
-                <Route key={`ui-${slug}`} path={`/ui/${slug}`} element={element} />,
-                <Route key={`showcases-${slug}`} path={`/showcases/${slug}`} element={element} />,
-              ])}
-            </Routes>
-          </motion.div>
-        </AnimatePresence>
+            {/* New showcase routes with version grid */}
+            {showcaseRoutes.map(({ slug, element }) => [
+              <Route key={`ui-${slug}`} path={`/ui/${slug}`} element={element} />,
+              <Route key={`showcases-${slug}`} path={`/showcases/${slug}`} element={element} />,
+            ])}
+          </Routes>
+        </div>
       </main>
 
       <style>{`
