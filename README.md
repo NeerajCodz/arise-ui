@@ -39,6 +39,18 @@ supplies its visual treatment. This source export targets the unpublished
 isolated consumer and browser verification passes. This does not establish a
 published package or general SDK component/family parity.
 
+### Resource measurements
+
+Open **Progress** in the gallery and scroll to the **Resource Meter Lab**.
+Arise's distinct default-only `Meter` compound (`Meter.Label`, `Meter.Value`,
+`Meter.Track`, `Meter.Indicator`, also available as named parts) uses the
+same locked Vercel UI SDK to display a finite reading rather than task
+completion. Give it a visible label or accessible name and a finite value
+inside its increasing range; invalid readings throw rather than clamp into
+a different accessible value. The root and track/indicator use DIV refs;
+label/value use SPAN refs. This remains a source export for the private
+preview, not a public release or a version-family claim.
+
 ## Verified private web SDK
 
 The showcase uses the `@arise-ui/ui` source alias. Separately, the unpublished
