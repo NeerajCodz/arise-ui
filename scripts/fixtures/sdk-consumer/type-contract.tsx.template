@@ -6,7 +6,7 @@ import {
   type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
-  Card, type CardProps, type CardComponentProps, type Version, Input,
+  Card, type CardProps, type CardComponentProps, type Version, Input, Switch,
 } from '@arise-ui/sdk-preview';
 
 type Same<A, B> = [A] extends [B] ? [B] extends [A] ? true : false : false;
@@ -116,6 +116,16 @@ export const multipleSlot = <Card version="tech-panel" asChild><section /><secti
 export const missingSlot = <Card version="tech-panel" asChild />;
 // @ts-expect-error Null is not a caller-owned element.
 export const nullSlot = <Card version="tech-panel" asChild>{null}</Card>;
+
+// The installed Switch is the dedicated Default-only native source, not the gallery handler.
+export const typedStaticSwitch = <Switch animated={false} name="mode" checked onCheckedChange={checked=>{const value: boolean=checked; void value;}}
+  ref={createRef<HTMLButtonElement>()} dir="rtl" />;
+// @ts-expect-error Other gallery families are not exported by the default-only SDK Switch.
+export const unsupportedSwitchVersion = <Switch version="angular-corner" />;
+// @ts-expect-error Native Switch motion is a boolean choice.
+export const invalidSwitchMotion = <Switch animated="false" />;
+// @ts-expect-error Switch ref must remain the actual native button.
+export const invalidSwitchRef = <Switch ref={createRef<HTMLDivElement>()} />;
 
 export const typedInput = <Input type="outline" htmlType="email" ref={createRef<HTMLInputElement>()}
   name="contact" inputMode="email" required />;

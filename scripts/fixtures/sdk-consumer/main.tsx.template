@@ -7,7 +7,7 @@ import {
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
-  Progress,
+  Progress, Switch,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -153,6 +153,25 @@ function HoloReconciliationCanary() {
       <HoloFixtureAction key="action" bind={bindings.action}/>
     </Card>
   </section>;
+}
+
+function SwitchMotionFixture() {
+  const cases = [
+    {id:'normal',animated:true},
+    {id:'static',animated:false},
+  ] as const;
+  const [states, setStates] = useState({normal:{checked:false,count:0},static:{checked:false,count:0}});
+  return <form id="switch-motion-fixture" aria-label="Controlled native Switch motion" style={{display:'grid',gap:'0.5rem'}}>
+    <button id="switch-motion-before" type="button">Before Switch controls</button>
+    {cases.map(({id,animated}) => <div key={id} style={{display:'flex',alignItems:'center',gap:'0.5rem'}}>
+      <label htmlFor={'switch-motion-'+id}>Switch {id}</label>
+      <Switch id={'switch-motion-'+id} name={id} value="yes" animated={animated}
+        checked={states[id].checked}
+        onCheckedChange={checked=>setStates(before=>({...before,[id]:{checked,count:before[id].count+1}}))}
+        ref={node=>{if(node)node.dataset.switchRef=node.tagName;}} />
+      <output id={'switch-motion-output-'+id}>{String(states[id].checked)}:{states[id].count}</output>
+    </div>)}
+  </form>;
 }
 
 const consumerQuest = [
@@ -532,6 +551,8 @@ function Consumer() {
     </section>
 
     <TerminalMutedControls />
+
+    <SwitchMotionFixture />
 
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>

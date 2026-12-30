@@ -12,10 +12,21 @@ export interface SwitchProps
     effects?: string;
 }
 
-const Switch = createHandler<SwitchProps & BaseUIProps>({
+const SwitchHandler = createHandler<SwitchProps & BaseUIProps>({
   componentName: "switch",
   exportName: "Switch"
 });
+
+const Switch = React.forwardRef<React.ComponentRef<typeof SwitchPrimitive.Root>, SwitchProps & BaseUIProps>(
+  ({ animated = true, asChild, ...props }, ref) => (
+    <SwitchHandler
+      {...props}
+      ref={ref}
+      asChild={asChild}
+      data-arise-switch-motion={asChild ? undefined : animated ? 'auto' : 'static'}
+    />
+  )
+);
 
 Switch.displayName = SwitchPrimitive.Root.displayName;
 

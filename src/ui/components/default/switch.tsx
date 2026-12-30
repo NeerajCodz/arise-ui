@@ -2,7 +2,9 @@ import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { SwitchBase, SwitchThumbBase, type SwitchBaseProps } from '../_base/switch';
 
-export interface SwitchProps extends SwitchBaseProps {}
+export interface SwitchProps extends SwitchBaseProps {
+  animated?: boolean;
+}
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
@@ -22,8 +24,9 @@ const getThumbSizeStyles = (size: string = 'md') => {
   }
 };
 
+// Keep the gallery handler's resolved marker when it renders this direct source.
 export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchBase>, SwitchProps>(
-  ({ className, size = 'md', ...props }, ref) => {
+  ({ className, size = 'md', animated = true, asChild, ...props }, ref) => {
     return (
       <SwitchBase
         ref={ref}
@@ -34,6 +37,8 @@ export const Switch = React.forwardRef<React.ComponentRef<typeof SwitchBase>, Sw
           getSizeStyles(size),
           className
         )}
+        asChild={asChild}
+        data-arise-switch-motion={asChild ? undefined : animated ? 'auto' : 'static'}
         {...props}
       >
         <SwitchThumbBase
