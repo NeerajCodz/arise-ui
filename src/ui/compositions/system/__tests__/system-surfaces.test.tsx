@@ -1,8 +1,8 @@
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { SystemShowcase } from '../../../../pages/showcases/compositions/SystemShowcase';
 import { SystemInventory, SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, SystemQuestPanel } from '../system-surfaces';
 import { getClipPath } from '../../../utils/clip-paths';
 
@@ -197,7 +197,17 @@ test('SystemInventory renders native grouped radios and one supplied detail', ()
   assert.equal([...named.matchAll(/\sname="grant-choice"/g)].length,2);
 });
 
-test('System gallery exposes static Field status Readiness as Meter and relay completion as Progress', () => {
+test('System gallery exposes static Field status Readiness as Meter and relay completion as Progress', async () => {
+  // Node SSR cannot load this one browser stylesheet; keep the real route entry and components.
+  const galleryStylesheet = new URL('../../../../pages/showcases/compositions/system-showcase.css', import.meta.url).href;
+  const assets = registerHooks({
+    load(url, context, nextLoad) {
+      return url === galleryStylesheet
+        ? { format: 'module', source: 'export {};', shortCircuit: true }
+        : nextLoad(url, context);
+    },
+  });
+  const { SystemShowcase } = await import('../../../../pages/showcases/compositions/SystemShowcase').finally(() => assets.deregister());
   const markup = renderToStaticMarkup(<MemoryRouter><SystemShowcase /></MemoryRouter>);
   const root = markup.match(/<div\b(?=[^>]*\brole="meter")[^>]*>/)?.[0];
   assert.ok(root, 'readiness reading must use the real read-only Meter, not a progressbar');
