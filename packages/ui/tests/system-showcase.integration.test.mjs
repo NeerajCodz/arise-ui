@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { categories } from '../../../src/pages/showcases/showcase-index-filter.ts';
 
 // Run from the repository root. These checks cover source wiring only;
 // runtime, accessibility, and visual behavior require a verified app build.
@@ -8,10 +9,11 @@ const read = (path) => readFileSync(path, 'utf8');
 
 test('System composition is discoverable via both existing showcase route aliases', () => {
   const router = read('apps/ui/src/router.tsx');
-  const gallery = read('src/pages/showcases/ShowcaseIndex.tsx');
   const registry = read('src/pages/showcases/index.ts');
 
-  assert.match(gallery, /name:\s*'System UI',\s*slug:\s*'system'/);
+  assert.deepEqual(categories.flatMap(category => category.components).filter(component => component.slug === 'system'), [
+    { name: 'System UI', slug: 'system' },
+  ]);
   assert.match(router, /slug:\s*'system',\s*element:\s*<SystemShowcase\s*\/>/);
   assert.match(router, /path=\{\x60\/ui\/\$\{slug\}\x60\}/);
   assert.match(router, /path=\{\x60\/showcases\/\$\{slug\}\x60\}/);
