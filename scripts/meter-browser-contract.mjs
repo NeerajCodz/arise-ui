@@ -233,5 +233,21 @@ export async function assertMeterReservedBrowser({send,evaluate,poll,health}) {
   } finally {
     await evaluate('window.__ariseMeterTabWitness?.stop(); delete window.__ariseMeterTabWitness');
   }
+  const {root: domRoot}=await send('DOM.getDocument',{depth:0});
+  for(const [id,name,description] of [
+    ['meter-adversarial','Actual reserve',undefined],
+    ['meter-external-linked','External reserve','External capacity detail'],
+    ['meter-external-direct','Direct reserve','Direct capacity detail'],
+  ]){
+    const {nodeId}=await send('DOM.querySelector',{nodeId:domRoot.nodeId,selector:'#'+id});
+    assert.ok(nodeId,id+' actual native meter');
+    const {nodes}=await send('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false});
+    const [node]=nodes;
+    assert.ok(node&&!node.ignored,id+' must be exposed to accessibility');
+    assert.equal(node.role?.value,'meter',id+' actual native role');
+    assert.equal(node.name?.value,name,id+' actual computed accessible name');
+    assert.equal(node.description?.value??'',description??'',id+' actual computed accessible description');
+  }
   console.log('PASS: installed Arise Meter rejects alternate hosts, focus/editing and forged semantic/style attributes; caller props, native refs and trusted Tab order preserved');
+  console.log('PASS: installed Arise Meter still exposes its internal label and canonical external names/descriptions in the Chromium accessibility tree');
 }

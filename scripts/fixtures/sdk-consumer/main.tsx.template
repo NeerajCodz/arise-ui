@@ -255,7 +255,11 @@ function MeterCanary() {
     ROLE:'slider', 'DaTa-SlOt':'forged-slot', CLASS:'forged-skin',
     className:'meter-caller-'+part, 'data-meter-caller':part,
   });
-  const rootAttack={...imposter('root'),'ARIA-VALUEMIN':-20,'aria-ValueMax':123,'ARIA-VALUENOW':97,
+  const nameAttack = {
+    'ArIa-LaBeL': 'Forged name', 'ARIA-LABELLEDBY': 'missing-label',
+    'ArIa-DeScRiBeDbY': 'missing-description', 'ARIA-DESCRIPTION': 'Forged description',
+  } as unknown as Partial<ComponentPropsWithoutRef<typeof Meter>>;
+  const rootAttack={...imposter('root'),...nameAttack,'ARIA-VALUEMIN':-20,'aria-ValueMax':123,'ARIA-VALUENOW':97,
     'aria-valuetext':'forged','ARIA-VALUETEXT':'forged-raw',
     style:{opacity:.9},Style:'display:none;--meter-value:97%'} as unknown as ComponentPropsWithoutRef<typeof Meter>;
   const labelAttack={...imposter('label'),id:'forged-label',ID:'forged-raw-label',
@@ -296,6 +300,21 @@ function MeterCanary() {
       </MeterTrack>
     </Meter>
     <button id="meter-reserved-after" type="button">After reserved hosts</button>
+    <div>
+      <p id="meter-external-name">External reserve</p>
+      <p id="meter-external-description">External capacity detail</p>
+      <Meter {...nameAttack} id="meter-external-linked" value={7} aria-label="Caller fallback"
+        aria-labelledby="meter-external-name" aria-describedby="meter-external-description">
+        <Meter.Label>Unselected internal name</Meter.Label>
+        <Meter.Value />
+        <Meter.Track><Meter.Indicator /></Meter.Track>
+      </Meter>
+      <Meter id="meter-external-direct" value={8} aria-label="Direct reserve"
+        aria-description="Direct capacity detail" {...nameAttack}>
+        <Meter.Value />
+        <Meter.Track><Meter.Indicator /></Meter.Track>
+      </Meter>
+    </div>
     <output id="meter-adversarial-ref-tags" hidden>{reservedRefs}</output>
     <output id="meter-ref-tags" hidden>{refs}</output>
   </section>;
