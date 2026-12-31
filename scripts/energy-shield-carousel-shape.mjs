@@ -9,42 +9,52 @@ const innerDesign=(w,h,s)=>[[.05*w+s,.25*h+s/2],[.05*w+s,.75*h-s/2],[.5*w,h-s],
 
 function splitOutside(value,separator){
   let depth=0,start=0;
-  const out=[];
+  const out=[],commas=separator.test(',');
+  const append=part=>{
+    const token=part.trim();
+    if(commas)assert.ok(token,'empty Energy Shield CSS geometry argument '+value);
+    if(token)out.push(token);
+  };
   for(let i=0;i<value.length;i++){
     if(value[i]==='(')depth++;
-    if(value[i]===')')depth--;
+    if(value[i]===')')assert.ok(--depth>=0,'unbalanced Energy Shield CSS geometry '+value);
     if(!depth&&separator.test(value[i])){
-      if(i>start)out.push(value.slice(start,i).trim());
+      append(value.slice(start,i));
       start=i+1;
     }
   }
-  const last=value.slice(start).trim();if(last)out.push(last);
+  assert.equal(depth,0,'unbalanced Energy Shield CSS geometry '+value);
+  append(value.slice(start));
   return out;
 }
 function length(value,axis){
   if(/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|%)?$/.test(value))
     return parseFloat(value)*(value.endsWith('%')?axis/100:1);
+  // Chrome omits a redundant calc() around sums and products inside math
+  // functions. Evaluate those exact CSSOM tokens without changing either axis.
+  const terms=splitOutside(value,/\s/);
+  if(terms.length>1){
+    assert.equal(terms.length%2,1,'invalid Energy Shield CSS arithmetic '+value);
+    let sum=0,sign=1,product=length(terms[0],axis);
+    for(let i=1;i<terms.length;i+=2){
+      const op=terms[i],next=length(terms[i+1],axis);
+      if(op==='*')product*=next;
+      else if(op==='+'||op==='-'){
+        sum+=sign*product;sign=op==='+'?1:-1;product=next;
+      } else assert.fail('unexpected Energy Shield CSS geometry operation '+op);
+    }
+    return sum+sign*product;
+  }
   const call=/^(calc|min|max|clamp)\((.*)\)$/.exec(value);
   assert.ok(call,'unexpected real Energy Shield CSS geometry '+value);
-  const values=splitOutside(call[2],call[1]==='calc'?/\s/:/,/);
-  if(call[1]==='calc'){
-    let result=length(values[0],axis);
-    for(let i=1;i<values.length;i+=2){
-      const n=length(values[i+1],axis);
-      if(values[i]==='+')result+=n;
-      else if(values[i]==='-')result-=n;
-      else if(values[i]==='*')result*=n;
-      else assert.fail('unexpected Energy Shield CSS geometry operation '+values[i]);
-    }
-    return result;
-  }
-  const n=values.map(x=>length(x,axis));
+  if(call[1]==='calc')return length(call[2].trim(),axis);
+  const n=splitOutside(call[2],/,/).map(x=>length(x,axis));
   if(call[1]==='min')return Math.min(...n);
   if(call[1]==='max')return Math.max(...n);
   assert.equal(n.length,3);return Math.max(n[0],Math.min(n[1],n[2]));
 }
 function polygon(css,w,h,ring=false){
-  assert.match(css,/^polygon\(/,'expected real native polygon, not a square frame');
+  assert.match(css,/^polygon\([\s\S]*\)$/,'expected real native polygon, not a square frame');
   const rows=splitOutside(css.slice(8,-1),/,/);
   if(ring)assert.equal(rows.shift(),'evenodd','real native hollow pseudo perimeter');
   return rows.map(row=>{

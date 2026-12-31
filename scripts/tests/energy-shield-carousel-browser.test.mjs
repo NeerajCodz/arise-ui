@@ -52,3 +52,33 @@ test('Energy Shield natural six-edge pixels reject a missing side, flooded inter
     assert.throws(()=>assertEnergyShieldRingPixels(probes,paint,quiet,quiet,ink),/restores/);
   }
 });
+
+test('Energy Shield strictly decodes Chromium nested CSSOM sums and products without calc wrappers',()=>{
+  for(const focusVisible of [false,true]){
+    const stroke=focusVisible?3:1;
+    const inset='clamp(0%, 5%, 25%)';
+    // Observed Chromium serializes this exact bare sum as the third clamp arg.
+    const width=`clamp(0px, ${stroke}px, 50% - ${inset})`;
+    const left=`calc(${inset} + ${width})`;
+    const right=`calc(100% - ${inset} - ${width})`;
+    const upper=`calc(25% + 0.5 * ${width})`;
+    const lower=`calc(75% - 0.5 * ${width})`;
+    const tip=`calc(100% - ${width})`;
+    const far=`calc(100% - ${inset})`;
+    const outer=`${inset} 25%, 50% 0px, ${far} 25%, ${far} 75%, 50% 100%, ${inset} 75%, ${inset} 25%`;
+    const inner=`${left} ${upper}, ${left} ${lower}, 50% ${tip}, ${right} ${lower}, ${right} ${upper}, 50% ${width}, ${left} ${upper}`;
+    const control={...shape,width:34,height:38,focusVisible,ringWidth:stroke+'px',
+      clipPath:`polygon(${outer})`,ring:`polygon(evenodd, ${outer}, ${inner})`};
+    const sample=patch=>({...row,energyThemedControls:[control,{...control,...patch}]});
+    assert.doesNotThrow(()=>assertDefaultCarouselSample(sample({}),1,{packed:true,duration:35}));
+    for(const ring of [
+      control.ring.replace('0.5 *','0.75 *'), // actual wrong shoulder, not a syntax error
+      control.ring.replace('50% - clamp','50% / clamp'),
+      control.ring.replace('50% - clamp(0%, 5%, 25%)','50% -'),
+      control.ring.replace('50% - clamp(0%, 5%, 25%)','50% - bogus(0%, 5%, 25%)'),
+      control.ring.replace('50% - clamp(0%, 5%, 25%)','50% - clamp(0%, , 5%, 25%)'),
+      control.ring.replace('50% - clamp(0%, 5%, 25%)','50% - clamp(0%, 5%, 25%))'),
+      control.ring.slice(0,-1),
+    ])assert.throws(()=>assertDefaultCarouselSample(sample({ring}),1,{packed:true,duration:35}));
+  }
+});
