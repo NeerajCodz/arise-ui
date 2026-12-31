@@ -1456,6 +1456,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     // Restore the original route settings before other independent witnesses.
     await chooseCard('outline','default');
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+    await (await import('./terminal-card-type-browser.mjs')).assertTerminalCardTypes({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
     await (await import('./tactical-card-brackets-browser.mjs')).assertTacticalCardBrackets({send,evaluate,setMedia,click,poll,tab,viewport,typeField,variantField,effectsButton});
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
