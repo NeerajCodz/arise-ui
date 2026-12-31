@@ -45,7 +45,14 @@ function installDefaultCarouselObservation(cases) {
       const pillShape=marker==='pill'?{
         rootRem:parseFloat(getComputedStyle(document.documentElement).fontSize),
         cornerRadii:[viewCss.borderTopLeftRadius,viewCss.borderTopRightRadius,viewCss.borderBottomRightRadius,viewCss.borderBottomLeftRadius],
-        pillThemedControls:[prev,next].map(button=>button.classList.contains('rounded-full')&&button.classList.contains('border-2')&&button.classList.contains('border-[var(--ac-accent)]')),
+        pillThemedControls:[prev,next].map(button=>{
+          const css=getComputedStyle(button);
+          return {
+            visualType:button.getAttribute('data-type'),
+            utilities:['rounded-full','border-2','border-[var(--ac-border)]','bg-[var(--ac-bg)]'].map(name=>button.classList.contains(name)),
+            borderWidths:[css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
+          };
+        }),
       }:{};
       return {
         name,selector,marker,navAttr,connected:root.isConnected,
@@ -116,7 +123,12 @@ export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}
     assert.equal(row.cornerRadii?.length,4,label+': all native viewport corners');
     assert.ok(row.cornerRadii.every(radius=>/^\d+(?:\.\d+)?px$/.test(radius)&&close(parseFloat(radius),1.75*row.rootRem,.05)),
       label+': original 1.75rem Pill native viewport radius');
-    assert.deepEqual(row.pillThemedControls,[true,true],label+': original Pill native Button theme');
+    assert.equal(row.pillThemedControls?.length,2,label+': both native Pill Buttons have measured paint');
+    for(const control of row.pillThemedControls){
+      assert.equal(control.visualType,'default',label+': original public Pill default Button type');
+      assert.deepEqual(control.utilities,[true,true,true,true],label+': original Pill native Button theme');
+      assert.deepEqual(control.borderWidths,['2px','2px','2px','2px'],label+': actual 2px native Pill Button borders');
+    }
   }
   if(packed){
     assert.equal(row.viewportRef,'DIV',label+': caller actual outer viewport callback ref');
