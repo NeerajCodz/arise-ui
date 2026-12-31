@@ -97,7 +97,11 @@ test('locked Tailwind preserves persistent native Glass paint in a lower-priorit
   assert.match(compiled,/:where\(\.arise-glass-card-default\.arise-glass-card-frost\)\s*\{[^}]*position:\s*relative;[^}]*backdrop-filter:\s*blur\(16px\) saturate\(180%\)/);
   const shine=block(':where(.arise-glass-card-default.arise-glass-card-frost)::before');assert.match(shine,/pointer-events:\s*none/);
   assert.match(compiled,/linear-gradient\(to right,\s*transparent,\s*color-mix\(in oklab,\s*var\(--gl-glass-shine\) 20%,\s*transparent\),\s*transparent\)/);
-  assert.match(compiled,/@media \(forced-colors:\s*active\)/);assert.match(compiled,/backdrop-filter:\s*none/);assert.match(compiled,/content:\s*none/);
+  const forced=block('@media (forced-colors: active)');
+  assert.match(forced,/:where\(\.arise-glass-card-default\.arise-glass-card-frost\)\s*\{\s*backdrop-filter:\s*none/);
+  assert.match(forced,/:where\(\.arise-glass-card-default\.arise-glass-card-frost\)::before\s*\{\s*content:\s*none;\s*background-image:\s*none/);
+  assert.doesNotMatch(forced,/border-width|border-color|background-color/);
+  assert.match(compiled,/@layer theme, base, components, utilities;/);
   assert.match(compiled,/\.bg-transparent\s*\{\s*background-color:\s*transparent/);assert.match(compiled,/\.border-0\s*\{/);
   assert.doesNotMatch(css,/!important|animation:|transition:|forced-color-adjust:\s*none/);
 });
@@ -111,4 +115,77 @@ test('known default Glass text contrast remains readable on the existing 80-perc
   for(const back of [hex('#19313b'),hex('#ffffff')]){const surface=family.map((v,i)=>v*.8+back[i]*.2),l=[lum(ink),lum(surface)];assert.ok((Math.max(...l)+.05)/(Math.min(...l)+.05)>=4.5);}
   // Existing fixed decorative edge is not a focus indicator and no claim is
   // made for arbitrary semantic/caller inks or backdrops.
+});
+
+test('Glass native translucent edge oracle requires actual rounded arcs, full one-pixel thickness, clear surroundings and exact restoration',async()=>{
+  const {glassNativeProbes,assertGlassNativePixels,assertGlassFillPixel}=await import('../../../../../scripts/glass-card-default-browser.mjs');
+  const probes=glassNativeProbes([20,30,220,130],12),ink=[255,255,255,26],base=[21,26,36],full=ink.slice(0,3).map((v,i)=>Math.round(v*ink[3]/255+base[i]*(1-ink[3]/255)));
+  const quiet=probes.map(p=>p.points.map(()=>base.slice()));
+  const natural=probes.map(p=>p.points.map((_,j)=>p.kind==='clear'||p.kind==='backing'||(p.kind==='thickness'&&j!==Math.floor(p.points.length/2))?base.slice():full.slice()));
+  const result=assertGlassNativePixels(probes,natural,quiet,structuredClone(natural),ink);
+  assert.ok(result.arcCount>=20);assert.equal(result.thickness.length,4);assert.deepEqual(result.backing,base);assert.ok(result.minVisibleDelta>=5);
+  const arc=probes.findIndex(p=>p.kind==='arc'),gap=structuredClone(natural);gap[arc]=quiet[arc].map(rgb=>rgb.slice());
+  assert.throws(()=>assertGlassNativePixels(probes,gap,quiet,structuredClone(gap),ink),/gap/);
+  const clear=probes.findIndex(p=>p.kind==='clear'),flood=structuredClone(natural);flood[clear][0]=full.slice();
+  assert.throws(()=>assertGlassNativePixels(probes,flood,quiet,structuredClone(flood),ink),/unexpected/);
+  const thickness=probes.findIndex(p=>p.kind==='thickness'),wide=structuredClone(natural);wide[thickness][1]=full.slice();
+  assert.throws(()=>assertGlassNativePixels(probes,wide,quiet,structuredClone(wide),ink),/thickness/);
+  const restored=structuredClone(natural);restored[arc][0][0]++;assert.throws(()=>assertGlassNativePixels(probes,natural,quiet,restored,ink),/restored/);
+  const fill=[12,16,28,204],back=[25,49,59],actual=fill.slice(0,3).map((v,i)=>Math.round(v*fill[3]/255+back[i]*(1-fill[3]/255)));
+  assert.doesNotThrow(()=>assertGlassFillPixel(actual,back,fill));assert.throws(()=>assertGlassFillPixel(back,back,fill),/actual glass fill/);
+});
+
+test('Glass one-pixel shine oracle distinguishes physical equal-alpha paint from hidden natural RGB and requires exact restored pixels',async()=>{
+  const {glassShineProbes,assertGlassShinePixels}=await import('../../../../../scripts/glass-card-default-browser.mjs');
+  const probes=glassShineProbes([20,30,220,130]),base=[20,25,35];
+  const actual=probes.map(p=>p.points.map((_,j)=>p.kind==='shine'&&j===1?[50,55,65]:base.slice()));
+  const replacement=probes.map(p=>p.points.map((_,j)=>p.kind==='shine'&&j===1?[12,16,24]:base.slice()));
+  const hidden=probes.map(p=>p.points.map(()=>base.slice()));
+  assert.doesNotThrow(()=>assertGlassShinePixels(probes,actual,replacement,hidden,structuredClone(actual),[255,255,255,51],[0,0,0,51]));
+  const clear=probes.findIndex(p=>p.kind==='clear'),bad=structuredClone(replacement);bad[clear][0][0]+=3;
+  assert.throws(()=>assertGlassShinePixels(probes,actual,bad,hidden,structuredClone(actual),[255,255,255,51],[0,0,0,51]),/unexpected/);
+  const shine=probes.findIndex(p=>p.kind==='shine'),missing=structuredClone(actual);missing[shine]=hidden[shine].map(v=>v.slice());
+  assert.throws(()=>assertGlassShinePixels(probes,missing,replacement,hidden,structuredClone(missing),[255,255,255,51],[0,0,0,51]),/natural shine/);
+  assert.throws(()=>assertGlassShinePixels(probes,actual,replacement,hidden,actual,[255,255,255,51],[0,0,0,50]),/alpha/);
+  const restored=structuredClone(actual);restored[shine][0][0]++;assert.throws(()=>assertGlassShinePixels(probes,actual,replacement,hidden,restored,[255,255,255,51],[0,0,0,51]),/restored/);
+});
+
+test('controlled actual Glass frost oracle demands substantial stripe attenuation and exact restoration',async()=>{
+  const {assertGlassControlledFrostPixels}=await import('../../../../../scripts/glass-card-default-browser.mjs');
+  const probes=Array.from({length:6},(_,i)=>({kind:'stripe',points:[[20+8*i,45],[24+8*i,45]]}));
+  const quiet=probes.map(()=>[[20,25,35],[71,76,86]]),frosted=probes.map(()=>[[45,50,60],[47,52,62]]);
+  const result=assertGlassControlledFrostPixels(probes,frosted,quiet,structuredClone(frosted));
+  assert.equal(result.minUnfilteredDelta,51);assert.equal(result.maxFilteredDelta,2);
+  assert.throws(()=>assertGlassControlledFrostPixels(probes,quiet,quiet,quiet),/attenuation/);
+  assert.throws(()=>assertGlassControlledFrostPixels(probes,frosted,frosted,frosted),/unfiltered/);
+  const restored=structuredClone(frosted);restored[0][0][0]++;assert.throws(()=>assertGlassControlledFrostPixels(probes,frosted,quiet,restored),/restored/);
+});
+
+test('powered Glass native edge retains equal-alpha physical coverage and separates natural decorative visibility from ambient glow',async()=>{
+  const {glassNativeProbes,assertGlassPoweredNativePixels}=await import('../../../../../scripts/glass-card-default-browser.mjs');
+  const probes=glassNativeProbes([20,30,220,130],12),ink=[255,255,255,26],other=[0,0,0,26],quiet=[21,26,36],ambient=[21,29,40];
+  const blend=(c:number[])=>c.slice(0,3).map((v,j)=>Math.round(v*c[3]/255+ambient[j]*(1-c[3]/255)));
+  const paint=(c:number[])=>probes.map(p=>p.points.map((_,j)=>p.kind==='clear'||p.kind==='backing'||(p.kind==='thickness'&&j!==Math.floor(p.points.length/2))?ambient.slice():blend(c)));
+  const a=paint(ink),b=paint(other),c=probes.map(p=>p.points.map(()=>quiet.slice()));
+  const result=assertGlassPoweredNativePixels(probes,a,b,c,structuredClone(a),ink,other);assert.equal(result.physicalClearMax,0);assert.equal(result.ambientClearMax,4);
+  const clear=probes.findIndex(p=>p.kind==='clear'),wrong=structuredClone(b);wrong[clear][0][0]+=3;
+  assert.throws(()=>assertGlassPoweredNativePixels(probes,a,wrong,c,a,ink,other),/unexpected physical/);
+  assert.throws(()=>assertGlassPoweredNativePixels(probes,a,b,c,a,ink,[0,0,0,27]),/alpha/);
+});
+
+test('Glass same-host border/fill/shine/frost peers normalize only the measured paint and preserve raw restored caller state',async()=>{
+  const {assertGlassPeerState}=await import('../../../../../scripts/glass-card-default-browser.mjs');
+  const a={viewport:[1440,900],scroll:[0,900,1425,2800],box:[80,400,336,580],ancestors:[],host:{nodeId:1,fill:'rgba(12,16,28,.8)',fillRGBA:[12,16,28,204],backdrop:'blur(16px) saturate(1.8)'},
+    border:{colors:['rgba(255,255,255,.1)'],rgba:[[255,255,255,26]],widths:['1px']},before:{image:'linear-gradient(white, transparent)',visibility:'visible',pointer:'none'},
+    content:[{nodeId:2,box:[100,420,300,450]}],controlled:null};
+  const border=structuredClone(a);border.border.colors=['transparent'];border.border.rgba=[[0,0,0,0]];
+  const fill=structuredClone(a);fill.host.fill='transparent';fill.host.fillRGBA=[0,0,0,0];
+  const shine=structuredClone(a);shine.before.image='linear-gradient(black, transparent)';
+  const hidden=structuredClone(a);hidden.before.visibility='hidden';
+  const frost=structuredClone(a);frost.host.backdrop='none';
+  assert.doesNotThrow(()=>assertGlassPeerState(a,border,a,'border'));assert.doesNotThrow(()=>assertGlassPeerState(a,fill,a,'fill'));
+  assert.doesNotThrow(()=>assertGlassPeerState(a,shine,a,'shine-color'));assert.doesNotThrow(()=>assertGlassPeerState(a,hidden,a,'shine-hidden'));assert.doesNotThrow(()=>assertGlassPeerState(a,frost,a,'frost'));
+  const moved=structuredClone(frost);moved.content[0].box[0]++;assert.throws(()=>assertGlassPeerState(a,moved,a,'frost'),/other local/);
+  const wrongBorder=structuredClone(border);wrongBorder.border.widths[0]='0px';assert.throws(()=>assertGlassPeerState(a,wrongBorder,a,'border'),/other local/);
+  const stale=structuredClone(a);stale.host.nodeId=99;assert.throws(()=>assertGlassPeerState(a,shine,stale,'shine-color'),/restored local/);
 });
