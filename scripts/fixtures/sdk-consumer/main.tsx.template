@@ -102,9 +102,11 @@ function TacticalDefaultCardCanary() {
     ['accent','#8b5cf6','#8b5cf6','#ffffff','initial','#ffffff'],
     ['inverse','#f8fafc','#f8fafc','#0f172a','#0f172a','#0f172a'],
   ] as const;
+  const bracketStock='hsl(160 100% 50%)',pipStock='hsl(160 100% 40%)';
   const scoped=(surface:string,primary:string,ink:string,corner:string,pip:string)=>({
     backgroundColor:'#0a0e14',padding:12,
-    '--th-surface':surface,'--th-primary':primary,'--th-bracket':'#00ffaa','--th-pip':'#00cc88',
+    '--th-surface':surface,'--th-primary':primary,'--th-bracket':bracketStock,'--th-pip':pipStock,
+    '--_arise-tactical-stock-bracket':bracketStock,'--_arise-tactical-stock-pip':pipStock,
     '--th-card-default-foreground':ink,'--th-card-default-bracket':corner,'--th-card-default-pip':pip,
   }) as CSSProperties;
   const rootRef=(node:HTMLDivElement|null)=>{if(node)node.dataset.defaultCardRootRef=node.tagName;};
@@ -129,6 +131,13 @@ function TacticalDefaultCardCanary() {
         style={{color:'#0c2238',backgroundColor:'#d2dce6','--th-bracket':'#123456','--th-pip':'#654321'} as CSSProperties} ref={rootRef}>
         <span>Caller inline marks</span>
       </Card>
+      <div style={{'--th-bracket':'#123456'} as CSSProperties}>
+        <Card id="consumer-tactical-default-inherited" version="tactical-hud" type="default" effects="off"
+          className="w-full max-w-64" ref={rootRef}><span>Caller inherited bracket</span></Card>
+      </div>
+      <style>{'.bg-tactical-marker-canary { --th-pip: #654321; }'}</style>
+      <Card id="consumer-tactical-default-stylesheet" version="tactical-hud" type="default" effects="off"
+        className="w-full max-w-64 bg-tactical-marker-canary" ref={rootRef}><span>Caller stylesheet pip</span></Card>
       <Card id="consumer-tactical-default-slot" version="tactical-hud" type="default" asChild effects="off" className="w-full max-w-64 font-bold text-lg"
         style={{backgroundColor:'#112233',borderWidth:3}} ref={rootRef}>
         <section className="text-[#253746] bg-[#abcdef]" style={{backgroundColor:'#778899',color:'#334455'}}

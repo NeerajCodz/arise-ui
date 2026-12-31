@@ -77,15 +77,19 @@
   transform: translateY(-50%);
 }
 
-/* Only default physical marks borrow the card surface's contrast role.
- * The raw family token remains the fallback; the outline path is unchanged.
- * Keep specificity equal to the original forced-color CanvasText rules. */
-.arise-tactical-card-default-bracket > [data-tactical-corner] {
-  border-color: var(--th-card-default-bracket, var(--th-bracket));
+/* Adapt the provider's stock values only. An independently cascaded raw
+ * token (or a browser without style queries) retains the original marker.
+ * Compare provider values rather than color literals, which minifiers can rewrite. */
+@container style(--th-bracket: var(--_arise-tactical-stock-bracket)) {
+  .arise-tactical-card-default-bracket > [data-tactical-corner] {
+    border-color: var(--th-card-default-bracket, var(--th-bracket));
+  }
 }
 
-.arise-tactical-card-default-pip > [data-tactical-pip] {
-  background-color: var(--th-card-default-pip, var(--th-pip));
+@container style(--th-pip: var(--_arise-tactical-stock-pip)) {
+  .arise-tactical-card-default-pip > [data-tactical-pip] {
+    background-color: var(--th-card-default-pip, var(--th-pip));
+  }
 }
 
 .arise-tactical-card-brackets:focus-visible {

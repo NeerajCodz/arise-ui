@@ -81,7 +81,7 @@ async function picture(png,viewport,probes,text,host) {
 }
 
 function callerState() {
-  const rows=['classes','inline','slot'].map(kind=>{
+  const rows=['classes','inline','slot','inherited','stylesheet'].map(kind=>{
     const el=document.getElementById('consumer-tactical-default-'+kind);if(!el)return null;
     const s=getComputedStyle(el),r=el.getBoundingClientRect(),corner=el.querySelector('[data-tactical-corner]'),pip=el.querySelector('[data-tactical-pip]');
     return {kind,tag:el.tagName,type:el.dataset.type,role:el.getAttribute('role'),ref:el.dataset.defaultCardRootRef,childRef:el.dataset.defaultCardChildRef??null,
@@ -162,7 +162,7 @@ export async function assertPackedTacticalDefaultInk(api) {
       }
       const call=()=>api.evaluate('('+callerState.toString()+')()');
       const states=await api.poll('actual Tactical default caller native hosts/refs',async()=>{const s=await call();return s.rows.every(r=>r?.ref)&&s.rows[2].childRef?s:null;},api.health);
-      const [classes,inline,slot]=states.rows;
+      const [classes,inline,slot,inherited,stylesheet]=states.rows;
       for(const row of states.rows){assert.equal(row.type,'default');assert.ok(row.bounds[0]>=-.5&&row.bounds[1]<=width+.5);}
       assert.deepEqual([classes.tag,classes.role,classes.ref,classes.fill,classes.ink,classes.count],['DIV','button','DIV','rgb(171, 205, 239)','rgb(18, 52, 86)',8]);
       assert.ok(classes.className.includes('hover:bg-[#fedcba]')&&classes.className.includes('text-lg'));
@@ -171,6 +171,11 @@ export async function assertPackedTacticalDefaultInk(api) {
       await move();
       assert.deepEqual([inline.tag,inline.ref,inline.role,inline.fill,inline.ink,inline.count,inline.corner,inline.pip],
         ['DIV','DIV',null,'rgb(210, 220, 230)','rgb(12, 34, 56)',8,'rgb(18, 52, 86)','rgb(101, 67, 33)']);
+      assert.deepEqual([inherited.tag,inherited.ref,inherited.count,inherited.corner,inherited.pip],
+        ['DIV','DIV',8,'rgb(18, 52, 86)','rgb(0, 0, 0)'],'inherited raw bracket wins without disabling the stock pip correction');
+      assert.ok(stylesheet.className.includes('bg-tactical-marker-canary'));
+      assert.deepEqual([stylesheet.tag,stylesheet.ref,stylesheet.count,stylesheet.corner,stylesheet.pip],
+        ['DIV','DIV',8,'rgb(0, 0, 0)','rgb(101, 67, 33)'],'stylesheet raw pip wins without disabling the stock bracket correction');
       assert.deepEqual([slot.tag,slot.ref,slot.childRef,slot.role,slot.fill,slot.ink,slot.border,slot.child,slot.count],
         ['SECTION','SECTION','SECTION',null,'rgb(119, 136, 153)','rgb(51, 68, 85)','3px','BUTTON',0]);
       assert.ok(slot.className.includes('text-[#253746]')&&slot.className.includes('font-bold'));
@@ -188,7 +193,7 @@ export async function assertPackedTacticalDefaultInk(api) {
     const backing=composite(forced.fill,forced.back);
     const result=await natural(id,forced,backing);
     receipts.push({width:320,forced:true,reduced:true,backing,ink:forced.ink,marks:result.marks,glyph:result.glyph});
-    console.log('PASS: real installed Tactical stock-default native role glyphs and open L/pip paint, trusted hover, caller ink/marker overrides and Slot refs, 1440/320 forced/reduced '+JSON.stringify(receipts));
+    console.log('PASS: real installed Tactical stock-default native role glyphs and open L/pip paint, trusted hover, caller ink/inline/inherited/stylesheet marker overrides and Slot refs, 1440/320 forced/reduced '+JSON.stringify(receipts));
   }finally{
     await move();await media(prior.forced,prior.reduced);await api.viewport(prior.width);
     await api.evaluate('(()=>{const p='+JSON.stringify(prior)+';if(p.id)document.getElementById(p.id)?.focus({preventScroll:true});else document.activeElement?.blur();window.scrollTo({left:p.x,top:p.y,behavior:"instant"});delete window.__ariseDefaultCardNodes;delete window.__ariseDefaultCardIndex})()');

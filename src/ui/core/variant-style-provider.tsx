@@ -78,7 +78,12 @@ function tacticalDefaultCardColors(surface: string, preferred: string, text: str
   // A guaranteed-invalid custom-property value delegates to the existing
   // caller-resolvable token in CSS, including when providers change role.
   const inherit = 'initial';
+  const stockMarkers = {
+    '--_arise-tactical-stock-bracket': bracket,
+    '--_arise-tactical-stock-pip': pip,
+  };
   if (luminanceOfOpaqueHex(surface) === undefined) return {
+    ...stockMarkers,
     '--th-card-default-foreground': inherit,
     '--th-card-default-bracket': inherit,
     '--th-card-default-pip': inherit,
@@ -101,6 +106,7 @@ function tacticalDefaultCardColors(surface: string, preferred: string, text: str
     return known && minContrast(known) < 3 ? ink : inherit;
   };
   return {
+    ...stockMarkers,
     '--th-card-default-foreground': ink,
     '--th-card-default-bracket': marker(bracket),
     '--th-card-default-pip': marker(pip),

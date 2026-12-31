@@ -386,10 +386,31 @@ test('new Tactical default provider paint aliases do not rewrite authored family
   for(const variant of ['default','primary','accent','inverse','success-soft'] as const){
     const vars=createVariantCssVariables(variant,'tactical-hud');
     assert.equal(vars['--th-bracket'],'hsl(160 100% 50%)');assert.equal(vars['--th-pip'],'hsl(160 100% 40%)');
-    for(const version of ['default','angular-corner','neon','honey-comb'] as const)assert.ok(!Object.keys(createVariantCssVariables(variant,version)).some(k=>k.startsWith('--th-card-default-')));
+    assert.equal(vars['--_arise-tactical-stock-bracket'],vars['--th-bracket']);
+    assert.equal(vars['--_arise-tactical-stock-pip'],vars['--th-pip']);
+    for(const version of ['default','angular-corner','neon','honey-comb'] as const)assert.ok(!Object.keys(createVariantCssVariables(variant,version)).some(k=>k.startsWith('--th-card-default-')||k.startsWith('--_arise-tactical-stock-')));
   }
   const t=createVariantCssVariables('success-soft','tactical-hud');
   assert.deepEqual([t['--th-card-default-foreground'],t['--th-card-default-bracket'],t['--th-card-default-pip']],['initial','initial','initial']);
+});
+
+test('only stock raw marks enter the independent adaptive scopes; legacy raw and forced colors survive without style queries',async()=>{
+  const input=readFileSync(new URL('../card-brackets.css',import.meta.url),'utf8');
+  const css=(await compile(input+'\n@tailwind utilities;')).build([]);
+  const scopes=[...css.matchAll(/@container style\((--th-(?:bracket|pip)):\s*var\((--_arise-tactical-stock-(?:bracket|pip))\)\)\s*\{\s*([^{}]+\S)\s*\{\s*([^{}]+)\}\s*\}/g)];
+  assert.deepEqual(scopes.map(([,raw,stock,selector,paint])=>[raw,stock,selector.trim(),paint.trim()]),[
+    ['--th-bracket','--_arise-tactical-stock-bracket','.arise-tactical-card-default-bracket > [data-tactical-corner]',
+      'border-color: var(--th-card-default-bracket, var(--th-bracket));'],
+    ['--th-pip','--_arise-tactical-stock-pip','.arise-tactical-card-default-pip > [data-tactical-pip]',
+      'background-color: var(--th-card-default-pip, var(--th-pip));'],
+  ]);
+  const legacy=scopes.reduce((rest,[scope])=>rest.replace(scope,''),css);
+  assert.doesNotMatch(legacy,/--th-card-default-(?:bracket|pip)/);
+  assert.match(legacy,/border: 0 solid var\(--th-bracket\)/);
+  assert.match(legacy,/background-color: var\(--th-pip\)/);
+  const forced=legacy.slice(legacy.indexOf('@media (forced-colors: active)'));
+  assert.match(forced,/border-color: CanvasText/);
+  assert.match(forced,/background-color: CanvasText/);
 });
 
 test('default browser state oracle rejects faded fill, nonnative owner, and missing or low-contrast mark roles',async()=>{
