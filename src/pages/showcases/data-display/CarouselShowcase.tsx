@@ -15,9 +15,10 @@ export function CarouselShowcase() {
       defaultType="default"
       typeNotice="Fade transition is not implemented in this carousel preview."
       columns={3}
-      renderComponent={({ version, variant, effects }) => (
-        <Carousel version={version} variant={variant} effects={effects}
-          className={version === 'default' ? 'w-full max-w-xs sm:w-[calc(100%_-_6rem)]' : 'w-full max-w-xs'}>
+      renderComponent={({ version, variant, effects }) => {
+        const usesNativeControls = version === 'default' || version === 'angular-corner';
+        return <Carousel version={version} variant={variant} effects={effects}
+          className={usesNativeControls ? 'w-full max-w-xs sm:w-[calc(100%_-_6rem)]' : 'w-full max-w-xs'}>
           <CarouselContent>
             {Array.from({ length: 3 }).map((_, index) => (
               <CarouselItem key={index}>
@@ -29,7 +30,7 @@ export function CarouselShowcase() {
               </CarouselItem>
             ))}
           </CarouselContent>
-          {version === 'default' ? (
+          {usesNativeControls ? (
             <div className="mt-2 flex justify-center gap-4 sm:contents">
               <CarouselPrevious className="max-sm:static max-sm:translate-y-0" />
               <CarouselNext className="max-sm:static max-sm:translate-y-0" />
@@ -40,8 +41,8 @@ export function CarouselShowcase() {
               <CarouselNext />
             </>
           )}
-        </Carousel>
-      )}
+        </Carousel>;
+      }}
     />
   );
 }
