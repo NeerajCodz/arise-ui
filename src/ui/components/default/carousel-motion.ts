@@ -3,4 +3,4 @@ export {
   CAROUSEL_STATIC_MEDIA,
   resolveCarouselMotionOptions as resolveDefaultCarouselMotionOptions,
   shouldJumpCarousel as shouldJumpDefaultCarousel,
-} from '../_base/carousel-motion';
+} from '../_base/carousel-motion.ts';
