@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import './native-select-placeholder.test.tsx';
 import './checkbox-slot-ssr.test.tsx';
+import './toolbar-ssr.test.tsx';
 import { Input as AngularInput } from '../../../src/ui/components/angular-corner/input';
 import { Textarea as AngularTextarea } from '../../../src/ui/components/angular-corner/textarea';
 import { NativeSelect as AngularSelect } from '../../../src/ui/components/angular-corner/native-select';
