@@ -22,8 +22,9 @@ test('actual Default Carousel binds Embla to the outer native viewport while pre
   assert.match(source,/target\.closest\?\.\('\[data-arise-default-carousel-nav\]'\)/);
   assert.match(source,/onKeyDown=\{handleKeyDown\}[\s\S]*?\{\.\.\.props\}/,'caller root props remain last');
   const gallery=read('src/pages/showcases/data-display/CarouselShowcase.tsx');
-  assert.match(gallery,/version === 'default' \? 'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]' : 'w-full max-w-xs'/,'only Default reserves the wide native nav overhang');
-  assert.match(gallery,/version === 'default' \? \([\s\S]*?className="mt-2 flex justify-center gap-4 sm:contents"[\s\S]*?<CarouselPrevious className="max-sm:static max-sm:translate-y-0" \/>[\s\S]*?<CarouselNext className="max-sm:static max-sm:translate-y-0" \/>/,'only Default narrow preview uses real in-flow navigation controls');
+  assert.match(gallery,/const usesNativeControls = version === 'default' \|\| version === 'angular-corner'/,'Default and Angular Corner are the only native gallery cases');
+  assert.match(gallery,/usesNativeControls \? 'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]' : 'w-full max-w-xs'/,'both native gallery families reserve the wide nav overhang');
+  assert.match(gallery,/usesNativeControls \? \([\s\S]*?className="mt-2 flex justify-center gap-4 sm:contents"[\s\S]*?<CarouselPrevious className="max-sm:static max-sm:translate-y-0" \/>[\s\S]*?<CarouselNext className="max-sm:static max-sm:translate-y-0" \/>/,'both narrow native previews use real in-flow navigation controls');
   assert.match(source,/animated = true/);
   assert.match(source,/resolveDefaultCarouselMotionOptions\(\{[\s\S]*?\},?\s*\)/);
   assert.match(source,/shouldJumpDefaultCarousel\([\s\S]*?\[animated, api\]/);
