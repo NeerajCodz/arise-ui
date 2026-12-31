@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+
+function captureToolbar() {
+  const by=suffix=>document.getElementById('op-toolbar-'+suffix);
+  const ids=['horizontal','group','inspect','blocked','skip','separator','query','guide','locked-group','locked','locked-link','locked-input',
+    'vertical','up','down','vertical-separator','rtl','rtl-first','rtl-second'];
+  if(ids.some(id=>!by(id)))return null;
+  const parts={};
+  for(const id of ids){
+    const n=by(id),s=getComputedStyle(n),box=n.getBoundingClientRect();
+    parts[id]={tag:n.tagName,role:n.getAttribute('role'),type:n.getAttribute('type'),href:n.getAttribute('href'),
+      orientation:n.getAttribute('aria-orientation'),slot:n.dataset.slot,disabled:n.disabled??null,
+      ariaDisabled:n.getAttribute('aria-disabled'),dataDisabled:n.hasAttribute('data-disabled'),
+      tab:n.getAttribute('tabindex'),name:n.getAttribute('name'),label:n.getAttribute('aria-label'),
+      ref:n.dataset.toolbarNativeRef,editable:n.isContentEditable,className:n.className,inlineMargin:n.style.marginInlineStart,
+      rect:[box.left,box.top,box.right,box.bottom],color:s.color,bg:s.backgroundColor,border:s.borderTopStyle,
+      outline:[s.outlineStyle,parseFloat(s.outlineWidth),s.outlineColor],transition:s.transitionDuration,
+      focused:n.matches(':focus-visible')};
+  }
+  const q=by('query'),l=by('locked-input'),active=document.activeElement;
+  const stops=suffix=>[...by(suffix).querySelectorAll('[tabindex="0"]')].map(node=>node.id);
+  return {parts,focus:active?.id,documentFocus:document.hasFocus(),horizontalStops:stops('horizontal'),
+    verticalStops:stops('vertical'),rtlStops:stops('rtl'),query:[q.value,q.selectionStart,q.selectionEnd,q.readOnly],
+    locked:[l.value,l.readOnly],formData:Object.fromEntries(new FormData(by('form'))),
+    actions:Number(by('actions').textContent),submits:Number(by('submits').textContent),submitted:by('submitted').textContent,
+    hash:location.hash,forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    width:window.innerWidth,client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,
+    impostors:by('lab').querySelectorAll('[data-toolbar-impostor]').length,
+    trusted:window.__ariseToolbarEvents?.events??[]};
+}
+function watchToolbarKeys(){
+  window.__ariseToolbarEvents?.stop();
+  const events=[];
+  const key=event=>{events.push({key:event.key,id:event.target.id,trusted:event.isTrusted});if(events.length>100)events.shift()};
+  document.addEventListener('keydown',key,true);
+  window.__ariseToolbarEvents={events,stop:()=>document.removeEventListener('keydown',key,true)};
+}
+const prefix='op-toolbar-';
+export function assertToolbarNative(s,initial=true) {
+  assert.ok(s,'actual Toolkit toolbar hosts missing');
+  const p=s.parts;
+  assert.deepEqual([p.horizontal.tag,p.horizontal.role,p.horizontal.orientation,p.horizontal.label,p.horizontal.slot,p.horizontal.ref],
+    ['DIV','toolbar','horizontal','Operations','toolbar','DIV']);
+  assert.deepEqual([p.group.tag,p.group.role,p.group.ref],['DIV','group','DIV']);
+  assert.deepEqual([p.inspect.tag,p.inspect.type,p.inspect.role,p.inspect.ref],['BUTTON','button',null,'BUTTON']);
+  assert.match(p.inspect.className,/\barise-toolbar__button\b/);
+  assert.match(p.inspect.className,/\bcaller-command-button\b/);
+  assert.equal(p.inspect.inlineMargin,'2px','actual author inline style');
+  assert.deepEqual([p.blocked.disabled,p.blocked.ariaDisabled,p.blocked.dataDisabled],[false,'true',true]);
+  assert.deepEqual([p.skip.disabled,p.skip.ariaDisabled,p.skip.tab],[true,'true',null]);
+  assert.deepEqual([p.separator.tag,p.separator.role,p.separator.orientation,p.separator.ref,p.separator.tab],['DIV','separator','vertical','DIV',null]);
+  assert.deepEqual([p.query.tag,p.query.type,p.query.label,p.query.name,p.query.ref],['INPUT','text','Filter commands','query','INPUT']);
+  assert.deepEqual([p.guide.tag,p.guide.href,p.guide.ref],['A','#op-toolbar-reference','A']);
+  assert.deepEqual([p.locked.disabled,p.locked.ariaDisabled,p['locked-link'].href,p['locked-link'].ariaDisabled],
+    [false,'true','#unavailable','true']);
+  assert.deepEqual(s.locked,['Locked',true]);
+  assert.deepEqual([p.vertical.role,p.vertical.orientation,p['vertical-separator'].orientation],['toolbar','vertical','horizontal']);
+  assert.deepEqual([p.rtl.role,p.rtl.orientation],['toolbar','horizontal']);
+  assert.equal(s.impostors,0,'untyped caller cannot substitute native hosts');
+  assert.ok(Object.values(p).every(part=>!part.editable),'fixed root/parts are not contenteditable');
+  assert.deepEqual([p.horizontal.tab,p.group.tab,p.separator.tab],[null,null,null],'containers/divider do not add stops');
+  for(const stops of [s.horizontalStops,s.verticalStops,s.rtlStops])assert.equal(stops.length,1,'one native Tab stop per toolbar');
+  if(initial){
+    assert.deepEqual([s.horizontalStops,s.verticalStops,s.rtlStops],
+      [[prefix+'inspect'],[prefix+'up'],[prefix+'rtl-first']]);
+    assert.deepEqual(s.formData,{query:'ABC'});
+    assert.equal(s.query[0],'ABC');
+  }
+}
+export function assertToolbarWidth(s,width) {
+  assert.equal(s.width,width);
+  assert.ok(s.client>0&&s.scroll<=s.client+1,'actual containing page must not overflow: '+JSON.stringify([s.width,s.client,s.scroll]));
+  const p=s.parts;
+  const horizontal=['group','inspect','blocked','skip','separator','query','guide','locked-group','locked','locked-link','locked-input'];
+  const vertical=['up','down','vertical-separator'];
+  const rtl=['rtl-first','rtl-second'];
+  for(const [root,children] of [['horizontal',horizontal],['vertical',vertical],['rtl',rtl]]){
+    const outer=p[root].rect;
+    assert.ok(outer[0]>=-1&&outer[2]<=s.client+1,root+': within real viewport');
+    for(const id of children) {
+      const r=p[id].rect;
+      assert.ok(r[2]>r[0]&&r[3]>r[1]&&r[0]>=outer[0]-1&&r[2]<=outer[2]+1&&r[1]>=outer[1]-1&&r[3]<=outer[3]+1,id+': native part fits command rail');
+    }
+  }
+}
+export function assertToolbarFocus(s,id,mode='normal'){
+  const p=s.parts[id];
+  assert.equal(s.focus,prefix+id,'actual keyboard focus target');
+  assert.equal(s.documentFocus,true);
+  assert.equal(p.focused,true,'actual focus-visible');
+  assert.ok(p.outline[0]!=='none'&&p.outline[1]>=2&&typeof p.outline[2]==='string'&&p.outline[2]!=='transparent'&&p.outline[2]!=='rgba(0, 0, 0, 0)',id+': visible 2px focus ink');
+  if(mode==='forced')assert.equal(s.forced,true);
+}
+async function key(send,name){
+  const keys={Tab:[9,'Tab'],Enter:[13,'Enter'],' ':[32,'Space'],ArrowLeft:[37,'ArrowLeft'],ArrowUp:[38,'ArrowUp'],
+    ArrowRight:[39,'ArrowRight'],ArrowDown:[40,'ArrowDown'],Home:[36,'Home'],End:[35,'End']};
+  const [number,code]=keys[name];
+  const params={key:name,code,windowsVirtualKeyCode:number,nativeVirtualKeyCode:number};
+  await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+}
+export async function assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia,health=()=>{}}) {
+  const read=()=>evaluate('('+captureToolbar.toString()+')()');
+  const choose=suffix=>click('#'+prefix+suffix);
+  const press=name=>key(send,name);
+  const focus=async suffix=>poll('actual Toolbar keyboard '+suffix,async()=>{
+    const state=await read();return state?.focus===prefix+suffix?state:null;
+  },health);
+  const media=setMedia??(async(forced,reduced)=>{
+    await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:forced?'active':'none'},{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]});await settle();
+  });
+  const originalHash=await evaluate('location.hash');
+  try{
+    await viewport(1440);await media(false,false);
+    const initial=await poll('real public Toolbar native hosts and refs',async()=>{
+      const state=await read();return state?.parts.inspect.ref==='BUTTON'&&state?.parts.query.ref==='INPUT'&&state?.parts.guide.ref==='A'?state:null;
+    },health);
+    assertToolbarNative(initial);assertToolbarWidth(initial,1440);
+    await evaluate('('+watchToolbarKeys.toString()+')()');
+    await choose('before');assert.equal((await read()).focus,prefix+'before');
+    await press('Tab');assertToolbarFocus(await focus('inspect'),'inspect');
+    await press('Enter');await press(' ');await settle();
+    assert.deepEqual([(await read()).actions,(await read()).submits],[2,0],'native button action never submits the form');
+    await press('ArrowRight');assertToolbarFocus(await focus('blocked'),'blocked');
+    await press('Enter');await press(' ');await settle();
+    assert.deepEqual([(await read()).actions,(await read()).submits],[2,0],'aria-disabled focusable control cannot activate');
+    await press('Home');assertToolbarFocus(await focus('inspect'),'inspect');
+    await press('ArrowRight');await focus('blocked');
+    await press('ArrowRight');assertToolbarFocus(await focus('query'),'query');
+    assert.deepEqual((await read()).query,['ABC',3,3,false],'native field enters with actual end caret');
+    await press('ArrowLeft');await settle();
+    assert.deepEqual([(await read()).focus,(await read()).query],[prefix+'query',['ABC',2,2,false]],'arrow inside actual text stays in field');
+    await press('ArrowRight');await settle();
+    assert.equal((await read()).query[1],3);
+    await press('ArrowRight');assertToolbarFocus(await focus('guide'),'guide');
+    await press('ArrowRight');assertToolbarFocus(await focus('locked'),'locked');
+    await press('Enter');await settle();assert.equal((await read()).actions,2,'disabled group action must not fire');
+    await press('ArrowRight');assertToolbarFocus(await focus('locked-link'),'locked-link');
+    const hash=(await read()).hash;
+    await press('Enter');await settle();assert.equal((await read()).hash,hash,'disabled native link must not navigate');
+    await press('ArrowRight');assertToolbarFocus(await focus('locked-input'),'locked-input');
+    assert.deepEqual((await read()).locked,['Locked',true],'focusable disabled text field is read-only');
+    await press('Tab');await focus('after');
+    const trusted=(await read()).trusted;
+    for(const [key,id] of [['Tab','before'],['Enter','inspect'],[' ','inspect'],['ArrowRight','blocked'],['ArrowLeft','query'],['Enter','locked-link'],['Tab','locked-input']])
+      assert.ok(trusted.some(event=>event.key===key&&event.id===prefix+id&&event.trusted),'actual trusted key '+key+' '+id);
+    await choose('submit');await settle();
+    assert.deepEqual([(await read()).submits,JSON.parse((await read()).submitted)],[1,{query:'ABC'}],'native FormData and submit preserved');
+    await choose('guide');await poll('actual native fragment link',async()=>((await read()).hash==='#op-toolbar-reference'),health);
+    await choose('locked-link');await settle();assert.equal((await read()).hash,'#op-toolbar-reference','disabled native pointer link remains blocked');
+    await choose('vertical-before');await press('Tab');assertToolbarFocus(await focus('up'),'up');
+    await press('ArrowUp');await settle();assert.equal((await read()).focus,prefix+'up','vertical loop=false does not wrap');
+    await press('ArrowDown');assertToolbarFocus(await focus('down'),'down');
+    await press('Home');await focus('up');await press('End');await focus('down');
+    await press('Tab');await focus('vertical-after');
+    await choose('rtl-before');await press('Tab');assertToolbarFocus(await focus('rtl-first'),'rtl-first');
+    await press('ArrowLeft');assertToolbarFocus(await focus('rtl-second'),'rtl-second');
+    await press('ArrowRight');await focus('rtl-first');await press('Tab');await focus('rtl-after');
+    await viewport(320);await media(true,false);
+    await choose('vertical-before');await press('Tab');
+    const forced=await focus('down');assertToolbarFocus(forced,'down','forced');
+    const systemInk=await evaluate('(()=>{const node=document.createElement("span");node.style.color="Highlight";document.body.append(node);const color=getComputedStyle(node).color;node.remove();return color})()');
+    assert.equal(forced.parts.down.outline[2],systemInk,'actual system Highlight focus color');
+    assertToolbarNative(forced,false);assertToolbarWidth(forced,320);
+    assert.ok(Object.values(forced.parts).filter(p=>['BUTTON','INPUT','A'].includes(p.tag)).every(p=>p.transition==='0s'),'forced colors static');
+    await media(false,true);const reduced=await read();assert.equal(reduced.reduced,true);
+    assertToolbarWidth(reduced,320);
+    assert.ok(Object.values(reduced.parts).filter(p=>['BUTTON','INPUT','A'].includes(p.tag)).every(p=>p.transition==='0s'),'reduced motion static');
+  }finally{
+    await evaluate('window.__ariseToolbarEvents?.stop();delete window.__ariseToolbarEvents');
+    await evaluate('history.replaceState(history.state,"",location.pathname+location.search+'+JSON.stringify(originalHash)+')');
+    await viewport(1440);await media(false,false);
+  }
+}
