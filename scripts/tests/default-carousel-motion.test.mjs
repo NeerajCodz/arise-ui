@@ -22,9 +22,14 @@ test('actual Default Carousel binds Embla to the outer native viewport while pre
   assert.match(source,/target\.closest\?\.\('\[data-arise-default-carousel-nav\]'\)/);
   assert.match(source,/onKeyDown=\{handleKeyDown\}[\s\S]*?\{\.\.\.props\}/,'caller root props remain last');
   const gallery=read('src/pages/showcases/data-display/CarouselShowcase.tsx');
-  assert.match(gallery,/version === 'default' \? 'w-\[calc\(100%_-_6rem\)\] max-w-xs' : 'w-full max-w-xs'/,'only Default reserves the original native nav overhang');
+  assert.match(gallery,/version === 'default' \? 'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]' : 'w-full max-w-xs'/,'only Default reserves the wide native nav overhang');
+  assert.match(gallery,/version === 'default' \? \([\s\S]*?className="mt-2 flex justify-center gap-4 sm:contents"[\s\S]*?<CarouselPrevious className="max-sm:static max-sm:translate-y-0" \/>[\s\S]*?<CarouselNext className="max-sm:static max-sm:translate-y-0" \/>/,'only Default narrow preview uses real in-flow navigation controls');
   assert.match(source,/animated = true/);
-  assert.match(source,/resolveDefaultCarouselMotionOptions/);
+  assert.match(source,/resolveDefaultCarouselMotionOptions\(\{[\s\S]*?\},?\s*\)/);
+  assert.match(source,/shouldJumpDefaultCarousel\([\s\S]*?\[animated, api\]/);
+  assert.match(source,/api\?\.scrollTo\(index, jump\(\)\)/);
+  assert.match(source,/api\?\.scrollPrev\(jump\(\)\)/);
+  assert.match(source,/api\?\.scrollNext\(jump\(\)\)/);
   assert.match(source,/\{\.\.\.props\}/);
 });
 
@@ -48,21 +53,31 @@ test('Default native carousel duration policy preserves every caller non-motion 
   const merged=Object.assign({},...Object.values(normal.breakpoints));
   assert.deepEqual(merged,{active:true,duration:0,slidesToScroll:2,loop:false,align:'start'},'effective non-motion matching precedence unchanged');
   assert.match(CAROUSEL_STATIC_MEDIA,/prefers-reduced-motion: reduce/);assert.match(CAROUSEL_STATIC_MEDIA,/forced-colors: active/);
-  const staticOptions=resolveDefaultCarouselMotionOptions(original,false);
-  assert.deepEqual(original,before);
-  assert.equal(staticOptions.duration,0);
-  assert.deepEqual(staticOptions.breakpoints[query],{duration:0,loop:false});
-  assert.deepEqual(staticOptions.breakpoints[pref],{duration:0,align:'start'});
-  assert.deepEqual(staticOptions.breakpoints[CAROUSEL_STATIC_MEDIA],{active:true,duration:0,slidesToScroll:2});
-  assert.deepEqual(staticOptions.breakpoints[override],{duration:0});
-  assert.deepEqual(Object.keys(staticOptions.breakpoints).slice(0,-1),Object.keys(original.breakpoints));
   const reversed='(forced-colors: active), (prefers-reduced-motion: reduce)';
   const collisions=resolveDefaultCarouselMotionOptions({breakpoints:{[CAROUSEL_STATIC_MEDIA]:{loop:true},[override]:{loop:false},[reversed]:{active:false,duration:70}}});
   assert.deepEqual(Object.keys(collisions.breakpoints).slice(0,-1),[CAROUSEL_STATIC_MEDIA,override,reversed]);
   assert.deepEqual(collisions.breakpoints[reversed],{active:false,duration:70});
   assert.equal(Object.keys(collisions.breakpoints).at(-1).trim(),CAROUSEL_STATIC_MEDIA);
   assert.notEqual(Object.keys(collisions.breakpoints).at(-1),override);
-  assert.equal(staticOptions.startIndex,1);
   assert.deepEqual(resolveDefaultCarouselMotionOptions(undefined),{breakpoints:{[CAROUSEL_STATIC_MEDIA]:{duration:0}}});
-  assert.deepEqual(resolveDefaultCarouselMotionOptions(undefined,false),{duration:0,breakpoints:{[CAROUSEL_STATIC_MEDIA]:{duration:0}}});
+});
+
+test('live native command motion toggles do not inject persistent Embla durations',async()=>{
+  const { resolveDefaultCarouselMotionOptions, shouldJumpDefaultCarousel, CAROUSEL_STATIC_MEDIA }=await import('../../src/ui/components/default/carousel-motion.ts');
+  const width='(min-width: 800px)';
+  const caller={duration:35,breakpoints:{[width]:{align:'start'}}};
+  const reads=[];
+  let preferred=false;
+  const owner={matchMedia(query){reads.push(query);return {matches:preferred};}};
+  assert.deepEqual([true,false,true].map(animated=>shouldJumpDefaultCarousel(animated,owner)),[false,true,false]);
+  assert.deepEqual(reads,[CAROUSEL_STATIC_MEDIA,CAROUSEL_STATIC_MEDIA]);
+  assert.equal(shouldJumpDefaultCarousel(true,undefined),false);
+  assert.equal(shouldJumpDefaultCarousel(false,undefined),true);
+  preferred=true;
+  assert.equal(shouldJumpDefaultCarousel(true,owner),true);
+  preferred=false;
+  assert.equal(shouldJumpDefaultCarousel(true,owner),false);
+  assert.deepEqual(resolveDefaultCarouselMotionOptions(caller),{
+    duration:35,breakpoints:{[width]:{align:'start'},[CAROUSEL_STATIC_MEDIA]:{duration:0}},
+  },'the live animated prop cannot rewrite any caller duration or breakpoint');
 });

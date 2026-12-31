@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import * as React from 'react';
 import { CarouselContext, useEmblaCarousel, type UseEmblaCarouselType } from '../_base/carousel';
 import { Button } from './button';
-import { resolveDefaultCarouselMotionOptions } from './carousel-motion';
+import { resolveDefaultCarouselMotionOptions, shouldJumpDefaultCarousel } from './carousel-motion';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
@@ -27,7 +27,7 @@ export const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       resolveDefaultCarouselMotionOptions({
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
-      }, animated),
+      }),
       plugins
     );
     const [canScrollPrev, setCanScrollPrev] = React.useState(false);
@@ -41,17 +41,21 @@ export const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       setSelectedIndex(api.selectedScrollSnap());
     }, []);
 
+    const jump = React.useCallback(() => shouldJumpDefaultCarousel(
+      animated, api?.rootNode().ownerDocument.defaultView,
+    ), [animated, api]);
+
     const scrollTo = React.useCallback((index: number) => {
-      api?.scrollTo(index);
-    }, [api]);
+      api?.scrollTo(index, jump());
+    }, [api, jump]);
 
     const scrollPrev = React.useCallback(() => {
-      api?.scrollPrev();
-    }, [api]);
+      api?.scrollPrev(jump());
+    }, [api, jump]);
 
     const scrollNext = React.useCallback(() => {
-      api?.scrollNext();
-    }, [api]);
+      api?.scrollNext(jump());
+    }, [api, jump]);
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {

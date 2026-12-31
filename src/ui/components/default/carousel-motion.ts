@@ -6,17 +6,15 @@ export const CAROUSEL_STATIC_MEDIA = '(prefers-reduced-motion: reduce), (forced-
 
 /**
  * Keep caller alignment, start index, breakpoints and other Embla options.
- * The native media breakpoint is evaluated by Embla; normal caller cadence
- * is unchanged, while reduced/forced preference or explicit opt-out jumps.
- * Drag and caller-owned plugins retain their original behavior.
+ * Keep the preference breakpoint inside Embla so a media change can reInit
+ * at the selected snap. Explicit Arise animation settings never rewrite
+ * Embla options, which are deep-merged across reInit calls.
  */
 export function resolveDefaultCarouselMotionOptions(
   options?: CarouselOptions,
-  animated = true,
 ): NonNullable<CarouselOptions> {
   const { breakpoints, ...rest } = options ?? {};
-  const remaining = Object.fromEntries(Object.entries(breakpoints ?? {})
-    .map(([media, value]) => [media, animated ? value : { ...value, duration: 0 }]));
+  const remaining = breakpoints ?? {};
   // Keep the caller's original matching order, including a declaration for
   // our exact query. An equivalent query with distinct trailing whitespace
   // lets Embla apply a final duration-only override without moving or
@@ -25,10 +23,17 @@ export function resolveDefaultCarouselMotionOptions(
   while (Object.prototype.hasOwnProperty.call(remaining, staticMedia)) staticMedia += ' ';
   return {
     ...rest,
-    ...(animated ? {} : { duration: 0 }),
     breakpoints: {
       ...remaining,
       [staticMedia]: { duration: 0 },
     },
   };
+}
+
+/** The native Arise commands own their jump flag; the raw caller API is unchanged. */
+export function shouldJumpDefaultCarousel(
+  animated: boolean,
+  ownerWindow: Pick<Window, 'matchMedia'> | null | undefined,
+): boolean {
+  return !animated || ownerWindow?.matchMedia?.(CAROUSEL_STATIC_MEDIA).matches === true;
 }
