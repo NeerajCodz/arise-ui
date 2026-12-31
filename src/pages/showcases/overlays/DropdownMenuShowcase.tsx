@@ -31,7 +31,10 @@ export function DropdownMenuShowcase() {
             <DropdownMenuSeparator />
             <DropdownMenuItem id={version === "honey-comb" ? "gallery-honey-action-first" : undefined}>Profile</DropdownMenuItem>
             <DropdownMenuItem id={version === "honey-comb" ? "gallery-honey-action-next" : undefined}>Settings</DropdownMenuItem>
-            <DropdownMenuItem>Logout</DropdownMenuItem>
+            <DropdownMenuItem {...(version === 'honey-comb' ? {
+              id: 'gallery-honey-action-caller-before',
+              className: "before:content-['+'] before:absolute before:right-2 before:top-1 before:bg-red-500",
+            } : {})}>Logout</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}

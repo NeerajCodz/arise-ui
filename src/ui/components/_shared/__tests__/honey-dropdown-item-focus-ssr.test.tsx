@@ -76,6 +76,31 @@ test('explicit Slot and raw caller focus/geometry never receive the theme paint 
   assert.match(byId(html,'disabled'),/aria-disabled="true" data-disabled=""/);
 });
 
+
+test('caller before utilities keep the old bevel and native focus without borrowing the caller pseudo',async()=>{
+  const html=await render(<>
+    <PublicMenu.Item id="caller-before" className="before:content-['guest'] before:absolute before:bg-red-500">Caller decoration</PublicMenu.Item>
+    <PublicMenu.Item id="nested-before" className="focus:before:bg-red-500">Nested before</PublicMenu.Item>
+    <PublicMenu.Item id="explicit-before" className="[&::before]:content-['guest']">Explicit before</PublicMenu.Item>
+    <PublicMenu.Item id="independent-after" className="focus:after:bg-red-500">Separate after</PublicMenu.Item>
+    <PublicMenu.Item id="still-stock">Stock</PublicMenu.Item>
+  </>,true);
+  for(const id of ['caller-before','nested-before','explicit-before']) {
+    const host=byId(html,id);
+    assert.match(host,/^<div role="menuitem"/);
+    assert.ok(!host.includes(marker),id+' must not style the caller pseudo');
+    assert.ok(host.includes('[clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]'),id+' must retain the native bevel');
+    assert.ok(host.includes('forced-colors:focus:[outline:2px_solid_Highlight]'),id+' must retain native forced focus');
+  }
+  for(const id of ['independent-after','still-stock']) assert.ok(byId(html,id).includes(marker),id+' must keep the owned focus paint');
+  const classes=byId(html,'caller-before').match(/class="([^"]+)"/)?.[1].replaceAll('&#x27;',"'").split(/\s+/)??[];
+  const compiler=await compile('@import "tailwindcss";\n'+readFileSync(cssPath,'utf8'),{base:process.cwd(),onDependency(){}});
+  const css=optimize(compiler.build(classes),{}).code;
+  assert.match(css,/--tw-content:\s*"guest"/,'the caller pseudo utility really compiles');
+  assert.match(css,/clip-path:\s*polygon\(2%\s+0,/,'the ordinary native bevel remains compiled');
+  assert.match(css,/outline:\s*2px solid highlight/i,'the native forced outline remains compiled');
+});
+
 test('locked CSS preserves the 2%/20% polygon and paints the existing host focus edge without filling it',async()=>{
   const html=await render(<HoneyItem id="css">Open dossier</HoneyItem>,false);
   const classes=byId(html,'css').match(/class="([^"]+)"/)?.[1].split(/\s+/)??[];

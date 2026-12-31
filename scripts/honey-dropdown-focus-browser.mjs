@@ -54,6 +54,41 @@ function actionSnapshot(selector, expectedHost) {
     href:el.getAttribute('href'), callerOutline:s.outlineWidth, callerClip:s.clipPath};
 }
 
+// Read actual initial menu/keyboard state only after the unchanged focus gate fails.
+function initialActionFailure(triggerSelector,itemSelector) {
+  const trigger=document.querySelector(triggerSelector),item=document.querySelector(itemSelector);
+  const menu=item?.closest('[role="menu"]')??document.getElementById(trigger?.getAttribute('aria-controls')??'');
+  const inspect=el=>{
+    if(!el)return null;
+    const r=el.getBoundingClientRect(),s=getComputedStyle(el),p=getComputedStyle(el,'::before');
+    const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return {id:el.id,tag:el.tagName,role:el.getAttribute('role'),state:el.getAttribute('data-state'),
+      expanded:el.getAttribute('aria-expanded'),controls:el.getAttribute('aria-controls'),side:el.getAttribute('data-side'),
+      box:[r.left,r.top,r.width,r.height],focus:el===document.activeElement,focusVisible:el.matches(':focus-visible'),
+      highlighted:el.hasAttribute('data-highlighted'),hit:!!hit&&el.contains(hit),
+      hitId:hit?.id??null,hitRole:hit?.getAttribute('role')??null,
+      pointer:s.pointerEvents,display:s.display,visibility:s.visibility,transform:s.transform,clip:s.clipPath,
+      pseudo:p.content,inert:!!el.closest('[inert]')};
+  };
+  return {viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY],
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    trigger:inspect(trigger),menu:inspect(menu),item:inspect(item),active:inspect(document.activeElement),
+    popper:inspect(menu?.closest('[data-radix-popper-content-wrapper]')),events:window.__ariseHoneyKeyTrace?.events??[]};
+}
+
+export async function waitForHoneyFocusedAction({poll,readAction,readFailure,health,report=message=>console.error(message)}) {
+  try {
+    return await poll('trusted native Honey Menu focused action',async()=>{
+      const s=await readAction();
+      return s?.focus&&s.focusVisible&&s.highlighted&&s.hit?s:null;
+    },health);
+  } catch(error) {
+    try {report('Honey initial native focus diagnostic: '+JSON.stringify(await readFailure()));}
+    catch(diagnosticError) {report('Honey initial native focus diagnostic unavailable: '+String(diagnosticError));}
+    throw error;
+  }
+}
+
 // Recover physical coverage from actual A / the identical layout with only
 // the pseudo paint hidden / restored A. A source color or filled polygon is
 // not a substitute for the original focused native pixels.
@@ -125,6 +160,7 @@ async function drawAction({send,evaluate,settle},selector,before) {
 export async function assertHoneyDropdownActions({send,evaluate,poll,settle,viewport,setMedia,visit,health=()=>{}}) {
   const gallery=!!visit, prefix=gallery?'gallery':'consumer';
   const trigger='#'+prefix+'-honey-action-trigger', item='#'+prefix+'-honey-action-first', next='#'+prefix+'-honey-action-next';
+  const callerBefore='#'+prefix+'-honey-action-caller-before';
   const q=JSON.stringify;
   const call=(f,...args)=>evaluate('('+f.toString()+')('+args.map(q).join(',')+')');
   const press=async(key,code,vk)=>{
@@ -149,15 +185,28 @@ export async function assertHoneyDropdownActions({send,evaluate,poll,settle,view
         if(!before)throw Error('Missing prior native tab stop');
         before.focus({preventScroll:true});
         const log=[]; const record=e=>{if(['Tab','Enter','ArrowDown','Escape'].includes(e.key))log.push([e.key,e.isTrusted]);};
-        document.addEventListener('keydown',record,true);window.__ariseHoneyKeyTrace={log,record};
+        const events=[],types=['keydown','keyup','focusin','focusout','pointermove','pointerdown','pointerup'];
+        const observe=e=>{
+          const target=e.target,active=document.activeElement;
+          if(e.type==='pointermove'&&events.at(-1)?.type==='pointermove'&&events.at(-1)?.target===target?.id)return;
+          const event={type:e.type,time:Math.round(performance.now()*10)/10,key:e.key??null,trusted:e.isTrusted,
+            target:target?.id??null,role:target?.getAttribute?.('role')??null,tag:target?.tagName??null,
+            active:active?.id??null,activeRole:active?.getAttribute?.('role')??null,
+            triggerExpanded:t?.getAttribute('aria-expanded')??null};
+          if(e.type.startsWith('pointer'))event.point=[e.clientX,e.clientY];
+          events.push(event);if(events.length>36)events.shift();
+        };
+        document.addEventListener('keydown',record,true);
+        for(const type of types)document.addEventListener(type,observe,{capture:true,passive:true});
+        window.__ariseHoneyKeyTrace={log,record,events,types,observe};
       },trigger);
       await press('Tab','Tab',9);
       assert.equal(await call(sel=>document.activeElement===document.querySelector(sel),trigger),true,'actual Tab did not reach Honey Dropdown');
       await press('Enter','Enter',13);
-      const state=await poll('trusted native Honey Menu focused action',async()=>{
-        const s=await call(actionSnapshot,item,true);
-        return s?.focus&&s.focusVisible&&s.highlighted&&s.hit?s:null;
-      },health);
+      const state=await waitForHoneyFocusedAction({
+        poll,readAction:()=>call(actionSnapshot,item,true),health,
+        readFailure:()=>call(initialActionFailure,trigger,item),
+      });
       assert.deepEqual([state.role,state.tag,state.owned,state.same,state.pointer,state.outline,state.forced],['menuitem','DIV',true,true,'none','none',forced]);
       assert.match(state.clip,/^polygon\(2% 0(?:px)?,\s*100% 0(?:px)?,\s*100% 100%,\s*0(?:px)? 100%,\s*0(?:px)? 20%/);
       assert.ok(state.box.width>=212&&state.box.height>=24,'active row is not a visible wide-bevel witness');
@@ -181,13 +230,33 @@ export async function assertHoneyDropdownActions({send,evaluate,poll,settle,view
         assert.equal(await call(sel=>document.querySelector(sel)?.getAttribute('aria-disabled'),'#consumer-honey-action-blocked'),'true');
       }
       assert.equal(await call(sel=>[...document.querySelectorAll(sel)].every(el=>el!==document.activeElement&&getComputedStyle(el,'::before').content==='none'),item),true,'previous menu row retained a focus contour');
+      await press('ArrowDown','ArrowDown',40);
+      const decoration=await poll('trusted Honey Menu caller pseudo action',async()=>{
+        const s=await call(actionSnapshot,callerBefore,false);return s?.focus&&s.hit?s:null;
+      },health);
+      assert.deepEqual([decoration.role,decoration.tag,decoration.menuId,decoration.owned,decoration.content,decoration.ring,decoration.pointer],
+        ['menuitem','DIV',state.menuId,false,'"+"','none','auto'],'caller ::before must remain native and unclaimed by the contour');
+      assert.match(decoration.clip,/^polygon\(2% 0(?:px)?,\s*100% 0(?:px)?,\s*100% 100%,\s*0(?:px)? 100%,\s*0(?:px)? 20%/);
+      if(!gallery) assert.equal(decoration.ref,'DIV','caller decoration ref did not attach to the native row');
       await press('Escape','Escape',27);
       await poll('Honey Menu closes and restores native trigger',async()=>await call((t,a)=>document.querySelector(t)===document.activeElement&&!document.querySelector(a),trigger,item),health);
-      const trace=await call(()=>{const t=window.__ariseHoneyKeyTrace;document.removeEventListener('keydown',t.record,true);delete window.__ariseHoneyKeyTrace;delete window.__ariseHoneyActionHost;return t.log;});
-      assert.deepEqual(trace,[['Tab',true],['Enter',true],['ArrowDown',true],['Escape',true]]);
+      const trace=await call(()=>{
+        const t=window.__ariseHoneyKeyTrace;
+        document.removeEventListener('keydown',t.record,true);
+        for(const type of t.types)document.removeEventListener(type,t.observe,true);
+        delete window.__ariseHoneyKeyTrace;delete window.__ariseHoneyActionHost;return t.log;
+      });
+      assert.deepEqual(trace,[['Tab',true],['Enter',true],['ArrowDown',true],['ArrowDown',true],['Escape',true]]);
     }
   }finally{
-    await call(()=>{const t=window.__ariseHoneyKeyTrace;if(t)document.removeEventListener('keydown',t.record,true);delete window.__ariseHoneyKeyTrace;delete window.__ariseHoneyActionHost;});
+    await call(()=>{
+      const t=window.__ariseHoneyKeyTrace;
+      if(t){
+        document.removeEventListener('keydown',t.record,true);
+        for(const type of t.types)document.removeEventListener(type,t.observe,true);
+      }
+      delete window.__ariseHoneyKeyTrace;delete window.__ariseHoneyActionHost;
+    });
     await media(false,false);
     await viewport(1440);
   }

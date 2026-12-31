@@ -41,6 +41,9 @@ function HoneyDropdownActionCanary() {
         <DropdownMenu.Item id="consumer-honey-action-next" ref={bind} asChild>
           <a href="#honey-action-reference" style={{clipPath:'none'}}>Caller link</a>
         </DropdownMenu.Item>
+        <DropdownMenu.Item id="consumer-honey-action-caller-before" ref={bind} className="before:content-['+'] before:absolute before:right-2 before:top-1 before:bg-red-500">
+          Caller decoration
+        </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu>
     <p id="honey-action-reference">Honey action reference</p>

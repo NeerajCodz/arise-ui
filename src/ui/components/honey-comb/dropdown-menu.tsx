@@ -88,11 +88,16 @@ const DropdownMenuItem = React.forwardRef<
   const customFocus = [props.style, ownChild?.style].some(style => Object.keys(style ?? {}).some(key =>
     key.startsWith('outline') || key === 'boxShadow')) ||
     tokens.some(token => /(?:^|:)!?(?:outline(?:-|!|$)|ring(?:-|!|$)|\[outline(?:-[^:]+)?:)/.test(token));
+  // A recognized caller utility already uses this same pseudo. Leave
+  // its shape/content untouched and retain the native focus fallback.
+  const callerBefore = tokens.some(token =>
+    /(?:^|:)!?(?:before:|\[&::?before\]:)/.test(token)
+  );
   const unstyled = (props.visualType ?? props.uiType) === 'unstyled';
   // An ordinary Slot keeps its existing fill. Explicit caller geometry
   // owns that host instead, including border props on the slotted element.
   const stockShape = !unstyled && !customShape && shouldUseShapeFrame(props.style) && shouldUseShapeFrame(ownChild?.style);
-  const framed = stockShape && !props.asChild && !props.disabled && !props.dangerouslySetInnerHTML && !customFocus;
+  const framed = stockShape && !props.asChild && !props.disabled && !props.dangerouslySetInnerHTML && !customFocus && !callerBefore;
 
   return (
     <DropdownMenuPrimitive.Item

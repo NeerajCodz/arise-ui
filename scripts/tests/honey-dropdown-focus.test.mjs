@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { honeyActionWitnesses, assertHoneyActionSamples } from '../honey-dropdown-focus-browser.mjs';
+import { honeyActionWitnesses, assertHoneyActionSamples, waitForHoneyFocusedAction } from '../honey-dropdown-focus-browser.mjs';
 
 const box={left:12,top:12,width:232,height:32};
 const full={a:[255,208,64],b:[58,60,55],coverage:255}, clear={a:[58,60,55],b:[58,60,55],coverage:0};
@@ -40,4 +40,30 @@ test('Honey paint proof rejects a clipped native rectangle, missing straight str
   assert.throws(()=>assertHoneyActionSamples(probes,pass,6,'drift'),/restored native paint drift/);
   const under=pass.map((row,i)=>probes[i].thickness?[clear,clear,clear,full,clear,clear,clear,clear]:row);
   assert.throws(()=>assertHoneyActionSamples(probes,under,0,'one-pixel focus'),/expected 2px/);
+});
+
+test('initial Honey focus diagnostics retain the same strict native gate and only read layout after failure',async()=>{
+  const error=new Error('Timed out: trusted native Honey Menu focused action');
+  const good={focus:true,focusVisible:true,highlighted:true,hit:true};
+  const reports=[];
+  let diagnostics=0;
+  const poll=async(label,read,health)=>{
+    assert.equal(label,'trusted native Honey Menu focused action');
+    assert.equal(health,checkHealth);
+    const row=await read();
+    if(!row)throw error;
+    return row;
+  };
+  const checkHealth=()=>{};
+  const readFailure=()=>{diagnostics++;return {trigger:{expanded:'true'},item:{focus:true,hit:false}};};
+  const assertState=(row,read=readFailure)=>waitForHoneyFocusedAction({
+    poll,readAction:()=>row,readFailure:read,health:checkHealth,report:message=>reports.push(message),
+  });
+  assert.equal(await assertState(good),good);
+  assert.deepEqual([diagnostics,reports.length],[0,0]);
+  for(const key of Object.keys(good))await assert.rejects(assertState({...good,[key]:false}),err=>err===error);
+  assert.equal(diagnostics,4);
+  assert.ok(reports.every(message=>message.startsWith('Honey initial native focus diagnostic: ')&&message.includes('"expanded":"true"')));
+  await assert.rejects(assertState(null,()=>{throw new Error('trace failed');}),err=>err===error);
+  assert.match(reports.at(-1),/diagnostic unavailable: Error: trace failed/);
 });
