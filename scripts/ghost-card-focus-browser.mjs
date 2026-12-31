@@ -51,6 +51,44 @@ export function assertGhostOutlinePixels(probes,rest,focus,restored,ink,forced=f
   return {profiles:rows.length,minWidth:Math.min(...rows.map(x=>x.thickness)),maxWidth:Math.max(...rows.map(x=>x.thickness)),minContrast:Math.min(...rows.map(x=>x.contrast))};
 }
 
+
+// Additional observations are allowed only after the existing strict assertion
+// rejects forced outside paint. A diagnostic can never replace that verdict.
+export async function diagnoseGhostForcedSpill(error,forced,capture,report=console.log){
+  if(forced&&error?.code==='ERR_ASSERTION'&&error.message.startsWith('unexpected Ghost paint outside native outline ')){
+    try{await capture();}
+    catch(reason){try{report('DIAGNOSTIC: Ghost forced outside-paint collection unavailable '+String(reason));}catch{}}
+  }
+  throw error;
+}
+
+export function ghostOutsidePaintDiff(probes,a,b){
+  return probes.flatMap((group,i)=>group.points.flatMap((point,j)=>{
+    if(j<group.points.length-2)return [];
+    const quiet=a[i][j],focused=b[i][j],delta=focused.map((v,k)=>v-quiet[k]);
+    const maximum=Math.max(...delta.map(Math.abs));
+    return maximum<=2?[]:[{edge:group.edge,profile:i,offset:j,point,quiet,focused,delta,maximum}];
+  }));
+}
+
+function ghostDiagnosticContext(rootSelector,childSelector,originSelector,points){
+  const inspect=e=>{
+    if(!e)return null;
+    const s=getComputedStyle(e),r=e.getBoundingClientRect();
+    return {tag:e.tagName,id:e.id,classes:(e.getAttribute('class')||'').slice(0,240),
+      family:e.getAttribute('data-showcase-family'),box:[r.left,r.top,r.right,r.bottom],
+      focus:e===document.activeElement,focusWithin:e.matches(':focus-within'),focusVisible:e.matches(':focus-visible'),
+      outline:[s.outlineWidth,s.outlineStyle,s.outlineColor,s.outlineOffset],
+      border:[s.borderTopWidth,s.borderTopColor],background:s.backgroundColor,shadow:s.boxShadow,
+      filter:s.filter,transform:s.transform,position:s.position,overflow:s.overflow,zIndex:s.zIndex};
+  };
+  const root=document.querySelector(rootSelector),child=document.querySelector(childSelector),origin=document.querySelector(originSelector);
+  return {dpr:devicePixelRatio,viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],documentFocus:document.hasFocus(),
+    media:{forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches},
+    root:inspect(root),child:inspect(child),origin:inspect(origin),ancestors:[root?.parentElement,root?.parentElement?.parentElement,root?.parentElement?.parentElement?.parentElement].map(inspect),
+    pointOwners:points.map(([x,y])=>{const e=document.elementFromPoint(x,y);return {point:[x,y],hit:inspect(e),parent:inspect(e?.parentElement)};})};
+}
+
 function snapshot(rootSelector,childSelector,originSelector){
   const root=document.querySelector(rootSelector),child=document.querySelector(childSelector),origin=document.querySelector(originSelector);
   if(!root||!child||!origin)return null;
@@ -128,7 +166,8 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
   const setEffects=async value=>{if(await evaluate(`document.querySelector(${effects}).getAttribute('aria-pressed')`)!==value)await click(effectsButton);await poll('actual Ghost effects setting '+value,()=>evaluate(`document.querySelector(${effects}).getAttribute('aria-pressed')===${JSON.stringify(value)}`));};
   const state=()=>read(evaluate,galleryRoot,galleryControl,effectsButton);
   const home=async()=>{await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});await evaluate(`document.querySelector(${root}).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})`);await settleGhost(evaluate);};
-  const take=async(p,probes)=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);return evaluate('('+pixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(p.viewport)+')');};
+  const sample=(data,probes,p)=>evaluate('('+pixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(p.viewport)+')');
+  const take=async(p,probes,keep)=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);if(keep)keep(data);return sample(data,probes,p);};
   const systemHighlight=()=>evaluate(`(() => {const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d'),p=document.createElement('span');p.style.backgroundColor='Highlight';p.style.forcedColorAdjust='none';p.hidden=true;document.body.append(p);try{x.fillStyle=getComputedStyle(p).backgroundColor;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data];}finally{p.remove();}})()`);
   const check=async(width,forced)=>{
     await viewport(width);await home();await originFocus(evaluate,effectsButton);await home();await remember(evaluate,galleryRoot,galleryControl,effectsButton);
@@ -136,7 +175,8 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
       const a=await state();assertCardRoot(a,'SUMMARY');assert.equal(a.dpr,1);assert.equal(a.viewport[0],width);assert.equal(a.forced,forced);
       assert.equal(a.focusWithin,false);assert.equal(a.hover,false);assert.ok(quietInk(a));assert.ok(staticMotion(a));
       if(!forced){assert.equal(a.fill[3],0,'Ghost rest has actual native fill');assert.equal(a.border[2][3],0,'Ghost rest has actual native border');}
-      const probes=ghostOutlineProbes(a.box),aPixels=await take(a,probes);
+      let originalA,originalB,originalRestored;
+      const probes=ghostOutlineProbes(a.box),aPixels=await take(a,probes,forced?data=>{originalA=data;}:null);
       await keyTab(send);await home();const b=await state();
       for(const k of ['focusWithin','childFocus','childVisible','documentFocus','same'])affirmative(b,k);
       assert.equal(b.hover,false);assert.deepEqual(b.box,a.box,'native focus changed Ghost layout');
@@ -144,13 +184,39 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
       assert.deepEqual([b.outline[0],b.outline[1],b.outline[3]],['2px','solid','2px']);
       assert.deepEqual(b.ink,forced?await systemHighlight():b.qualifiedInk);
       assert.ok(staticMotion(b));
-      const bPixels=await take(b,probes);
+      const bPixels=await take(b,probes,forced?data=>{originalB=data;}:null);
       await keyTab(send,true);await home();const c=await state();
       affirmative(c,'originFocus');affirmative(c,'same');assert.equal(c.focusWithin,false);assert.ok(quietInk(c));assert.deepEqual(c.box,a.box);assert.deepEqual(c.scroll,a.scroll);
       const record=await trace(evaluate);
       assert.deepEqual(record.keys,[[true,false,true,false],[false,true,true,true]]);
       assert.deepEqual(record.focus,[[true,false,true,false,true],[false,true,false,true,true]]);
-      return assertGhostOutlinePixels(probes,aPixels,bPixels,await take(c,probes),b.ink,forced);
+      const cPixels=await take(c,probes,forced?data=>{originalRestored=data;}:null);
+      try{return assertGhostOutlinePixels(probes,aPixels,bPixels,cPixels,b.ink,forced);}
+      catch(error){return await diagnoseGhostForcedSpill(error,forced,async()=>{
+        const changed=ghostOutsidePaintDiff(probes,aPixels,bPixels).sort((x,y)=>y.maximum-x.maximum||x.profile-y.profile||x.offset-y.offset);
+        const centers=[...new Map(changed.map(x=>[x.point.join(','),x.point])).values()].slice(0,4);
+        const neighborhoods=centers.map(([x,y])=>({points:Array.from({length:25},(_,i)=>[x+i%5-2,y+Math.floor(i/5)-2])
+          .filter(([px,py])=>px>=0&&px<a.viewport[0]&&py>=0&&py<a.viewport[1])}));
+        console.log('DIAGNOSTIC: Ghost forced outside-paint original A/B/restored '+JSON.stringify({
+          changed,centers,points:neighborhoods,states:{a,b,c},restoredExact:JSON.stringify(aPixels)===JSON.stringify(cPixels),
+          original5x5:{a:await sample(originalA,neighborhoods,a),focus:await sample(originalB,neighborhoods,b),restore:await sample(originalRestored,neighborhoods,c)}
+        }));
+        const capture=async(label)=>{
+          const p=await state(),context=await evaluate('('+ghostDiagnosticContext.toString()+')('+[galleryRoot,galleryControl,effectsButton,centers].map(x=>JSON.stringify(x)).join(',')+')');
+          const all=await take(p,[...probes,...neighborhoods]);
+          return {label,state:p,context,profiles:all.slice(0,probes.length),fiveByFive:all.slice(probes.length)};
+        };
+        const a0=await capture('unfocused-0'),a1=await capture('unfocused-1');
+        await keyTab(send);await home();
+        const b0=await capture('focused-0'),b1=await capture('focused-1');
+        await keyTab(send,true);await home();
+        const c0=await capture('restored-0'),c1=await capture('restored-1');
+        const equivalent=(x,y)=>JSON.stringify(x.profiles)===JSON.stringify(y.profiles)&&JSON.stringify(x.fiveByFive)===JSON.stringify(y.fiveByFive);
+        console.log('DIAGNOSTIC: Ghost forced outside-paint repeat controls '+JSON.stringify({
+          controls:[a0,a1,b0,b1,c0,c1],keys:await trace(evaluate),
+          unchanged:{a:equivalent(a0,a1),focus:equivalent(b0,b1),restore:equivalent(c0,c1),unfocusedToRestored:equivalent(a0,c0)}
+        }));
+      });}
     }finally{await forget(evaluate);}
   };
   try{

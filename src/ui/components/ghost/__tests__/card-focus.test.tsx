@@ -103,3 +103,28 @@ test('Ghost forced outline measures translucent native Highlight against the act
   const lowContrast=[210,215,220,204];
   assert.throws(()=>assertGhostOutlinePixels(probes,rest,paint(lowContrast),rest,lowContrast,true),/below 3:1/);
 });
+
+test('Ghost forced outside-paint diagnostics preserve the original strict verdict',async()=>{
+  const { ghostOutlineProbes,ghostOutsidePaintDiff,diagnoseGhostForcedSpill,assertGhostOutlinePixels }=await import('../../../../../scripts/ghost-card-focus-browser.mjs');
+  const probes=ghostOutlineProbes([20,20,120,80]), quiet=[255,255,255], ink=[0,40,180,204];
+  const a=probes.map(row=>row.points.map(()=>quiet.slice()));
+  const b=structuredClone(a);
+  b[0][6]=[250,254,255];
+  b[0][2]=[0,0,0];
+  b[0][7]=[253,255,255];
+  assert.deepEqual(ghostOutsidePaintDiff(probes,a,b),[{edge:'top',profile:0,offset:6,point:probes[0].points[6],quiet,
+    focused:[250,254,255],delta:[-5,-1,0],maximum:5}]);
+  let original: unknown;
+  assert.throws(()=>assertGhostOutlinePixels(probes,a,b,a,ink,true),error=>{
+    original=error;
+    return error instanceof Error&&error.message.startsWith('unexpected Ghost paint outside native outline ');
+  });
+  let captures=0,reports=0;
+  await assert.rejects(()=>diagnoseGhostForcedSpill(original,true,async()=>{captures++;}),error=>error===original);
+  await assert.rejects(()=>diagnoseGhostForcedSpill(original,true,async()=>{captures++;throw new Error('diagnostic failure');},
+    ()=>{reports++;throw new Error('report failure');}),error=>error===original);
+  await assert.rejects(()=>diagnoseGhostForcedSpill(original,false,async()=>{captures++;}),error=>error===original);
+  const other=new Error('unrelated failure');
+  await assert.rejects(()=>diagnoseGhostForcedSpill(other,true,async()=>{captures++;}),error=>error===other);
+  assert.deepEqual([captures,reports],[2,1]);
+});
