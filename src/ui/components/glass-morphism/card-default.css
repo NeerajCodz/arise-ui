@@ -1,0 +1,37 @@
+/* Default glass is an ordinary rounded native surface, not a side effect of
+ * optional frost. The component layer and zero-specificity selectors leave
+ * caller utilities, custom CSS and inline styles in control of their host. */
+@layer components {
+  :where(.arise-glass-card-default) {
+    background-color: var(--gl-glass-bg);
+    background-color: color-mix(in oklab, var(--gl-glass-bg) 80%, transparent);
+    border: 1px solid var(--gl-glass-border);
+    border-color: color-mix(in oklab, var(--gl-glass-border) 10%, transparent);
+  }
+
+  :where(.arise-glass-card-default.arise-glass-card-frost) {
+    position: relative;
+    backdrop-filter: blur(16px) saturate(180%);
+  }
+
+  :where(.arise-glass-card-default.arise-glass-card-frost)::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background-image: linear-gradient(to right, transparent, color-mix(in oklab, var(--gl-glass-shine) 20%, transparent), transparent);
+    pointer-events: none;
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-glass-card-default.arise-glass-card-frost) {
+      backdrop-filter: none;
+    }
+
+    :where(.arise-glass-card-default.arise-glass-card-frost)::before {
+      content: none;
+      background-image: none;
+    }
+  }
+}

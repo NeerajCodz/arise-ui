@@ -6,17 +6,25 @@ import { glassEffectsClass, type GlassEffects } from "./_effects";
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { effects?: GlassEffects }
->(({ className, effects = "on", ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "rounded-xl text-[var(--df-text)] font-sans overflow-hidden shadow-sm",
-      glassEffectsClass(effects),
-      className
-    )}
-    {...props}
-  />
-))
+>(({ className, effects = "on", ...props }, ref) => {
+  // The public handler forwards its canonical type to this native DIV.
+  // Keep every nondefault treatment on its existing legacy class path.
+  const type = (props as { type?: string }).type;
+  const isDefault = type === undefined || type === "default";
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "rounded-xl text-[var(--df-text)] font-sans overflow-hidden shadow-sm",
+        isDefault
+          ? cn("arise-glass-card-default", effects !== "off" && "arise-glass-card-frost shadow-lg")
+          : glassEffectsClass(effects),
+        className
+      )}
+      {...props}
+    />
+  );
+})
 Card.displayName = "Card"
 
 const CardHeader = React.forwardRef<

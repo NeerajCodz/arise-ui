@@ -13,6 +13,7 @@ import { Badge as AngularBadge } from '../../angular-corner/badge';
 import { Badge as QuantumBadge } from '../../quantum-gate/badge';
 import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';
+import '../../glass-morphism/__tests__/card-default.test.tsx';
 import { Alert as HoneyAlert } from '../../honey-comb/alert';
 import { Item, ItemBadge, ItemAction } from '../../angular-corner/item';
 import { Card as PublicCard, VersionProvider } from '@arise-ui/ui';
