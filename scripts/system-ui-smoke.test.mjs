@@ -1764,6 +1764,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     console.log('PASS: real Angular Corner gallery Carousel clipped native viewport/frames, trusted keyboard movement, preferences and 320px native controls');
     await assertGalleryPillCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Pill gallery Carousel rounded native viewport, themed buttons, trusted keyboard movement, preferences and 320px native controls');
+    const { assertGalleryDataPanelCarouselMotion } = await import('./default-carousel-browser.mjs');
+    await assertGalleryDataPanelCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
+    console.log('PASS: real Data Panel gallery Carousel native square controls and viewport, trusted motion, reduced/forced jump and 320px interaction');
     await assertGalleryTacticalCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Tactical HUD gallery Carousel original unclipped viewport, bracket and scanline controls, trusted movement/preferences and 320px native controls');
     await assertGalleryCompactCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
