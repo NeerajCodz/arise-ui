@@ -51,6 +51,47 @@ function TacticalSolidButtonCanary() {
   </form>;
 }
 
+
+function TacticalInverseCardCanary() {
+  // These exact stock opaque role pairs are independently proved with the
+  // actual variant provider by Tactical inverse Card native SSR.
+  const palette=[
+    ['primary','#06b6d4','#000000'], ['secondary','#475569','#ffffff'],
+    ['neutral','#1e293b','#ffffff'], ['inverse','#f8fafc','#000000'],
+  ] as const;
+  const scoped=(fill:string,ink:string)=>({
+    '--th-primary':fill,'--th-accent':fill,'--th-bg':fill,'--df-accent-foreground':ink,
+  }) as CSSProperties;
+  const rootRef=(node:HTMLDivElement|null)=>{if(node)node.dataset.inverseRootRef=node.tagName;};
+  const color=scoped('#06b6d4','#000000');
+  return <form id="tactical-inverse-card-fixture" aria-label="Tactical inverse native Card colors"
+    className="w-full min-w-0" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem'}}
+    onSubmit={event=>{event.preventDefault();const n=event.currentTarget;n.dataset.submits=String(Number(n.dataset.submits??0)+1);}}>
+    <input type="hidden" name="tactical-inverse-command" value="telemetry"/>
+    {palette.map(([variant,fill,ink])=><div key={variant} style={scoped(fill,ink)} className="w-full min-w-0">
+      <Card id={'consumer-tactical-inverse-'+variant} version="tactical-hud" type="inverse" variant={variant}
+        effects="off" clickable className="w-full max-w-64" ref={rootRef}>
+        <span data-inverse-card-glyph="">Telemetry</span>
+      </Card>
+    </div>)}
+    <Card id="consumer-tactical-inverse-classes" version="tactical-hud" type="inverse" clickable effects="off"
+      className="w-full max-w-64 text-[#123456] bg-[#abcdef] hover:bg-[#fedcba] text-lg" style={color} ref={rootRef}>
+      <span>Caller colors</span>
+    </Card>
+    <Card id="consumer-tactical-inverse-inline" version="tactical-hud" type="inverse" effects="off" className="w-full max-w-64"
+      style={{...color,color:'rgb(12, 34, 56)',backgroundColor:'rgb(210, 220, 230)'}} ref={rootRef}>
+      <span>Caller inline</span>
+    </Card>
+    <Card id="consumer-tactical-inverse-slot" version="tactical-hud" type="inverse" asChild effects="off" className="w-full max-w-64 font-bold text-lg"
+      style={{...color,backgroundColor:'#112233',borderWidth:3}} ref={rootRef}>
+      <section className="text-[#253746] bg-[#abcdef]" style={{backgroundColor:'#778899',color:'#334455'}}
+        ref={node=>{if(node)node.dataset.inverseChildRef=node.tagName;}}>
+        <button id="tactical-inverse-slot-action" type="button" onClick={event=>{const n=event.currentTarget;n.dataset.hits=String(Number(n.dataset.hits??0)+1);n.dataset.trusted=String(event.isTrusted);}}>Caller action</button>
+      </section>
+    </Card>
+  </form>;
+}
+
 function RoutedPagination() {
   const location = useLocation();
   return <>
@@ -705,6 +746,7 @@ function Consumer() {
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
 
     <TacticalSolidButtonCanary />
+    <TacticalInverseCardCanary />
 
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
     <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
