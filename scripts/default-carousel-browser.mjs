@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 // Observe the actual mounted Default carousel's native viewport, physical
 // slide geometry and trusted input. No test state drives the Embla instance.
 function installDefaultCarouselObservation(cases) {
-  const rows=cases.map(({name,selector})=>{
+  const rows=cases.map(({name,selector,marker='default',prefix='carousel-motion'})=>{
     const root=document.querySelector(selector),viewport=root?.querySelector(':scope > .overflow-hidden');
     const track=viewport?.firstElementChild;
     const slides=[...(track?.children??[])].filter(node=>node.getAttribute('aria-roledescription')==='slide');
-    const prev=root?.querySelector('[data-arise-default-carousel-nav="previous"]');
-    const next=root?.querySelector('[data-arise-default-carousel-nav="next"]');
-    return root&&viewport&&track&&slides.length===3&&prev&&next?{name,selector,root,viewport,track,slides,prev,next,trace:null}:null;
+    const navAttr='data-arise-'+marker+'-carousel-nav';
+    const prev=root?.querySelector('['+navAttr+'="previous"]');
+    const next=root?.querySelector('['+navAttr+'="next"]');
+    return root&&viewport&&track&&slides.length===3&&prev&&next?{name,selector,marker,prefix,navAttr,root,viewport,track,slides,prev,next,trace:null}:null;
   });
   if(rows.some(row=>!row))return false;
   const geometry=row=>{
@@ -28,29 +29,31 @@ function installDefaultCarouselObservation(cases) {
     const row=rows.find(candidate=>candidate.root.contains(event.target));
     if(!row?.trace?.recording)return;
     row.trace.events.push({type:event.type,key:event.key??null,trusted:event.isTrusted,prevented:event.defaultPrevented,
-      nav:event.target.closest?.('[data-arise-default-carousel-nav]')?.dataset.ariseDefaultCarouselNav??null,
+      nav:event.target.closest?.('['+row.navAttr+']')?.getAttribute(row.navAttr)??null,
       target:event.target.id||null,root:event.target===row.root});
   };
   document.addEventListener('click',record);
   document.addEventListener('keydown',record);
   const snapshot=()=>({
     reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,forced:matchMedia('(forced-colors: active)').matches,
-    refCount:document.getElementById('carousel-motion-ref-count')?.textContent,
+    refCount:document.getElementById(rows[0].prefix+'-ref-count')?.textContent,
     focus:document.activeElement?.id,focusVisible:document.activeElement?.matches(':focus-visible'),
     rows:rows.map(row=>{
-      const {name,selector,root,viewport,track,slides,prev,next}=row;
-      const receipt=document.getElementById('carousel-motion-'+name+'-api')?.textContent;
+      const {name,selector,marker,prefix,navAttr,root,viewport,track,slides,prev,next}=row;
+      const receipt=document.getElementById(prefix+'-'+name+'-api')?.textContent;
       return {
-        name,selector,connected:root.isConnected,
+        name,selector,marker,navAttr,connected:root.isConnected,
         same:document.querySelector(selector)===root&&root.querySelector(':scope > .overflow-hidden')===viewport&&
           viewport.firstElementChild===track&&slides.every((node,i)=>track.children[i]===node)&&
-          root.querySelector('[data-arise-default-carousel-nav="previous"]')===prev&&root.querySelector('[data-arise-default-carousel-nav="next"]')===next,
+          root.querySelector('['+navAttr+'="previous"]')===prev&&root.querySelector('['+navAttr+'="next"]')===next,
         rootRole:root.getAttribute('role'),rootDescription:root.getAttribute('aria-roledescription'),
         rootTag:root.tagName,viewportTag:viewport.tagName,trackTag:track.tagName,viewportRef:viewport.dataset.carouselCallerRef,
         prevTag:prev.tagName,nextTag:next.tagName,prevType:prev.type,nextType:next.type,
         prevDisabled:prev.disabled,nextDisabled:next.disabled,prevLabel:prev.textContent.trim(),nextLabel:next.textContent.trim(),
+        clipPath:getComputedStyle(viewport).clipPath,corner:getComputedStyle(viewport).getPropertyValue('--corner').trim(),
+        previousFrame:prev.classList.contains('cyber-shape-frame'),nextFrame:next.classList.contains('cyber-shape-frame'),
         ...geometry(row),api:receipt?JSON.parse(receipt):null,
-        callerKey:document.getElementById('carousel-motion-'+name+'-caller-key')?.textContent,
+        callerKey:document.getElementById(prefix+'-'+name+'-caller-key')?.textContent,
       };
     }),
   });
@@ -95,6 +98,12 @@ export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}
   assert.ok(row.slides[index].visible>=row.width-1.5,label+': selected slide fills viewport '+JSON.stringify(row.slides));
   assert.ok(row.slides.every((slide,i)=>i===index||slide.visible<2),label+': other slide not retained in viewport');
   assert.deepEqual([row.prevDisabled,row.nextDisabled],[index===0,index===2],label+': real native disabled edges');
+  if(row.marker==='angular'){
+    assert.equal(row.corner,'16px',label+': original 16px clipped viewport token');
+    const clip=row.clipPath.replace(/\s+/g,'').replace(/(?<!\d)0px/g,'0%');
+    assert.equal(clip,'polygon(16px0%,calc(100%-16px)0%,100%16px,100%calc(100%-16px),calc(100%-16px)100%,16px100%,0%calc(100%-16px),0%16px)',label+': original eight-point clipped viewport');
+    assert.deepEqual([row.previousFrame,row.nextFrame],[true,true],label+': actual Angular native Button frames');
+  }
   if(packed){
     assert.equal(row.viewportRef,'DIV',label+': caller actual outer viewport callback ref');
     assert.deepEqual([row.api?.viewport,row.api?.track,row.api?.root,row.api?.rootTag,row.api?.count],
@@ -159,7 +168,7 @@ async function move({watch,name,click,key,poll,settle,health,packed=false,durati
   assertDefaultCarouselSample(before,before.physical,{packed,duration});
   assert.equal(await watch.begin(name),true,'passive physical motion frames started');
   if(keyName)await key(keyName,keyName,keyName==='ArrowLeft'?37:39);
-  else await click(before.selector+' [data-arise-default-carousel-nav="'+nav+'"]');
+  else await click(before.selector+' ['+before.navAttr+'="'+nav+'"]');
   const after=await waitAt({watch,name,index,poll,settle,health,packed,duration});
   const receipt=await watch.end(name);
   assertDefaultCarouselMovement(before,after,receipt,{immediate,type:keyName?'keydown':'click',nav,key:keyName,root});
@@ -168,8 +177,10 @@ async function move({watch,name,click,key,poll,settle,health,packed=false,durati
 
 function mediaMode(state,forced,reduced){assert.deepEqual([state.forced,state.reduced],[forced,reduced],'real display preferences');}
 
-export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,poll,settle,setMedia,visit,viewport}){
-  const watch=motionWatch(evaluate,[{name:'gallery',selector:'[data-showcase-family="default"] [data-arise-default-carousel-root]'}]);
+async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setMedia,visit,viewport},{family,marker}){
+  const rootSelector='[data-showcase-family="'+family+'"] [data-arise-'+marker+'-carousel-root]';
+  const navAttr='data-arise-'+marker+'-carousel-nav';
+  const watch=motionWatch(evaluate,[{name:'gallery',selector:rootSelector,marker}]);
   const key=async(name,code,native)=>{
     const params={key:name,code,windowsVirtualKeyCode:native,nativeVirtualKeyCode:native};
     await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
@@ -179,8 +190,8 @@ export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,po
   let failure;
   try {
     await setMedia(false,false);
-    await visit('/ui/carousel','!!document.querySelector(\'[data-showcase-family="default"] [data-arise-default-carousel-root] [data-arise-default-carousel-nav="next"]:not(:disabled)\')');
-    assert.equal(await watch.install(),true,'actual Default gallery native viewport and controls');
+    await visit('/ui/carousel','!!document.querySelector('+JSON.stringify(rootSelector+' ['+navAttr+'="next"]:not(:disabled)')+')');
+    assert.equal(await watch.install(),true,'actual '+family+' gallery native viewport and controls');
     mediaMode(await watch.snapshot(),false,false);
     const wide=await waitAt({...shared,index:0});
     await move({...shared,index:1,nav:'next',immediate:false});
@@ -194,14 +205,14 @@ export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,po
     await setMedia(false,false);
     await viewport(320);
     const narrow=await waitAt({...shared,index:2});
-    assert.ok(narrow.width<wide.width,'actual narrower Default gallery viewport');
+    assert.ok(narrow.width<wide.width,'actual narrower '+family+' gallery viewport');
     assert.deepEqual(await evaluate(`(()=>{
-      const root=document.querySelector('[data-showcase-family="default"] [data-arise-default-carousel-root]');
+      const root=document.querySelector(${JSON.stringify(rootSelector)});
       return ['previous','next'].map(name=>{
-        const control=root?.querySelector('[data-arise-default-carousel-nav="'+name+'"]');
+        const control=root?.querySelector('['+${JSON.stringify(navAttr)}+'="'+name+'"]');
         return control&&[control.tagName,getComputedStyle(control).position,root.contains(control)];
       });
-    })()`),[['BUTTON','static',true],['BUTTON','static',true]],'narrow Default gallery keeps both real controls in preview flow');
+    })()`),[['BUTTON','static',true],['BUTTON','static',true]],'narrow '+family+' gallery keeps both real controls in preview flow');
     try {
       await move({...shared,index:1,nav:'previous',immediate:false});
     } catch (error) {
@@ -209,8 +220,8 @@ export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,po
       // failure actionable: identify the hit element and exact clipping stack.
       try {
         const point=await evaluate(`(()=>{
-          const root=document.querySelector('[data-showcase-family="default"] [data-arise-default-carousel-root]');
-          const button=root?.querySelector('[data-arise-default-carousel-nav="previous"]');
+          const root=document.querySelector(${JSON.stringify(rootSelector)});
+          const button=root?.querySelector(${JSON.stringify('['+navAttr+'="previous"]')});
           if(!button)return null;
           const rect=element=>{const r=element.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
           const [l,t,r,b]=rect(button),x=(l+r)/2,y=(t+b)/2;
@@ -226,9 +237,9 @@ export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,po
             viewport:[innerWidth,innerHeight,document.documentElement.clientWidth,document.documentElement.scrollWidth],
             scroll:[scrollX,scrollY],hitInside:!!hit&&button.contains(hit)};
         })()`);
-        console.error('Default Carousel native narrow navigation witness:',JSON.stringify(point));
+        console.error(family+' Carousel native narrow navigation witness:',JSON.stringify(point));
       } catch (diagnostic) {
-        console.error('Default Carousel narrow diagnostic failed:',diagnostic);
+        console.error(family+' Carousel narrow diagnostic failed:',diagnostic);
       }
       throw error;
     }
@@ -239,8 +250,17 @@ export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,po
   }
 }
 
-export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key,poll,settle,health}){
-  const watch=motionWatch(evaluate,['normal','static'].map(name=>({name,selector:'#carousel-motion-'+name+'-root'})));
+export function assertGalleryDefaultCarouselMotion(args){
+  return assertGalleryCarouselMotion(args,{family:'default',marker:'default'});
+}
+
+export function assertGalleryAngularCarouselMotion(args){
+  return assertGalleryCarouselMotion(args,{family:'angular-corner',marker:'angular'});
+}
+
+async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health},{marker,prefix}){
+  const id=suffix=>prefix+'-'+suffix;
+  const watch=motionWatch(evaluate,['normal','static'].map(name=>({name,selector:'#'+id(name+'-root'),marker,prefix})));
   const media=async(forced,reduced)=>{
     await send('Emulation.setEmulatedMedia',{features:[
       {name:'forced-colors',value:forced?'active':'none'},
@@ -251,14 +271,14 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
   let failure;
   try{
     await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});
-    await poll('actual packed Default native Carousels',watch.install,health);
+    await poll('actual packed '+marker+' native Carousels',watch.install,health);
     await waitAt({...shared,name:'normal',index:1,duration:35});
     await waitAt({...shared,name:'static',index:0,duration:35});
     assert.equal((await watch.snapshot()).refCount,'1:0','actual React19 outer viewport callback attached once');
     // The actual editable slide stays selected and its native caret moves.
-    await click('#carousel-motion-normal-input');
+    await click('#'+id('normal-input'));
     await key('End','End',35);
-    const caret=()=>evaluate('(()=>{const e=document.getElementById("carousel-motion-normal-input");return {active:document.activeElement===e,position:e.selectionStart,length:e.value.length};})()');
+    const caret=()=>evaluate('(()=>{const e=document.getElementById('+JSON.stringify(id('normal-input'))+');return {active:document.activeElement===e,position:e.selectionStart,length:e.value.length};})()');
     const inputBefore=await caret();assert.equal(inputBefore.active,true);assert.equal(inputBefore.position,inputBefore.length);
     const before=await watch.read('normal');
     assertDefaultCarouselSample(before,1,{packed:true,duration:35});
@@ -267,11 +287,11 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
     await settle();
     const inputAfter=await caret(),after=await watch.read('normal'),inputTrace=await watch.end('normal');
     assert.deepEqual(inputAfter,{active:true,position:inputBefore.length-1,length:inputBefore.length},'native editable slide caret');
-    assertNoCarouselMovement(before,after,inputTrace,{key:'ArrowLeft',target:'carousel-motion-normal-input'});
+    assertNoCarouselMovement(before,after,inputTrace,{key:'ArrowLeft',target:id('normal-input')});
 
-    await click('#carousel-motion-normal-before');await key('Tab','Tab',9);
+    await click('#'+id('normal-before'));await key('Tab','Tab',9);
     const rootFocus=await watch.snapshot();
-    assert.deepEqual([rootFocus.focus,rootFocus.focusVisible],['carousel-motion-normal-root',true],'actual native keyboard root focus');
+    assert.deepEqual([rootFocus.focus,rootFocus.focusVisible],[id('normal-root'),true],'actual native keyboard root focus');
     await move({...shared,name:'normal',index:0,duration:35,keyName:'ArrowLeft',root:true,immediate:false});
     await move({...shared,name:'normal',index:1,duration:35,nav:'next',immediate:false});
     await move({...shared,name:'normal',index:2,duration:35,nav:'next',keyName:'ArrowRight',immediate:false});
@@ -294,9 +314,9 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
         [true,true,beforeToggle.api.reInits,35,'start'],'live prop retains native host, caller API, options and no reInit');
     };
     const setAnimated=async animated=>{
-      await click('#carousel-motion-toggle');
+      await click('#'+id('toggle'));
       await poll('live mounted Carousel motion prop',async()=>
-        await evaluate('document.getElementById("carousel-motion-toggle").getAttribute("aria-pressed")')===String(!animated),health);
+        await evaluate('document.getElementById('+JSON.stringify(id('toggle'))+').getAttribute("aria-pressed")')===String(!animated),health);
       await settle();
     };
     await setAnimated(false);
@@ -310,16 +330,16 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
     await assertOriginalOwner();
 
     await move({...shared,name:'static',index:1,duration:35,nav:'next',immediate:true});
-    await click('#carousel-motion-static-before');await key('Tab','Tab',9);
-    assert.equal((await watch.snapshot()).focus,'carousel-motion-static-root');
+    await click('#'+id('static-before'));await key('Tab','Tab',9);
+    assert.equal((await watch.snapshot()).focus,id('static-root'));
     const staticBefore=await watch.read('static');
     await watch.begin('static');await key('ArrowRight','ArrowRight',39);await settle();
     const staticAfter=await watch.read('static'),callerTrace=await watch.end('static');
     assert.equal(staticAfter.callerKey,'ArrowRight','caller root onKeyDown override retains native priority');
-    assertNoCarouselMovement(staticBefore,staticAfter,callerTrace,{key:'ArrowRight',target:'carousel-motion-static-root',root:true});
+    assertNoCarouselMovement(staticBefore,staticAfter,callerTrace,{key:'ArrowRight',target:id('static-root'),root:true});
     assertDefaultCarouselSample(staticAfter,1,{packed:true,duration:35});
 
-    await click('#carousel-motion-unmount');await settle();
+    await click('#'+id('unmount'));await settle();
     const disconnected=await watch.snapshot();
     assert.equal(disconnected.rows.find(row=>row.name==='normal').connected,false,'actual viewport/root unmounted');
     assert.equal(disconnected.refCount,'1:1','React19 actual native viewport forwarded callback cleanup once');
@@ -328,4 +348,12 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
     try{await watch.cleanup();await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();}
     catch(cleanup){if(failure)console.error('Default Carousel witness cleanup:',cleanup);else throw cleanup;}
   }
+}
+
+export function assertPackedDefaultCarouselMotion(args){
+  return assertPackedCarouselMotion(args,{marker:'default',prefix:'carousel-motion'});
+}
+
+export function assertPackedAngularCarouselMotion(args){
+  return assertPackedCarouselMotion(args,{marker:'angular',prefix:'carousel-angular-motion'});
 }

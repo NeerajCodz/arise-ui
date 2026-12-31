@@ -112,7 +112,7 @@ const LEASE_B = { [LEASE_TOKEN]: 'lease-b', [LEASE_SECONDARY]: 'lease-b-secondar
 
 type FixtureCarouselApi = Parameters<NonNullable<ComponentPropsWithoutRef<typeof Carousel>['setApi']>>[0];
 
-function DefaultCarouselMotionCase({name,animated,reportRef}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void}) {
+function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner';fixturePrefix:string}) {
   const [api,setApi]=useState<FixtureCarouselApi>();
   const [receipt,setReceipt]=useState('');
   const [callerKey,setCallerKey]=useState('');
@@ -146,11 +146,12 @@ function DefaultCarouselMotionCase({name,animated,reportRef}: {name:'normal'|'st
   // handler. Do not add a new public opts declaration or family claim here.
   const callerOptions={opts:{startIndex:name==='normal'?1:0,duration:35,align:'center' as const,loop:false,
     breakpoints:{'(min-width: 800px)':{align:'start' as const}}}};
-  const prefix='carousel-motion-'+name;
-  return <section aria-label={'Default carousel '+name} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,overflowWrap:'anywhere',gap:'.5rem'}}>
+  const prefix=fixturePrefix+'-'+name;
+  const familyLabel=version==='default'?'Default':'Angular Corner';
+  return <section aria-label={familyLabel+' carousel '+name} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={prefix+'-before'}>Before {name} carousel</button>
     <div style={{paddingInline:48,minWidth:0}}>
-      <Carousel version="default" {...callerOptions} animated={animated} ref={rootRef} setApi={setApi}
+      <Carousel version={version} {...callerOptions} animated={animated} ref={rootRef} setApi={setApi}
         id={prefix+'-root'} tabIndex={0} aria-label={'Carousel '+name} style={{width:'100%',maxWidth:240,marginInline:'auto'}}
         {...(name==='static'?{onKeyDown:(event:KeyboardEvent<HTMLDivElement>)=>setCallerKey(event.key)}:{})}>
         <Carousel.Content id={prefix+'-track'} ref={ref}>
@@ -170,16 +171,16 @@ function DefaultCarouselMotionCase({name,animated,reportRef}: {name:'normal'|'st
   </section>;
 }
 
-function DefaultCarouselMotionFixture() {
+function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner';fixturePrefix?:string}) {
   const [mounted,setMounted]=useState(true),[animated,setAnimated]=useState(true);
   const [attached,setAttached]=useState(0),[cleaned,setCleaned]=useState(0);
   const report=useCallback((active:boolean)=>{if(active)setAttached(value=>value+1);else setCleaned(value=>value+1);},[]);
-  return <section id="carousel-motion-fixture" aria-label="Default native Carousel" style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
-    <button type="button" id="carousel-motion-unmount" onClick={()=>setMounted(value=>!value)}>Toggle native carousel mount</button>
-    <button type="button" id="carousel-motion-toggle" aria-pressed={!animated} onClick={()=>setAnimated(value=>!value)}>Toggle static carousel navigation</button>
-    <output id="carousel-motion-ref-count">{attached}:{cleaned}</output>
-    {mounted&&<DefaultCarouselMotionCase name="normal" animated={animated} reportRef={report}/>}
-    <DefaultCarouselMotionCase name="static" animated={false}/>
+  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':'Angular Corner native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
+    <button type="button" id={fixturePrefix+'-unmount'} onClick={()=>setMounted(value=>!value)}>Toggle native carousel mount</button>
+    <button type="button" id={fixturePrefix+'-toggle'} aria-pressed={!animated} onClick={()=>setAnimated(value=>!value)}>Toggle static carousel navigation</button>
+    <output id={fixturePrefix+'-ref-count'}>{attached}:{cleaned}</output>
+    {mounted&&<DefaultCarouselMotionCase name="normal" animated={animated} reportRef={report} version={version} fixturePrefix={fixturePrefix}/>}
+    <DefaultCarouselMotionCase name="static" animated={false} version={version} fixturePrefix={fixturePrefix}/>
   </section>;
 }
 
@@ -770,6 +771,7 @@ function Consumer() {
     <output id="typography-parts">{getTypographySourceParts('border').includes('H2') ? 'H2-present' : 'H2-missing'}</output>
 
     <DefaultCarouselMotionFixture />
+    <DefaultCarouselMotionFixture version="angular-corner" fixturePrefix="carousel-angular-motion" />
 
     <TextareaAutoGrowCanary />
 

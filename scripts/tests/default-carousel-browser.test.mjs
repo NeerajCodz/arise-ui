@@ -50,3 +50,13 @@ test('Default Carousel oracle requires owned trusted native navigation keys and 
   assert.throws(()=>assertNoCarouselMovement(before,after,trace([-16,-272],[editable]),untouched));
   assert.throws(()=>assertNoCarouselMovement(before,before,trace([-16,-20,-16],[editable]),untouched));
 });
+
+test('Angular native Carousel oracle requires the existing eight-point 16px viewport and both themed Button frames',()=>{
+  const angular={...row(1),marker:'angular',corner:'16px',previousFrame:true,nextFrame:true,
+    clipPath:'polygon(16px 0%, calc(100% - 16px) 0%, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0% calc(100% - 16px), 0% 16px)'};
+  assert.doesNotThrow(()=>assertDefaultCarouselSample(angular,1,{packed:true,duration:35}));
+  for(const changed of [{clipPath:'none'},{corner:'8px'},{previousFrame:false},{nextFrame:false}]){
+    assert.throws(()=>assertDefaultCarouselSample({...angular,...changed},1,{packed:true,duration:35}));
+  }
+  assert.doesNotThrow(()=>assertDefaultCarouselSample({...angular,clipPath:angular.clipPath.replace(/(?<!\d)0%/g,'0px')},1,{packed:true,duration:35}));
+});
