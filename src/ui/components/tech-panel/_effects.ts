@@ -14,13 +14,13 @@ export const TechPanelPowerLights = () => (
     'div',
     { className: 'flex items-center gap-1', 'aria-hidden': true },
     React.createElement('span', {
-      className: 'h-1.5 w-1.5 rounded-full bg-[var(--tp-power-1)]',
+      className: 'h-1 w-1 shrink-0 rounded-full bg-[var(--tp-power-1)] forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
     }),
     React.createElement('span', {
-      className: 'h-1.5 w-1.5 rounded-full bg-[var(--tp-power-2)]',
+      className: 'h-1 w-1 shrink-0 rounded-full bg-[var(--tp-power-2)] forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
     }),
     React.createElement('span', {
-      className: 'h-1.5 w-1.5 rounded-full bg-[var(--tp-power-3)]',
+      className: 'h-1 w-1 shrink-0 rounded-full bg-[var(--tp-power-3)] forced-colors:[forced-color-adjust:none] forced-colors:bg-[CanvasText]',
     })
   )
 );

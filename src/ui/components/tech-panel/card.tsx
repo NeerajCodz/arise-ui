@@ -46,16 +46,14 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         )}
         {...props}
       >
-        {/* A caller-owned Slot receives exactly one child. Optional
-            lights belong only to the ordinary, library-owned Card host. */}
-        {!asChild && showLights ? (
-          <>
-            <div className="absolute top-3 right-4 z-10">
-              <TechPanelPowerLights />
-            </div>
-            {children}
-          </>
-        ) : children}
+        {/* Only ordinary library-owned hosts may add decoration. The
+            caller's fragment slot stays stable when the opt-in changes. */}
+        {asChild || props.dangerouslySetInnerHTML ? children : <>
+          {showLights && <div data-tech-panel-power-row="" className="flex min-w-0 items-center justify-end px-4 pt-3 pointer-events-none">
+            <TechPanelPowerLights />
+          </div>}
+          {children}
+        </>}
       </CardBase>
     );
   }

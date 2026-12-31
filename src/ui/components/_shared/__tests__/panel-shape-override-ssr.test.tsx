@@ -15,6 +15,7 @@ import { Badge as QuantumBadge } from '../../quantum-gate/badge';
 import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';
 import '../../glass-morphism/__tests__/card-default.test.tsx';
+import '../../tech-panel/__tests__/card-lights.test.tsx';
 import { Alert as HoneyAlert } from '../../honey-comb/alert';
 import '../../terminal-window/__tests__/card-type.test.tsx';
 import { Item, ItemBadge, ItemAction } from '../../angular-corner/item';
