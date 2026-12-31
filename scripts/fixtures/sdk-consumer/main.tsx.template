@@ -588,6 +588,7 @@ function Consumer() {
 
     <TerminalMutedControls />
     <NeonChoiceControls />
+    <DefaultCheckboxMarkCanary />
 
     <SwitchMotionFixture />
 
@@ -839,6 +840,34 @@ function CollapsibleMotionFixture() {
       </Collapsible.Content>
     </Collapsible>
   </section>;
+}
+
+function DefaultCheckboxMarkCanary() {
+  const [changes,setChanges]=useState<{name:string;checked:boolean|'indeterminate'}[]>([]);
+  const [keys,setKeys]=useState<{key:string;id:string;trusted:boolean}[]>([]);
+  const record=(name:string)=>(checked:boolean|'indeterminate')=>setChanges(values=>[...values,{name,checked}]);
+  const nativeRef=(node:HTMLButtonElement|null)=>{if(node)node.dataset.defaultMarkRef=node.tagName;};
+  return <form id="default-checkbox-mark-form" aria-label="Default checkbox marker states"
+    style={{display:'grid',gap:'.5rem',minWidth:0}} onSubmit={event=>event.preventDefault()}
+    onKeyDownCapture={event=>setKeys(values=>[...values,{key:event.key,id:(event.target as HTMLElement).id,trusted:event.nativeEvent.isTrusted}])}>
+    <button id="default-checkbox-mark-before" type="button">Before Default checkboxes</button>
+    <div><Checkbox id="default-checkbox-mark-checked" version="default" name="accept" value="yes" required defaultChecked
+      onCheckedChange={record('accept')} ref={nativeRef} /><label htmlFor="default-checkbox-mark-checked">Checked</label></div>
+    <div><Checkbox id="default-checkbox-mark-mixed" version="default" name="mixed" value="yes" defaultChecked="indeterminate"
+      onCheckedChange={record('mixed')} ref={nativeRef} /><label htmlFor="default-checkbox-mark-mixed">Mixed</label></div>
+    <div><Checkbox id="default-checkbox-mark-unchecked" version="default" name="open" value="yes"
+      onCheckedChange={record('open')} ref={nativeRef} /><label htmlFor="default-checkbox-mark-unchecked">Unchecked</label></div>
+    <div><Checkbox id="default-checkbox-mark-disabled" version="default" defaultChecked disabled ref={nativeRef} />
+      <label htmlFor="default-checkbox-mark-disabled">Disabled</label></div>
+    <div><Checkbox id="default-checkbox-mark-caller" version="default" defaultChecked
+      className="data-[state=checked]:text-[#f0e1d2]" ref={nativeRef} /><label htmlFor="default-checkbox-mark-caller">Caller ink</label></div>
+    <div><Checkbox id="default-checkbox-mark-important" version="default" defaultChecked
+      className="data-[state=checked]:text-[#abcdef]!" ref={nativeRef} /><label htmlFor="default-checkbox-mark-important">Important ink</label></div>
+    <div><Checkbox id="default-checkbox-mark-inline" version="default" defaultChecked style={{color:'#334455'}}
+      ref={nativeRef} /><label htmlFor="default-checkbox-mark-inline">Inline ink</label></div>
+    <output id="default-checkbox-mark-changes">{JSON.stringify(changes)}</output>
+    <output id="default-checkbox-mark-keys">{JSON.stringify(keys)}</output>
+  </form>;
 }
 
 function NativeInputFormCanary() {
