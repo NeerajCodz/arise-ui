@@ -938,11 +938,13 @@ async function main() {
     assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
     console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
 
-    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion, assertPackedPillCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertPackedDefaultCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Default Carousel real Embla viewport/API, initial snap, trusted motion, native input/refs and preference jumps');
     await assertPackedAngularCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Angular Corner Carousel native cut viewport/frames, trusted movement, caller input/refs and motion preferences');
+    await assertPackedPillCarouselMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed Pill Carousel native rounded viewport/themed buttons, trusted movement, caller input/refs and motion preferences');
 
     const { assertPackedSwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
@@ -1031,6 +1033,12 @@ async function main() {
         })()`);
         assert.ok(angularTelemetry&&angularTelemetry.chars>0&&angularTelemetry.width>0&&angularTelemetry.scroll<=angularTelemetry.width+1&&angularTelemetry.wrap==='anywhere','populated Angular Corner Carousel 768px telemetry fits');
         console.log('PASS: populated Angular Corner Carousel 768px telemetry width',JSON.stringify(angularTelemetry));
+        const pillTelemetry=await evaluate(`(()=>{
+          const output=document.getElementById('carousel-pill-motion-static-api');
+          return output&&{chars:output.textContent.length,width:output.clientWidth,scroll:output.scrollWidth,wrap:getComputedStyle(output).overflowWrap};
+        })()`);
+        assert.ok(pillTelemetry&&pillTelemetry.chars>0&&pillTelemetry.width>0&&pillTelemetry.scroll<=pillTelemetry.width+1&&pillTelemetry.wrap==='anywhere','populated Pill Carousel 768px telemetry fits');
+        console.log('PASS: populated Pill Carousel 768px telemetry width',JSON.stringify(pillTelemetry));
       }
       assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
