@@ -1,0 +1,83 @@
+/* A native locale-formatted control, with one vendor-owned raw form value. */
+@layer components {
+  :where(.arise-number-input) {
+    --_quantity-surface: var(--arise-number-input-surface, var(--df-surface, #0f1c29));
+    --_quantity-edge: var(--arise-number-input-border, var(--df-border, #627f93));
+    --_quantity-ink: var(--arise-number-input-ink, var(--df-text, #effaff));
+    --_quantity-focus: var(--arise-number-input-focus, var(--df-ring, #8ce3ff));
+    color: var(--_quantity-ink);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  :where(.arise-number-input__group) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 1px;
+    min-inline-size: 0;
+    padding: 1px;
+    border: 1px solid var(--_quantity-edge);
+    background: var(--_quantity-surface);
+    border-start-start-radius: .375rem;
+    border-end-end-radius: .375rem;
+  }
+
+  :where(.arise-number-input__control, .arise-number-input__step) {
+    position: relative;
+    box-sizing: border-box;
+    min-block-size: 2.75rem;
+    min-inline-size: 0;
+    border: 1px solid transparent;
+    color: inherit;
+    font: inherit;
+    transition: border-color 140ms ease-out;
+  }
+
+  :where(.arise-number-input__control) {
+    inline-size: 100%;
+    padding-inline: .625rem;
+    background: var(--_quantity-surface);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(.arise-number-input__step) {
+    min-inline-size: 2.75rem;
+    padding-inline: .375rem;
+    border-color: var(--_quantity-edge);
+    background: var(--_quantity-surface);
+    cursor: pointer;
+  }
+
+  :where(.arise-number-input__step:not([aria-disabled="true"]):not(:disabled):hover) {
+    border-color: var(--_quantity-focus);
+  }
+
+  :where(.arise-number-input__step[aria-disabled="true"], .arise-number-input__step:disabled) {
+    opacity: .55;
+    cursor: default;
+  }
+
+  :where(.arise-number-input__control:focus-visible, .arise-number-input__step:focus-visible) {
+    z-index: 1;
+    outline: 2px solid var(--_quantity-focus);
+    outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.arise-number-input__control, .arise-number-input__step) { transition: none; }
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-number-input__group, .arise-number-input__control) { background: Canvas; color: CanvasText; }
+    :where(.arise-number-input__group, .arise-number-input__step) { border-color: CanvasText; }
+    :where(.arise-number-input__step) { background: ButtonFace; color: ButtonText; }
+    :where(.arise-number-input__step[aria-disabled="true"], .arise-number-input__step:disabled) {
+      color: GrayText;
+      opacity: 1;
+    }
+    :where(.arise-number-input__control:focus-visible, .arise-number-input__step:focus-visible) {
+      outline-color: Highlight;
+    }
+  }
+}

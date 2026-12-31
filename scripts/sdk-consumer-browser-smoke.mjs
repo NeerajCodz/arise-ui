@@ -452,7 +452,9 @@ async function main() {
     const preview=await fetch(origin+'/',{signal:AbortSignal.timeout(1000),redirect:'error'});
     assert.equal(preview.status,200,'Consumer static server not serving verified index');
     assert.deepEqual(Buffer.from(await preview.arrayBuffer()),fixture.assets.get('index.html'),'Consumer static index differs from receipt');
-    browser=launch(chrome,['--headless=new','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',
+    // Model the same desktop mouse capabilities as the real System browser
+    // gate. A 320px viewport here is responsive desktop, not touch emulation.
+    browser=launch(chrome,['--headless=new','--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',
       '--user-data-dir='+path.join(scratch,'profile'),'--no-first-run','--no-default-browser-check',
       '--disable-background-networking','--disable-dev-shm-usage','about:blank'],fixture.root,env);
     const port=await poll('allocated Chrome DevTools port',async()=>portFrom(await readFile(path.join(scratch,'profile','DevToolsActivePort'),'utf8')),browser.check);
@@ -618,6 +620,7 @@ async function main() {
     console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
     const { assertPackedTacticalSolidInk } = await import('./tactical-solid-button-browser.mjs');
     await assertPackedTacticalSolidInk({ evaluate, send, poll, settle, viewport, click, key, health });
+    await (await import('./tactical-inverse-card-browser.mjs')).assertPackedTacticalInverseInk({ evaluate, send, poll, settle, viewport, click, health });
     await assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText});
     await assertMeterBrowser({send,evaluate,click,settle,viewport,poll,health});
     await assertMeterReservedBrowser({send,evaluate,poll,health});
@@ -645,6 +648,8 @@ async function main() {
     await click('#reset-button');await waitText('resets','1');await waitText('input-value','initial');
     await (await import('./input-native-browser.mjs')).assertNativeInputForm({evaluate,send,key,click,poll,health,text,waitText});
     console.log('PASS: native typed Input hosts, real form validation, stepping, disabled data, and reset');
+    await (await import('./number-input-browser.mjs')).assertNumberInputBrowser({send,evaluate,click,settle,viewport,poll,health});
+    await (await import('./number-input-browser.mjs')).assertNumberInputDynamicBoundsBrowser({send,evaluate,click,settle,poll,health});
     await click('#custom-dialog-trigger');
     const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
     // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
@@ -939,11 +944,13 @@ async function main() {
     assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
     console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
 
-    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion, assertPackedPillCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertPackedDefaultCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Default Carousel real Embla viewport/API, initial snap, trusted motion, native input/refs and preference jumps');
     await assertPackedAngularCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Angular Corner Carousel native cut viewport/frames, trusted movement, caller input/refs and motion preferences');
+    await assertPackedPillCarouselMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed Pill Carousel native rounded viewport/themed buttons, trusted movement, caller input/refs and motion preferences');
 
     const { assertPackedSwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
@@ -989,6 +996,8 @@ async function main() {
     console.log('PASS: packed Checkbox caller buttons and both refs, trusted label/Space and Enter semantics, mixed/disabled required form, submission and reset');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,health});
     console.log('PASS: packed native Operations Toolbar roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
+    await (await import('./angular-accordion-browser.mjs')).assertAngularAccordion({send,evaluate,poll,settle,viewport,health});
+    console.log('PASS: installed Angular Accordion native disclosure, cut paint, trusted keyboard/forced focus and caller Slot and refs');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');
@@ -1032,6 +1041,12 @@ async function main() {
         })()`);
         assert.ok(angularTelemetry&&angularTelemetry.chars>0&&angularTelemetry.width>0&&angularTelemetry.scroll<=angularTelemetry.width+1&&angularTelemetry.wrap==='anywhere','populated Angular Corner Carousel 768px telemetry fits');
         console.log('PASS: populated Angular Corner Carousel 768px telemetry width',JSON.stringify(angularTelemetry));
+        const pillTelemetry=await evaluate(`(()=>{
+          const output=document.getElementById('carousel-pill-motion-static-api');
+          return output&&{chars:output.textContent.length,width:output.clientWidth,scroll:output.scrollWidth,wrap:getComputedStyle(output).overflowWrap};
+        })()`);
+        assert.ok(pillTelemetry&&pillTelemetry.chars>0&&pillTelemetry.width>0&&pillTelemetry.scroll<=pillTelemetry.width+1&&pillTelemetry.wrap==='anywhere','populated Pill Carousel 768px telemetry fits');
+        console.log('PASS: populated Pill Carousel 768px telemetry width',JSON.stringify(pillTelemetry));
       }
       assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});

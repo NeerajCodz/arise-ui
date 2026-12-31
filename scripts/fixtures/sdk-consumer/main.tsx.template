@@ -9,8 +9,10 @@ import {
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Progress, Switch, Collapsible,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
+  NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
+  Accordion,
   Skeleton,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -79,6 +81,47 @@ function TacticalSolidButtonCanary() {
       </Button>
     </div>
     <output id="tactical-solid-result">{clicks}</output>
+  </form>;
+}
+
+
+function TacticalInverseCardCanary() {
+  // These exact stock opaque role pairs are independently proved with the
+  // actual variant provider by Tactical inverse Card native SSR.
+  const palette=[
+    ['primary','#06b6d4','#000000'], ['secondary','#475569','#ffffff'],
+    ['neutral','#1e293b','#ffffff'], ['inverse','#f8fafc','#000000'],
+  ] as const;
+  const scoped=(fill:string,ink:string)=>({
+    '--th-primary':fill,'--th-accent':fill,'--th-bg':fill,'--df-accent-foreground':ink,
+  }) as CSSProperties;
+  const rootRef=(node:HTMLDivElement|null)=>{if(node)node.dataset.inverseRootRef=node.tagName;};
+  const color=scoped('#06b6d4','#000000');
+  return <form id="tactical-inverse-card-fixture" aria-label="Tactical inverse native Card colors"
+    className="w-full min-w-0" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem'}}
+    onSubmit={event=>{event.preventDefault();const n=event.currentTarget;n.dataset.submits=String(Number(n.dataset.submits??0)+1);}}>
+    <input type="hidden" name="tactical-inverse-command" value="telemetry"/>
+    {palette.map(([variant,fill,ink])=><div key={variant} style={scoped(fill,ink)} className="w-full min-w-0">
+      <Card id={'consumer-tactical-inverse-'+variant} version="tactical-hud" type="inverse" variant={variant}
+        effects="off" clickable className="w-full max-w-64" ref={rootRef}>
+        <span data-inverse-card-glyph="">Telemetry</span>
+      </Card>
+    </div>)}
+    <Card id="consumer-tactical-inverse-classes" version="tactical-hud" type="inverse" clickable effects="off"
+      className="w-full max-w-64 text-[#123456] bg-[#abcdef] hover:bg-[#fedcba] text-lg" style={color} ref={rootRef}>
+      <span>Caller colors</span>
+    </Card>
+    <Card id="consumer-tactical-inverse-inline" version="tactical-hud" type="inverse" effects="off" className="w-full max-w-64"
+      style={{...color,color:'rgb(12, 34, 56)',backgroundColor:'rgb(210, 220, 230)'}} ref={rootRef}>
+      <span>Caller inline</span>
+    </Card>
+    <Card id="consumer-tactical-inverse-slot" version="tactical-hud" type="inverse" asChild effects="off" className="w-full max-w-64 font-bold text-lg"
+      style={{...color,backgroundColor:'#112233',borderWidth:3}} ref={rootRef}>
+      <section className="text-[#253746] bg-[#abcdef]" style={{backgroundColor:'#778899',color:'#334455'}}
+        ref={node=>{if(node)node.dataset.inverseChildRef=node.tagName;}}>
+        <button id="tactical-inverse-slot-action" type="button" onClick={event=>{const n=event.currentTarget;n.dataset.hits=String(Number(n.dataset.hits??0)+1);n.dataset.trusted=String(event.isTrusted);}}>Caller action</button>
+      </section>
+    </Card>
   </form>;
 }
 
@@ -177,7 +220,7 @@ const LEASE_B = { [LEASE_TOKEN]: 'lease-b', [LEASE_SECONDARY]: 'lease-b-secondar
 
 type FixtureCarouselApi = Parameters<NonNullable<ComponentPropsWithoutRef<typeof Carousel>['setApi']>>[0];
 
-function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner';fixturePrefix:string}) {
+function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner'|'pill';fixturePrefix:string}) {
   const [api,setApi]=useState<FixtureCarouselApi>();
   const [receipt,setReceipt]=useState('');
   const [callerKey,setCallerKey]=useState('');
@@ -212,7 +255,7 @@ function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefi
   const callerOptions={opts:{startIndex:name==='normal'?1:0,duration:35,align:'center' as const,loop:false,
     breakpoints:{'(min-width: 800px)':{align:'start' as const}}}};
   const prefix=fixturePrefix+'-'+name;
-  const familyLabel=version==='default'?'Default':'Angular Corner';
+  const familyLabel=version==='default'?'Default':version==='angular-corner'?'Angular Corner':'Pill';
   return <section aria-label={familyLabel+' carousel '+name} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={prefix+'-before'}>Before {name} carousel</button>
     <div style={{paddingInline:48,minWidth:0}}>
@@ -236,11 +279,11 @@ function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefi
   </section>;
 }
 
-function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner';fixturePrefix?:string}) {
+function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner'|'pill';fixturePrefix?:string}) {
   const [mounted,setMounted]=useState(true),[animated,setAnimated]=useState(true);
   const [attached,setAttached]=useState(0),[cleaned,setCleaned]=useState(0);
   const report=useCallback((active:boolean)=>{if(active)setAttached(value=>value+1);else setCleaned(value=>value+1);},[]);
-  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':'Angular Corner native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
+  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':version==='angular-corner'?'Angular Corner native Carousel':'Pill native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={fixturePrefix+'-unmount'} onClick={()=>setMounted(value=>!value)}>Toggle native carousel mount</button>
     <button type="button" id={fixturePrefix+'-toggle'} aria-pressed={!animated} onClick={()=>setAnimated(value=>!value)}>Toggle static carousel navigation</button>
     <output id={fixturePrefix+'-ref-count'}>{attached}:{cleaned}</output>
@@ -736,6 +779,7 @@ function Consumer() {
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
 
     <TacticalSolidButtonCanary />
+    <TacticalInverseCardCanary />
 
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
     <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
@@ -819,6 +863,8 @@ function Consumer() {
       </CardContent>
     </Card>
 
+    <NativeNumberInputCanary />
+    <NativeNumberInputBoundsCanary />
     <NativeInputFormCanary />
 
     <AlertDialog version="angular-corner">
@@ -937,6 +983,7 @@ function Consumer() {
 
     <DefaultCarouselMotionFixture />
     <DefaultCarouselMotionFixture version="angular-corner" fixturePrefix="carousel-angular-motion" />
+    <DefaultCarouselMotionFixture version="pill" fixturePrefix="carousel-pill-motion" />
 
     <TextareaAutoGrowCanary />
 
@@ -1001,12 +1048,36 @@ function Consumer() {
     <NativeSelectPlaceholderCanary />
     <SelectTriggerSlotCanary />
     <CheckboxSlotCanary />
+    <AngularAccordionCanary />
     <OperationsToolbarLab />
   </main>;
 }
 
 function markOperationHost(node: HTMLElement | null) {
   if (node) node.dataset.toolbarNativeRef = node.tagName;
+}
+
+function AngularAccordionCanary() {
+  const stamp=(node:HTMLElement|null)=>{if(node)node.dataset.accordionRef=node.tagName;};
+  return <section aria-label="Angular native disclosures" style={{display:'grid',gap:'.5rem',width:'100%',maxWidth:420,minWidth:0}}>
+    <button id="angular-accordion-native-before" type="button">Before disclosures</button>
+    <Accordion id="angular-accordion-consumer" version="angular-corner" type="single" collapsible aria-label="Ordinary disclosures">
+      <Accordion.Item value="one" ref={stamp}><Accordion.Trigger ref={stamp}>Section one</Accordion.Trigger>
+        <Accordion.Content ref={stamp}><p>First disclosure content</p></Accordion.Content></Accordion.Item>
+      <Accordion.Item value="two" ref={stamp}><Accordion.Trigger ref={stamp}>Section two</Accordion.Trigger>
+        <Accordion.Content ref={stamp}><p>Second disclosure content</p></Accordion.Content></Accordion.Item>
+    </Accordion>
+    <button id="angular-accordion-slot-before" type="button">Before caller disclosure</button>
+    <Accordion id="angular-accordion-slot-root" version="angular-corner" type="single" collapsible aria-label="Caller disclosure">
+      <Accordion.Item asChild value="slot" ref={stamp}><article id="angular-accordion-slot-item">
+        <Accordion.Trigger asChild aria-label="Caller disclosure" ref={stamp} style={{marginInlineStart:2}}>
+          <button data-angular-accordion-slot-trigger="" type="button" className="caller-angular-disclosure"
+            ref={node=>{if(node)node.dataset.accordionChildRef=node.tagName;}}>Caller trigger</button>
+        </Accordion.Trigger>
+        <Accordion.Content asChild ref={stamp}><section>Caller panel</section></Accordion.Content>
+      </article></Accordion.Item>
+    </Accordion>
+  </section>;
 }
 
 function OperationsToolbarLab() {
@@ -1321,6 +1392,117 @@ function DefaultCheckboxMarkCanary() {
     <output id="default-checkbox-mark-changes">{JSON.stringify(changes)}</output>
     <output id="default-checkbox-mark-keys">{JSON.stringify(keys)}</output>
   </form>;
+}
+
+function NativeNumberInputBoundsCanary() {
+  const [max,setMax]=useState(10), [controlled,setControlled]=useState<number|null>(1);
+  const [receipt,setReceipt]=useState(''), [changes,setChanges]=useState<Array<[number|null,string,boolean]>>([]);
+  const [commits,setCommits]=useState<Array<[number|null,string]>>([]);
+  const cancelOne=useRef(false), overflowCalls=useRef(0);
+  const rootRef=useCallback((node:HTMLDivElement|null)=>{if(node)node.dataset.boundRef=node.tagName;},[]);
+  const textRef=useCallback((node:HTMLInputElement|null)=>{if(node)node.dataset.boundRef=node.tagName;},[]);
+  return <section aria-label="Number Input range and arithmetic canaries"
+    style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:8,minWidth:0,maxWidth:480,overflowWrap:'anywhere'}}>
+    <button type="button" id="number-input-cancel-next" onClick={()=>{cancelOne.current=true;}}>Reject next edit</button>
+    <button type="button" id="number-input-tighten" onClick={()=>setMax(4)}>Limit quantity to four</button>
+    <NumberInput id="number-input-bounded" ref={rootRef} form="number-input-bound-form" name="bounded"
+      min={0} max={max} step={1} defaultValue={2} locale="en-US" required
+      onValueChange={(next,details)=>{
+        if(cancelOne.current){cancelOne.current=false;details.cancel();}
+        setChanges(current=>[...current,[next,details.reason,details.canceled]]);
+      }}
+      onValueCommit={(next,details)=>setCommits(current=>[...current,[next,details.reason]])}>
+      <NumberInput.Group>
+        <NumberInput.Decrement aria-label="Decrease bounded quantity">−</NumberInput.Decrement>
+        <NumberInput.Control aria-label="Bounded quantity" ref={textRef}/>
+        <NumberInput.Increment aria-label="Increase bounded quantity">+</NumberInput.Increment>
+      </NumberInput.Group>
+    </NumberInput>
+    <form id="number-input-bound-form" onSubmit={e=>{e.preventDefault();setReceipt(String(new FormData(e.currentTarget).get('bounded')??''));}}
+      onReset={()=>setReceipt('')} style={{display:'flex',flexWrap:'wrap',gap:8}}>
+      <button type="submit">Record bounded quantity</button><button type="reset">Reset bounded quantity</button>
+    </form>
+    <output id="number-input-bound-receipt" hidden>{receipt}</output>
+    <output id="number-input-bound-changes" hidden>{JSON.stringify(changes)}</output>
+    <output id="number-input-bound-commits" hidden>{JSON.stringify(commits)}</output>
+    <form id="number-input-overflow-form" onSubmit={e=>e.preventDefault()}>
+      <NumberInput id="number-input-overflow" name="overflow" defaultValue={1e308} step={1e308}
+        locale="en-US" format={{notation:'scientific'}} onValueChange={()=>{overflowCalls.current++;}}>
+        <NumberInput.Group>
+          <NumberInput.Decrement aria-label="Decrease scientific quantity">−</NumberInput.Decrement>
+          <NumberInput.Control aria-label="Scientific quantity"
+            onKeyUp={e=>{e.currentTarget.dataset.proposedChanges=String(overflowCalls.current);}}/>
+          <NumberInput.Increment aria-label="Increase scientific quantity">+</NumberInput.Increment>
+        </NumberInput.Group>
+      </NumberInput>
+    </form>
+    <form id="number-input-controlled-form" onSubmit={e=>e.preventDefault()}>
+      <NumberInput id="number-input-controlled" name="controlled" value={controlled}
+        min={0} max={3} locale="en-US" onValueChange={next=>setControlled(next)}>
+        <NumberInput.Group>
+          <NumberInput.Decrement aria-label="Decrease controlled quantity">−</NumberInput.Decrement>
+          <NumberInput.Control aria-label="Controlled quantity"/>
+          <NumberInput.Increment aria-label="Increase controlled quantity">+</NumberInput.Increment>
+        </NumberInput.Group>
+      </NumberInput>
+    </form>
+  </section>;
+}
+
+function NativeNumberInputCanary() {
+  const rootRef=useRef<HTMLDivElement>(null), inputRef=useRef<HTMLInputElement>(null);
+  const minusRef=useRef<HTMLButtonElement>(null), plusRef=useRef<HTMLButtonElement>(null);
+  const [tags,setTags]=useState(''), [receipt,setReceipt]=useState('');
+  useEffect(()=>{
+    const parts=[rootRef.current,inputRef.current,minusRef.current,plusRef.current];
+    if(parts.every(part=>part&&rootRef.current!.contains(part)))setTags(parts.map(part=>part!.tagName).join('/'));
+  },[]);
+  return <section aria-label="Native quantity canaries" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:8,minWidth:0,maxWidth:480,overflowWrap:'anywhere'}}>
+    <button id="number-input-before" type="button">Before quantities</button>
+    <p id="quantity-en-name">Shard allocation</p>
+    <NumberInput id="number-input-en" ref={rootRef} form="number-input-request" name="quantity" locale="en-US"
+      min={0} max={2} step={0.25} defaultValue={1.25} required format={{minimumFractionDigits:2,maximumFractionDigits:2}}>
+      <NumberInputGroup>
+        <NumberInputDecrement aria-label="Decrease shard allocation" ref={minusRef}>−</NumberInputDecrement>
+        <NumberInputControl aria-labelledby="quantity-en-name" ref={inputRef}/>
+        <NumberInputIncrement aria-label="Increase shard allocation" ref={plusRef}>+</NumberInputIncrement>
+      </NumberInputGroup>
+    </NumberInput>
+    <form id="number-input-request" onSubmit={e=>{e.preventDefault();setReceipt(String(new FormData(e.currentTarget).get('quantity')??''));}}
+      onReset={()=>setReceipt('')} style={{display:'flex',flexWrap:'wrap',gap:8}}>
+      <button type="submit">Record quantity</button><button type="reset">Reset allocation</button>
+    </form>
+    <output id="number-input-submit-receipt">{receipt}</output>
+    <p id="quantity-de-name">Sensor threshold (German format)</p>
+    <NumberInput id="number-input-de" form="number-input-calibration" name="threshold" locale="de-DE"
+      min={0} max={2000} step={0.25} defaultValue={1234.5} format={{minimumFractionDigits:2,maximumFractionDigits:2}}>
+      <NumberInput.Group>
+        <NumberInput.Decrement aria-label="Decrease sensor threshold">−</NumberInput.Decrement>
+        <NumberInput.Control aria-labelledby="quantity-de-name"/>
+        <NumberInput.Increment aria-label="Increase sensor threshold">+</NumberInput.Increment>
+      </NumberInput.Group>
+    </NumberInput>
+    <form id="number-input-calibration" onSubmit={e=>e.preventDefault()}>
+      <button type="reset">Reset threshold</button>
+    </form>
+    <form id="number-input-state-form" onSubmit={e=>e.preventDefault()} style={{display:'grid',gap:6,minWidth:0}}>
+      <NumberInput id="number-input-readonly" name="reference" value={7} readOnly>
+        <NumberInput.Group>
+          <NumberInput.Decrement aria-label="Decrease reference quantity">−</NumberInput.Decrement>
+          <NumberInput.Control aria-label="Reference quantity"/>
+          <NumberInput.Increment aria-label="Increase reference quantity">+</NumberInput.Increment>
+        </NumberInput.Group>
+      </NumberInput>
+      <NumberInput id="number-input-disabled" name="unavailable" value={9} disabled>
+        <NumberInput.Group>
+          <NumberInput.Decrement aria-label="Decrease unavailable quantity">−</NumberInput.Decrement>
+          <NumberInput.Control aria-label="Unavailable quantity"/>
+          <NumberInput.Increment aria-label="Increase unavailable quantity">+</NumberInput.Increment>
+        </NumberInput.Group>
+      </NumberInput>
+    </form>
+    <output id="number-input-ref-tags" hidden>{tags}</output>
+  </section>;
 }
 
 function NativeInputFormCanary() {

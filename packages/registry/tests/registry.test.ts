@@ -37,6 +37,7 @@ const expected = {
   meter: ['Meter', 'MeterIndicator', 'MeterLabel', 'MeterTrack', 'MeterValue'],
   'native-select': ['NativeSelect'],
   'navigation-menu': ['NavigationMenu'],
+  'number-input': ['NumberInput', 'NumberInputControl', 'NumberInputDecrement', 'NumberInputGroup', 'NumberInputIncrement'],
   pagination: ['Pagination'],
   popover: ['Popover'],
   progress: ['Progress'],
@@ -68,7 +69,7 @@ const expected = {
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
   typography: ['Typography'],
 };
-const defaultOnlySlugs = new Set(['chart', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
+const defaultOnlySlugs = new Set(['chart', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'number-input', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -309,6 +310,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     label: ['/ui/label', 'inputs/LabelShowcase'],
     menubar: ['/ui/menubar', 'navigation/MenubarShowcase'],
     'navigation-menu': ['/ui/navigation-menu', 'navigation/NavigationMenuShowcase'],
+    'number-input': ['/ui/input', 'inputs/InputShowcase'],
     pagination: ['/ui/pagination', 'navigation/PaginationShowcase'],
     popover: ['/ui/popover', 'overlays/PopoverShowcase'],
     progress: ['/ui/progress', 'feedback/ProgressShowcase'],
@@ -341,7 +343,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
     assert.deepEqual(item.showcase, {
-      path, source: defaultOnlySlugs.has(slug) && slug !== 'toolbar' ? 'alternate-handler' : 'catalog-source',
+      path, source: defaultOnlySlugs.has(slug) && slug !== 'toolbar' && slug !== 'number-input' ? 'alternate-handler' : 'catalog-source',
     });
     const routeSlug = path.slice('/ui/'.length);
     const element = example.split('/').at(-1);
@@ -351,6 +353,13 @@ test('catalog links explicitly to existing local showcase routes without implyin
     if (item.sourceKind === 'versioned-handler' || item.sourceKind === 'partial-family-handler') {
       const module = item.sourcePath.replace(/^src\//, '@/').replace(/\.tsx$/, '');
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
+    } else if (slug === 'number-input') {
+      assert.match(source, /from '\.\/NumberInputResourceLab'/);
+      assert.match(source, /<NumberInputResourceLab\s*\/>/);
+      const lab = readSource('src/pages/showcases/inputs/NumberInputResourceLab.tsx');
+      assert.match(lab, /import \{\s*NumberInput\s*\} from '@arise-ui\/ui'/);
+      assert.match(lab, /<NumberInput\b/);
+      assert.match(lab, /<NumberInput\.Control\b/);
     } else if (slug === 'toolbar') {
       assert.match(source, /import \{[^}]*\bToolbar\b[^}]*\} from '@arise-ui\/ui'/);
       assert.match(source, /<OperationsToolbarLab\s*\/>/);
