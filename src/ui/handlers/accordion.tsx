@@ -46,26 +46,53 @@ const Accordion = React.forwardRef<React.ElementRef<typeof AccordionPrimitive.Ro
 );
 Accordion.displayName = AccordionPrimitive.Root.displayName;
 
+// The Angular root's existing family pieces own its item frame and focus ink.
+// Keep the raw Radix path for caller-owned Slot and raw HTML so those hosts
+// never acquire another child, header, or icon.
+const AngularItem = React.lazy(() => import('../components/angular-corner/accordion')
+  .then(module => ({ default: module.AccordionItem })));
+const AngularTrigger = React.lazy(() => import('../components/angular-corner/accordion')
+  .then(module => ({ default: module.AccordionTrigger })));
+const AngularContent = React.lazy(() => import('../components/angular-corner/accordion')
+  .then(module => ({ default: module.AccordionContent })));
+
+type CallerOwnedPart = Pick<React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>,
+  'asChild' | 'dangerouslySetInnerHTML'>;
+function useAngularOrdinaryPart(props: CallerOwnedPart) {
+  const { version } = React.useContext(AccordionContext);
+  return version === 'angular-corner' && !props.asChild && props.dangerouslySetInnerHTML == null;
+}
+
 const AccordionItem = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
->((props, ref) => <AccordionPrimitive.Item ref={ref} {...props} />);
+>((props, ref) => {
+  const Item = useAngularOrdinaryPart(props) ? AngularItem : AccordionPrimitive.Item;
+  return <Item ref={ref} {...props} />;
+});
 AccordionItem.displayName = "AccordionItem";
 
 const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
->((props, ref) => (
-  <AccordionPrimitive.Header className="flex">
-    <AccordionPrimitive.Trigger ref={ref} {...props} />
-  </AccordionPrimitive.Header>
-));
+>((props, ref) => {
+  if (useAngularOrdinaryPart(props)) return <AngularTrigger ref={ref} {...props} />;
+
+  return (
+    <AccordionPrimitive.Header className="flex">
+      <AccordionPrimitive.Trigger ref={ref} {...props} />
+    </AccordionPrimitive.Header>
+  );
+});
 AccordionTrigger.displayName = AccordionPrimitive.Trigger.displayName;
 
 const AccordionContent = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
->((props, ref) => <AccordionPrimitive.Content ref={ref} {...props} />);
+>((props, ref) => {
+  const Content = useAngularOrdinaryPart(props) ? AngularContent : AccordionPrimitive.Content;
+  return <Content ref={ref} {...props} />;
+});
 AccordionContent.displayName = AccordionPrimitive.Content.displayName;
 
 const AccordionExport = Object.assign(Accordion, {
