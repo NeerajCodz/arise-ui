@@ -46,7 +46,12 @@ export function CardShowcase() {
           </> : <div className="p-6">
             <h3 className="text-lg font-bold mb-2">Card Title</h3>
             <p className="text-sm text-muted-foreground mb-4">Card description goes here</p>
-            <p className="text-sm">Card content area</p>
+            {version === 'ghost' && type === 'default' ? (
+              <details className="text-sm">
+                <summary data-ghost-card-focus-control className="cursor-pointer underline">Keyboard focus preview</summary>
+                <p className="mt-1">The Ghost surface appears around the focused control.</p>
+              </details>
+            ) : <p className="text-sm">Card content area</p>}
           </div>}
         </Card>
       )}

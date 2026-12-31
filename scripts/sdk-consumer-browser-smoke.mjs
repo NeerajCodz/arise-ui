@@ -1082,6 +1082,7 @@ async function main() {
         if(width===1440)await (await import('./tech-panel-power-entry-browser.mjs')).assertPackedTechPowerEntry({send,evaluate,click,key,poll,health,settle});
         if(width===1440)await (await import('./holo-card-reconciliation-browser.mjs')).assertHoloCardReconciliation({send,evaluate,click,key,poll,health});
         await (await import('./compact-card-ink-browser.mjs')).assertPackedCompactCaller({evaluate,click,poll,health,width});
+        await (await import('./ghost-card-focus-browser.mjs')).assertPackedGhostFocus({send,evaluate,poll,health,width});
       }
       console.log('PASS: actual consumer width '+width);
     }
