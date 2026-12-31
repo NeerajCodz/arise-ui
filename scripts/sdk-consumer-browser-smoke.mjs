@@ -1002,6 +1002,8 @@ async function main() {
     console.log('PASS: packed native Operations Toolbar roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
     await (await import('./angular-accordion-browser.mjs')).assertNativeAccordionFamilies({send,evaluate,poll,settle,viewport,health});
     console.log('PASS: installed Angular and Quantum Gate Accordion native disclosures, distinct cut paint, trusted keyboard/forced focus and caller Slot/raw and refs');
+    await (await import('./pill-accordion-browser.mjs')).assertPillAccordion({send,evaluate,poll,settle,viewport,health});
+    console.log('PASS: installed Pill native Accordion physical 2px capsule/open shoulders, trusted keys/refs, caller SVG and Slot/raw, forced and reduced');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');

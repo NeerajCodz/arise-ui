@@ -594,3 +594,32 @@ test('Quantum Gate Accordion oracle rejects the wrong mixed contour, focus offse
     const a=sample();mutation(a);assert.throws(()=>assertQuantumAccordionState(a,320,0,0,scope));
   }
 });
+
+test('Pill Accordion oracle requires actual rounded 2px arcs and clear square corners in both states',async()=>{
+  const {capsuleProbes,assertCapsulePixels}=await import('../pill-accordion-browser.mjs');
+  const box={x:10.25,y:11.625,w:278,h:64};
+  const inside=(x,y,r,offset)=>{
+    const left=box.x+offset,right=box.x+box.w-offset,top=box.y+offset,bottom=box.y+box.h-offset;
+    if(x<left||x>=right||y<top||y>=bottom)return false;
+    return Math.hypot(x-Math.max(left+r,Math.min(x,right-r)),y-Math.max(top+r,Math.min(y,bottom-r)))<=r;
+  };
+  const draw=(probes,radius,width)=>{
+    const cover=([x,y])=>{
+      let painted=0;
+      for(let u=0;u<12;u++)for(let v=0;v<12;v++){
+        const xx=x+(u+.5)/12,yy=y+(v+.5)/12;
+        if(inside(xx,yy,radius,0)&&!inside(xx,yy,Math.max(0,radius-width),width))painted++;
+      }
+      return painted*255/144;
+    };
+    return probes.map(({points,want})=>want==='width'?points.map(cover).reduce((a,b)=>a+b,0):Math.max(...points.map(cover)));
+  };
+  for(const r of [28,32]){
+    const probes=capsuleProbes(box,r),good=draw(probes,r,2);
+    assert.doesNotThrow(()=>assertCapsulePixels(probes,good,'analytic independent paint'));
+    for(const wrong of [draw(probes,0,2),draw(probes,r,1),draw(probes,r,4),good.map((n,i)=>i===4?0:n)])
+      assert.throws(()=>assertCapsulePixels(probes,wrong,'deliberate negative'));
+    const exterior=probes.findIndex(x=>x.want==='clear');
+    assert.throws(()=>assertCapsulePixels(probes,good.map((n,i)=>i===exterior?255:n),'flooded corner'));
+  }
+});
