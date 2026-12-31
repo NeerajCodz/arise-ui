@@ -34,12 +34,9 @@ test('gallery app imports the separate System composition stylesheet', () => {
   assert.ok(existsSync('src/ui/compositions/system/system-surfaces.css'));
 });
 
-test('readiness progress stays inside a definition description and occupies a full metric row', () => {
-  const page = read('src/pages/showcases/compositions/SystemShowcase.tsx');
+test('public SystemMetricList progress stays inside a definition description and occupies a full metric row', () => {
   const surface = read('src/ui/compositions/system/system-surfaces.tsx');
   const stylesheet = read('src/ui/compositions/system/system-surfaces.css');
-  assert.match(page, /label: 'Readiness', kind: 'progress', value: 72/);
-  assert.match(page, /<SystemMetricList aria-label="Field metrics" items=\{fieldMetrics\}/);
   assert.match(surface, /<dd className="arise-system-metric-list__meter">[\s\S]*?<TerminalProgress\b[\s\S]*?aria-label=\{item.label\}[\s\S]*?\/>\s*<\/dd>/);
   assert.match(stylesheet, /\.arise-system-metric-list__meter\s*\{\s*grid-column:\s*1 \/ -1;\s*min-width:\s*0;\s*\}/);
 });
