@@ -990,8 +990,8 @@ async function main() {
     console.log('PASS: packed Checkbox caller buttons and both refs, trusted label/Space and Enter semantics, mixed/disabled required form, submission and reset');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,health});
     console.log('PASS: packed native Operations Toolbar roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
-    await (await import('./angular-accordion-browser.mjs')).assertAngularAccordion({send,evaluate,poll,settle,viewport,health});
-    console.log('PASS: installed Angular Accordion native disclosure, cut paint, trusted keyboard/forced focus and caller Slot and refs');
+    await (await import('./angular-accordion-browser.mjs')).assertNativeAccordionFamilies({send,evaluate,poll,settle,viewport,health});
+    console.log('PASS: installed Angular and Quantum Gate Accordion native disclosures, distinct cut paint, trusted keyboard/forced focus and caller Slot/raw and refs');
 
 
     const frame=()=>evaluate('({reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,filter:getComputedStyle(document.querySelector("#system-panel > .arise-system-frame")).filter})');

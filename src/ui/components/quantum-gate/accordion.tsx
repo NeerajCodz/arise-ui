@@ -45,13 +45,14 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
       <AccordionTriggerBase
         ref={ref}
         className={cn(quantumGateEffectsClass(effects), 
-          'focus-visible:outline-2 focus-visible:outline-offset-[-9px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-6 py-4 font-sans font-bold uppercase tracking-wider transition-all hover:text-(--qg-iris-1) [&[data-state=open]>svg]:rotate-180 text-(--text-primary)',
+          'focus-visible:outline-2 focus-visible:outline-offset-[-9px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-6 py-4 font-sans font-bold uppercase tracking-wider transition-all hover:text-(--qg-iris-1) [&[data-state=open]>[data-quantum-accordion-indicator]]:rotate-180 text-(--text-primary)',
           className
         )}
         {...props}
       >
         {children}
-        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200 text-(--qg-iris-1)" />
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200 text-(--qg-iris-1)"
+          data-quantum-accordion-indicator="" aria-hidden="true" focusable="false" />
       </AccordionTriggerBase>
     </AccordionHeaderBase>
   )

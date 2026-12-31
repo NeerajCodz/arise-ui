@@ -46,7 +46,7 @@ const Accordion = React.forwardRef<React.ElementRef<typeof AccordionPrimitive.Ro
 );
 Accordion.displayName = AccordionPrimitive.Root.displayName;
 
-// The Angular root's existing family pieces own its item frame and focus ink.
+// Angular and Quantum Gate each own their distinct item frame and focus ink.
 // Keep the raw Radix path for caller-owned Slot and raw HTML so those hosts
 // never acquire another child, header, or icon.
 const AngularItem = React.lazy(() => import('../components/angular-corner/accordion')
@@ -56,18 +56,28 @@ const AngularTrigger = React.lazy(() => import('../components/angular-corner/acc
 const AngularContent = React.lazy(() => import('../components/angular-corner/accordion')
   .then(module => ({ default: module.AccordionContent })));
 
+const QuantumItem = React.lazy(() => import('../components/quantum-gate/accordion')
+  .then(module => ({ default: module.AccordionItem })));
+const QuantumTrigger = React.lazy(() => import('../components/quantum-gate/accordion')
+  .then(module => ({ default: module.AccordionTrigger })));
+const QuantumContent = React.lazy(() => import('../components/quantum-gate/accordion')
+  .then(module => ({ default: module.AccordionContent })));
+
 type CallerOwnedPart = Pick<React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>,
   'asChild' | 'dangerouslySetInnerHTML'>;
-function useAngularOrdinaryPart(props: CallerOwnedPart) {
-  const { version } = React.useContext(AccordionContext);
-  return version === 'angular-corner' && !props.asChild && props.dangerouslySetInnerHTML == null;
+function useOrdinaryFamily(props: CallerOwnedPart) {
+  const { version, effects } = React.useContext(AccordionContext);
+  return { version: !props.asChild && props.dangerouslySetInnerHTML == null ? version : undefined,
+    quantumEffects: effects === 'off' ? 'off' as const : undefined };
 }
 
 const AccordionItem = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
 >((props, ref) => {
-  const Item = useAngularOrdinaryPart(props) ? AngularItem : AccordionPrimitive.Item;
+  const { version, quantumEffects } = useOrdinaryFamily(props);
+  if (version === 'quantum-gate') return <QuantumItem effects={quantumEffects} ref={ref} {...props} />;
+  const Item = version === 'angular-corner' ? AngularItem : AccordionPrimitive.Item;
   return <Item ref={ref} {...props} />;
 });
 AccordionItem.displayName = "AccordionItem";
@@ -76,7 +86,9 @@ const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
 >((props, ref) => {
-  if (useAngularOrdinaryPart(props)) return <AngularTrigger ref={ref} {...props} />;
+  const { version, quantumEffects } = useOrdinaryFamily(props);
+  if (version === 'angular-corner') return <AngularTrigger ref={ref} {...props} />;
+  if (version === 'quantum-gate') return <QuantumTrigger effects={quantumEffects} ref={ref} {...props} />;
 
   return (
     <AccordionPrimitive.Header className="flex">
@@ -90,7 +102,9 @@ const AccordionContent = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
 >((props, ref) => {
-  const Content = useAngularOrdinaryPart(props) ? AngularContent : AccordionPrimitive.Content;
+  const { version, quantumEffects } = useOrdinaryFamily(props);
+  if (version === 'quantum-gate') return <QuantumContent effects={quantumEffects} ref={ref} {...props} />;
+  const Content = version === 'angular-corner' ? AngularContent : AccordionPrimitive.Content;
   return <Content ref={ref} {...props} />;
 });
 AccordionContent.displayName = AccordionPrimitive.Content.displayName;

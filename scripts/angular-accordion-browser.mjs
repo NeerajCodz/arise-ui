@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import { assertBrowserOutline } from './outline-pixel-contract.mjs';
 
-const marker='[data-angular-accordion-indicator]';
 const nativeOrigin='button[aria-label="Effects"]';
+const galleryRoot=family=>'main [data-showcase-family="'+family+'"] [data-type][data-size][data-orientation="vertical"]';
+const angular={name:'Angular',version:'angular-corner',prefix:'angular',cuts:[8,8,8,8],stroke:2,offset:-7,
+  galleryOrigin:'main '+nativeOrigin};
+// Padding precedes Quantum Gate in the real Accordion gallery tab order.
+const quantum={name:'Quantum Gate',version:'quantum-gate',prefix:'quantum',cuts:[12,0,12,0],stroke:1,offset:-9,
+  galleryOrigin:galleryRoot('padding')+' > [data-state]:last-child > h3 > button'};
+const indicator=prefix=>'[data-'+prefix+'-accordion-indicator]';
 
-function captureAccordion(rootSelector) {
+function captureAccordion(rootSelector,marker) {
   const root=document.querySelector(rootSelector);
   if (!root) return null;
   const active=document.activeElement;
   const items=[...root.querySelectorAll(':scope > [data-state]')].map(item=>{
     const header=item.querySelector(':scope > h3'),btn=header?.querySelector(':scope > button');
     const panel=btn && document.getElementById(btn.getAttribute('aria-controls'));
-    const deco=btn && [...btn.querySelectorAll('[data-angular-accordion-indicator]')];
+    const deco=btn && [...btn.querySelectorAll(marker)];
     const frame=getComputedStyle(item),ring=getComputedStyle(item,'::after');
     const focus=btn && getComputedStyle(btn),bound=item.getBoundingClientRect();
     return {
@@ -32,7 +38,7 @@ function captureAccordion(rootSelector) {
     width:innerWidth,documentFocused:document.hasFocus(),forced:matchMedia('(forced-colors: active)').matches};
 }
 
-export function assertAngularAccordionState(s,width,open=-1,focused=-1,{forced=false,systemFocus,refs=false}={}) {
+function assertAccordionState(s,width,open=-1,focused=-1,{forced=false,systemFocus,refs=false,family=angular}={}) {
   assert.ok(s,'actual public Accordion missing');
   assert.equal(s.width,width);
   assert.equal(s.forced,forced);
@@ -48,7 +54,7 @@ export function assertAngularAccordionState(s,width,open=-1,focused=-1,{forced=f
     assert.deepEqual([item.expanded,item.state],[String(on),on?'open':'closed']);
     assert.deepEqual(item.panel,['DIV','region',item.id,true,!on,on], 'native panel is owned, labelled and only open when requested');
     assert.deepEqual(item.marker,[['svg','true','false']],'one decorative native Chevron, not a focusable control');
-    assert.deepEqual([item.frame,item.size,item.cuts],[true,'2px',['8px','8px','8px','8px']]);
+    assert.deepEqual([item.frame,item.size,item.cuts],[true,family.stroke+'px',family.cuts.map(n=>n+'px')]);
     assert.ok(item.ring[0] !== 'none' && item.ring[0] !== 'normal' && !['transparent','rgba(0, 0, 0, 0)'].includes(item.ring[1]),
       'existing cut ring has actual paint');
     assert.ok(item.box[0]>=-1&&item.box[1]<=s.client+1&&item.box[2]>16&&item.box[3]>16,'visible cut item fits viewport');
@@ -56,7 +62,7 @@ export function assertAngularAccordionState(s,width,open=-1,focused=-1,{forced=f
     assert.equal(item.focused,expectFocus);
     if(expectFocus){
       assert.equal(s.documentFocused,true);assert.equal(item.focusVisible,true);
-      assert.ok(item.focus[0]!=='none'&&item.focus[1]===2&&item.focus[2]<0,
+      assert.ok(item.focus[0]!=='none'&&item.focus[1]===2&&item.focus[2]===family.offset,
         'actual 2px focus stays inside the clipped host');
       assert.ok(item.focus[3]&&!['transparent','rgba(0, 0, 0, 0)'].includes(item.focus[3]));
       if(forced)assert.equal(item.focus[3],systemFocus,'actual forced Highlight system ink');
@@ -64,12 +70,25 @@ export function assertAngularAccordionState(s,width,open=-1,focused=-1,{forced=f
   }
 }
 
-export function isAngularAccordionFocusPaintReady(s,index,systemFocus) {
+function isAccordionFocusPaintReady(s,index,systemFocus,family) {
   const item=s?.items[index];
   const [style,width,offset,color]=item?.focus??[];
   return Boolean(s?.documentFocused&&item?.focused&&item.focusVisible&&style&&style!=='none'&&
-    width===2&&offset===-7&&color&&!['transparent','rgba(0, 0, 0, 0)'].includes(color)&&
+    width===2&&offset===family.offset&&color&&!['transparent','rgba(0, 0, 0, 0)'].includes(color)&&
     (systemFocus===undefined||color===systemFocus));
+}
+
+export function assertAngularAccordionState(s,width,open,focused,scope) {
+  assertAccordionState(s,width,open,focused,{...scope,family:angular});
+}
+export function assertQuantumAccordionState(s,width,open,focused,scope) {
+  assertAccordionState(s,width,open,focused,{...scope,family:quantum});
+}
+export function isAngularAccordionFocusPaintReady(s,index,systemFocus) {
+  return isAccordionFocusPaintReady(s,index,systemFocus,angular);
+}
+export function isQuantumAccordionFocusPaintReady(s,index,systemFocus) {
+  return isAccordionFocusPaintReady(s,index,systemFocus,quantum);
 }
 
 function beginNativeTrace(rootSelector,originSelector) {
@@ -109,41 +128,58 @@ async function nativeKey(send,key) {
   await send('Input.dispatchKeyEvent',{type:'keyUp',...data});
 }
 
-function slotState() {
-  const item=document.getElementById('angular-accordion-slot-item');
-  const trigger=document.querySelector('[data-angular-accordion-slot-trigger]');
+function slotState(prefix,marker) {
+  const item=document.getElementById(prefix+'-accordion-slot-item');
+  const trigger=document.querySelector('[data-'+prefix+'-accordion-slot-trigger]');
   const panel=trigger&&document.getElementById(trigger.getAttribute('aria-controls'));
   return item&&trigger && {
-    tag:item.tagName,owns:item.contains(trigger)&&(!panel||item.contains(panel)),marker:item.querySelectorAll('[data-angular-accordion-indicator]').length,
+    tag:item.tagName,owns:item.contains(trigger)&&(!panel||item.contains(panel)),marker:item.querySelectorAll(marker).length,
     trigger:[trigger.tagName,trigger.type,trigger.getAttribute('aria-expanded'),trigger.dataset.accordionRef,trigger.dataset.accordionChildRef,
-      trigger.parentElement.tagName,trigger.classList.contains('caller-angular-disclosure'),trigger.style.marginInlineStart,trigger.getAttribute('aria-label')],
+      trigger.parentElement.tagName,trigger.classList.contains('caller-'+prefix+'-disclosure'),trigger.style.marginInlineStart,trigger.getAttribute('aria-label')],
     panel:panel && [panel.tagName,panel.getAttribute('role'),panel.getAttribute('aria-labelledby'),panel.hidden,panel.getClientRects().length>0,panel.dataset.accordionRef],
     active:document.activeElement===trigger,id:trigger.id,documentFocus:document.hasFocus(),
     nested:trigger.querySelector('button')!==null,raw:item.classList.contains('cyber-shape-frame-after'),
   };
 }
 
-export async function assertAngularAccordion({send,evaluate,poll,settle,viewport,setMedia,visit,health=()=>{}}) {
+function rawQuantumState() {
+  const trigger=document.querySelector('#quantum-accordion-raw-root [data-quantum-raw-trigger]');
+  const panel=trigger&&document.getElementById(trigger.getAttribute('aria-controls'));
+  return trigger&&panel&&{
+    trigger:[trigger.tagName,trigger.type,trigger.getAttribute('aria-expanded'),trigger.dataset.accordionRef,
+      trigger.querySelector('i')?.textContent,trigger.querySelectorAll('[data-quantum-accordion-indicator]').length],
+    panel:[panel.tagName,panel.getAttribute('role'),panel.getAttribute('aria-labelledby'),panel.dataset.accordionRef,
+      panel.firstElementChild?.tagName,panel.firstElementChild?.textContent],
+    id:trigger.id,
+  };
+}
+
+export async function assertNativeAccordionFamilies({send,evaluate,poll,settle,viewport,setMedia,visit,health=()=>{}}) {
   const gallery=typeof visit==='function';
-  const root=gallery ? 'main [data-showcase-family="angular-corner"] [data-type][data-size][data-orientation="vertical"]' : '#angular-accordion-consumer';
-  const origin=gallery ? 'main '+nativeOrigin : '#angular-accordion-native-before';
-  const target=root+' > .cyber-shape-frame-after';
+  const cases=[angular,quantum].map(family=>{
+    const {name,version,prefix}=family;
+    const root=gallery?galleryRoot(version):'#'+prefix+'-accordion-consumer';
+    const origin=gallery?family.galleryOrigin:'#'+prefix+'-accordion-native-before';
+    return {family,name,prefix,root,origin,target:root+' > .cyber-shape-frame-after'};
+  });
   const call=(f,...args)=>evaluate('('+f.toString()+')('+args.map(v=>JSON.stringify(v)).join(',')+')');
-  const read=()=>call(captureAccordion,root);
-  const readSlot=()=>call(slotState);
-  const spin=(label,when)=>poll(label,async()=>{const s=await read();return s&&when(s)?s:null;},health);
+  const read=({root,prefix})=>call(captureAccordion,root,indicator(prefix));
+  const readSlot=({prefix})=>call(slotState,prefix,indicator(prefix));
+  const spin=(entry,label,when)=>poll(entry.name+' '+label,async()=>{
+    const s=await read(entry);return s&&when(s)?s:null;
+  },health);
   // transition-all interpolates the native outline width/offset after trusted focus.
-  // Sample the actual focused endpoint; never replace the strict paint check with a delay.
-  const focusPaint=async(label,index,systemFocus)=>{
+  // Sample the same actual focused endpoint and keep the strict ink check.
+  const focusPaint=async(entry,label,index,systemFocus)=>{
     let last;
     try {
-      return await spin(label,s=>{
+      return await spin(entry,label,s=>{
         const item=s.items[index];
         last={focused:item?.focused,focusVisible:item?.focusVisible,ink:item?.focus,documentFocused:s.documentFocused};
-        return isAngularAccordionFocusPaintReady(s,index,systemFocus);
+        return isAccordionFocusPaintReady(s,index,systemFocus,entry.family);
       });
     } catch(error) {
-      throw new Error(label+' did not settle: '+JSON.stringify(last),{cause:error});
+      throw new Error(entry.name+' '+label+' did not settle: '+JSON.stringify(last),{cause:error});
     }
   };
   const media=setMedia??(async(forced,reduced)=>{
@@ -153,69 +189,88 @@ export async function assertAngularAccordion({send,evaluate,poll,settle,viewport
   const key=name=>nativeKey(send,name);
   try {
     await viewport(1440);await media(false,false);
-    if(gallery)await visit('/ui/accordion','Boolean(document.querySelector('+JSON.stringify(target)+'))');
+    if(gallery)await visit('/ui/accordion','Boolean(document.querySelector('+JSON.stringify(cases[0].target)+') && document.querySelector('+JSON.stringify(cases[1].target)+'))');
+    // Share one real page and each viewport/media setup across the distinct
+    // families. Every physical perimeter, native key trace and focus oracle
+    // still runs independently for each family at both widths.
     for(const width of [1440,320]){
-      await viewport(width);await media(false,false);await settle();
-      // The previous width ends on its second trigger. Park focus on the
-      // real origin before taking an unfocused baseline at the next width.
-      await call(selector=>document.querySelector(selector)?.focus(),origin);
-      const initial=await spin('actual native Angular Accordion at '+width,s=>s.items.length===2&&s.items.every(v=>v.button==='BUTTON'&&v.panel&&v.marker?.length===1));
-      assertAngularAccordionState(initial,width,-1,-1,{refs:!gallery});
-      await assertBrowserOutline(send,evaluate,{selector:target,cuts:[8,8,8,8],stroke:2,pseudo:'::after'});
-      assert.equal(await call(beginNativeTrace,root,origin),true,'trusted Tab from the actual origin');
-      await key('Tab');
-      const first=await focusPaint('first native Angular disclosure focus',0);
-      assertAngularAccordionState(first,width,-1,0,{refs:!gallery});
-      await key(' ');
-      const openFirst=await spin('first native Angular disclosure open',s=>s.items[0].expanded==='true'&&s.items[0].panel?.[4]===false);
-      assertAngularAccordionState(openFirst,width,0,0,{refs:!gallery});
-      await key('ArrowDown');
-      const second=await focusPaint('ArrowDown moves actual focus without selection',1);
-      assertAngularAccordionState(second,width,0,1,{refs:!gallery});
-      await key(' ');
-      const openSecond=await spin('native single disclosure switches panel',s=>s.items[1].expanded==='true'&&s.items[0].panel?.[4]===true);
-      assertAngularAccordionState(openSecond,width,1,1,{refs:!gallery});
-      await key(' ');
-      const reset=await spin('native collapsible Angular disclosure closes',s=>s.items.every(v=>v.expanded==='false'&&v.panel?.[4]===true));
-      assertAngularAccordionState(reset,width,-1,1,{refs:!gallery});
-      const trace=await call(finishNativeTrace);
-      assert.equal(trace.sameHosts,true,'original native item, header, trigger and panel hosts stay connected');
-      assert.deepEqual(trace.events.map(({type,key,id,origin,trusted,detail})=>[type,key,origin?null:id,origin,trusted,detail]),[
-        ['keydown','Tab',null,true,true,null],
-        ['keydown',' ',first.items[0].id,false,true,null],['click',null,first.items[0].id,false,true,0],
-        ['keydown','ArrowDown',first.items[0].id,false,true,null],
-        ['keydown',' ',second.items[1].id,false,true,null],['click',null,second.items[1].id,false,true,0],
-        ['keydown',' ',second.items[1].id,false,true,null],['click',null,second.items[1].id,false,true,0],
-      ],'trusted Tab, arrow and actual native Space activation receipts');
+      if(width===320)await viewport(width);
+      for(const entry of cases){
+        const {root,origin,target,family}=entry,scope={refs:!gallery,family};
+        await call(selector=>document.querySelector(selector)?.focus(),origin);
+        const initial=await spin(entry,'actual native Accordion at '+width,s=>s.items.length===2&&s.items.every(v=>v.button==='BUTTON'&&v.panel&&v.marker?.length===1));
+        assertAccordionState(initial,width,-1,-1,scope);
+        await assertBrowserOutline(send,evaluate,{selector:target,cuts:family.cuts,stroke:family.stroke,pseudo:'::after'});
+        assert.equal(await call(beginNativeTrace,root,origin),true,'trusted Tab from the actual origin');
+        await key('Tab');
+        const first=await focusPaint(entry,'first native disclosure focus',0);
+        assertAccordionState(first,width,-1,0,scope);
+        await key(' ');
+        const openFirst=await spin(entry,'first native disclosure open',s=>s.items[0].expanded==='true'&&s.items[0].panel?.[4]===false);
+        assertAccordionState(openFirst,width,0,0,scope);
+        await key('ArrowDown');
+        const second=await focusPaint(entry,'ArrowDown moves actual focus without selection',1);
+        assertAccordionState(second,width,0,1,scope);
+        await key(' ');
+        const openSecond=await spin(entry,'native single disclosure switches panel',s=>s.items[1].expanded==='true'&&s.items[0].panel?.[4]===true);
+        assertAccordionState(openSecond,width,1,1,scope);
+        await key(' ');
+        const reset=await spin(entry,'native collapsible disclosure closes',s=>s.items.every(v=>v.expanded==='false'&&v.panel?.[4]===true));
+        assertAccordionState(reset,width,-1,1,scope);
+        const trace=await call(finishNativeTrace);
+        assert.equal(trace.sameHosts,true,'original native item, header, trigger and panel hosts stay connected');
+        assert.deepEqual(trace.events.map(({type,key,id,origin,trusted,detail})=>[type,key,origin?null:id,origin,trusted,detail]),[
+          ['keydown','Tab',null,true,true,null],
+          ['keydown',' ',first.items[0].id,false,true,null],['click',null,first.items[0].id,false,true,0],
+          ['keydown','ArrowDown',first.items[0].id,false,true,null],
+          ['keydown',' ',second.items[1].id,false,true,null],['click',null,second.items[1].id,false,true,0],
+          ['keydown',' ',second.items[1].id,false,true,null],['click',null,second.items[1].id,false,true,0],
+        ],'trusted Tab, arrow and actual native Space activation receipts');
+      }
     }
     await media(true,true);
-    assert.equal(await call(beginNativeTrace,root,origin),true);
-    await key('Tab');
     const highlight=await evaluate('(()=>{const node=document.createElement("span");node.style.color="Highlight";document.body.append(node);const value=getComputedStyle(node).color;node.remove();return value})()');
-    const focused=await focusPaint('actual forced-color Angular disclosure focus',0,highlight);
-    assertAngularAccordionState(focused,320,-1,0,{forced:true,systemFocus:highlight,refs:!gallery});
-    await call(finishNativeTrace);
+    for(const entry of cases){
+      const {root,origin,family}=entry;
+      assert.equal(await call(beginNativeTrace,root,origin),true);
+      await key('Tab');
+      const focused=await focusPaint(entry,'actual forced-color disclosure focus',0,highlight);
+      assertAccordionState(focused,320,-1,0,{forced:true,systemFocus:highlight,refs:!gallery,family});
+      const trace=await call(finishNativeTrace);
+      assert.equal(trace.sameHosts,true,'original forced native hosts stay connected');
+      assert.deepEqual(trace.events.map(({type,key,origin,trusted,detail})=>[type,key,origin,trusted,detail]),
+        [['keydown','Tab',true,true,null]],'actual forced-color Tab was trusted');
+    }
 
     if(!gallery){
       await media(false,false);
-      const beforeSlot=await poll('actual native caller-owned Angular Accordion Slot refs',async()=>{
-        const s=await readSlot();return s?.trigger[3]==='BUTTON'&&s?.trigger[4]==='BUTTON'?s:null;
+      for(const entry of cases){
+        const {prefix,name}=entry;
+        const beforeSlot=await poll('actual native caller-owned '+name+' Accordion Slot refs',async()=>{
+          const s=await readSlot(entry);return s?.trigger[3]==='BUTTON'&&s?.trigger[4]==='BUTTON'?s:null;
+        },health);
+        assert.deepEqual([beforeSlot.tag,beforeSlot.owns,beforeSlot.marker,beforeSlot.nested,beforeSlot.raw],['ARTICLE',true,0,false,false]);
+        assert.deepEqual(beforeSlot.trigger,['BUTTON','button','false','BUTTON','BUTTON','H3',true,'2px','Caller disclosure']);
+        assert.equal(beforeSlot.panel,null,'closed caller-owned Radix content is not mounted');
+        assert.equal(await call(beginNativeTrace,'#'+prefix+'-accordion-slot-root','#'+prefix+'-accordion-slot-before'),true);
+        await key('Tab');
+        await poll('real '+name+' caller Button focus from trusted Tab',async()=>{const s=await readSlot(entry);return s?.active&&s.documentFocus?s:null;},health);
+        await key(' ');
+        const slotOpen=await poll('real '+name+' caller Button Space opens the caller Section',async()=>{
+          const s=await readSlot(entry);return s?.trigger[2]==='true'&&s?.panel?.[3]===false&&s.panel[5]==='SECTION'?s:null;
+        },health);
+        assert.deepEqual(slotOpen.panel,['SECTION','region',slotOpen.id,false,true,'SECTION']);
+        const trace=await call(finishNativeTrace);
+        assert.equal(trace.sameHosts,true,'the actual caller-owned button/heading stays mounted');
+        assert.deepEqual(trace.events.map(({type,key,origin,trusted,detail})=>[type,key,origin,trusted,detail]),
+          [['keydown','Tab',true,true,null],['keydown',' ',false,true,null],['click',null,false,true,0]]);
+      }
+      const raw=await poll('actual installed Quantum caller raw hosts',async()=>{
+        const s=await call(rawQuantumState);
+        return s?.trigger[3]==='BUTTON'&&s?.panel[3]==='DIV'?s:null;
       },health);
-      assert.deepEqual([beforeSlot.tag,beforeSlot.owns,beforeSlot.marker,beforeSlot.nested,beforeSlot.raw],['ARTICLE',true,0,false,false]);
-      assert.deepEqual(beforeSlot.trigger,['BUTTON','button','false','BUTTON','BUTTON','H3',true,'2px','Caller disclosure']);
-      assert.equal(beforeSlot.panel,null,'closed caller-owned Radix content is not mounted');
-      assert.equal(await call(beginNativeTrace,'#angular-accordion-slot-root','#angular-accordion-slot-before'),true);
-      await key('Tab');
-      await poll('real caller Button focus from trusted Tab',async()=>{const s=await readSlot();return s?.active&&s.documentFocus?s:null;},health);
-      await key(' ');
-      const slotOpen=await poll('real caller Button Space opens the caller Section',async()=>{
-        const s=await readSlot();return s?.trigger[2]==='true'&&s?.panel?.[3]===false&&s.panel[5]==='SECTION'?s:null;
-      },health);
-      assert.deepEqual(slotOpen.panel,['SECTION','region',slotOpen.id,false,true,'SECTION']);
-      const trace=await call(finishNativeTrace);
-      assert.equal(trace.sameHosts,true,'the actual caller-owned button/heading stays mounted');
-      assert.deepEqual(trace.events.map(({type,key,origin,trusted,detail})=>[type,key,origin,trusted,detail]),
-        [['keydown','Tab',true,true,null],['keydown',' ',false,true,null],['click',null,false,true,0]]);
+      assert.deepEqual(raw.trigger,['BUTTON','button','true','BUTTON','Caller raw trigger',0]);
+      assert.ok(raw.id);assert.deepEqual(raw.panel,['DIV','region',raw.id,'DIV','P','Caller raw panel']);
     }
   } finally {
     await call(finishNativeTrace);

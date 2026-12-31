@@ -972,6 +972,7 @@ function Consumer() {
     <SelectTriggerSlotCanary />
     <CheckboxSlotCanary />
     <AngularAccordionCanary />
+    <QuantumAccordionCanary />
     <OperationsToolbarLab />
   </main>;
 }
@@ -999,6 +1000,35 @@ function AngularAccordionCanary() {
         </Accordion.Trigger>
         <Accordion.Content asChild ref={stamp}><section>Caller panel</section></Accordion.Content>
       </article></Accordion.Item>
+    </Accordion>
+  </section>;
+}
+
+function QuantumAccordionCanary() {
+  const stamp=(node:HTMLElement|null)=>{if(node)node.dataset.accordionRef=node.tagName;};
+  return <section aria-label="Quantum native disclosures" style={{display:'grid',gap:'.5rem',width:'100%',maxWidth:420,minWidth:0}}>
+    <button id="quantum-accordion-native-before" type="button">Before disclosures</button>
+    <Accordion id="quantum-accordion-consumer" version="quantum-gate" type="single" collapsible aria-label="Ordinary disclosures">
+      <Accordion.Item value="one" ref={stamp}><Accordion.Trigger ref={stamp}>Section one</Accordion.Trigger>
+        <Accordion.Content ref={stamp}><p>First disclosure content</p></Accordion.Content></Accordion.Item>
+      <Accordion.Item value="two" ref={stamp}><Accordion.Trigger ref={stamp}>Section two</Accordion.Trigger>
+        <Accordion.Content ref={stamp}><p>Second disclosure content</p></Accordion.Content></Accordion.Item>
+    </Accordion>
+    <button id="quantum-accordion-slot-before" type="button">Before caller disclosure</button>
+    <Accordion id="quantum-accordion-slot-root" version="quantum-gate" type="single" collapsible aria-label="Caller disclosure">
+      <Accordion.Item asChild value="slot" ref={stamp}><article id="quantum-accordion-slot-item">
+        <Accordion.Trigger asChild aria-label="Caller disclosure" ref={stamp} style={{marginInlineStart:2}}>
+          <button data-quantum-accordion-slot-trigger="" type="button" className="caller-quantum-disclosure"
+            ref={node=>{if(node)node.dataset.accordionChildRef=node.tagName;}}>Caller trigger</button>
+        </Accordion.Trigger>
+        <Accordion.Content asChild ref={stamp}><section>Caller panel</section></Accordion.Content>
+      </article></Accordion.Item>
+    </Accordion>
+    <Accordion id="quantum-accordion-raw-root" version="quantum-gate" defaultValue="raw">
+      <Accordion.Item value="raw">
+        <Accordion.Trigger data-quantum-raw-trigger="" ref={stamp} dangerouslySetInnerHTML={{__html:'<i>Caller raw trigger</i>'}} />
+        <Accordion.Content ref={stamp} dangerouslySetInnerHTML={{__html:'<p>Caller raw panel</p>'}} />
+      </Accordion.Item>
     </Accordion>
   </section>;
 }
