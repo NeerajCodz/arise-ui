@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { compile } from 'tailwindcss';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
-import { forwardRef, type ComponentPropsWithoutRef, type ReactElement } from 'react';
+import { forwardRef, type ComponentPropsWithoutRef, type ReactElement, type CSSProperties } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from '../../handlers/button';
 import { VERSIONS } from '../../types/common';
@@ -287,4 +287,81 @@ test('solid Default Button preserves public native type, Slot identity, caller c
   assertNativeType(loading, 'button');
   assert.match(loading, /\sdisabled=""/);
   assert.match(loading, /\saria-busy="true"/);
+});
+
+test('Tactical solid Button uses the scoped opaque ink pair and stock Hover falls back to the actual fill', async () => {
+  let nativeClasses: string[] | undefined;
+  const failures: string[] = [];
+  const unknown: string[] = [];
+  for (const variant of VARIANT_OPTIONS) {
+    const markup = await renderLazy(
+      <VariantStyleProvider version="tactical-hud" variant={variant}>
+        <Button version="tactical-hud" uiType="solid" variant={variant} effects="off" data-case="tactical-ink">Launch</Button>
+      </VariantStyleProvider>
+    );
+    const tag = tagFor(markup, 'button', 'tactical-ink');
+    assertNativeType(tag, 'button');
+    assert.match(tag, /data-type="solid"/);
+    const classes = buttonClasses(tag);
+    if (!nativeClasses) nativeClasses = classes;
+    else assert.deepEqual(classes, nativeClasses, variant);
+    const read = (name: string) => markup.match(new RegExp(name + ':([^;"]+)'))?.[1];
+    const fill = read('--th-primary');
+    const usePaired = classes.some(name => name.includes('--df-accent-foreground'));
+    const ink = read(usePaired ? '--df-accent-foreground' : '--th-bg');
+    assert.ok(fill && ink, variant);
+    const packedPairs: Record<string, readonly [string, string]> = {
+      primary:['#06b6d4','#000000'], secondary:['#475569','#ffffff'],
+      neutral:['#1e293b','#ffffff'], inverse:['#f8fafc','#000000'],
+    };
+    if (Object.hasOwn(packedPairs, variant)) assert.deepEqual([fill, ink], packedPairs[variant], variant + ' installed fixture token receipt');
+    if (/^#[0-9a-f]{6}$/i.test(fill)) {
+      const ratio = opaqueContrast(ink, fill);
+      if (ratio < 4.5) failures.push(variant + ':' + ratio.toFixed(2));
+    } else {
+      assert.match(fill, /^rgba\(/, variant);
+      unknown.push(variant);
+    }
+    assert.equal(read('--th-active'), undefined, variant + ' stock variant has no authored active override');
+  }
+  assert.deepEqual(failures, [], 'actual opaque Tactical solid text needs 4.5:1 contrast');
+  assert.deepEqual(unknown, ['danger-soft', 'warning-soft', 'success-soft']);
+  assert.ok(nativeClasses);
+  const css = await compileButtonClasses(nativeClasses);
+  assert.match(css, /background-color:\s*var\(--th-primary,var\(--th-accent\)\)/);
+  assert.match(css, /color:\s*var\(--df-accent-foreground,var\(--th-bg\)\)/);
+  assert.match(css, /&:hover\s*\{[\s\S]*?background-color:\s*var\(--th-active,var\(--th-primary,var\(--th-accent\)\)\)/);
+  assert.ok(nativeClasses.includes('arise-forced-focus') && nativeClasses.includes('focus-visible:ring-1'));
+  assert.ok(nativeClasses.includes('transition-all'), 'retain existing Tactical motion and native focus styles');
+});
+
+test('Tactical solid Button keeps native submit and Slot plus caller paint', async () => {
+  const markup = await renderLazy(<form>
+    <Button version="tactical-hud" type="solid" htmlType="submit" data-case="tactical-native"
+      className="text-[#123456] bg-[#abcdef] hover:bg-[#fedcba]">Submit</Button>
+    <Button version="tactical-hud" uiType="solid" asChild data-case="tactical-slot">
+      <a href="/target" className="caller-target text-[#253746] hover:bg-[#455667]" style={{ color: '#334455' }}>Target</a>
+    </Button>
+    <Button version="tactical-hud" uiType="solid" style={{ '--th-active': '#64748b' } as CSSProperties}
+      data-case="tactical-active" effects="on">Active</Button>
+  </form>);
+  const native = tagFor(markup, 'button', 'tactical-native');
+  assertNativeType(native, 'submit');
+  const css = await compileButtonClasses(buttonClasses(native));
+  assert.match(css, /(?:^|\s)color:\s*#123456;/);
+  assert.match(css, /background-color:\s*#abcdef;/);
+  assert.match(css, /&:hover\s*\{[\s\S]*?background-color:\s*#fedcba;/);
+  assert.doesNotMatch(css, /--df-accent-foreground|--th-active/);
+  const slot = tagFor(markup, 'a', 'tactical-slot');
+  assertNativeType(slot);
+  assert.match(slot, /href="\/target"/);
+  assert.match(slot, /style="color:#334455"/);
+  assert.ok(buttonClasses(slot).includes('caller-target'));
+  const slotCss = await compileButtonClasses(buttonClasses(slot));
+  assert.match(slotCss, /color:\s*#253746;/);
+  assert.match(slotCss, /background-color:\s*#455667;/);
+  assert.doesNotMatch(slotCss, /--df-accent-foreground|--th-active/);
+  const active = tagFor(markup, 'button', 'tactical-active');
+  assert.match(active, /style="--th-active:#64748b"/);
+  assert.ok(buttonClasses(active).includes('hover:before:opacity-20'), 'Tactical scanline feedback stays intact');
 });

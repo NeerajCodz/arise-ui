@@ -3,6 +3,7 @@ import { ButtonBase, type ButtonBaseProps } from '../_base/button';
 import { cn } from '@/lib/utils';
 import { tacticalHudEffectsClass, type TacticalHudEffects, bracketsStyle } from './_effects';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { twMerge } from 'tailwind-merge';
 
 // Tactical HUD Button - Rectangular with Corner Brackets
 // No full borders, uses corner brackets and pips via background gradients
@@ -13,13 +14,24 @@ const getEffectsClass = (effects: TacticalHudEffects = 'on') => {
   return 'before:absolute before:inset-0 before:bg-[linear-gradient(transparent_50%,rgba(0,0,0,0.5)_50%)] before:bg-[length:100%_4px] before:pointer-events-none before:opacity-0 hover:before:opacity-20 transition-all';
 };
 
+const solidPaint = 'bg-[color:var(--th-primary,var(--th-accent))] text-[color:var(--df-accent-foreground,var(--th-bg))] hover:bg-[color:var(--th-active,var(--th-primary,var(--th-accent)))]';
+const ownedSolidPaint = new Set(solidPaint.split(' '));
+
+function preserveSolidCallerPaint(classes: string, caller?: string, child?: React.ReactNode) {
+  const childClass = React.isValidElement<{ className?: string }>(child) ? child.props.className : undefined;
+  const surviving = new Set(twMerge(solidPaint, caller, childClass).split(/\s+/));
+  // Resolve only our three color utilities; leave the rest of the visual
+  // composition, including pre-existing animation and focus classes, alone.
+  return classes.split(/\s+/).filter(token => !ownedSolidPaint.has(token) || surviving.has(token)).join(' ');
+}
+
 export const buttonVariants = cva(
   'font-sans font-medium uppercase tracking-widest transition-all duration-200 ease-out inline-flex items-center justify-center whitespace-nowrap arise-forced-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--th-primary)] disabled:opacity-50 disabled:pointer-events-none relative overflow-hidden',
   {
     variants: {
       visualType: {
         default: 'bg-[var(--th-surface)]/80 text-[var(--th-primary)] hover:bg-[var(--th-primary)]/10 hover:text-[var(--th-active)]',
-        solid: 'bg-[var(--th-primary)] text-[var(--th-bg)] hover:bg-[var(--th-active)] font-bold',
+        solid: `${solidPaint} font-bold`,
         outline: 'bg-transparent text-[var(--th-primary)] hover:bg-[var(--th-primary)]/10',
         ghost: 'bg-transparent text-[var(--th-muted)] hover:text-[var(--th-primary)] hover:bg-[var(--th-primary)]/5',
         destructive: 'bg-[var(--th-alert)]/20 text-[var(--th-alert)] hover:bg-[var(--th-alert)]/30',
@@ -53,17 +65,19 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     // Merge brackets style with existing style
     const componentStyle = useBrackets ? { ...bracketsStyle, ...style } : style;
 
+    const classes = cn(
+      tacticalHudEffectsClass(effects),
+      buttonVariants({ visualType: visualType as any, size }),
+      getEffectsClass(effects),
+      className
+    );
+
     return (
       <ButtonBase
         ref={ref}
         visualType={visualType as any}
         size={size as any}
-        className={cn(
-          tacticalHudEffectsClass(effects), 
-          buttonVariants({ visualType: visualType as any, size }),
-          getEffectsClass(effects),
-          className
-        )}
+        className={visualType === 'solid' ? preserveSolidCallerPaint(classes, className, props.asChild ? props.children : undefined) : classes}
         style={componentStyle}
         {...props}
       />
