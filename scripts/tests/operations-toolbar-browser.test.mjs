@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertToolbarNative, assertToolbarWidth, assertToolbarFocus, assertToolbarExclusion } from '../operations-toolbar-browser.mjs';
+import { assertToolbarNative, assertToolbarWidth, assertToolbarFocus, assertToolbarExclusion, assertToolbarActivation, toolbarKeyboardEvents } from '../operations-toolbar-browser.mjs';
 
 const make=()=>{
   const parts={};
@@ -61,4 +61,40 @@ test('Toolbar exclusion oracle rejects unreachable roving stops, fake native dis
     {excludedHref:'#wrong'},{names:['Wrong','missing','foreign','1']},
     {locked:[null,false,null,'#nested-locked']},{data:{static:'grouped'}},
   ])assert.throws(()=>assertToolbarExclusion({...baseline,...changed},'retained'));
+});
+
+
+test('Toolbar dispatches physical Enter and Space with character-bearing CDP keydown only',()=>{
+  for(const [key,code,n,character] of [['Enter','Enter',13,'\r'],[' ','Space',32,' ']]){
+    const native={key,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};
+    assert.deepEqual(toolbarKeyboardEvents(key),[
+      {type:'keyDown',...native,text:character,unmodifiedText:character},{type:'keyUp',...native},
+    ]);
+  }
+  assert.deepEqual(toolbarKeyboardEvents('ArrowRight'),['keyDown','keyUp'].map(type=>({
+    type,key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39,nativeVirtualKeyCode:39,
+  })));
+});
+
+test('Toolbar keyboard activation rejects skipped character, simulated click, reordering and submit',()=>{
+  for(const [name,char] of [['Enter',13],[' ',32]]){
+    const before={...make(),actions:0,submits:0,trusted:[]};
+    const after=()=> {
+      const down={type:'keydown',key:name,id:'op-toolbar-inspect',trusted:true,charCode:0,detail:null};
+      const press={...down,type:'keypress',charCode:char},up={...down,type:'keyup'};
+      const click={...down,type:'click',key:null,charCode:null,detail:0};
+      return {...make(),actions:1,submits:0,trusted:name==='Enter'?[down,press,click,up]:[down,press,up,click]};
+    };
+    assertToolbarActivation(before,after(),name);
+    for(const mutate of [
+      state=>state.actions=0,state=>state.actions=2,state=>state.submits=1,
+      state=>state.trusted.splice(1,1),state=>state.trusted[1].charCode=0,
+      state=>state.trusted.find(e=>e.type==='click').trusted=false,
+      state=>state.trusted.find(e=>e.type==='click').id='other',
+      state=>state.trusted.find(e=>e.type==='click').detail=1,
+      state=>state.trusted.reverse(),state=>state.parts.inspect.type='submit',
+    ]){
+      const sample=after();mutate(sample);assert.throws(()=>assertToolbarActivation(before,sample,name));
+    }
+  }
 });

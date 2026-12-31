@@ -31,9 +31,15 @@ function captureToolbar() {
 function watchToolbarKeys(){
   window.__ariseToolbarEvents?.stop();
   const events=[];
-  const key=event=>{events.push({key:event.key,id:event.target.id,trusted:event.isTrusted});if(events.length>100)events.shift()};
-  document.addEventListener('keydown',key,true);
-  window.__ariseToolbarEvents={events,stop:()=>document.removeEventListener('keydown',key,true)};
+  const types=['keydown','keypress','keyup','click'];
+  const record=event=>{
+    const keyboard=event instanceof KeyboardEvent;
+    events.push({type:event.type,key:keyboard?event.key:null,id:event.target.id,trusted:event.isTrusted,
+      charCode:keyboard?event.charCode:null,detail:event.type==='click'?event.detail:null});
+    if(events.length>160)events.shift();
+  };
+  types.forEach(type=>document.addEventListener(type,record,true));
+  window.__ariseToolbarEvents={events,stop:()=>types.forEach(type=>document.removeEventListener(type,record,true))};
 }
 const prefix='op-toolbar-';
 export function assertToolbarNative(s,initial=true) {
@@ -91,13 +97,31 @@ export function assertToolbarFocus(s,id,mode='normal'){
   assert.ok(p.outline[0]!=='none'&&p.outline[1]>=2&&typeof p.outline[2]==='string'&&p.outline[2]!=='transparent'&&p.outline[2]!=='rgba(0, 0, 0, 0)',id+': visible 2px focus ink');
   if(mode==='forced')assert.equal(s.forced,true);
 }
-async function key(send,name){
+export function toolbarKeyboardEvents(name){
   const keys={Tab:[9,'Tab'],Enter:[13,'Enter'],' ':[32,'Space'],ArrowLeft:[37,'ArrowLeft'],ArrowUp:[38,'ArrowUp'],
     ArrowRight:[39,'ArrowRight'],ArrowDown:[40,'ArrowDown'],Home:[36,'Home'],End:[35,'End']};
   const [number,code]=keys[name];
   const params={key:name,code,windowsVirtualKeyCode:number,nativeVirtualKeyCode:number};
-  await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
-  await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+  // A DOM key alone is not a character-bearing CDP keydown. Native button Enter
+  // activates from the CR keypress. Space activates from keyup on its pressed host.
+  const text=name==='Enter'?'\r':name===' '?' ':undefined;
+  return [{type:'keyDown',...params,...(text===undefined?{}:{text,unmodifiedText:text})},{type:'keyUp',...params}];
+}
+async function key(send,name){
+  for(const event of toolbarKeyboardEvents(name))await send('Input.dispatchKeyEvent',event);
+}
+export function assertToolbarActivation(before,after,name){
+  assertToolbarFocus(after,'inspect');
+  assert.deepEqual([after.parts.inspect.tag,after.parts.inspect.type],['BUTTON','button']);
+  assert.deepEqual([after.actions,after.submits],[before.actions+1,0],
+    'one actual native '+name+' action without submitting the form');
+  const enter=name==='Enter',id=prefix+'inspect';
+  const down={type:'keydown',key:name,id,trusted:true,charCode:0,detail:null};
+  const press={...down,type:'keypress',charCode:enter?13:32};
+  const up={...down,type:'keyup'};
+  const click={type:'click',key:null,id,trusted:true,charCode:null,detail:0};
+  assert.deepEqual(after.trusted.slice(before.trusted.length),enter?[down,press,click,up]:[down,press,up,click],
+    'ordered, trusted native activation on the actual '+name+' target');
 }
 
 function captureVisibility() {
@@ -147,7 +171,7 @@ async function proveToolbarExclusion({send,evaluate,choose,press,focus,poll,heal
     const s=await read();return s?.active===prefix+'dynamic'?s:null;
   },health);
   assert.deepEqual([reached.fieldValue,reached.focusVisible,reached.documentFocus],['retained',true,true]);
-  assert.ok(await evaluate('window.__ariseToolbarEvents.events.some(event=>event.key==="Home"&&event.id==="op-toolbar-visibility-continue"&&event.trusted)'),
+  assert.ok(await evaluate('window.__ariseToolbarEvents.events.some(event=>event.type==="keydown"&&event.key==="Home"&&event.id==="op-toolbar-visibility-continue"&&event.trusted)'),
     'one actual trusted key opened the visibility-navigation witness');
   await send('Input.insertText',{text:'!'});
   const edited=await poll('native controlled value changes',async()=>{
@@ -182,8 +206,13 @@ export async function assertOperationsToolbar({send,evaluate,click,poll,settle,v
     await evaluate('('+watchToolbarKeys.toString()+')()');
     await choose('before');assert.equal((await read()).focus,prefix+'before');
     await press('Tab');assertToolbarFocus(await focus('inspect'),'inspect');
-    await press('Enter');await press(' ');await settle();
-    assert.deepEqual([(await read()).actions,(await read()).submits],[2,0],'native button action never submits the form');
+    for(const name of ['Enter',' ']){
+      const before=await focus('inspect');assertToolbarFocus(before,'inspect');
+      await press(name);await settle();
+      const after=await read();assertToolbarActivation(before,after,name);
+      console.log('PASS: Toolbar native '+(name===' '?'Space':name)+' activates exactly once without submit, trusted key/click trace');
+    }
+    assert.deepEqual([(await read()).actions,(await read()).submits],[2,0],'both real native activations, neither submits');
     await press('ArrowRight');assertToolbarFocus(await focus('blocked'),'blocked');
     await press('Enter');await press(' ');await settle();
     assert.deepEqual([(await read()).actions,(await read()).submits],[2,0],'aria-disabled focusable control cannot activate');
@@ -206,7 +235,7 @@ export async function assertOperationsToolbar({send,evaluate,click,poll,settle,v
     await press('Tab');await focus('after');
     const trusted=(await read()).trusted;
     for(const [key,id] of [['Tab','before'],['Enter','inspect'],[' ','inspect'],['ArrowRight','blocked'],['ArrowLeft','query'],['Enter','locked-link'],['Tab','locked-input']])
-      assert.ok(trusted.some(event=>event.key===key&&event.id===prefix+id&&event.trusted),'actual trusted key '+key+' '+id);
+      assert.ok(trusted.some(event=>event.type==='keydown'&&event.key===key&&event.id===prefix+id&&event.trusted),'actual trusted key '+key+' '+id);
     await choose('submit');await settle();
     assert.deepEqual([(await read()).submits,JSON.parse((await read()).submitted)],[1,{query:'ABC'}],'native FormData and submit preserved');
     await choose('guide');await poll('actual native fragment link',async()=>((await read()).hash==='#op-toolbar-reference'),health);
