@@ -239,3 +239,20 @@ test('powered Data Header color-only peer preserves caller nodes, layer, fill, m
   const badFill=structuredClone(hidden);badFill.fill.rgba[0]++;
   assert.throws(()=>assertDataHeaderPoweredPeerState(a,color,badFill,a,replacement),/local|raw/);
 });
+
+test('Data restoration diagnostic retains exact per-probe coordinates, signed changed channels and bounded 5x5 neighborhoods',async()=>{
+  const {dataHeaderProbes,dataHeaderDiagnosticDifference,dataHeaderDiagnosticNeighborhoods}=await import('../../../../../scripts/data-panel-header-browser.mjs');
+  const {probes}=dataHeaderProbes([20,30,220,90],1);
+  const a=probes.map(p=>p.points.map(()=>[233,80,90]));const restored=structuredClone(a);
+  const edge=probes.findIndex(p=>p.kind==='edge'),clear=probes.findIndex(p=>p.kind==='clear'),cut=probes.findIndex(p=>p.kind==='cut');
+  restored[edge][0][0]=226;restored[edge][0][1]=79;restored[clear][0][2]=88;restored[cut][0][0]=232;
+  const diff=dataHeaderDiagnosticDifference(probes,a,restored);
+  assert.equal(diff.changedChannels,4);assert.equal(diff.changedSamples,3);assert.equal(diff.maxDelta,7);
+  assert.deepEqual(diff.changes[0],{probe:edge,kind:'edge',edge:probes[edge].edge,point:probes[edge].points[0],from:[233,80,90],to:[226,79,90],signed:[-7,-1,0],maxDelta:7});
+  assert.equal(diff.byKind.edge.changedChannels,2);assert.equal(diff.byKind.clear.changedChannels,1);assert.equal(diff.byKind.cut.changedChannels,1);
+  assert.equal(dataHeaderDiagnosticDifference(probes,a,structuredClone(a)).changedChannels,0);
+  const grids=dataHeaderDiagnosticNeighborhoods(probes,diff,[320,900]);assert.deepEqual(grids.map(p=>p.label),['greatest','edge','clear','cut']);
+  for(const grid of grids){assert.equal(grid.points.length,25);assert.deepEqual(grid.points[12],grid.center);assert.deepEqual(grid.points[0],grid.center.map(v=>v-2));assert.deepEqual(grid.points[24],grid.center.map(v=>v+2));}
+  assert.deepEqual(grids[0].center,probes[edge].points[0]);
+  assert.throws(()=>dataHeaderDiagnosticNeighborhoods(probes,diff,[1,1]),/outside/);
+});

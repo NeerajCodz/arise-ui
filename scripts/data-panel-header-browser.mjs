@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { outlinePoints, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { localVisibleBottomReceipt } from './viewport-paint-receipt.mjs';
 
@@ -112,6 +113,40 @@ export function assertDataHeaderPoweredPixels(probes,natural,colorPeer,hidden,re
   assert.ok(edgeContrast.every(ratio=>ratio>=3),'Data Header powered actual edge contrast below 3:1 '+JSON.stringify(edgeContrast));
   assert.equal(thickness.length,4);
   return {edgeContrast,thickness,physicalClearMax,ambientClearMax};
+}
+
+
+// Diagnostic-only receipt: preserve each original sample's absolute CSS-pixel
+// coordinates, signed RGB differences, and exact channel count. Repeated
+// positions across different physical probes remain distinct receipts.
+export function dataHeaderDiagnosticDifference(probes,from,to){
+  assert.equal(from.length,probes.length);assert.equal(to.length,probes.length);
+  const bucket=()=>({changedChannels:0,changedSamples:0,maxDelta:0});
+  const byKind={edge:bucket(),join:bucket(),thickness:bucket(),clear:bucket(),fill:bucket(),cut:bucket(),'diagnostic-grid':bucket()};
+  let changedChannels=0,changedSamples=0,maxDelta=0;const changes=[];
+  for(const [i,p] of probes.entries()){
+    assert.equal(from[i].length,p.points.length);assert.equal(to[i].length,p.points.length);assert.ok(byKind[p.kind]);
+    for(const [j,point] of p.points.entries()){
+      const a=from[i][j],b=to[i][j];assert.equal(a.length,3);assert.equal(b.length,3);
+      const signed=b.map((v,k)=>v-a[k]),count=signed.filter(v=>v!==0).length,maximum=Math.max(...signed.map(Math.abs));
+      if(!count)continue;
+      changedChannels+=count;changedSamples++;maxDelta=Math.max(maxDelta,maximum);
+      const kind=byKind[p.kind];kind.changedChannels+=count;kind.changedSamples++;kind.maxDelta=Math.max(kind.maxDelta,maximum);
+      changes.push({probe:i,kind:p.kind,edge:p.edge,point,from:a,to:b,signed,maxDelta:maximum});
+    }
+  }
+  return {changedChannels,changedSamples,maxDelta,byKind,changes};
+}
+
+export function dataHeaderDiagnosticNeighborhoods(probes,difference,viewport){
+  assert.ok(difference.changes.length,'Data Header diagnostic requires an original changed sample');
+  const greatest=difference.changes.reduce((best,c)=>c.maxDelta>best.maxDelta?c:best);
+  const representative=kind=>difference.changes.find(c=>c.kind===kind)?.point??probes.find(p=>p.kind===kind).points[0];
+  return [{label:'greatest',center:greatest.point},...['edge','clear','cut'].map(kind=>({label:kind,center:representative(kind)}))].map(({label,center})=>{
+    const points=Array.from({length:25},(_,i)=>[center[0]+i%5-2,center[1]+Math.floor(i/5)-2]);
+    assert.ok(points.every(([x,y])=>x>=0&&y>=0&&x<viewport[0]&&y<viewport[1]),'Data Header diagnostic neighborhood outside viewport '+label);
+    return {kind:'diagnostic-grid',label,center,points};
+  });
 }
 
 function snapshot(selector,bodySelector,effectsButton) {
@@ -263,6 +298,49 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
     try{return await body();}
     finally{await evaluate('document.getElementById('+JSON.stringify(marker)+')?.remove()');}
   }
+  async function diagnoseNarrowRestoration(label,probes,a,b,restored){
+    const difference=dataHeaderDiagnosticDifference(probes,a.samples,restored.samples);
+    const raw=f=>withoutRing(f.state);
+    const stateReceipt=f=>({box:f.state.box,phase:f.state.box.map(v=>v-Math.floor(v)),body:f.state.body,host:f.state.host,layer:f.state.layer,
+      fill:f.state.fill,ring:f.state.ring,ancestors:f.state.ancestors,content:f.state.content,viewport:f.state.viewport,dpr:f.state.dpr,
+      scroll:f.state.scroll,visualViewport:f.state.visualViewport,focus:f.state.focus,motion:f.state.motion,pressed:f.state.pressed,forced:f.state.forced,reduced:f.state.reduced});
+    const physical=(natural,hidden)=>{
+      // Diagnostic only: duplicate each natural capture as its own restored
+      // array to isolate the original physical oracle from restoration. This
+      // can NEVER satisfy the original A/B/A-prime acceptance assertion.
+      const samples=natural.samples.slice(0,probes.length),quiet=hidden.samples.slice(0,probes.length),s=natural.state;
+      try{return {passed:true,result:assertDataHeaderPixels(probes,samples,quiet,samples,s.ring.rgba,s.fill.rgba,s.type==='default',s.forced)};}
+      catch(error){return {passed:false,error:String(error?.message??error)};}
+    };
+    console.log('Data Header narrow restoration ORIGINAL FAILURE diagnostic '+JSON.stringify({label,difference,
+      rawContext:{AB:isDeepStrictEqual(raw(a),raw(b)),AARestored:isDeepStrictEqual(raw(a),raw(restored)),BARestored:isDeepStrictEqual(raw(b),raw(restored))},
+      independentPhysical_DIAGNOSTIC_ONLY:{A_B:physical(a,b),A_Prime_B:physical(restored,b)}}));
+    for(const [name,f] of Object.entries({A:a,B:b,A_Prime:restored}))
+      console.log('Data Header narrow restoration ORIGINAL state '+name+' '+JSON.stringify(stateReceipt(f)));
+    const grids=dataHeaderDiagnosticNeighborhoods(probes,difference,restored.state.viewport),expanded=[...probes,...grids];
+    // Preserve fixed original absolute coordinates. All six separate captures
+    // occur AFTER the original failure, and use literal raw capture state
+    // checks (B mode) even for natural/restored paint. No acceptance retry.
+    const captureRaw=name=>capture('B',label+' diagnostic '+name,expanded);
+    const A0=await captureRaw('A0'),A1=await captureRaw('A1');
+    const [B0,B1]=await withRingPeer('visibility:hidden!important',async()=>[await captureRaw('B0'),await captureRaw('B1')]);
+    const P0=await captureRaw('A-prime0'),P1=await captureRaw('A-prime1');
+    const frames={A0,A1,B0,B1,A_Prime0:P0,A_Prime1:P1};
+    const rawAgainstOriginal=Object.fromEntries(Object.entries(frames).map(([name,f])=>[name,isDeepStrictEqual(raw(restored),raw(f))]));
+    const visibility=Object.fromEntries(Object.entries(frames).map(([name,f])=>[name,f.state.ring.visibility]));
+    const expectedVisibility={A0:'visible',A1:'visible',B0:'hidden',B1:'hidden',A_Prime0:'visible',A_Prime1:'visible'};
+    const comparable=Object.values(rawAgainstOriginal).every(Boolean)&&isDeepStrictEqual(visibility,expectedVisibility);
+    const summary=(x,y)=>{const {changes,...receipt}=dataHeaderDiagnosticDifference(expanded,x.samples,y.samples);return receipt;};
+    const neighborhoods=grids.map((grid,i)=>({label:grid.label,center:grid.center,points:grid.points,
+      rgb:Object.fromEntries(Object.entries(frames).map(([name,f])=>[name,f.samples[probes.length+i]]))}));
+    console.log('Data Header narrow restoration DUPLICATE diagnostic only '+JSON.stringify({label,rawAgainstOriginal,visibility,comparable,
+      differences:{naturalDuplicates:summary(A0,A1),hiddenDuplicates:summary(B0,B1),restoredDuplicates:summary(P0,P1),
+        A0_A_Prime0:summary(A0,P0),A1_A_Prime1:summary(A1,P1)},neighborhoods,
+      independentPhysical_DIAGNOSTIC_ONLY:comparable?{A0_B0:physical(A0,B0),A1_B1:physical(A1,B1),A_Prime0_B0:physical(P0,B0),A_Prime1_B1:physical(P1,B1)}:{skipped:'raw diagnostic context changed'}}));
+    for(const [name,f] of Object.entries(frames))
+      console.log('Data Header narrow restoration DUPLICATE state '+name+' '+JSON.stringify(stateReceipt(f)));
+    assert.ok(comparable,'Data Header diagnostic captures did not keep exact original raw context');
+  }
   async function measure(label){
     await scroll();const state=await observe(label+' A');assertShape(state);assert.equal(state.dpr,1);
     const {probes}=dataHeaderProbes(state.box,1);
@@ -270,7 +348,15 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
     const a=await capture('A',label+' A',probes,state);
     const b=await withRingPeer('visibility:hidden!important',()=>capture('B',label+' B',probes));
     const restored=await capture('A-prime',label+' A-prime',probes);assertDataHeaderPeerState(a.state,b.state,restored.state);
-    const result=assertDataHeaderPixels(probes,a.samples,b.samples,restored.samples,a.state.ring.rgba,a.state.fill.rgba,state.type==='default',state.forced);
+    let result;
+    try{result=assertDataHeaderPixels(probes,a.samples,b.samples,restored.samples,a.state.ring.rgba,a.state.fill.rgba,state.type==='default',state.forced);}
+    catch(error){
+      try{
+        if(label==='320 default'&&String(error?.message??error).startsWith('Data Header restored RGB samples changed'))
+          await diagnoseNarrowRestoration(label,probes,a,b,restored);
+      }catch(diagnostic){console.log('Data Header narrow restoration diagnostic failed (original failure remains) '+String(diagnostic?.stack??diagnostic));}
+      finally{throw error;}
+    }
     await verifySystemInk(state);
     if(state.type==='default'&&!state.forced){
       assert.equal(state.fill.rgba[3],255);
