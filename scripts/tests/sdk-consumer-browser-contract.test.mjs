@@ -562,3 +562,34 @@ test('Angular Accordion oracle rejects unresolved native links, false focus, dec
     const a=sample();mutation(a);assert.throws(()=>assertAngularAccordionState(a,320,0,0,scope));
   }
 });
+
+test('Quantum Gate Accordion oracle rejects the wrong mixed contour, focus offset, or native identity',async()=>{
+  const {assertQuantumAccordionState,isQuantumAccordionFocusPaintReady}=await import('../angular-accordion-browser.mjs');
+  const row=(id,open,focused)=>({
+    tag:'DIV',header:'H3',buttons:1,button:'BUTTON',type:'button',
+    expanded:String(open),state:open?'open':'closed',id,controls:id+'-panel',
+    panel:['DIV','region',id,true,!open,open],marker:[['svg','true','false']],
+    focused,focusVisible:focused,focus:['solid',2,-9,'rgb(0, 105, 194)'],frame:true,
+    cuts:['12px','0px','12px','0px'],size:'1px',ring:['""','rgb(255, 255, 255)'],box:[10,288,278,56],
+    refs:['DIV','BUTTON','DIV'],
+  });
+  const sample=()=>({width:320,client:305,scroll:305,forced:true,documentFocused:true,items:[row('alpha',true,true),row('beta',false,false)]});
+  const scope={forced:true,systemFocus:'rgb(0, 105, 194)',refs:true};
+  assertQuantumAccordionState(sample(),320,0,0,scope);
+  assert.equal(isQuantumAccordionFocusPaintReady(sample(),0,scope.systemFocus),true);
+  for(const partial of [
+    ['solid',1,-9,scope.systemFocus],['solid',2,-7,scope.systemFocus],
+    ['solid',2,-9,'rgb(0, 0, 0)'],['none',2,-9,scope.systemFocus],
+  ]){
+    const active=sample();active.items[0].focus=partial;
+    assert.equal(isQuantumAccordionFocusPaintReady(active,0,scope.systemFocus),false);
+    assert.throws(()=>assertQuantumAccordionState(active,320,0,0,scope));
+  }
+  for(const mutation of [
+    s=>s.items[0].cuts=['8px','8px','8px','8px'],s=>s.items[0].cuts=['12px','12px','12px','0px'],
+    s=>s.items[0].size='2px',s=>s.items[0].panel[2]='wrong',s=>s.items[0].marker[0][2]='true',
+    s=>s.items[0].refs[0]='SPAN',s=>s.scroll=320,
+  ]){
+    const a=sample();mutation(a);assert.throws(()=>assertQuantumAccordionState(a,320,0,0,scope));
+  }
+});
