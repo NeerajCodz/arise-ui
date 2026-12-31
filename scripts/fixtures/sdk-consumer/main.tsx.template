@@ -7,7 +7,7 @@ import {
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
-  Progress, Switch, Collapsible,
+  Progress, Switch, Collapsible, Popover,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
   FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove,
@@ -21,6 +21,34 @@ import '@arise-ui/sdk-preview/styles.css';
 const ForwardedButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   (props, ref) => <button ref={ref} {...props} />,
 );
+
+function DefaultPopoverEntryFixture() {
+  const [effects,setEffects]=useState<'on'|'off'>('on');
+  const receipt=useRef<HTMLOutputElement>(null);
+  const counts=useRef({attached:0,cleaned:0});
+  const record=useCallback((kind:'attached'|'cleaned')=>{
+    const next=++counts.current[kind];
+    if(receipt.current)receipt.current.dataset[kind]=String(next);
+  },[]);
+  const contentRef=useCallback((node:HTMLDivElement|null)=>{
+    if(!node)return;
+    node.dataset.popoverEntryHostRef=node.tagName;
+    record('attached');
+    return ()=>record('cleaned');
+  },[record]);
+  const toggle=()=>setEffects(value=>value==='on'?'off':'on');
+  return <section aria-label="Packed native Default Popover" style={{minWidth:0,textAlign:'center'}}>
+    <button id="popover-entry-packed-effects" type="button" aria-pressed={effects==='on'} onClick={toggle}>Popover Effects</button>{' '}
+    <Popover version="default" effects={effects}>
+      <Popover.Trigger asChild><ForwardedButton id="popover-entry-packed-trigger">Open motion panel</ForwardedButton></Popover.Trigger>
+      <Popover.Content ref={contentRef} aria-label="Installed motion panel" sideOffset={9}
+        style={{opacity:.91,transform:'translateY(1px)',translate:'1px 0px'}}>
+        <button id="popover-entry-packed-inside" type="button" aria-pressed={effects==='on'} onClick={toggle}>Panel Effects</button>
+      </Popover.Content>
+    </Popover>
+    <output id="popover-entry-ref" data-attached="0" data-cleaned="0" aria-label="Popover content ref receipt" />
+  </section>;
+}
 
 function SkeletonMotionOwnershipCanary() {
   const [animated, setAnimated] = useState(true);
@@ -1065,6 +1093,7 @@ function Consumer() {
     <SwitchMotionFixture />
 
     <CollapsibleMotionFixture />
+    <DefaultPopoverEntryFixture />
 
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>
