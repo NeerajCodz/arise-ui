@@ -8,6 +8,7 @@ import {
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
   Progress, Switch, Collapsible,
+  Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
@@ -223,6 +224,102 @@ const consumerInventory = [
   {id:'markers',name:'sample markers',quantity:2,description:'Markers preview only.'},
 ] as const satisfies readonly SystemInventoryItem[];
 
+function MeterCanary() {
+  const [reading,setReading] = useState(40);
+  const [refs,setRefs] = useState('');
+  const [reservedRefs,setReservedRefs] = useState('');
+  const root=useRef<HTMLDivElement>(null),label=useRef<HTMLSpanElement>(null),value=useRef<HTMLSpanElement>(null);
+  const track=useRef<HTMLDivElement>(null),indicator=useRef<HTMLDivElement>(null);
+  const reservedRoot=useRef<HTMLDivElement>(null),reservedLabel=useRef<HTMLSpanElement>(null),reservedValue=useRef<HTMLSpanElement>(null);
+  const reservedTrack=useRef<HTMLDivElement>(null),reservedIndicator=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const nodes=[root.current,label.current,value.current,track.current,indicator.current];
+    if(root.current&&nodes.every(node=>node&&root.current!.contains(node))){
+      setRefs(nodes.map(node=>node!.tagName).join('/'));
+    }
+    const reservedNodes=[reservedRoot.current,reservedLabel.current,reservedValue.current,reservedTrack.current,reservedIndicator.current];
+    if(reservedRoot.current&&reservedNodes.every(node=>node&&reservedRoot.current!.contains(node))){
+      setReservedRefs(reservedNodes.map(node=>node!.tagName).join('/'));
+    }
+  },[]);
+  // Deliberately emulate unchecked JS calls against the actual installed SDK.
+  // The separate strict type-contract fixture rejects these same spreads.
+  const imposter=(part:string)=>({
+    render:part==='root'||part==='track'?
+      (props:object)=><button {...props} role="slider" type="button" data-meter-imposter={part}/>:
+      <button role="slider" type="button" data-meter-imposter={part}/>,
+    tabIndex:0,
+    ...(part==='root'||part==='track' ? { TaBiNdEx:-1, CoNtEnTeDiTaBlE:'true' }
+      : part==='label' ? { tabindex:0, contentEditable:true }
+      : { tabindex:0, contenteditable:'plaintext-only' }),
+    ROLE:'slider', 'DaTa-SlOt':'forged-slot', CLASS:'forged-skin',
+    className:'meter-caller-'+part, 'data-meter-caller':part,
+  });
+  const nameAttack = {
+    'ArIa-LaBeL': 'Forged name', 'ARIA-LABELLEDBY': 'missing-label',
+    'ArIa-DeScRiBeDbY': 'missing-description', 'ARIA-DESCRIPTION': 'Forged description',
+  } as unknown as Partial<ComponentPropsWithoutRef<typeof Meter>>;
+  const rootAttack={...imposter('root'),...nameAttack,'ARIA-VALUEMIN':-20,'aria-ValueMax':123,'ARIA-VALUENOW':97,
+    'aria-valuetext':'forged','ARIA-VALUETEXT':'forged-raw',
+    style:{opacity:.9},Style:'display:none;--meter-value:97%'} as unknown as ComponentPropsWithoutRef<typeof Meter>;
+  const labelAttack={...imposter('label'),id:'forged-label',ID:'forged-raw-label',
+    'ARIA-HIDDEN':'true'} as unknown as ComponentPropsWithoutRef<typeof MeterLabel>;
+  const valueAttack={...imposter('value'),'ARIA-HIDDEN':'false',children:'97%',
+    dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="value-raw">97%</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterValue>;
+  const trackAttack=imposter('track') as unknown as ComponentPropsWithoutRef<typeof MeterTrack>;
+  const indicatorAttack={...imposter('indicator'),'ARIA-HIDDEN':'false',style:{display:'none',maxWidth:0,width:'97%'},
+    Style:'display:none',children:<button data-meter-imposter="indicator-child">Injected</button>,
+    dangerouslySetInnerHTML:{__html:'<button data-meter-imposter="indicator-raw">Injected</button>'}} as unknown as ComponentPropsWithoutRef<typeof MeterIndicator>;
+  return <section id="meter-resource-lab" aria-label="Packed resource meter" style={{
+    display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'1rem',minWidth:0,maxWidth:'42rem',width:'100%'
+  }}>
+    <Meter id="meter-resource" value={reading} ref={root}>
+      <MeterLabel ref={label}>Mana reserve</MeterLabel>
+      <MeterValue ref={value} />
+      <MeterTrack ref={track}><MeterIndicator ref={indicator} /></MeterTrack>
+    </Meter>
+    <div style={{display:'flex',flexWrap:'wrap',gap:8,minWidth:0}}>
+      {([[0,'Deplete'],[68,'Recover'],[100,'Restore']] as const).map(([next,text])=>
+        <button key={next} id={'meter-set-'+next} type="button" onClick={()=>setReading(next)}
+          style={{minHeight:44,minWidth:44,padding:'0 12px',border:'1px solid currentColor'}}>{text}</button>
+      )}
+    </div>
+    <Meter id="meter-sensor" value={12.5} min={-20} max={45} locale="de-DE" format={{maximumFractionDigits:1}}
+      getValueLabel={(_,detail)=>'Temperature '+detail.formatted+' °C'}>
+      <Meter.Label>Sensor temperature</Meter.Label>
+      <Meter.Value />
+      <Meter.Track><Meter.Indicator /></Meter.Track>
+    </Meter>
+    <button id="meter-reserved-before" type="button">Before reserved hosts</button>
+    <Meter {...rootAttack} id="meter-adversarial" value={5} ref={reservedRoot}
+      getValueLabel={(_,detail)=>'Reserve '+detail.formatted}>
+      <MeterLabel {...labelAttack} ref={reservedLabel}>Actual reserve</MeterLabel>
+      <MeterValue {...valueAttack} ref={reservedValue} />
+      <MeterTrack {...trackAttack} ref={reservedTrack}>
+        <MeterIndicator {...indicatorAttack} ref={reservedIndicator} />
+      </MeterTrack>
+    </Meter>
+    <button id="meter-reserved-after" type="button">After reserved hosts</button>
+    <div>
+      <p id="meter-external-name">External reserve</p>
+      <p id="meter-external-description">External capacity detail</p>
+      <Meter {...nameAttack} id="meter-external-linked" value={7} aria-label="Caller fallback"
+        aria-labelledby="meter-external-name" aria-describedby="meter-external-description">
+        <Meter.Label>Unselected internal name</Meter.Label>
+        <Meter.Value />
+        <Meter.Track><Meter.Indicator /></Meter.Track>
+      </Meter>
+      <Meter id="meter-external-direct" value={8} aria-label="Direct reserve"
+        aria-description="Direct capacity detail" {...nameAttack}>
+        <Meter.Value />
+        <Meter.Track><Meter.Indicator /></Meter.Track>
+      </Meter>
+    </div>
+    <output id="meter-adversarial-ref-tags" hidden>{reservedRefs}</output>
+    <output id="meter-ref-tags" hidden>{refs}</output>
+  </section>;
+}
+
 function SegmentedControlCanary() {
   type Mode = 'scan' | 'blocked' | 'hold';
   const [mode, setMode] = useState<Mode | null>(null);
@@ -377,6 +474,7 @@ function Consumer() {
       <SystemMetricList id="consumer-metrics" aria-label="Consumer metrics" items={consumerMetrics} />
     </SystemPanel>
     <SegmentedControlCanary />
+    <MeterCanary />
     <SystemQuestPanel id="consumer-quest" title="Consumer quest" items={consumerQuest} />
     <form id="consumer-inventory-form" onSubmit={event=>event.preventDefault()}>
       <SystemInventory id="consumer-inventory" label="Consumer inventory preview" name="consumer-inventory-item"
