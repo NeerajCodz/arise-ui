@@ -195,7 +195,43 @@ export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,po
     await viewport(320);
     const narrow=await waitAt({...shared,index:2});
     assert.ok(narrow.width<wide.width,'actual narrower Default gallery viewport');
-    await move({...shared,index:1,nav:'previous',immediate:false});
+    assert.deepEqual(await evaluate(`(()=>{
+      const root=document.querySelector('[data-showcase-family="default"] [data-arise-default-carousel-root]');
+      return ['previous','next'].map(name=>{
+        const control=root?.querySelector('[data-arise-default-carousel-nav="'+name+'"]');
+        return control&&[control.tagName,getComputedStyle(control).position,root.contains(control)];
+      });
+    })()`),[['BUTTON','static',true],['BUTTON','static',true]],'narrow Default gallery keeps both real controls in preview flow');
+    try {
+      await move({...shared,index:1,nav:'previous',immediate:false});
+    } catch (error) {
+      // Retain the original trusted center-hit assertion and make a real hit
+      // failure actionable: identify the hit element and exact clipping stack.
+      try {
+        const point=await evaluate(`(()=>{
+          const root=document.querySelector('[data-showcase-family="default"] [data-arise-default-carousel-root]');
+          const button=root?.querySelector('[data-arise-default-carousel-nav="previous"]');
+          if(!button)return null;
+          const rect=element=>{const r=element.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+          const [l,t,r,b]=rect(button),x=(l+r)/2,y=(t+b)/2;
+          const hit=document.elementFromPoint(x,y);
+          const describe=node=>node?{tag:node.tagName,id:node.id,className:node.getAttribute('class'),
+            box:rect(node),position:getComputedStyle(node).position}:null;
+          const clips=[];
+          for(let current=button.parentElement;current;current=current.parentElement){
+            const css=getComputedStyle(current);
+            if(css.overflowX!=='visible'||css.overflowY!=='visible')clips.push({...describe(current),overflow:[css.overflowX,css.overflowY]});
+          }
+          return {x,y,button:describe(button),root:describe(root),hit:describe(hit),clips,
+            viewport:[innerWidth,innerHeight,document.documentElement.clientWidth,document.documentElement.scrollWidth],
+            scroll:[scrollX,scrollY],hitInside:!!hit&&button.contains(hit)};
+        })()`);
+        console.error('Default Carousel native narrow navigation witness:',JSON.stringify(point));
+      } catch (diagnostic) {
+        console.error('Default Carousel narrow diagnostic failed:',diagnostic);
+      }
+      throw error;
+    }
   } catch(error){failure=error;throw error;}
   finally{
     try{await watch.cleanup();await viewport(1440);await setMedia(false,false);}
@@ -217,7 +253,7 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
     await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});
     await poll('actual packed Default native Carousels',watch.install,health);
     await waitAt({...shared,name:'normal',index:1,duration:35});
-    await waitAt({...shared,name:'static',index:0,duration:0});
+    await waitAt({...shared,name:'static',index:0,duration:35});
     assert.equal((await watch.snapshot()).refCount,'1:0','actual React19 outer viewport callback attached once');
     // The actual editable slide stays selected and its native caret moves.
     await click('#carousel-motion-normal-input');
@@ -249,7 +285,31 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
     await waitAt({...shared,name:'normal',index:0,duration:35});
     await move({...shared,name:'normal',index:1,duration:35,nav:'next',immediate:false});
 
-    await move({...shared,name:'static',index:1,duration:0,nav:'next',immediate:true});
+    const beforeToggle=await watch.read('normal');
+    assert.equal(beforeToggle.api.align,'start','active caller width breakpoint retained');
+    assert.equal(beforeToggle.api.sameApi,true,'exact original caller API');
+    const assertOriginalOwner=async()=>{
+      const current=await watch.read('normal');
+      assert.deepEqual([current.same,current.api.sameApi,current.api.reInits,current.api.duration,current.api.align],
+        [true,true,beforeToggle.api.reInits,35,'start'],'live prop retains native host, caller API, options and no reInit');
+    };
+    const setAnimated=async animated=>{
+      await click('#carousel-motion-toggle');
+      await poll('live mounted Carousel motion prop',async()=>
+        await evaluate('document.getElementById("carousel-motion-toggle").getAttribute("aria-pressed")')===String(!animated),health);
+      await settle();
+    };
+    await setAnimated(false);
+    await waitAt({...shared,name:'normal',index:1,duration:35});
+    await assertOriginalOwner();
+    await move({...shared,name:'normal',index:2,duration:35,nav:'next',immediate:true});
+    await setAnimated(true);
+    await waitAt({...shared,name:'normal',index:2,duration:35});
+    await assertOriginalOwner();
+    await move({...shared,name:'normal',index:1,duration:35,nav:'previous',immediate:false});
+    await assertOriginalOwner();
+
+    await move({...shared,name:'static',index:1,duration:35,nav:'next',immediate:true});
     await click('#carousel-motion-static-before');await key('Tab','Tab',9);
     assert.equal((await watch.snapshot()).focus,'carousel-motion-static-root');
     const staticBefore=await watch.read('static');
@@ -257,7 +317,7 @@ export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key
     const staticAfter=await watch.read('static'),callerTrace=await watch.end('static');
     assert.equal(staticAfter.callerKey,'ArrowRight','caller root onKeyDown override retains native priority');
     assertNoCarouselMovement(staticBefore,staticAfter,callerTrace,{key:'ArrowRight',target:'carousel-motion-static-root',root:true});
-    assertDefaultCarouselSample(staticAfter,1,{packed:true,duration:0});
+    assertDefaultCarouselSample(staticAfter,1,{packed:true,duration:35});
 
     await click('#carousel-motion-unmount');await settle();
     const disconnected=await watch.snapshot();

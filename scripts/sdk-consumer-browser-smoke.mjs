@@ -989,6 +989,34 @@ async function main() {
     for(const width of [1440,768,320]) {
       await viewport(width);await evaluate('window.scrollTo({top:0,left:0,behavior:"instant"})');await settle();
       assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(ids)+')'),width,ids.length);
+      if(width===768){
+        const telemetry=await evaluate(`(()=>{
+          const fixture=document.getElementById('carousel-motion-fixture');
+          const output=document.getElementById('carousel-motion-static-api');
+          const row=output?.closest('section');
+          if(!fixture||!row||!output?.textContent)return null;
+          const sample=()=>({viewport:document.documentElement.clientWidth,total:document.documentElement.scrollWidth,
+            outputRight:output.getBoundingClientRect().right,outputWidth:output.getBoundingClientRect().width,
+            outputScroll:output.scrollWidth,wrap:getComputedStyle(output).overflowWrap,
+            tracks:getComputedStyle(row).gridTemplateColumns,chars:output.textContent.length});
+          const current=sample(),styles=[fixture.getAttribute('style'),row.getAttribute('style')];
+          let original;
+          try{
+            for(const node of [fixture,row]){
+              node.style.removeProperty('grid-template-columns');
+              node.style.removeProperty('overflow-wrap');
+            }
+            original=sample();
+          }finally{
+            [fixture,row].forEach((node,index)=>styles[index]===null?node.removeAttribute('style'):node.setAttribute('style',styles[index]));
+          }
+          return {current,original,restored:sample()};
+        })()`);
+        assert.ok(telemetry&&telemetry.current.chars>0,'actual Carousel telemetry participates in 768px layout');
+        assert.deepEqual(telemetry.restored,telemetry.current,'temporary old fixture measurement restores exact native layout');
+        assert.equal(telemetry.current.wrap,'anywhere','only Carousel fixture telemetry wraps');
+        console.log('PASS: populated Carousel 768px telemetry width (current, original grid, restored)',JSON.stringify(telemetry));
+      }
       assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});
       if(width!==768) {
