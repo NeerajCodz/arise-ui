@@ -617,6 +617,7 @@ async function main() {
     console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
     const { assertPackedTacticalSolidInk } = await import('./tactical-solid-button-browser.mjs');
     await assertPackedTacticalSolidInk({ evaluate, send, poll, settle, viewport, click, key, health });
+    await (await import('./tactical-inverse-card-browser.mjs')).assertPackedTacticalInverseInk({ evaluate, send, poll, settle, viewport, click, health });
     await assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText});
     await assertMeterBrowser({send,evaluate,click,settle,viewport,poll,health});
     await assertMeterReservedBrowser({send,evaluate,poll,health});
