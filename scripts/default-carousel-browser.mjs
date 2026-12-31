@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+
+// Observe the actual mounted Default carousel's native viewport, physical
+// slide geometry and trusted input. No test state drives the Embla instance.
+function installDefaultCarouselObservation(cases) {
+  const rows=cases.map(({name,selector})=>{
+    const root=document.querySelector(selector),viewport=root?.querySelector(':scope > .overflow-hidden');
+    const track=viewport?.firstElementChild;
+    const slides=[...(track?.children??[])].filter(node=>node.getAttribute('aria-roledescription')==='slide');
+    const prev=root?.querySelector('[data-arise-default-carousel-nav="previous"]');
+    const next=root?.querySelector('[data-arise-default-carousel-nav="next"]');
+    return root&&viewport&&track&&slides.length===3&&prev&&next?{name,selector,root,viewport,track,slides,prev,next,trace:null}:null;
+  });
+  if(rows.some(row=>!row))return false;
+  const geometry=row=>{
+    const view=row.viewport.getBoundingClientRect(),track=row.track.getBoundingClientRect();
+    const slides=row.slides.map(slide=>{
+      const r=slide.getBoundingClientRect();
+      return {id:slide.id,tag:slide.tagName,role:slide.getAttribute('role'),description:slide.getAttribute('aria-roledescription'),
+        x:r.left-view.left,width:r.width,
+        visible:Math.max(0,Math.min(r.right,view.right)-Math.max(r.left,view.left)),
+        distance:Math.abs((r.left+r.right)/2-(view.left+view.right)/2)};
+    });
+    const physical=slides.reduce((best,slide,index)=>slide.distance<slides[best].distance?index:best,0);
+    return {x:track.left-view.left,width:view.width,height:view.height,physical,slides};
+  };
+  const record=event=>{
+    const row=rows.find(candidate=>candidate.root.contains(event.target));
+    if(!row?.trace?.recording)return;
+    row.trace.events.push({type:event.type,key:event.key??null,trusted:event.isTrusted,prevented:event.defaultPrevented,
+      nav:event.target.closest?.('[data-arise-default-carousel-nav]')?.dataset.ariseDefaultCarouselNav??null,
+      target:event.target.id||null,root:event.target===row.root});
+  };
+  document.addEventListener('click',record);
+  document.addEventListener('keydown',record);
+  const snapshot=()=>({
+    reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,forced:matchMedia('(forced-colors: active)').matches,
+    refCount:document.getElementById('carousel-motion-ref-count')?.textContent,
+    focus:document.activeElement?.id,focusVisible:document.activeElement?.matches(':focus-visible'),
+    rows:rows.map(row=>{
+      const {name,selector,root,viewport,track,slides,prev,next}=row;
+      const receipt=document.getElementById('carousel-motion-'+name+'-api')?.textContent;
+      return {
+        name,selector,connected:root.isConnected,
+        same:document.querySelector(selector)===root&&root.querySelector(':scope > .overflow-hidden')===viewport&&
+          viewport.firstElementChild===track&&slides.every((node,i)=>track.children[i]===node)&&
+          root.querySelector('[data-arise-default-carousel-nav="previous"]')===prev&&root.querySelector('[data-arise-default-carousel-nav="next"]')===next,
+        rootRole:root.getAttribute('role'),rootDescription:root.getAttribute('aria-roledescription'),
+        rootTag:root.tagName,viewportTag:viewport.tagName,trackTag:track.tagName,viewportRef:viewport.dataset.carouselCallerRef,
+        prevTag:prev.tagName,nextTag:next.tagName,prevType:prev.type,nextType:next.type,
+        prevDisabled:prev.disabled,nextDisabled:next.disabled,prevLabel:prev.textContent.trim(),nextLabel:next.textContent.trim(),
+        ...geometry(row),api:receipt?JSON.parse(receipt):null,
+        callerKey:document.getElementById('carousel-motion-'+name+'-caller-key')?.textContent,
+      };
+    }),
+  });
+  const end=name=>{
+    const row=rows.find(sample=>sample.name===name),trace=row?.trace;
+    if(!trace)return null;
+    trace.recording=false;cancelAnimationFrame(trace.frame);
+    return {samples:[...trace.samples],events:[...trace.events]};
+  };
+  const begin=name=>{
+    const row=rows.find(sample=>sample.name===name);
+    if(!row)return false;
+    end(name);
+    const trace={samples:[],events:[],recording:true,frame:0};row.trace=trace;
+    const sample=()=>{
+      if(!trace.recording)return;
+      const point=geometry(row);
+      trace.samples.push({x:point.x,after:trace.events.length>0,physical:point.physical});
+      if(trace.samples.length<180)trace.frame=requestAnimationFrame(sample);
+    };
+    sample();
+    return true;
+  };
+  window.__ariseDefaultCarouselObservation={snapshot,begin,end,cleanup:()=>{
+    rows.forEach(row=>end(row.name));
+    document.removeEventListener('click',record);document.removeEventListener('keydown',record);
+  }};
+  return true;
+}
+
+const close=(a,b,tolerance=1.5)=>Math.abs(a-b)<=tolerance;
+
+export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}){
+  const label=row.name+' carousel';
+  assert.deepEqual([row.connected,row.same,row.rootTag,row.viewportTag,row.trackTag,row.rootRole,row.rootDescription],
+    [true,true,'DIV','DIV','DIV','region','carousel'],label+': stable native viewport, track and region');
+  assert.deepEqual([row.prevTag,row.nextTag,row.prevType,row.nextType],['BUTTON','BUTTON','button','button'],label+': native controls');
+  assert.ok(row.prevLabel.includes('Previous slide')&&row.nextLabel.includes('Next slide'),label+': actual accessible control labels');
+  assert.ok(row.width>0&&row.height>0,label+': visible viewport');
+  assert.deepEqual(row.slides.map(slide=>[slide.tag,slide.role,slide.description]),Array.from({length:3},()=>['DIV','group','slide']),label+': actual native slide semantics');
+  assert.equal(row.physical,index,label+': actual physical selected slide');
+  assert.ok(row.slides[index].visible>=row.width-1.5,label+': selected slide fills viewport '+JSON.stringify(row.slides));
+  assert.ok(row.slides.every((slide,i)=>i===index||slide.visible<2),label+': other slide not retained in viewport');
+  assert.deepEqual([row.prevDisabled,row.nextDisabled],[index===0,index===2],label+': real native disabled edges');
+  if(packed){
+    assert.equal(row.viewportRef,'DIV',label+': caller actual outer viewport callback ref');
+    assert.deepEqual([row.api?.viewport,row.api?.track,row.api?.root,row.api?.rootTag,row.api?.count],
+      [true,true,true,'DIV',3],label+': actual setApi identity and root object ref');
+    assert.deepEqual([row.api.selected,row.api.prev,row.api.next],[index,index>0,index<2],label+': physical/API selection agrees');
+    if(duration!==undefined)assert.equal(row.api.duration,duration,label+': actual Embla owner motion duration');
+  }
+}
+
+export function assertDefaultCarouselMovement(before,after,receipt,{immediate,type,nav=null,key=null,root=false}){
+  const label=after.name+' carousel';
+  assert.equal(receipt.events.length,1,label+': one actual native activation');
+  const event=receipt.events[0];
+  assert.deepEqual([event.type,event.nav,event.key,event.root,event.trusted],[type,nav,key,root,true],label+': trusted expected control');
+  if(type==='keydown')assert.equal(event.prevented,true,label+': owned navigation key');
+  assert.ok(Math.abs(after.x-before.x)>before.width*.6,label+': actual slide travelled');
+  assert.ok((after.physical-before.physical)*(after.x-before.x)<0,label+': physical LTR direction matches selected snap');
+  const low=Math.min(before.x,after.x),high=Math.max(before.x,after.x);
+  const frames=receipt.samples.filter(sample=>sample.after);
+  assert.ok(frames.length>=1,label+': rendered frames observed after actual input');
+  assert.ok(close(frames.at(-1).x,after.x),label+': actual frame ends at selected geometry');
+  if(immediate)assert.ok(frames.every(sample=>close(sample.x,after.x)),label+': no intermediate physical motion after native preference jump');
+  else assert.ok(frames.some(sample=>sample.x>low+2&&sample.x<high-2),label+': normal real intermediate physical slide movement');
+}
+
+export function assertNoCarouselMovement(before,after,receipt,{key,target,root=false}){
+  assert.equal(receipt.events.length,1,'one actual caller-owned key');
+  assert.deepEqual([receipt.events[0].type,receipt.events[0].key,receipt.events[0].target,receipt.events[0].root,
+    receipt.events[0].trusted,receipt.events[0].prevented],['keydown',key,target,root,true,false],'caller key remains unprevented');
+  assert.equal(before.physical,after.physical,'caller key does not select another slide');
+  assert.ok(close(before.x,after.x)&&receipt.samples.every(sample=>close(sample.x,before.x)),'caller key leaves real track unchanged');
+}
+
+function motionWatch(evaluate,cases){
+  const snapshot=()=>evaluate('window.__ariseDefaultCarouselObservation.snapshot()');
+  return {
+    install:()=>evaluate('('+installDefaultCarouselObservation.toString()+')('+JSON.stringify(cases)+')'),
+    snapshot,
+    read:async name=>{const state=await snapshot(),row=state?.rows.find(value=>value.name===name);assert.ok(row,name+': actual native carousel');return row;},
+    begin:name=>evaluate('window.__ariseDefaultCarouselObservation.begin('+JSON.stringify(name)+')'),
+    end:name=>evaluate('window.__ariseDefaultCarouselObservation.end('+JSON.stringify(name)+')'),
+    cleanup:()=>evaluate('(()=>{window.__ariseDefaultCarouselObservation?.cleanup();delete window.__ariseDefaultCarouselObservation;})()'),
+  };
+}
+
+async function waitAt({watch,name,index,poll,settle,health,packed=false,duration}){
+  const result=await poll('actual native Carousel geometry '+name+' snap '+index,async()=>{
+    const first=await watch.read(name);
+    if(first.physical!==index||first.slides[index].visible<first.width-1.5||first.prevDisabled!==(index===0)||
+      first.nextDisabled!==(index===2))return null;
+    if(packed&&(first.api?.selected!==index||(duration!==undefined&&first.api?.duration!==duration)))return null;
+    await settle();
+    const second=await watch.read(name);
+    if(!close(first.x,second.x,.3))return null;
+    assertDefaultCarouselSample(second,index,{packed,duration});return second;
+  },health);
+  return result;
+}
+
+async function move({watch,name,click,key,poll,settle,health,packed=false,duration,index,nav=null,keyName=null,root=false,immediate}){
+  const before=await watch.read(name);
+  assertDefaultCarouselSample(before,before.physical,{packed,duration});
+  assert.equal(await watch.begin(name),true,'passive physical motion frames started');
+  if(keyName)await key(keyName,keyName,keyName==='ArrowLeft'?37:39);
+  else await click(before.selector+' [data-arise-default-carousel-nav="'+nav+'"]');
+  const after=await waitAt({watch,name,index,poll,settle,health,packed,duration});
+  const receipt=await watch.end(name);
+  assertDefaultCarouselMovement(before,after,receipt,{immediate,type:keyName?'keydown':'click',nav,key:keyName,root});
+  return after;
+}
+
+function mediaMode(state,forced,reduced){assert.deepEqual([state.forced,state.reduced],[forced,reduced],'real display preferences');}
+
+export async function assertGalleryDefaultCarouselMotion({send,evaluate,click,poll,settle,setMedia,visit,viewport}){
+  const watch=motionWatch(evaluate,[{name:'gallery',selector:'[data-showcase-family="default"] [data-arise-default-carousel-root]'}]);
+  const key=async(name,code,native)=>{
+    const params={key:name,code,windowsVirtualKeyCode:native,nativeVirtualKeyCode:native};
+    await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+    await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
+  };
+  const shared={watch,name:'gallery',click,key,poll,settle};
+  let failure;
+  try {
+    await setMedia(false,false);
+    await visit('/ui/carousel','!!document.querySelector(\'[data-showcase-family="default"] [data-arise-default-carousel-root] [data-arise-default-carousel-nav="next"]:not(:disabled)\')');
+    assert.equal(await watch.install(),true,'actual Default gallery native viewport and controls');
+    mediaMode(await watch.snapshot(),false,false);
+    const wide=await waitAt({...shared,index:0});
+    await move({...shared,index:1,nav:'next',immediate:false});
+    await move({...shared,index:0,nav:'next',keyName:'ArrowLeft',immediate:false});
+    await setMedia(false,true);mediaMode(await watch.snapshot(),false,true);
+    await waitAt({...shared,index:0});
+    await move({...shared,index:1,nav:'next',immediate:true});
+    await setMedia(true,false);mediaMode(await watch.snapshot(),true,false);
+    await waitAt({...shared,index:1});
+    await move({...shared,index:2,nav:'next',immediate:true});
+    await setMedia(false,false);
+    await viewport(320);
+    const narrow=await waitAt({...shared,index:2});
+    assert.ok(narrow.width<wide.width,'actual narrower Default gallery viewport');
+    await move({...shared,index:1,nav:'previous',immediate:false});
+  } catch(error){failure=error;throw error;}
+  finally{
+    try{await watch.cleanup();await viewport(1440);await setMedia(false,false);}
+    catch(cleanup){if(failure)console.error('Default Carousel witness cleanup:',cleanup);else throw cleanup;}
+  }
+}
+
+export async function assertPackedDefaultCarouselMotion({send,evaluate,click,key,poll,settle,health}){
+  const watch=motionWatch(evaluate,['normal','static'].map(name=>({name,selector:'#carousel-motion-'+name+'-root'})));
+  const media=async(forced,reduced)=>{
+    await send('Emulation.setEmulatedMedia',{features:[
+      {name:'forced-colors',value:forced?'active':'none'},
+      {name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'},
+    ]});await settle();mediaMode(await watch.snapshot(),forced,reduced);
+  };
+  const shared={watch,click,key,poll,settle,health,packed:true};
+  let failure;
+  try{
+    await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});
+    await poll('actual packed Default native Carousels',watch.install,health);
+    await waitAt({...shared,name:'normal',index:1,duration:35});
+    await waitAt({...shared,name:'static',index:0,duration:0});
+    assert.equal((await watch.snapshot()).refCount,'1:0','actual React19 outer viewport callback attached once');
+    // The actual editable slide stays selected and its native caret moves.
+    await click('#carousel-motion-normal-input');
+    await key('End','End',35);
+    const caret=()=>evaluate('(()=>{const e=document.getElementById("carousel-motion-normal-input");return {active:document.activeElement===e,position:e.selectionStart,length:e.value.length};})()');
+    const inputBefore=await caret();assert.equal(inputBefore.active,true);assert.equal(inputBefore.position,inputBefore.length);
+    const before=await watch.read('normal');
+    assertDefaultCarouselSample(before,1,{packed:true,duration:35});
+    await watch.begin('normal');
+    await key('ArrowLeft','ArrowLeft',37);
+    await settle();
+    const inputAfter=await caret(),after=await watch.read('normal'),inputTrace=await watch.end('normal');
+    assert.deepEqual(inputAfter,{active:true,position:inputBefore.length-1,length:inputBefore.length},'native editable slide caret');
+    assertNoCarouselMovement(before,after,inputTrace,{key:'ArrowLeft',target:'carousel-motion-normal-input'});
+
+    await click('#carousel-motion-normal-before');await key('Tab','Tab',9);
+    const rootFocus=await watch.snapshot();
+    assert.deepEqual([rootFocus.focus,rootFocus.focusVisible],['carousel-motion-normal-root',true],'actual native keyboard root focus');
+    await move({...shared,name:'normal',index:0,duration:35,keyName:'ArrowLeft',root:true,immediate:false});
+    await move({...shared,name:'normal',index:1,duration:35,nav:'next',immediate:false});
+    await move({...shared,name:'normal',index:2,duration:35,nav:'next',keyName:'ArrowRight',immediate:false});
+    await media(false,true);
+    await waitAt({...shared,name:'normal',index:2,duration:0});
+    await move({...shared,name:'normal',index:1,duration:0,nav:'previous',immediate:true});
+    await media(true,false);
+    await waitAt({...shared,name:'normal',index:1,duration:0});
+    await move({...shared,name:'normal',index:0,duration:0,nav:'previous',immediate:true});
+    await media(false,false);
+    await waitAt({...shared,name:'normal',index:0,duration:35});
+    await move({...shared,name:'normal',index:1,duration:35,nav:'next',immediate:false});
+
+    await move({...shared,name:'static',index:1,duration:0,nav:'next',immediate:true});
+    await click('#carousel-motion-static-before');await key('Tab','Tab',9);
+    assert.equal((await watch.snapshot()).focus,'carousel-motion-static-root');
+    const staticBefore=await watch.read('static');
+    await watch.begin('static');await key('ArrowRight','ArrowRight',39);await settle();
+    const staticAfter=await watch.read('static'),callerTrace=await watch.end('static');
+    assert.equal(staticAfter.callerKey,'ArrowRight','caller root onKeyDown override retains native priority');
+    assertNoCarouselMovement(staticBefore,staticAfter,callerTrace,{key:'ArrowRight',target:'carousel-motion-static-root',root:true});
+    assertDefaultCarouselSample(staticAfter,1,{packed:true,duration:0});
+
+    await click('#carousel-motion-unmount');await settle();
+    const disconnected=await watch.snapshot();
+    assert.equal(disconnected.rows.find(row=>row.name==='normal').connected,false,'actual viewport/root unmounted');
+    assert.equal(disconnected.refCount,'1:1','React19 actual native viewport forwarded callback cleanup once');
+  }catch(error){failure=error;throw error;}
+  finally{
+    try{await watch.cleanup();await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();}
+    catch(cleanup){if(failure)console.error('Default Carousel witness cleanup:',cleanup);else throw cleanup;}
+  }
+}

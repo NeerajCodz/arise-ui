@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {assertDefaultCarouselSample, assertDefaultCarouselMovement, assertNoCarouselMovement} from '../default-carousel-browser.mjs';
+
+// Characterize the oracle independently. These are not browser/product
+// receipts; the normal System and consumer jobs supply actual geometry.
+const row=index=>({
+  name:'normal',connected:true,same:true,rootTag:'DIV',viewportTag:'DIV',trackTag:'DIV',rootRole:'region',rootDescription:'carousel',
+  prevTag:'BUTTON',nextTag:'BUTTON',prevType:'button',nextType:'button',prevLabel:'Previous slide',nextLabel:'Next slide',
+  width:240,height:110,x:-16-index*256,physical:index,prevDisabled:index===0,nextDisabled:index===2,viewportRef:'DIV',
+  slides:[0,1,2].map(i=>({tag:'DIV',role:'group',description:'slide',visible:i===index?240:0})),
+  api:{viewport:true,track:true,root:true,rootTag:'DIV',count:3,selected:index,duration:35,prev:index>0,next:index<2},
+});
+const input=(overrides={})=>({type:'click',nav:'next',key:null,root:false,trusted:true,prevented:false,...overrides});
+const trace=(points,events=[input()])=>({samples:points.map((x,i)=>({x,after:i>0})),events});
+
+test('Default Carousel oracle requires real physical native slide identity and agrees with actual caller API/ref',()=>{
+  assert.doesNotThrow(()=>assertDefaultCarouselSample(row(1),1,{packed:true,duration:35}));
+  for(const changed of [
+    {same:false},{rootRole:'group'},{trackTag:'SECTION'},{nextTag:'DIV'},
+    {physical:0},{nextDisabled:true},{viewportRef:'SPAN'},
+    {api:{...row(1).api,viewport:false}},{api:{...row(1).api,selected:0}},
+    {api:{...row(1).api,duration:0}},{slides:[...row(1).slides.slice(0,1),{...row(1).slides[1],visible:80},row(1).slides[2]]},
+  ]) assert.throws(()=>assertDefaultCarouselSample({...row(1),...changed},1,{packed:true,duration:35}));
+});
+
+test('Default Carousel oracle rejects synthetic controls, fake final movement, and traces missing normal intermediate motion',()=>{
+  const before=row(0),after=row(1),normal={immediate:false,type:'click',nav:'next'};
+  assert.doesNotThrow(()=>assertDefaultCarouselMovement(before,after,trace([-16,-40,-160,-272]),normal));
+  for(const events of [[input({trusted:false})],[input({nav:'previous'})],[input(),input()],[]]){
+    assert.throws(()=>assertDefaultCarouselMovement(before,after,trace([-16,-40,-272],events),normal));
+  }
+  assert.throws(()=>assertDefaultCarouselMovement(before,after,trace([-16,-272]),normal),/intermediate/);
+  assert.throws(()=>assertDefaultCarouselMovement(before,{...after,x:-16},trace([-16,-272]),normal),/travelled/);
+  assert.throws(()=>assertDefaultCarouselMovement(before,after,trace([-16,-40]),normal),/ends/);
+  assert.doesNotThrow(()=>assertDefaultCarouselMovement(before,after,trace([-16,-272,-272]),{...normal,immediate:true}));
+  assert.throws(()=>assertDefaultCarouselMovement(before,after,trace([-16,-40,-272]),{...normal,immediate:true}),/no intermediate/);
+});
+
+test('Default Carousel oracle requires owned trusted native navigation keys and leaves caller editable/root keys untouched',()=>{
+  const before=row(0),after=row(1);
+  const owned=input({type:'keydown',key:'ArrowRight',nav:null,root:true,prevented:true});
+  const navigation={type:'keydown',key:'ArrowRight',root:true,immediate:false};
+  assert.doesNotThrow(()=>assertDefaultCarouselMovement(before,after,trace([-16,-40,-272],[owned]),navigation));
+  assert.throws(()=>assertDefaultCarouselMovement(before,after,trace([-16,-40,-272],[{...owned,prevented:false}]),navigation),/owned navigation/);
+  const editable=input({type:'keydown',key:'ArrowLeft',nav:null,target:'editable'});
+  const untouched={key:'ArrowLeft',target:'editable'};
+  assert.doesNotThrow(()=>assertNoCarouselMovement(before,before,trace([-16,-16],[editable]),untouched));
+  assert.throws(()=>assertNoCarouselMovement(before,before,trace([-16,-16],[{...editable,prevented:true}]),untouched));
+  assert.throws(()=>assertNoCarouselMovement(before,after,trace([-16,-272],[editable]),untouched));
+  assert.throws(()=>assertNoCarouselMovement(before,before,trace([-16,-20,-16],[editable]),untouched));
+});

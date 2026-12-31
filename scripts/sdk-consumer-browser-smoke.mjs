@@ -933,6 +933,10 @@ async function main() {
     assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
     console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
 
+    const { assertPackedDefaultCarouselMotion } = await import('./default-carousel-browser.mjs');
+    await assertPackedDefaultCarouselMotion({ send, evaluate, click, key, poll, settle, health });
+    console.log('PASS: packed Default Carousel real Embla viewport/API, initial snap, trusted motion, native input/refs and preference jumps');
+
     const { assertPackedSwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed controlled default native Switch form/ref, keyboard and explicit static/reduced/forced state');
