@@ -1042,6 +1042,7 @@ function Consumer() {
     <CheckboxSlotCanary />
     <AngularAccordionCanary />
     <QuantumAccordionCanary />
+    <PillAccordionCanary />
     <OperationsToolbarLab />
   </main>;
 }
@@ -1097,6 +1098,35 @@ function QuantumAccordionCanary() {
       <Accordion.Item value="raw">
         <Accordion.Trigger data-quantum-raw-trigger="" ref={stamp} dangerouslySetInnerHTML={{__html:'<i>Caller raw trigger</i>'}} />
         <Accordion.Content ref={stamp} dangerouslySetInnerHTML={{__html:'<p>Caller raw panel</p>'}} />
+      </Accordion.Item>
+    </Accordion>
+  </section>;
+}
+
+function PillAccordionCanary() {
+  const mark=(node:HTMLElement|null)=>{if(node)node.dataset.pillRef=node.tagName;};
+  return <section aria-label="Pill native disclosures" style={{display:'grid',gap:'.5rem',width:'100%',maxWidth:420,minWidth:0}}>
+    <button id="pill-accordion-native-before" type="button">Before Pill disclosures</button>
+    <Accordion id="pill-accordion-consumer" ref={mark} version="pill" type="single" collapsible aria-label="Ordinary Pill disclosures">
+      <Accordion.Item value="one" ref={mark}><Accordion.Trigger ref={mark}>Pill section one
+        <svg data-pill-caller-svg="" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3" /></svg>
+      </Accordion.Trigger><Accordion.Content ref={mark}><p>First Pill disclosure content</p></Accordion.Content></Accordion.Item>
+      <Accordion.Item value="two" ref={mark}><Accordion.Trigger ref={mark}>Pill section two</Accordion.Trigger>
+        <Accordion.Content ref={mark}><p>Second Pill disclosure content</p></Accordion.Content></Accordion.Item>
+    </Accordion>
+    <button id="pill-accordion-slot-before" type="button">Before caller Pill disclosure</button>
+    <Accordion id="pill-accordion-slot-root" version="pill" type="single" collapsible aria-label="Caller Pill disclosure">
+      <Accordion.Item asChild value="slot" ref={mark}><article>
+        <Accordion.Trigger asChild aria-label="Caller Pill disclosure" ref={mark}>
+          <button type="button" ref={node=>{if(node)node.dataset.pillChildRef=node.tagName;}}>Caller Pill trigger</button>
+        </Accordion.Trigger>
+        <Accordion.Content asChild ref={mark}><section>Caller Pill panel</section></Accordion.Content>
+      </article></Accordion.Item>
+    </Accordion>
+    <Accordion id="pill-accordion-raw-root" version="pill" defaultValue="raw">
+      <Accordion.Item value="raw">
+        <Accordion.Trigger ref={mark} dangerouslySetInnerHTML={{__html:'<i>Pill caller raw</i>'}} />
+        <Accordion.Content ref={mark} dangerouslySetInnerHTML={{__html:'<p>Pill caller body</p>'}} />
       </Accordion.Item>
     </Accordion>
   </section>;

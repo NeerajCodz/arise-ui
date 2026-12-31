@@ -37,13 +37,14 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
       <AccordionTriggerBase
         ref={ref}
         className={cn(
-          'rounded-full focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-4 py-4 font-mono font-bold uppercase tracking-wider transition-all hover:text-[var(--ac-accent)] [&[data-state=open]>svg]:rotate-180',
+          'rounded-full focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-current forced-colors:focus-visible:outline-[Highlight] flex flex-1 items-center justify-between px-4 py-4 font-mono font-bold uppercase tracking-wider transition-all hover:text-[var(--ac-accent)] [&[data-state=open]>[data-pill-accordion-indicator]]:rotate-180',
           className
         )}
         {...props}
       >
         {children}
-        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+        <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none forced-colors:transition-none"
+          data-pill-accordion-indicator="" aria-hidden="true" focusable="false" />
       </AccordionTriggerBase>
     </AccordionHeaderBase>
   )

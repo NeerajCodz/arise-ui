@@ -64,7 +64,7 @@ test('Angular public caller-owned Slot and raw native content remain single nati
 });
 
 test('other public Accordion families retain their existing ordinary native compound route',async()=>{
-  for(const version of ['default','pill'] as const){
+  for(const version of ['default','padding'] as const){
     const html=await render(<Accordion version={version} defaultValue="wire">
       <Accordion.Item value="wire" data-accordion-test="item"><Accordion.Trigger data-accordion-test="trigger">Channel</Accordion.Trigger><Accordion.Content data-accordion-test="panel">Telemetry</Accordion.Content></Accordion.Item>
     </Accordion>);
