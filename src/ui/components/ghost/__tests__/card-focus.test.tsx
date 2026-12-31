@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as React from 'react';
+import { readFileSync } from 'node:fs';
+import { renderToPipeableStream,renderToStaticMarkup } from 'react-dom/server';
+import { compile } from 'tailwindcss';
+import PublicCard from '../../../handlers/card';
+import { renderPipeableToString } from '../../../core/__tests__/render-pipeable';
+import { createVariantCssVariables } from '../../../core/variant-style-provider';
+import { Card } from '../card';
+
+const rootClass=(html:string)=>html.match(/^<div\b[^>]*\bclass="([^"]*)"/)?.[1] ?? '';
+const child=<button type="button" name="native" value="original">Native action</button>;
+const focused='arise-ghost-card';
+
+test('Ghost native Card exposes a child-focus surface without adding a root role, tab stop or wrapper',async()=>{
+  for(const effects of ['off','on'] as const) {
+    const native=renderToStaticMarkup(<Card effects={effects}>{child}</Card>);
+    assert.ok(rootClass(native).split(/\s+/).includes(focused),'actual Ghost root lacks native child-focus materialization hook');
+    assert.doesNotMatch(native.slice(0,native.indexOf('>')), /\b(?:role|tabindex)=/i);
+    assert.match(native,/<button(?=[^>]* type="button")(?=[^>]* name="native")(?=[^>]* value="original")[^>]*>Native action<\/button><\/div>$/);
+    assert.match(rootClass(native),/\bborder-transparent\b/);
+    assert.match(rootClass(native),/\bbg-transparent\b/);
+    assert.match(rootClass(native),/hover:bg-\[var\(--gh-surface\)\]/);
+  }
+  for(const type of ['default','outline','solid'] as const) {
+    const html=await renderPipeableToString(<PublicCard version="ghost" effects="off" type={type}>{child}</PublicCard>,renderToPipeableStream);
+    assert.match(html,/<div\b[^>]*\bclass="[^"]*\barise-ghost-card\b[^"]*"/);
+    assert.match(html,/<button(?=[^>]* type="button")(?=[^>]* name="native")(?=[^>]* value="original")[^>]*>Native action<\/button>/);
+    assert.doesNotMatch(html,/Failed to load card/);
+  }
+});
+
+test('Ghost keeps real caller outline, focus props, native ref and raw HTML',()=>{
+  const ref=React.createRef<HTMLDivElement>();
+  const style={outline:'3px dashed rgb(10, 20, 30)',outlineOffset:4} as const;
+  const render=(Card as unknown as {render:(props:React.ComponentProps<typeof Card>,ref:React.ForwardedRef<HTMLDivElement>)=>React.ReactElement<{ref:typeof ref,style:React.CSSProperties,children:React.ReactNode}>}).render;
+  const node=render({effects:'off',style,children:child},ref);
+  assert.equal(node.props.ref,ref);assert.equal(node.props.style,style);assert.equal(node.props.children,child);
+  const raw=renderToStaticMarkup(<Card effects="off" style={style} role="group" tabIndex={0}
+     className="focus-within:outline-4 focus-within:outline-red-600"
+     dangerouslySetInnerHTML={{__html:'<input name="raw" value="caller">'}}/>);
+  assert.match(raw,/role="group" tabindex="0"/);
+  assert.match(raw,/focus-within:outline-4 focus-within:outline-red-600/);
+  assert.match(raw,/outline:3px dashed rgb\(10, 20, 30\);outline-offset:4px/);
+  assert.match(raw,/<input name="raw" value="caller">/);
+});
+
+test('Ghost FX off is static and locked utilities make reduced motion and forced colors static without deleting focus paint',async()=>{
+  const off=rootClass(renderToStaticMarkup(<Card effects="off">{child}</Card>)).split(/\s+/);
+  const on=rootClass(renderToStaticMarkup(<Card effects="on">{child}</Card>)).split(/\s+/);
+  assert.ok(!off.includes('transition-all'),'Ghost FX-off native root must not animate');
+  assert.ok(on.includes('transition-all'),'enabled Ghost hover transition was lost');
+  const css=(await compile('@tailwind utilities;')).build(on).replace(/\s+/g,' ');
+  assert.match(css,/@media \(prefers-reduced-motion: reduce\)\s*\{\s*transition-property: none;/);
+  assert.match(css,/@media \(forced-colors: active\)\s*\{\s*transition-property: none;/);
+});
+
+test('Ghost native focus paint is component-layer only, with existing qualified ring and forced system ink',()=>{
+  const main=readFileSync(new URL('../../../../index.css',import.meta.url),'utf8');
+  assert.match(main,/@import "\.\/ui\/components\/ghost\/card-focus\.css";/,'published stylesheet does not include the Ghost native focus rule');
+  const css=readFileSync(new URL('../card-focus.css',import.meta.url),'utf8');
+  assert.match(css,/@layer components\s*\{\s*:where\(\.arise-ghost-card:focus-within\)\s*\{\s*outline: 2px solid var\(--df-ring, #f1f7ff\);\s*outline-offset: 2px;/);
+  assert.match(css,/@media \(forced-colors: active\)\s*\{\s*:where\(\.arise-ghost-card:focus-within\)\s*\{\s*outline-color: Highlight;/);
+  assert.doesNotMatch(css,/!important|forced-color-adjust:\s*none/);
+  const ink=createVariantCssVariables('default','ghost')['--df-ring'];
+  assert.equal(ink,'#94a3b8');
+  const lin=(u:number)=>u<=.04045?u/12.92:((u+.055)/1.055)**2.4;
+  const luminance=(h:string)=>[.2126,.7152,.0722].reduce((l,w,i)=>l+w*lin(parseInt(h.slice(1+i*2,3+i*2),16)/255),0);
+  const ratio=(a:string,b:string)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
+  assert.ok(ratio(ink,'#19313b')>=3,'existing qualified Ghost ring fails known bright dark gallery surface');
+});

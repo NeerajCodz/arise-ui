@@ -13,6 +13,7 @@ import { Badge as AngularBadge } from '../../angular-corner/badge';
 import '../../data-panel/__tests__/header-tab.test.tsx';
 import { Badge as QuantumBadge } from '../../quantum-gate/badge';
 import '../../compact/__tests__/card-solid-ink.test.tsx';
+import '../../ghost/__tests__/card-focus.test.tsx';
 import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';
 import '../../glass-morphism/__tests__/card-default.test.tsx';
