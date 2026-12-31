@@ -1151,6 +1151,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
+    await (await import('./tech-panel-power-entry-browser.mjs')).assertGalleryTechPowerEntry({evaluate,click,poll,settle,typeField,effectsButton});
     for(const [family,cuts,stroke] of [
       ['angular-corner',[12,12,12,12],2],
       ['quantum-gate',[20,0,20,0],1],

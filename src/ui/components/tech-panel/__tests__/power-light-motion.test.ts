@@ -83,3 +83,22 @@ test('native animate exception cancels partial ownership and later cleanup is id
   assert.equal(s.calls.length,1);assert.equal(s.calls[0].animation.cancelled,1);
 });
 
+test('actual browser receipt rejects declaration-only timing, replay, wrong target or changed native state',async()=>{
+  const {assertTechNativeEntryReceipt,assertStaticReceipt}=await import('../../../../../scripts/tech-panel-power-entry-browser.mjs');
+  const timing=[0,80,160].map(delay=>({own:true,running:true,duration:120,delay,fill:'backwards',easing:'linear',frames:['0','1']}));
+  const motion={sameHost:true,sameBody:true,markers:[.4,.1,0].map((opacity,i)=>({opacity,animations:[timing[i]]}))};
+  const stable={sameHost:true,sameBody:true,markers:[1,1,1].map(opacity=>({opacity,animations:[]}))};
+  const receipt={frames:[motion,stable],current:stable};
+  assert.deepEqual(assertTechNativeEntryReceipt(receipt,'real window').opacities,[1,1,1]);
+  assertStaticReceipt({frames:[stable],current:stable},'static');
+  const changed=(mutate:(state:typeof receipt)=>void,expected:RegExp)=>{
+    const value=structuredClone(receipt);mutate(value);
+    assert.throws(()=>assertTechNativeEntryReceipt(value,'negative'),expected);
+  };
+  changed(r=>r.frames[0].markers[1].animations[0].delay=100,/exact finite/);
+  changed(r=>r.frames[0].markers[0].animations[0].own=false,/owns animation/);
+  changed(r=>{r.frames[0].markers.forEach(dot=>{dot.opacity=1})},/visual opacity stagger/);
+  changed(r=>r.current.sameBody=false,/changed host/);
+  changed(r=>r.current.markers[0].animations=[timing[0]],/retained motion/);
+  assert.throws(()=>assertStaticReceipt(receipt,'replay'),/no entry or replay/);
+});
