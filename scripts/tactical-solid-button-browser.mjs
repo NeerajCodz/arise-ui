@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertForcedFocus, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { assertTerminalTextPixels } from './terminal-muted-foreground-browser.mjs';
+import { previewKeyboardEvents } from './showcase-preview-motion-browser.mjs';
 
 const gallery='[data-showcase-family="tactical-hud"] button[data-type="solid"]';
 const effectsButton='.arise-docs-showcase-controls button[aria-label="Effects"]';
@@ -148,6 +149,43 @@ export async function assertGalleryTacticalSolidInk(api) {
   }
 }
 
+const nativeEnterLease='__ariseTacticalSolidNativeEnter';
+
+function beginTacticalEnterTrace(selector,lease) {
+  const host=document.querySelector(selector);
+  if(!(host instanceof HTMLButtonElement)||host.disabled||host.type!=='button'||document.activeElement!==host||!host.matches(':focus-visible'))
+    throw Error('Tactical Enter requires the real focused native Button');
+  if(window[lease])throw Error('Previous Tactical Enter trace was not disposed');
+  const events=[],types=['keydown','keypress','click','keyup'];
+  const record=event=>{
+    if(event.target!==host)return;
+    const keyboard=event instanceof KeyboardEvent;
+    events.push({type:event.type,trusted:event.isTrusted,key:keyboard?event.key:null,
+      charCode:keyboard?event.charCode:null,detail:event.type==='click'?event.detail:null});
+  };
+  for(const type of types)document.addEventListener(type,record,true);
+  window[lease]={host,events,stop(){for(const type of types)document.removeEventListener(type,record,true);}};
+}
+function finishTacticalEnterTrace(selector,lease) {
+  const prior=window[lease];
+  if(!prior)return null;
+  prior.stop();delete window[lease];
+  const host=document.querySelector(selector);
+  return {events:prior.events,same:host===prior.host&&host.isConnected&&document.activeElement===host,
+    focusVisible:host?.matches(':focus-visible')??false,documentFocused:document.hasFocus()};
+}
+export function assertTacticalEnterTrace(trace) {
+  assert.deepEqual([trace?.same,trace?.focusVisible,trace?.documentFocused],[true,true,true],
+    'native Enter must preserve the original focused Tactical host');
+  const events=trace.events;
+  assert.deepEqual(events.map(event=>event.type),['keydown','keypress','click','keyup'],
+    'actual native Tactical Enter event order: '+JSON.stringify(events));
+  assert.ok(events.every(event=>event.trusted===true),'Tactical Enter and resulting click must be trusted');
+  assert.ok(events.filter(event=>event.type!=='click').every(event=>event.key==='Enter'),'unexpected native Tactical activation key');
+  assert.equal(events[1].charCode,13,'Tactical Enter keypress must carry its native character');
+  assert.equal(events[2].detail,0,'Tactical click is keyboard-activated');
+}
+
 export async function assertPackedTacticalSolidInk(api) {
   const prior=await api.evaluate('({width:innerWidth,x:scrollX,y:scrollY,id:document.activeElement?.id})'),report=[];
   try{
@@ -168,8 +206,21 @@ export async function assertPackedTacticalSolidInk(api) {
     await api.click(selector('origin'));await api.key('Tab','Tab',9);
     const focused=await observe(api,first,{focused:true,focusVisible:true});
     assert.match(focused.shadow,/rgb\(6,\s*182,\s*212\)/,'real native normal Tactical focus ring');
-    await api.key('Enter','Enter',13);
+    assert.equal(await api.evaluate('document.getElementById("tactical-solid-result")?.textContent'),'0',
+      'Tactical keyboard activation starts without prior clicks');
+    const traceArgs=JSON.stringify(first)+','+JSON.stringify(nativeEnterLease);
+    await api.evaluate('('+beginTacticalEnterTrace.toString()+')('+traceArgs+')');
+    let enterTrace;
+    try {
+      // Blink's native default action needs Enter's character-bearing
+      // keypress. Use the existing real preview protocol, never DOM clicks.
+      for(const event of previewKeyboardEvents('Enter'))await api.send('Input.dispatchKeyEvent',event);
+    } finally {
+      enterTrace=await api.evaluate('('+finishTacticalEnterTrace.toString()+')('+traceArgs+')');
+    }
+    assertTacticalEnterTrace(enterTrace);
     await api.poll('actual native Tactical Enter clicks',()=>api.evaluate('document.getElementById("tactical-solid-result").textContent==="1"'),api.health);
+    console.log('PASS: actual Tactical native keyboard Enter keypress and one trusted activation on the same focused Button');
     await media(api,true);await api.settle();
     await api.click(selector('origin'));await api.key('Tab','Tab',9);
     const forced=await observe(api,first,{focused:true,focusVisible:true,forced:true,reduced:true});
