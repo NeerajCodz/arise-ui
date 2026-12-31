@@ -28,30 +28,69 @@ function splitOutside(value,separator){
   return out;
 }
 function length(value,axis){
-  if(/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|%)?$/.test(value))
-    return parseFloat(value)*(value.endsWith('%')?axis/100:1);
-  // Chrome omits a redundant calc() around sums and products inside math
-  // functions. Evaluate those exact CSSOM tokens without changing either axis.
-  const terms=splitOutside(value,/\s/);
-  if(terms.length>1){
-    assert.equal(terms.length%2,1,'invalid Energy Shield CSS arithmetic '+value);
-    let sum=0,sign=1,product=length(terms[0],axis);
-    for(let i=1;i<terms.length;i+=2){
-      const op=terms[i],next=length(terms[i+1],axis);
-      if(op==='*')product*=next;
-      else if(op==='+'||op==='-'){
-        sum+=sign*product;sign=op==='+'?1:-1;product=next;
-      } else assert.fail('unexpected Energy Shield CSS geometry operation '+op);
+  // This is the narrow CSSOM grammar used by the stock pointed frame:
+  // px/%/number atoms, grouping and math functions, binary +/- and *.
+  // Resolve percentages against this coordinate's axis, retaining the
+  // number/length distinction so only scalar multiplication is admitted.
+  let at=0;
+  const space=c=>c!==undefined&&/\s/.test(c);
+  const whitespace=()=>{while(space(value[at]))at++;};
+  const take=token=>{whitespace();if(value[at]!==token)return false;at++;return true;};
+  const need=token=>assert.ok(take(token),'expected '+token+' in Energy Shield CSS geometry '+value);
+  const sameType=(a,b)=>assert.equal(a.dimension,b.dimension,'incompatible Energy Shield CSS geometry units '+value);
+  const result=(n,dimension)=>{
+    assert.ok(Number.isFinite(n),'nonfinite Energy Shield CSS geometry '+value);
+    return {n,dimension};
+  };
+  function atom(){
+    whitespace();
+    if(take('(')){const inside=sum();need(')');return inside;}
+    const call=/^(calc|min|max|clamp)\(/.exec(value.slice(at));
+    if(call){
+      at+=call[0].length;
+      const first=sum();
+      if(call[1]==='calc'){need(')');return first;}
+      const args=[first];
+      while(take(',')){const next=sum();sameType(first,next);args.push(next);}
+      need(')');
+      const numbers=args.map(arg=>arg.n);
+      if(call[1]==='clamp'){
+        assert.equal(args.length,3,'expected three Energy Shield clamp arguments '+value);
+        return result(Math.max(numbers[0],Math.min(numbers[1],numbers[2])),first.dimension);
+      }
+      return result(call[1]==='min'?Math.min(...numbers):Math.max(...numbers),first.dimension);
     }
-    return sum+sign*product;
+    const token=/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(px|%)?/.exec(value.slice(at));
+    assert.ok(token,'unexpected real Energy Shield CSS geometry '+value.slice(at));
+    at+=token[0].length;
+    return result(Number(token[1])*(token[2]==='%'?axis/100:1),Boolean(token[2]));
   }
-  const call=/^(calc|min|max|clamp)\((.*)\)$/.exec(value);
-  assert.ok(call,'unexpected real Energy Shield CSS geometry '+value);
-  if(call[1]==='calc')return length(call[2].trim(),axis);
-  const n=splitOutside(call[2],/,/).map(x=>length(x,axis));
-  if(call[1]==='min')return Math.min(...n);
-  if(call[1]==='max')return Math.max(...n);
-  assert.equal(n.length,3);return Math.max(n[0],Math.min(n[1],n[2]));
+  function product(){
+    let left=atom();
+    for(;;){
+      const before=at;
+      if(!take('*')){at=before;return left;}
+      const right=atom();
+      assert.ok(!(left.dimension&&right.dimension),'Energy Shield CSS geometry product must have a scalar '+value);
+      left=result(left.n*right.n,left.dimension||right.dimension);
+    }
+  }
+  function sum(){
+    let left=product();
+    for(;;){
+      const before=at;
+      whitespace();const op=value[at];
+      if(op!=='+'&&op!=='-')return left;
+      assert.ok(at>before&&space(value[at+1]),'Energy Shield CSS geometry sums require operator spacing '+value);
+      at++;
+      const right=product();sameType(left,right);
+      left=result(op==='+'?left.n+right.n:left.n-right.n,left.dimension);
+    }
+  }
+  const parsed=sum();whitespace();
+  assert.equal(at,value.length,'unexpected suffix in Energy Shield CSS geometry '+value);
+  assert.ok(parsed.dimension||parsed.n===0,'expected an Energy Shield CSS length or zero '+value);
+  return parsed.n;
 }
 function polygon(css,w,h,ring=false){
   assert.match(css,/^polygon\([\s\S]*\)$/,'expected real native polygon, not a square frame');

@@ -71,6 +71,35 @@ test('Energy Shield strictly decodes Chromium nested CSSOM sums and products wit
       clipPath:`polygon(${outer})`,ring:`polygon(evenodd, ${outer}, ${inner})`};
     const sample=patch=>({...row,energyThemedControls:[control,{...control,...patch}]});
     assert.doesNotThrow(()=>assertDefaultCarouselSample(sample({}),1,{packed:true,duration:35}));
+    // Both strings below have appeared in real headless Chromium CSSOM:
+    // the unwrapped third clamp argument, and the explicit product group.
+    const grouped=control.ring.replaceAll(`0.5 * ${width}`,`(0.5 * ${width})`);
+    assert.doesNotThrow(()=>assertDefaultCarouselSample(sample({ring:grouped}),1,{packed:true,duration:35}));
+    const equivalent=[
+      grouped.replaceAll(`(0.5 * ${width})`,`((${width}) * (0.5))`),
+      grouped.replaceAll(`(0.5 * ${width})`,`(max(0, min(+0.5, 1)) * ${width})`),
+      grouped.replaceAll(`(0.5 * ${width})`,`((-0.5 * ${width}) * -1)`),
+      grouped.replaceAll('0.5 *','(0.25 + 0.25) *'),
+      grouped.replaceAll('50% - '+inset,'(50% - '+inset+')'),
+    ];
+    for(const ring of equivalent)
+      assert.doesNotThrow(()=>assertDefaultCarouselSample(sample({ring}),1,{packed:true,duration:35}));
+    const invalid=[
+      grouped.replace('(0.5 *','(0.75 *'), // valid CSS with the wrong shoulder
+      grouped.replace('(0.5 *','(0.5px *'), // two dimensional factors
+      grouped.replace('(0.5 *','(0.5 /'),
+      grouped.replace('(0.5 *','(0.5 +'), // dimensionless + length
+      grouped.replace('(0.5 *','(0.5 * bogus('),
+      grouped.replace('(0.5 *','(0.5 * () *'),
+      grouped.replace('(0.5 *','0.5 *'), // missing first group opener
+      grouped.replace('(0.5 *','(0.5 * )('),
+      grouped.replace('(0.5 *','(0.5px)('), // adjacent terms without operator
+      grouped.replace('25% + (0.5 *','25%+(0.5 *'), // invalid CSS binary plus spacing
+      grouped.replace('50% - '+inset,'50% - max()'),
+      grouped.replace('50% - '+inset,'50% - max(0px, )'),
+    ];
+    for(const ring of invalid)
+      assert.throws(()=>assertDefaultCarouselSample(sample({ring}),1,{packed:true,duration:35}));
     for(const ring of [
       control.ring.replace('0.5 *','0.75 *'), // actual wrong shoulder, not a syntax error
       control.ring.replace('50% - clamp','50% / clamp'),
