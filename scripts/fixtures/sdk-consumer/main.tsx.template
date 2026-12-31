@@ -264,6 +264,60 @@ function HoloReconciliationCanary() {
   </section>;
 }
 
+type TechLightsFixtureRef<T extends HTMLElement> = (node:T|null)=>void|(()=>void);
+
+function TechLightsFixtureInput({bind}:{bind:TechLightsFixtureRef<HTMLInputElement>}) {
+  const [value,setValue]=useState('initial');
+  return <input id="tech-lights-input" aria-label="Tech caller input" ref={bind} value={value}
+    style={{display:'block',maxWidth:'100%'}} onChange={event=>setValue(event.target.value)}/>;
+}
+function TechLightsFixtureAction({bind}:{bind:TechLightsFixtureRef<HTMLButtonElement>}) {
+  const [count,setCount]=useState(0);
+  return <button id="tech-lights-action" type="button" ref={bind} style={{display:'block'}}
+    onClick={()=>setCount(value=>value+1)}>Count {count}</button>;
+}
+function TechPanelLightsCanary() {
+  const [show,setShow]=useState(false);
+  const report=useRef<HTMLOutputElement>(null);
+  const life=useRef({nodes:[null,null,null] as (HTMLElement|null)[],attach:[0,0,0],cleanup:[0,0,0]});
+  const publish=()=>{
+    const out=report.current,state=life.current;
+    if(out)out.textContent=JSON.stringify({attach:state.attach,cleanup:state.cleanup,refs:state.nodes.map(node=>node?.id??null)});
+  };
+  const [bindings]=useState(()=>{
+    const track=<T extends HTMLElement,>(index:number):TechLightsFixtureRef<T>=>node=>{
+      if(!node)return;
+      life.current.nodes[index]=node;life.current.attach[index]++;publish();
+      return ()=>{
+        life.current.cleanup[index]++;
+        if(life.current.nodes[index]===node)life.current.nodes[index]=null;
+        publish();
+      };
+    };
+    return {host:track<HTMLDivElement>(0),input:track<HTMLInputElement>(1),action:track<HTMLButtonElement>(2)};
+  });
+  useEffect(publish,[show]);
+  return <section id="tech-lights-fixture" aria-label="Tech Panel native optional lights" style={{minWidth:0}}>
+    <button id="tech-lights-toggle" type="button" aria-pressed={show}
+      onPointerDown={event=>{
+        event.currentTarget.dataset.techTrustedDown=String(event.isTrusted);
+        event.preventDefault();
+      }}
+      onClick={event=>{
+        event.currentTarget.dataset.techTrustedClick=String(event.isTrusted);
+        setShow(value=>!value);
+      }}>Toggle decorative lights</button>
+    <output id="tech-lights-refs" ref={report} hidden/>
+    <Card id="consumer-tech-lights" version="tech-panel" type="solid" showLights={show}
+      ref={bindings.host} className="w-full max-w-64 min-w-0">
+      <TechLightsFixtureInput key="edit" bind={bindings.input}/>
+      <TechLightsFixtureAction key="action" bind={bindings.action}/>
+    </Card>
+    <Card id="consumer-tech-lights-raw" version="tech-panel" type="solid" showLights
+      dangerouslySetInnerHTML={{__html:'<p data-tech-raw-native="yes">Raw native body</p>'}}/>
+  </section>;
+}
+
 function SwitchMotionFixture() {
   const cases = [
     {id:'normal',animated:true},
@@ -615,6 +669,7 @@ function Consumer() {
       </Card>
     ))}
 
+    <TechPanelLightsCanary/>
     <HoloReconciliationCanary/>
 
     <Card id="consumer-card" version="default">

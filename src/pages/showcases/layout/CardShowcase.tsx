@@ -14,7 +14,22 @@ export function CardShowcase() {
       availableTypes={CARD_TYPES}
       defaultType="outline"
       columns={3}
-      renderComponent={({ version, type, variant, effects }) => (
+      renderComponent={({ version, type, variant, effects }) => version === 'tech-panel' ? (
+        <Card
+          version="tech-panel"
+          type={type === 'outline' || type === 'solid' ? type : 'default'}
+          variant={variant}
+          effects={effects}
+          showLights={type === 'solid'}
+          className="w-full max-w-64 min-w-0"
+        >
+          <div className="p-6">
+            <h3 className="text-lg font-bold mb-2">Card Title</h3>
+            <p className="text-sm text-muted-foreground mb-4">Card description goes here</p>
+            <p className="text-sm">Card content area</p>
+          </div>
+        </Card>
+      ) : (
         <Card
           version={version}
           type={type === 'outline' || type === 'solid' ? type : 'default'}
