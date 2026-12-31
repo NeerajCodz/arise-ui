@@ -5,6 +5,7 @@ import * as registryApi from '../src/index.ts';
 import * as catalogInternal from '../src/catalog.ts';
 import { CATALOG, filterCatalog, getCatalogEntry, validateCatalogConsistency, type CatalogEntry } from '../src/index.ts';
 import { TYPOGRAPHY_PARTS, getTypographySourceParts } from '../../../src/ui/handlers/typography-parts.ts';
+import { categories } from '../../../src/pages/showcases/showcase-index-filter.ts';
 
 const expected = {
   accordion: ['Accordion'],
@@ -280,7 +281,9 @@ test('catalog links explicitly to existing local showcase routes without implyin
   const router = readSource('apps/ui/src/router.tsx');
   const nav = readSource('src/pages/showcases/ShowcaseIndex.tsx');
   const routeElements = new Map([...router.matchAll(/\{ slug: '([^']+)', element: <(\w+) \/> \}/g)].map(match => [match[1], match[2]]));
-  const navSlugs = new Set([...nav.matchAll(/\{ name: '[^']+', slug: '([^']+)' \}/g)].map(match => match[1]));
+  const directorySlugs = categories.flatMap(category => category.components.map(component => component.slug));
+  const navSlugs = new Set(directorySlugs);
+  assert.equal(directorySlugs.length, navSlugs.size, 'gallery directory slugs must remain unique');
   assert.match(router, /path=\{\x60\/ui\/\$\{slug\}\x60\}/);
   assert.match(nav, /to=\{\x60\/ui\/\$\{component\.slug\}\x60\}/);
   const examples = {
@@ -629,7 +632,7 @@ test('source-only entries deliberately omit showcase without inventing routes or
 
 test('unrouted default public source entries have no invented showcase or handler path', () => {
   const router=readSource('apps/ui/src/router.tsx');
-  const nav=readSource('src/pages/showcases/ShowcaseIndex.tsx');
+  const navSlugs=new Set(categories.flatMap(category=>category.components.map(component=>component.slug)));
   const unrouted=['chart','meter','native-select','resizable','segmented-control','toast'];
   assert.deepEqual(CATALOG.filter(item=>!item.showcase).map(item=>item.slug).sort(),unrouted);
   for(const slug of unrouted) {
@@ -640,7 +643,7 @@ test('unrouted default public source entries have no invented showcase or handle
     assert.equal(item.sourcePath,'src/ui/components/default/'+slug+'.tsx');
     assert.ok(!existsSync(new URL('../../../src/ui/handlers/'+slug+'.tsx',import.meta.url)));
     assert.ok(!router.includes("slug: '"+slug+"'"));
-    assert.ok(!nav.includes("slug: '"+slug+"'"));
+    assert.ok(!navSlugs.has(slug));
   }
   const native=readSource('src/ui/components/default/native-select.tsx');
   assert.match(native,/<NativeSelectBase\b/);
