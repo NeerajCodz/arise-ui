@@ -7,7 +7,7 @@ const angular={name:'Angular',version:'angular-corner',prefix:'angular',cuts:[8,
   galleryOrigin:'main '+nativeOrigin};
 // Padding precedes Quantum Gate in the real Accordion gallery tab order.
 const quantum={name:'Quantum Gate',version:'quantum-gate',prefix:'quantum',cuts:[12,0,12,0],stroke:1,offset:-9,
-  galleryOrigin:galleryRoot('padding')+' > [data-state]:last-child > h3 > button'};
+  galleryOrigin:'main [data-showcase-family="padding"] [data-showcase-preview] [data-orientation="vertical"] > [data-state]:last-child > h3 > button'};
 const indicator=prefix=>'[data-'+prefix+'-accordion-indicator]';
 
 function captureAccordion(rootSelector,marker) {
@@ -189,7 +189,10 @@ export async function assertNativeAccordionFamilies({send,evaluate,poll,settle,v
   const key=name=>nativeKey(send,name);
   try {
     await viewport(1440);await media(false,false);
-    if(gallery)await visit('/ui/accordion','Boolean(document.querySelector('+JSON.stringify(cases[0].target)+') && document.querySelector('+JSON.stringify(cases[1].target)+'))');
+    if(gallery){
+      const readiness=cases.flatMap(({target,origin})=>[target,origin]);
+      await visit('/ui/accordion',JSON.stringify(readiness)+'.every(selector=>Boolean(document.querySelector(selector)))');
+    }
     // Share one real page and each viewport/media setup across the distinct
     // families. Every physical perimeter, native key trace and focus oracle
     // still runs independently for each family at both widths.
