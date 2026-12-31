@@ -24,6 +24,8 @@ export interface SkeletonBaseProps extends React.HTMLAttributes<HTMLDivElement> 
    * @default 'pulse'
    */
   type?: SkeletonType;
+  /** Whether to mount the library-owned wave decoration. */
+  animated?: boolean;
   
   /**
    * Shape variant
@@ -91,10 +93,12 @@ export const SkeletonBase = React.forwardRef<HTMLDivElement, SkeletonBaseProps>(
       height,
       radius,
       loaded,
+      animated,
       variant,
       style,
       className,
       children,
+      dangerouslySetInnerHTML,
       ...props
     },
     ref
@@ -127,10 +131,13 @@ export const SkeletonBase = React.forwardRef<HTMLDivElement, SkeletonBaseProps>(
               : computedRadius,
           ...style,
         }}
+        dangerouslySetInnerHTML={dangerouslySetInnerHTML}
         {...props}
       >
-        {type === 'wave' && <span className="arise-skeleton__wave" aria-hidden="true" />}
-        {children}
+        {dangerouslySetInnerHTML ? children : <>
+          {animated !== false && type === 'wave' && <span className="arise-skeleton__wave" aria-hidden="true" />}
+          {children}
+        </>}
       </div>
     );
   }
