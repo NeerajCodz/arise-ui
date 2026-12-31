@@ -63,6 +63,11 @@ export {
   type MeterProps, type MeterIndicatorProps, type MeterLabelProps, type MeterTrackProps,
   type MeterValueProps, type MeterValueLabelDetails,
 } from './components/default/meter';
+export {
+  Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
+  type ToolbarProps, type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps,
+  type ToolbarLinkProps, type ToolbarSeparatorProps,
+} from './components/default/toolbar';
 export { default as Separator } from './handlers/separator';
 export { default as Sheet } from './handlers/sheet';
 export { default as Skeleton } from './handlers/skeleton';

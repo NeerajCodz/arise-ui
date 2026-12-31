@@ -64,10 +64,11 @@ const expected = {
   toast: ['Toast', 'ToastAction', 'ToastClose', 'ToastDescription', 'ToastProvider', 'ToastTitle', 'ToastViewport'],
   toggle: ['Toggle'],
   'toggle-group': ['ToggleGroup'],
+  toolbar: ['Toolbar', 'ToolbarButton', 'ToolbarGroup', 'ToolbarInput', 'ToolbarLink', 'ToolbarSeparator'],
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
   typography: ['Typography'],
 };
-const defaultOnlySlugs = new Set(['chart', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'tooltip']);
+const defaultOnlySlugs = new Set(['chart', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -87,7 +88,7 @@ function namedSourceExports(source: string): Set<string> {
   return names;
 }
 
-test('catalog maps fifty-nine public SDK entries to actual barrel exports and conservative source kinds', () => {
+test('catalog maps every expected public SDK entry to actual barrel exports and conservative source kinds', () => {
   const barrel = readSource('src/ui/index.ts');
   const publicExports = new Map<string, Set<string>>();
   for (const match of barrel.matchAll(/export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"]/g)) {
@@ -186,9 +187,9 @@ test('search combines case-insensitive query and category without changing catal
   assert.deepEqual(filterCatalog('  DIAlog ', 'Overlays & Feedback').map((x) => x.slug), ['alert-dialog', 'dialog']);
   assert.deepEqual(filterCatalog('dialog', 'Inputs & Actions'), []);
   assert.deepEqual(filterCatalog('system').map((x) => x.slug), ['system-inventory', 'system-metric-list', 'system-notification', 'system-objective-list', 'system-panel', 'system-quest-panel']);
-  assert.equal(filterCatalog('  ').length, 59);
-  assert.equal(CATALOG.length, 59);
-  assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, 17);
+  assert.equal(filterCatalog('  ').length, Object.keys(expected).length);
+  assert.equal(CATALOG.length, Object.keys(expected).length);
+  assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, defaultOnlySlugs.size);
   assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 19);
 });
 
@@ -332,6 +333,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     textarea: ['/ui/textarea', 'inputs/TextareaShowcase'],
     toggle: ['/ui/toggle', 'buttons/ToggleShowcase'],
     'toggle-group': ['/ui/toggle-group', 'buttons/ToggleGroupShowcase'],
+    toolbar: ['/ui/button-group', 'buttons/ButtonGroupShowcase'],
     tooltip: ['/ui/tooltip', 'overlays/TooltipShowcase'],
     typography: ['/ui/typography', 'data-display/TypographyShowcase'],
   };
@@ -339,7 +341,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
     assert.deepEqual(item.showcase, {
-      path, source: defaultOnlySlugs.has(slug) ? 'alternate-handler' : 'catalog-source',
+      path, source: defaultOnlySlugs.has(slug) && slug !== 'toolbar' ? 'alternate-handler' : 'catalog-source',
     });
     const routeSlug = path.slice('/ui/'.length);
     const element = example.split('/').at(-1);
@@ -349,6 +351,10 @@ test('catalog links explicitly to existing local showcase routes without implyin
     if (item.sourceKind === 'versioned-handler' || item.sourceKind === 'partial-family-handler') {
       const module = item.sourcePath.replace(/^src\//, '@/').replace(/\.tsx$/, '');
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
+    } else if (slug === 'toolbar') {
+      assert.match(source, /import \{[^}]*\bToolbar\b[^}]*\} from '@arise-ui\/ui'/);
+      assert.match(source, /<OperationsToolbarLab\s*\/>/);
+      assert.match(source, /<Toolbar\b/);
     } else if (defaultOnlySlugs.has(slug)) {
       const module = `@/ui/handlers/${slug}`;
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: alternate showcase path changed`);

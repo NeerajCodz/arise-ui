@@ -1816,6 +1816,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
     await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
     console.log('PASS: real native gallery Collapsible measured entry, immediate close and preference/cancellation lifecycle');
+    await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
+    await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
+    console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
