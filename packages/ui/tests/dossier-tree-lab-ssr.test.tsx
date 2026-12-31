@@ -1,11 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 import { renderToPipeableStream } from 'react-dom/server';
 import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
 import { MemoryRouter } from 'react-router-dom';
-import { NavigationMenuShowcase } from '../../../src/pages/showcases/navigation/NavigationMenuShowcase';
 
-function renderRoute() {
+// Vite consumes these presentation-only side effects; native Node SSR does
+// not load stylesheets. Keep the exception local to this real route import.
+const routeStyles = new Set([
+  new URL('../../../src/pages/showcases/_components/showcase-preview-motion.css', import.meta.url).href,
+  new URL('../../../src/pages/showcases/navigation/dossier-tree-lab.css', import.meta.url).href,
+]);
+
+async function loadNavigationMenu() {
+  const hooks = registerHooks({
+    load(url, context, nextLoad) {
+      if (routeStyles.has(url)) return { format: 'module', source: 'export {};', shortCircuit: true };
+      return nextLoad(url, context);
+    },
+  });
+  try {
+    return await import('../../../src/pages/showcases/navigation/NavigationMenuShowcase');
+  } finally {
+    hooks.deregister();
+  }
+}
+
+let route: ReturnType<typeof loadNavigationMenu> | undefined;
+async function renderRoute() {
+  const { NavigationMenuShowcase } = await (route ??= loadNavigationMenu());
   return renderPipeableToString(<MemoryRouter initialEntries={['/ui/navigation-menu']}><NavigationMenuShowcase /></MemoryRouter>,
     renderToPipeableStream, 30_000, 'Navigation Menu route SSR timeout');
 }
