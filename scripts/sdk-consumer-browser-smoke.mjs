@@ -946,7 +946,7 @@ async function main() {
     assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
     console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
 
-    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion, assertPackedPillCarouselMotion, assertPackedTacticalCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion, assertPackedPillCarouselMotion, assertPackedTacticalCarouselMotion, assertPackedCompactCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertPackedDefaultCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Default Carousel real Embla viewport/API, initial snap, trusted motion, native input/refs and preference jumps');
     await assertPackedAngularCarouselMotion({ send, evaluate, click, key, poll, settle, health });
@@ -955,6 +955,8 @@ async function main() {
     console.log('PASS: packed Pill Carousel native rounded viewport/themed buttons, trusted movement, caller input/refs and motion preferences');
     await assertPackedTacticalCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport });
     console.log('PASS: packed Tactical HUD Carousel distinct native viewport/caller inner track, bracket and scanline controls, trusted movement, caret, refs, motion preferences and 320px native activation');
+    await assertPackedCompactCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport });
+    console.log('PASS: packed Compact Carousel square native controls, outer ref/caller inner track props, trusted movement, caret, cleanup, preferences and 320px native activation');
 
     const { assertPackedSwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
@@ -1059,6 +1061,12 @@ async function main() {
         })()`);
         assert.ok(tacticalTelemetry&&tacticalTelemetry.chars>0&&tacticalTelemetry.width>0&&tacticalTelemetry.scroll<=tacticalTelemetry.width+1&&tacticalTelemetry.wrap==='anywhere','populated Tactical HUD Carousel 768px telemetry fits');
         console.log('PASS: populated Tactical HUD Carousel 768px telemetry width',JSON.stringify(tacticalTelemetry));
+        const compactTelemetry=await evaluate(`(()=>{
+          const output=document.getElementById('carousel-compact-motion-static-api');
+          return output&&{chars:output.textContent.length,width:output.clientWidth,scroll:output.scrollWidth,wrap:getComputedStyle(output).overflowWrap};
+        })()`);
+        assert.ok(compactTelemetry&&compactTelemetry.chars>0&&compactTelemetry.width>0&&compactTelemetry.scroll<=compactTelemetry.width+1&&compactTelemetry.wrap==='anywhere','populated Compact Carousel 768px telemetry fits');
+        console.log('PASS: populated Compact Carousel 768px telemetry width',JSON.stringify(compactTelemetry));
       }
       assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});

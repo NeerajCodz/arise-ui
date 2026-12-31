@@ -100,3 +100,19 @@ test('Tactical HUD Carousel oracle preserves the original unclipped viewport, in
   const forced={...control,renderedBrackets:0};
   assert.doesNotThrow(()=>assertDefaultCarouselSample({...tactical,forced:true,tacticalThemedControls:[forced,forced]},1,{packed:true,duration:35}));
 });
+
+test('Compact Carousel oracle rejects a clipped or rounded viewport, moved caller ownership and non-Compact controls',()=>{
+  const control={visualType:'default',utilities:[true,true,true,true,true,true,true],radii:['0px','0px','0px','0px'],
+    borderWidths:['1px','1px','1px','1px']};
+  const compact={...row(1),marker:'compact',clipPath:'none',corner:'',overflow:['hidden','hidden'],
+    compactViewportRadii:['0px','0px','0px','0px'],compactCallerTrack:true,compactThemedControls:[control,control]};
+  assert.doesNotThrow(()=>assertDefaultCarouselSample(compact,1,{packed:true,duration:35}));
+  for(const changed of [
+    {clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},{corner:'16px'},{overflow:['visible','hidden']},
+    {viewportRef:undefined},{compactViewportRadii:['4px','0px','0px','0px']},{compactCallerTrack:false},
+    {compactThemedControls:[control,{...control,visualType:'outline'}]},
+    {compactThemedControls:[control,{...control,utilities:[true,true,true,true,false,true,true]}]},
+    {compactThemedControls:[control,{...control,radii:['4px','4px','4px','4px']}]},
+    {compactThemedControls:[control,{...control,borderWidths:['0px','0px','0px','0px']}]},
+  ]) assert.throws(()=>assertDefaultCarouselSample({...compact,...changed},1,{packed:true,duration:35}));
+});

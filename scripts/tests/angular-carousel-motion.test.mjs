@@ -26,9 +26,9 @@ test('Angular Corner mounts real Embla on its original clipped viewport and owns
   assert.match(source,/api\?\.scrollNext\(jump\(\)\)/);
 });
 
-test('only Default, Angular Corner, Pill and Tactical HUD native gallery previews reserve and reflow navigation so native controls are reachable',()=>{
+test('only Default, Angular Corner, Pill, Tactical HUD and Compact native gallery previews reserve and reflow navigation so native controls are reachable',()=>{
   const gallery=read('src/pages/showcases/data-display/CarouselShowcase.tsx');
-  assert.match(gallery,/const usesNativeControls = version === 'default' \|\| version === 'angular-corner' \|\| version === 'pill' \|\| version === 'tactical-hud';/);
+  assert.match(gallery,/const usesNativeControls = version === 'default' \|\| version === 'angular-corner' \|\| version === 'pill' \|\| version === 'tactical-hud' \|\| version === 'compact';/);
   assert.match(gallery,/className=\{usesNativeControls \? 'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]' : 'w-full max-w-xs'\}/);
   assert.match(gallery,/usesNativeControls \? \([\s\S]*?className="mt-2 flex justify-center gap-4 sm:contents"[\s\S]*?<CarouselPrevious className="max-sm:static max-sm:translate-y-0" \/>[\s\S]*?<CarouselNext className="max-sm:static max-sm:translate-y-0" \/>/);
 });

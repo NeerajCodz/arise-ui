@@ -75,6 +75,27 @@ function installDefaultCarouselObservation(cases) {
           };
         }),
       }:{};
+      const compactShape=marker==='compact'?(() => {
+        const radii=css=>[css.borderTopLeftRadius,css.borderTopRightRadius,css.borderBottomRightRadius,css.borderBottomLeftRadius];
+        return {
+          overflow:[viewCss.overflowX,viewCss.overflowY],
+          compactViewportRadii:radii(viewCss),
+          compactCallerTrack:track.classList.contains('compact-carousel-caller-track')&&track.style.outlineOffset==='7px'&&
+            track.getAttribute('aria-label')==='Caller Compact slide track'&&track.dataset.carouselCallerRef===undefined&&
+            !viewport.classList.contains('compact-carousel-caller-track')&&viewport.style.outlineOffset===''&&
+            !viewport.hasAttribute('aria-label')&&viewport.dataset.carouselCallerRef==='DIV',
+          compactThemedControls:[prev,next].map(button=>{
+            const css=getComputedStyle(button);
+            return {
+              visualType:button.getAttribute('data-type'),
+              utilities:['font-mono','rounded-none','duration-75','arise-forced-focus','border-[var(--cp-border)]',
+                'text-[var(--cp-text)]','focus-visible:ring-[var(--cp-accent)]'].map(name=>button.classList.contains(name)),
+              radii:radii(css),
+              borderWidths:[css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
+            };
+          }),
+        };
+      })():{};
       return {
         name,selector,marker,navAttr,connected:root.isConnected,
         same:document.querySelector(selector)===root&&root.querySelector(':scope > .overflow-hidden')===viewport&&
@@ -84,7 +105,7 @@ function installDefaultCarouselObservation(cases) {
         rootTag:root.tagName,viewportTag:viewport.tagName,trackTag:track.tagName,viewportRef:viewport.dataset.carouselCallerRef,
         prevTag:prev.tagName,nextTag:next.tagName,prevType:prev.type,nextType:next.type,
         prevDisabled:prev.disabled,nextDisabled:next.disabled,prevLabel:prev.textContent.trim(),nextLabel:next.textContent.trim(),
-        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,...tacticalShape,
+        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,...tacticalShape,...compactShape,
         previousFrame:prev.classList.contains('cyber-shape-frame'),nextFrame:next.classList.contains('cyber-shape-frame'),
         ...geometry(row),api:receipt?JSON.parse(receipt):null,
         callerKey:document.getElementById(prefix+'-'+name+'-caller-key')?.textContent,
@@ -165,6 +186,18 @@ export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}
         assert.equal(control.scanline,effectsOn,label+': actual Tactical HUD scanline paint follows Effects');
       }
     }
+  }
+  if(row.marker==='compact'){
+    assert.deepEqual([row.clipPath,row.corner,row.overflow],['none','',['hidden','hidden']],label+': original plain Compact viewport');
+    assert.deepEqual(row.compactViewportRadii,['0px','0px','0px','0px'],label+': original square native viewport');
+    assert.equal(row.compactThemedControls?.length,2,label+': both native Compact Buttons remain');
+    for(const control of row.compactThemedControls){
+      assert.equal(control.visualType,'default',label+': original public Compact default Button type');
+      assert.deepEqual(control.utilities,[true,true,true,true,true,true,true],label+': original Compact mono, color and focus theme');
+      assert.deepEqual(control.radii,['0px','0px','0px','0px'],label+': actual native square Compact Buttons');
+      assert.deepEqual(control.borderWidths,['1px','1px','1px','1px'],label+': actual 1px native Compact Button border');
+    }
+    if(packed)assert.equal(row.compactCallerTrack,true,label+': outer ref with inner caller class, attributes and style');
   }
   if(packed){
     if(row.marker==='tactical'){
@@ -341,6 +374,10 @@ export function assertGalleryTacticalCarouselMotion(args){
   return assertGalleryCarouselMotion(args,{family:'tactical-hud',marker:'tactical'});
 }
 
+export function assertGalleryCompactCarouselMotion(args){
+  return assertGalleryCarouselMotion(args,{family:'compact',marker:'compact'});
+}
+
 async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health,viewport},{marker,prefix}){
   const id=suffix=>prefix+'-'+suffix;
   const refHost=marker==='tactical'?'inner track':'outer viewport';
@@ -427,13 +464,13 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
     const disconnected=await watch.snapshot();
     assert.equal(disconnected.rows.find(row=>row.name==='normal').connected,false,'actual viewport/root unmounted');
     assert.equal(disconnected.refCount,'1:1','React19 actual native '+refHost+' forwarded callback cleanup once');
-    if(marker==='tactical'){
+    if(marker==='tactical'||marker==='compact'){
       const priorWidth=await evaluate('innerWidth');
       const wide=await watch.read('static');
       try {
         await viewport(320);
         const narrow=await waitAt({...shared,name:'static',index:1,duration:35});
-        assert.ok(narrow.width<wide.width,'actual narrower Tactical HUD consumer viewport');
+        assert.ok(narrow.width<wide.width,'actual narrower '+marker+' consumer viewport');
         await move({...shared,name:'static',index:0,duration:35,nav:'previous',immediate:true});
       } finally {
         await viewport(priorWidth);
@@ -460,4 +497,8 @@ export function assertPackedPillCarouselMotion(args){
 
 export function assertPackedTacticalCarouselMotion(args){
   return assertPackedCarouselMotion(args,{marker:'tactical',prefix:'carousel-tactical-motion'});
+}
+
+export function assertPackedCompactCarouselMotion(args){
+  return assertPackedCarouselMotion(args,{marker:'compact',prefix:'carousel-compact-motion'});
 }
