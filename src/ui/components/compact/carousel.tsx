@@ -3,26 +3,30 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import * as React from 'react';
 import { CarouselContext, useEmblaCarousel, type UseEmblaCarouselType } from '../_base/carousel';
 import { Button } from './button';
+import { resolveCarouselMotionOptions, shouldJumpCarousel } from '../_base/carousel-motion';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
 type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
 
+const CompactViewportContext = React.createContext<UseEmblaCarouselType[0] | null>(null);
+
 export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   opts?: CarouselOptions;
   plugins?: CarouselPlugin;
   orientation?: 'horizontal' | 'vertical';
   setApi?: (api: CarouselApi) => void;
+  animated?: boolean;
 }
 
 const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
-  ({ orientation = 'horizontal', opts, setApi, plugins, className, children, ...props }, ref) => {
-    const [, api] = useEmblaCarousel(
-      {
+  ({ orientation = 'horizontal', opts, setApi, plugins, animated = true, className, children, ...props }, ref) => {
+    const [carouselRef, api] = useEmblaCarousel(
+      resolveCarouselMotionOptions({
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
-      },
+      }),
       plugins
     );
     const [canScrollPrev, setCanScrollPrev] = React.useState(false);
@@ -36,20 +40,30 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       setSelectedIndex(api.selectedScrollSnap());
     }, []);
 
+    const jump = React.useCallback(() => shouldJumpCarousel(
+      animated, api?.rootNode().ownerDocument.defaultView,
+    ), [animated, api]);
+
     const scrollTo = React.useCallback((index: number) => {
-      api?.scrollTo(index);
-    }, [api]);
+      api?.scrollTo(index, jump());
+    }, [api, jump]);
 
     const scrollPrev = React.useCallback(() => {
-      api?.scrollPrev();
-    }, [api]);
+      api?.scrollPrev(jump());
+    }, [api, jump]);
 
     const scrollNext = React.useCallback(() => {
-      api?.scrollNext();
-    }, [api]);
+      api?.scrollNext(jump());
+    }, [api, jump]);
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!api || event.defaultPrevented) return;
+        const target = event.target as Element;
+        // Slide content and nested carousels retain their own keyboard behavior.
+        if (target !== event.currentTarget &&
+          (!target.closest?.('[data-arise-compact-carousel-nav]') ||
+            target.closest?.('[data-arise-compact-carousel-root]') !== event.currentTarget)) return;
         if (event.key === 'ArrowLeft') {
           event.preventDefault();
           scrollPrev();
@@ -58,7 +72,7 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollNext();
         }
       },
-      [scrollPrev, scrollNext]
+      [api, scrollPrev, scrollNext]
     );
 
     React.useEffect(() => {
@@ -73,7 +87,8 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       api.on('select', onSelect);
 
       return () => {
-        api?.off('select', onSelect);
+        api.off('select', onSelect);
+        api.off('reInit', onSelect);
       };
     }, [api, onSelect]);
 
@@ -89,16 +104,19 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollTo,
         }}
       >
-        <div
-          ref={ref}
-          onKeyDown={handleKeyDown}
-          className={cn('relative', className)}
-          role="region"
-          aria-roledescription="carousel"
-          {...props}
-        >
-          {children}
-        </div>
+        <CompactViewportContext.Provider value={carouselRef}>
+          <div
+            ref={ref}
+            onKeyDown={handleKeyDown}
+            className={cn('relative', className)}
+            role="region"
+            aria-roledescription="carousel"
+            data-arise-compact-carousel-root=""
+            {...props}
+          >
+            {children}
+          </div>
+        </CompactViewportContext.Provider>
       </CarouselContext.Provider>
     );
   }
@@ -108,9 +126,18 @@ Carousel.displayName = 'Carousel';
 const CarouselContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => {
     const { orientation } = React.useContext(CarouselContext)!;
+    const carouselRef = React.useContext(CompactViewportContext);
+    const viewport = React.useRef<HTMLDivElement>(null);
+    // Compact forwards its original outer DOM ref, but keeps caller props on the inner track.
+    React.useImperativeHandle(ref, () => viewport.current!, []);
+    React.useLayoutEffect(() => {
+      if (!carouselRef || !viewport.current) return;
+      carouselRef(viewport.current);
+      return () => carouselRef(null);
+    }, [carouselRef]);
 
     return (
-      <div ref={ref} className="overflow-hidden">
+      <div ref={viewport} className="overflow-hidden">
         <div
           className={cn(
             'flex',
@@ -164,6 +191,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
         )}
         disabled={!canScrollPrev}
         onClick={scrollPrev}
+        data-arise-compact-carousel-nav="previous"
         {...props}
       >
         <ArrowLeft className="h-4 w-4" />
@@ -192,6 +220,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
         )}
         disabled={!canScrollNext}
         onClick={scrollNext}
+        data-arise-compact-carousel-nav="next"
         {...props}
       >
         <ArrowRight className="h-4 w-4" />

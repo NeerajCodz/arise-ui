@@ -11,6 +11,7 @@ import './default-carousel-native-ssr.test.tsx';
 import './angular-carousel-native-ssr.test.tsx';
 import './pill-carousel-native-ssr.test.tsx';
 import './tactical-carousel-native-ssr.test.tsx';
+import './compact-carousel-native-ssr.test.tsx';
 
 // The normal contour/range SSR suite also exercises Progress's normalized
 // values, native and opaque Slot hosts, and generated motion-marker policy.
