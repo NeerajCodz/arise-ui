@@ -64,6 +64,10 @@ export {
   type MeterValueProps, type MeterValueLabelDetails,
 } from './components/default/meter';
 export {
+  NumberInput, NumberInputControl, NumberInputDecrement, NumberInputGroup, NumberInputIncrement,
+  type NumberInputProps, type NumberInputControlProps, type NumberInputGroupProps, type NumberInputStepProps,
+} from './components/default/number-input';
+export {
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
   type ToolbarProps, type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps,
   type ToolbarLinkProps, type ToolbarSeparatorProps,

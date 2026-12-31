@@ -13,6 +13,7 @@
 @import "./ui/styles/switch-motion.css";
 @import "./ui/components/default/segmented-control.css";
 @import "./ui/components/default/meter.css";
+@import "./ui/components/default/number-input.css";
 @import "./ui/components/default/toolbar.css";
 @import "./ui/styles/handler-loading-motion.css";
 @import "./ui/styles/progress-motion.css";
