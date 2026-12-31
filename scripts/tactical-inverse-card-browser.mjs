@@ -69,6 +69,39 @@ function callerState() {
   return {rows,actions:Number(button?.dataset.hits??0),trusted:button?.dataset.trusted??null,submits:Number(form?.dataset.submits??0),formValue:form?new FormData(form).get('tactical-inverse-command'):null};
 }
 
+// Observe only on the original strict failure. No DOM, media, pointer or
+// stylesheet changes are made; the original failed witness remains required.
+function callerHoverDiagnostic(point) {
+  const host=document.getElementById('consumer-tactical-inverse-classes');
+  if(!host)return {missingHost:true};
+  const style=getComputedStyle(host),box=host.getBoundingClientRect(),hit=document.elementFromPoint(...point);
+  const queries=['(hover: hover)','(any-hover: hover)','(pointer: fine)','(any-pointer: fine)',
+    '(hover: none)','(pointer: none)','(forced-colors: active)','(prefers-reduced-motion: reduce)'];
+  const hoverRules=[];let inaccessibleSheets=0;
+  function scan(rules,parents=[]) {
+    for(const rule of rules) {
+      const name=rule.constructor.name,query=rule.conditionText;
+      const condition=typeof query==='string'?{name,query,matches:name==='CSSMediaRule'?matchMedia(query).matches:name==='CSSSupportsRule'?CSS.supports(query):null}:null;
+      const text=rule.cssText;
+      if((rule.selectorText||condition)&&/fedcba|254,\s*220,\s*186/i.test(text)&&hoverRules.length<12) {
+        let matches=false;try{matches=host.matches(rule.selectorText);}catch{}
+        const contexts=[...parents,...(condition?[condition]:[])];
+        hoverRules.push({selector:rule.selectorText??null,matches,contexts,rule:text.slice(0,360)});
+      }
+      if(rule.cssRules&&hoverRules.length<12)scan(rule.cssRules,[...parents,...(condition?[condition]:[])]);
+    }
+  }
+  for(const sheet of document.styleSheets) {
+    try{scan(sheet.cssRules);}catch{inaccessibleSheets++;}
+  }
+  return {connected:host.isConnected,tag:host.tagName,hover:host.matches(':hover'),ownsPoint:!!hit&&host.contains(hit),
+    hit:hit?{id:hit.id,tag:hit.tagName}:null,classes:host.className,fill:style.backgroundColor,ink:style.color,
+    box:[box.left,box.top,box.right,box.bottom],point,viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],
+    media:Object.fromEntries(queries.map(query=>[query,matchMedia(query).matches])),
+    animations:host.getAnimations().map(a=>({state:a.playState,pending:a.pending,timing:a.effect?.getComputedTiming()})),
+    hoverRules,inaccessibleSheets};
+}
+
 export async function assertPackedTacticalInverseInk(api) {
   const prior=await api.evaluate('({width:innerWidth,x:scrollX,y:scrollY,id:document.activeElement?.id,forced:matchMedia("(forced-colors: active)").matches,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches})');
   const media=(forced,reduced)=>api.send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:forced?'active':'none'},{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]});
@@ -112,7 +145,20 @@ export async function assertPackedTacticalInverseInk(api) {
       assert.deepEqual([classes.tag,classes.ref,classes.role,classes.fill,classes.ink,classes.hover],['DIV','DIV','button','rgb(171, 205, 239)','rgb(18, 52, 86)',false]);
       assert.ok(classes.className.includes('hover:bg-[#fedcba]')&&classes.className.includes('text-lg'));
       await scroll(selector('classes'));const visible=(await call()).rows[0];await move(visible.point);
-      await api.poll('caller inverse hover paint wins',async()=>{const s=(await call()).rows[0];return s.hover&&s.fill==='rgb(254, 220, 186)'&&s.ink===classes.ink?s:null;},api.health);await move();
+      try {
+        await api.poll('caller inverse hover paint wins',async()=>{const s=(await call()).rows[0];return s.hover&&s.fill==='rgb(254, 220, 186)'&&s.ink===classes.ink?s:null;},api.health);
+      } catch (error) {
+        if(String(error?.message).startsWith('Timed out: caller inverse hover paint wins')) {
+          try {
+            const observed=await api.evaluate('('+callerHoverDiagnostic.toString()+')('+JSON.stringify(visible.point)+')');
+            console.log('DIAGNOSTIC: original caller inverse hover failure '+JSON.stringify({width,beforeMove:visible,expected:{hover:true,fill:'rgb(254, 220, 186)',ink:classes.ink},observed}));
+          } catch (diagnosticError) {
+            console.log('DIAGNOSTIC: caller inverse hover snapshot unavailable '+String(diagnosticError));
+          }
+        }
+        throw error;
+      }
+      await move();
       assert.deepEqual([inline.tag,inline.ref,inline.role,inline.fill,inline.ink],['DIV','DIV',null,'rgb(210, 220, 230)','rgb(12, 34, 56)']);
       assert.deepEqual([slot.tag,slot.ref,slot.childRef,slot.role,slot.fill,slot.ink,slot.border,slot.child],['SECTION','SECTION','SECTION',null,'rgb(119, 136, 153)','rgb(51, 68, 85)','3px','BUTTON']);
       assert.ok(slot.className.includes('text-[#253746]')&&slot.className.includes('font-bold'));
