@@ -77,3 +77,26 @@ test('Pill Carousel oracle requires its original rounded outline, not an Angular
   ]) assert.throws(()=>assertDefaultCarouselSample({...pill,...changes},1,{packed:true,duration:35}));
   assert.doesNotThrow(()=>assertDefaultCarouselSample({...pill,rootRem:20,cornerRadii:['35px','35px','35px','35px']},1,{packed:true,duration:35}));
 });
+
+test('Tactical HUD Carousel oracle preserves the original unclipped viewport, inner track ownership and actual bracket controls',()=>{
+  const control={visualType:'default',utilities:[true,true,true,true],brackets:12,renderedBrackets:12,scanline:true};
+  const tactical={...row(1),marker:'tactical',clipPath:'none',corner:'16px',overflow:['hidden','hidden'],viewportRef:undefined,
+    trackRef:'DIV',tacticalCallerTrack:true,forced:false,tacticalEffects:'true',tacticalThemedControls:[control,control]};
+  assert.doesNotThrow(()=>assertDefaultCarouselSample(tactical,1,{packed:true,duration:35}));
+  for(const changes of [
+    {clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},{corner:'0px'},{overflow:['visible','hidden']},
+    {viewportRef:'DIV'},{trackRef:'SPAN'},{tacticalCallerTrack:false},{tacticalEffects:'false'},
+    {tacticalThemedControls:[control,{...control,visualType:'outline'}]},
+    {tacticalThemedControls:[control,{...control,brackets:4}]},
+    {tacticalThemedControls:[control,{...control,renderedBrackets:0}]},
+    {tacticalThemedControls:[control,{...control,scanline:false}]},
+    {tacticalThemedControls:[control,{...control,utilities:[true,true,false,true]}]},
+  ]) assert.throws(()=>assertDefaultCarouselSample({...tactical,...changes},1,{packed:true,duration:35}));
+  const quiet={...control,utilities:[true,true,true,false],scanline:false};
+  const gallery={...tactical,tacticalEffects:'false',tacticalThemedControls:[quiet,quiet]};
+  assert.doesNotThrow(()=>assertDefaultCarouselSample(gallery,1));
+  assert.throws(()=>assertDefaultCarouselSample({...gallery,tacticalThemedControls:[quiet,control]},1),/Effects-controlled/);
+  assert.throws(()=>assertDefaultCarouselSample({...gallery,tacticalThemedControls:[quiet,{...quiet,scanline:true}]},1),/follows Effects/);
+  const forced={...control,renderedBrackets:0};
+  assert.doesNotThrow(()=>assertDefaultCarouselSample({...tactical,forced:true,tacticalThemedControls:[forced,forced]},1,{packed:true,duration:35}));
+});

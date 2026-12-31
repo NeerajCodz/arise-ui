@@ -1,0 +1,12 @@
+@layer components {
+  :where(.arise-ghost-card:focus-within) {
+    outline: 2px solid var(--df-ring, #f1f7ff);
+    outline-offset: 2px;
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-ghost-card:focus-within) {
+      outline-color: Highlight;
+    }
+  }
+}

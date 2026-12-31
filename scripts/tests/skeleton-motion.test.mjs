@@ -4,6 +4,7 @@ import test from 'node:test';
 import './default-carousel-motion.test.mjs';
 import './angular-carousel-motion.test.mjs';
 import './pill-carousel-motion.test.mjs';
+import './tactical-carousel-motion.test.mjs';
 import './default-carousel-browser.test.mjs';
 // Register the related range-motion source and browser-oracle contracts in
 // the existing normal CI motion source suite; the browser tests remain real

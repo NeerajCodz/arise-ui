@@ -9,8 +9,11 @@ const Card = React.forwardRef<
 >(({ className, effects = "on", ...props }, ref) => (
   <div
     ref={ref}
-    className={cn(ghostEffectsClass(effects), 
-      "rounded-sm border border-transparent bg-transparent text-[var(--gh-text)] transition-all hover:bg-[var(--gh-surface)] hover:border-[var(--gh-border)]",
+    className={cn(
+      "arise-ghost-card",
+      ghostEffectsClass(effects),
+      "rounded-sm border border-transparent bg-transparent text-[var(--gh-text)] hover:bg-[var(--gh-surface)] hover:border-[var(--gh-border)]",
+      effects !== "off" && "motion-reduce:transition-none forced-colors:transition-none",
       className
     )}
     {...props}
