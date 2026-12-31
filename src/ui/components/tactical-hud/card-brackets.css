@@ -77,6 +77,17 @@
   transform: translateY(-50%);
 }
 
+/* Only default physical marks borrow the card surface's contrast role.
+ * The raw family token remains the fallback; the outline path is unchanged.
+ * Keep specificity equal to the original forced-color CanvasText rules. */
+.arise-tactical-card-default-bracket > [data-tactical-corner] {
+  border-color: var(--th-card-default-bracket, var(--th-bracket));
+}
+
+.arise-tactical-card-default-pip > [data-tactical-pip] {
+  background-color: var(--th-card-default-pip, var(--th-pip));
+}
+
 .arise-tactical-card-brackets:focus-visible {
   outline: 2px solid var(--df-ring, var(--th-bracket));
   outline-offset: 2px;

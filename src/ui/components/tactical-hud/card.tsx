@@ -13,7 +13,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
   switch (visualType) {
     case 'default':
       // No border, handled by bracketsStyle
-      return 'bg-[var(--th-surface)]/80 text-[var(--th-primary)] shadow-sm';
+      return ''; // stock default paint is paired without overriding caller colors
     case 'solid':
       return 'bg-[var(--th-surface)] border border-[var(--th-primary)] text-[var(--th-primary)]';
     case 'outline':
@@ -51,17 +51,18 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
 
 const inverseFill = 'bg-[color:var(--th-primary)]';
 const inverseInk = 'text-[color:var(--df-accent-foreground,var(--th-bg))]';
-const inversePaint = `${inverseFill} ${inverseInk}`;
+const defaultFill = 'bg-[color:var(--th-surface)]/80';
+const defaultInk = 'text-[color:var(--th-card-default-foreground,var(--th-primary))]';
 
-function tacticalInversePaint(className?: string, child?: React.ReactNode) {
+function tacticalCardPaint(fill: string, ink: string, className?: string, child?: React.ReactNode) {
   const childClass = React.isValidElement<{ className?: string }>(child) ? child.props.className : undefined;
   const caller = [className, childClass].filter((value): value is string => typeof value === 'string')
     .join(' ').split(/\s+/).filter(Boolean).map(token => token.replace(/^!|!$/g, ''));
-  const surviving = new Set(twMerge(inversePaint, caller.join(' ')).split(/\s+/));
+  const surviving = new Set(twMerge(`${fill} ${ink}`, caller.join(' ')).split(/\s+/));
   // Resolve only our two base color utilities. Never merge or rewrite any
   // caller geometry, variant utility, or original native Slot child class.
-  return [inverseFill, inverseInk].filter(token => {
-    const arbitrary = token === inverseFill ? /^\[background(?:-color)?:.+\]$/ : /^\[color:.+\]$/;
+  return [fill, ink].filter(token => {
+    const arbitrary = token === fill ? /^\[background(?:-color)?:.+\]$/ : /^\[color:.+\]$/;
     return surviving.has(token) && !caller.some(c => c === token || arbitrary.test(c));
   }).join(' ');
 }
@@ -106,10 +107,11 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         className={cn(tacticalHudEffectsClass(effects),
           'transition-all duration-400 relative font-sans',
           getVisualTypeStyles(type),
-          type === 'inverse' && tacticalInversePaint(className, asChild ? children : undefined),
+          type === 'default' && cn(tacticalCardPaint(defaultFill, defaultInk, className, asChild ? children : undefined), 'shadow-sm'),
+          type === 'inverse' && tacticalCardPaint(inverseFill, inverseInk, className, asChild ? children : undefined),
           getSizeStyles(size),
-          clickable && (type === 'inverse'
-            // Fading an opaque accent to 5% would unpair the inherited ink.
+          clickable && (type === 'inverse' || type === 'default'
+            // Do not fade a paired surface to 5% accent on hover.
             // Keep the native fill and caller hover utilities in control.
             ? 'cursor-pointer active:scale-[0.99]'
             : 'cursor-pointer hover:bg-[var(--th-primary)]/5 active:scale-[0.99]'),
@@ -122,7 +124,9 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
             boundary; the optional decorations alone may enter or leave. */}
         {asChild || props.dangerouslySetInnerHTML ? children : <>
           {children}
-          {separateMarks && <span aria-hidden="true" className="arise-tactical-card-markings">
+          {separateMarks && <span aria-hidden="true" className={cn('arise-tactical-card-markings',
+            type === 'default' && !Object.hasOwn(style ?? {}, '--th-bracket') && 'arise-tactical-card-default-bracket',
+            type === 'default' && !Object.hasOwn(style ?? {}, '--th-pip') && 'arise-tactical-card-default-pip')}>
             {corners.map(corner => <span key={corner} data-tactical-corner={corner} />)}
             {type === 'default' && pips.map(pip => <span key={pip} data-tactical-pip={pip} />)}
           </span>}

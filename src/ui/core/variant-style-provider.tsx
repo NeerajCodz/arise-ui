@@ -49,6 +49,64 @@ function neonChoiceSurfaceInk(surface: string, preferred: string): string {
   return accentInk(surface);
 }
 
+// Tactical default Cards own an 80% surface, not the entire document. These
+// samples are the bundled dark canvas, plain gallery and brightest cyan grid
+// crossing. Do not infer contrast on arbitrary or translucent backings.
+const tacticalCardBackings = [[10, 14, 20], [28, 28, 34], [25, 49, 59]] as const;
+
+function tacticalCardRgbHex(rgb: readonly number[]): string {
+  return '#' + rgb.map(value => Math.round(value).toString(16).padStart(2, '0')).join('');
+}
+
+function tacticalCardMarkHex(value: string): string | undefined {
+  if (luminanceOfOpaqueHex(value) !== undefined) return value;
+  // The existing family markers are stored as normalized opaque HSL tokens.
+  const match = /^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/.exec(value);
+  if (!match) return undefined;
+  const [, hue, saturation, lightness] = match.map(Number);
+  const s = saturation / 100, l = lightness / 100;
+  if (s > 1 || l > 1) return undefined;
+  const a = s * Math.min(l, 1 - l);
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return tacticalCardRgbHex([channel(0), channel(8), channel(4)]);
+}
+
+function tacticalDefaultCardColors(surface: string, preferred: string, text: string, bracket: string, pip: string) {
+  // A guaranteed-invalid custom-property value delegates to the existing
+  // caller-resolvable token in CSS, including when providers change role.
+  const inherit = 'initial';
+  if (luminanceOfOpaqueHex(surface) === undefined) return {
+    '--th-card-default-foreground': inherit,
+    '--th-card-default-bracket': inherit,
+    '--th-card-default-pip': inherit,
+  };
+  const hex = surface.trim().replace(/^#/, '');
+  const rgb = [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16));
+  const fills = tacticalCardBackings.map(back => luminanceOfOpaqueHex(
+    tacticalCardRgbHex(rgb.map((channel, index) => channel * .8 + back[index] * .2)),
+  )!);
+  const minContrast = (paint: string) => {
+    const value = luminanceOfOpaqueHex(paint);
+    return value === undefined ? 0 : Math.min(...fills.map(fill => contrastRatio(value, fill)));
+  };
+  const neutral = minContrast('#000000') >= minContrast('#ffffff') ? '#000000' : '#ffffff';
+  const ink = [preferred, text].find(paint => minContrast(paint) >= 4.5) ?? neutral;
+  const marker = (paint: string) => {
+    const known = tacticalCardMarkHex(paint);
+    // Keep stock green whenever it already works; only a failed opaque
+    // stock marker borrows the proven card foreground, not a broad palette.
+    return known && minContrast(known) < 3 ? ink : inherit;
+  };
+  return {
+    '--th-card-default-foreground': ink,
+    '--th-card-default-bracket': marker(bracket),
+    '--th-card-default-pip': marker(pip),
+  };
+}
+
 function focusRingColor(preferred: readonly (string | undefined)[], adjacentSurfaces: readonly string[]): string {
   const adjacent = adjacentSurfaces
     .map(luminanceOfOpaqueHex)
@@ -132,6 +190,8 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
     [prefixed('destructive')]: destructive.accent?.primary || destructive.base || '#ef4444',
     [prefixed('danger')]: destructive.accent?.primary || destructive.base || '#ef4444',
     [prefixed('critical')]: destructive.accent?.primary || destructive.base || '#ef4444',
+    ...(tokenPrefix === 'th' ? tacticalDefaultCardColors(surface, accentPrimary, text,
+      versionVariables['--th-bracket'], versionVariables['--th-pip']) : {}),
     // Keep the full accent/surface colors and existing aliases untouched:
     // the choice indicator and selected tab text need separate foregrounds.
     // Translucent variants retain their authored text; we do not claim
