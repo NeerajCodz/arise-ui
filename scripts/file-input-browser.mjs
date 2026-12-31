@@ -94,7 +94,8 @@ export async function assertFileInputBrowser({ send, evaluate, click, viewport, 
   const content = id => evaluate('document.getElementById(' + JSON.stringify(id) + ')?.textContent');
   const key = async (key, code, native) => {
     const event = { key, code, nativeVirtualKeyCode: native, windowsVirtualKeyCode: native };
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...event });
+    const text = key === 'Enter' ? '\r' : undefined;
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, ...(text === undefined ? {} : { text, unmodifiedText: text }) });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
   };
   const media = async forced => {
