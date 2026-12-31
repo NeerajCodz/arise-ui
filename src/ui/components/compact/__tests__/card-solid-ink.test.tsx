@@ -102,3 +102,16 @@ test('locked Tailwind compiles the same Compact native accent fill/edge and inde
   assert.match(css,/background-color: var\(--cp-accent\)/);assert.match(css,/border-color: var\(--cp-accent\)/);assert.match(css,/border-width: 1px/);
   assert.match(css,/color: var\(--df-accent-foreground\)/);assert.ok(!classes(html).split(/\s+/).includes('text-[var(--cp-accent)]'));
 });
+
+test('Compact actual solid silhouette oracle requires all native corners/edges, same accent fill, clear surroundings and exact restoration',async()=>{
+  const {compactSolidProbes,assertCompactSolidPixels}=await import('../../../../../scripts/compact-card-ink-browser.mjs');
+  const probes=compactSolidProbes([20,30,220,130]),fill=[100,116,139,255],back=[28,28,34];
+  const quiet=probes.map(p=>p.points.map(()=>back.slice())),natural=probes.map(p=>p.points.map(()=>p.kind==='clear'?back.slice():fill.slice(0,3)));
+  const result=assertCompactSolidPixels(probes,natural,quiet,structuredClone(natural),fill);
+  assert.equal(result.joins,4);assert.deepEqual(result.backing,fill.slice(0,3));assert.ok(result.minVisibleDelta>=12);
+  const corner=probes.findIndex(p=>p.kind==='join'),gap=structuredClone(natural);gap[corner]=quiet[corner].map(v=>v.slice());
+  assert.throws(()=>assertCompactSolidPixels(probes,gap,quiet,structuredClone(gap),fill),/gap/);
+  const clear=probes.findIndex(p=>p.kind==='clear'),wrong=structuredClone(natural);wrong[clear][0]=fill.slice(0,3);
+  assert.throws(()=>assertCompactSolidPixels(probes,wrong,quiet,structuredClone(wrong),fill),/unexpected/);
+  const restored=structuredClone(natural);restored[corner][0][0]++;assert.throws(()=>assertCompactSolidPixels(probes,natural,quiet,restored,fill),/restored/);
+});
