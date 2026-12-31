@@ -18,7 +18,31 @@ import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.m
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 import { assertCardSequentialTabReceipt, withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
 
+import { categories, showcaseSearchAliases, filterShowcaseCategories } from '../src/pages/showcases/showcase-index-filter.ts';
+
 const origin = 'http://127.0.0.1:4173';
+
+test('Vercel discovery returns only existing canonical lab directories', () => {
+  const routes = query => filterShowcaseCategories(categories, query, showcaseSearchAliases)
+    .flatMap(category => category.components.map(component => '/ui/' + component.slug));
+  const canonical = routes('');
+  assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/progress'];
+  for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
+  assert.deepEqual(routes('Vercel'), vercelRoutes);
+  assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
+  for (const [query, route] of [
+    ['Operations Toolbar', '/ui/button-group'],
+    ['Resource Quantity Lab', '/ui/input'],
+    ['Number Input', '/ui/input'],
+    ['Local Manifest Picker', '/ui/input'],
+    ['Vercel File Input', '/ui/input'],
+    ['Resource Meter Lab', '/ui/progress'],
+    ['Field Controls Lab', '/ui/toggle-group'],
+    ['Field Controls', '/ui/toggle-group'],
+    ['System', '/ui/system'],
+  ]) assert.deepEqual(routes(query), [route], query);
+});
 
 // The strict-port preview's own stdout must announce this exact origin before
 // any readiness request. Never mistake an existing process for our test server.
@@ -1615,6 +1639,21 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       // Reuse the characterized native Enter keydown/keypress protocol.
       for (const event of nativeButtonKeyEvents('Enter')) await send('Input.dispatchKeyEvent',event);
     }
+    async function focusedAliasTarget(route) {
+      assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),route);
+      await evaluate('document.activeElement.scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const target=await evaluate(`(() => {
+        const link=document.activeElement, r=link.getBoundingClientRect(), note=link.querySelector('span span');
+        const caption=note.getBoundingClientRect();
+        return {label:note.textContent,focus:link.matches(':focus-visible'), hit:link.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
+          fits:r.left>=-1&&r.right<=document.documentElement.clientWidth+1&&r.height>=44&&
+            caption.left>=r.left-1&&caption.right<=r.right+1&&caption.top>=r.top-1&&caption.bottom<=r.bottom+1};
+      })()`);
+      const {label,...usable}=target;
+      assert.deepEqual(usable,{focus:true,hit:true,fits:true},route+' explanatory alias must fit and keep its native link usable');
+      return label;
+    }
     for(const [width,forced,indexPath] of [[1440,false,'/ui'],[320,true,'/showcases']]) {
       await viewport(width);
       await setMedia(forced,forced);
@@ -1660,9 +1699,36 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Discover the integrated lab through its existing Toggle Group entry
-      // on both index aliases. A search alias does not add a catalog route.
-      const alias=forced?'Field Controls':'Vercel';
+      // The broad alias exposes four existing routes, not five new cards:
+      // both Input labs belong to one canonical Input entry.
+      const genericAlias='Vercel';
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/progress'];
+      const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
+      assert.ok(!generic.errorText,generic.errorText);
+      await checkSearch(indexPath,genericAlias,4,genericRoutes);
+
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'generic search input did not receive native keyboard focus');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      for(const route of genericRoutes){
+        await tab();
+        const label=await focusedAliasTarget(route);
+        assert.match(label,/Includes Vercel UI SDK/);
+        for(const lab of ({
+          '/ui/button-group':['Operations Toolbar'],
+          '/ui/toggle-group':['Field Controls Lab'],
+          '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
+          '/ui/progress':['Resource Meter Lab'],
+        })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
+      }
+      console.log('PASS: '+width+'px Vercel discovery exposes four canonical usable routes and all five labs');
+
+      // Narrow Field Controls remains a sole original Toggle Group link,
+      // with the same trusted-key/route/return-focus witness.
+      const alias='Field Controls';
       const openedLabAlias=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(alias)+'&keep=1#catalog'});
       assert.ok(!openedLabAlias.errorText,openedLabAlias.errorText);
       await checkSearch(indexPath,alias,1,['/ui/toggle-group']);
@@ -1677,17 +1743,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       await tab();
       assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
       await tab();
-      assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),'/ui/toggle-group');
-      await evaluate('document.activeElement.scrollIntoView({block:"center",behavior:"instant"})');
-      await settle();
-      const aliasTarget=await evaluate(`(() => {
-        const link=document.activeElement, r=link.getBoundingClientRect();
-        const caption=link.querySelector('span span').getBoundingClientRect();
-        return {focus:link.matches(':focus-visible'), hit:link.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
-          fits:r.left>=-1&&r.right<=document.documentElement.clientWidth+1&&r.height>=44&&
-            caption.left>=r.left-1&&caption.right<=r.right+1&&caption.top>=r.top-1&&caption.bottom<=r.bottom+1};
-      })()`);
-      assert.deepEqual(aliasTarget,{focus:true,hit:true,fits:true},'the explanatory alias must fit and leave its one native link usable');
+      await focusedAliasTarget('/ui/toggle-group');
 
       if(!forced) {
         // Start from the actual result route, then use the page's in-document
