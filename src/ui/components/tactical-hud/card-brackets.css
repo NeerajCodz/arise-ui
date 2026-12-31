@@ -77,6 +77,21 @@
   transform: translateY(-50%);
 }
 
+/* Adapt the provider's stock values only. An independently cascaded raw
+ * token (or a browser without style queries) retains the original marker.
+ * Compare provider values rather than color literals, which minifiers can rewrite. */
+@container style(--th-bracket: var(--_arise-tactical-stock-bracket)) {
+  .arise-tactical-card-default-bracket > [data-tactical-corner] {
+    border-color: var(--th-card-default-bracket, var(--th-bracket));
+  }
+}
+
+@container style(--th-pip: var(--_arise-tactical-stock-pip)) {
+  .arise-tactical-card-default-pip > [data-tactical-pip] {
+    background-color: var(--th-card-default-pip, var(--th-pip));
+  }
+}
+
 .arise-tactical-card-brackets:focus-visible {
   outline: 2px solid var(--df-ring, var(--th-bracket));
   outline-offset: 2px;

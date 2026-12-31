@@ -7,7 +7,14 @@ test('panel families only read declared or provider-generated family tokens', ()
   const loader = read('src/ui/core/version-token-loader.ts');
   const block = loader.split('const prefixes: Record<KnownVersion, string> = {')[1].split('};')[0];
   const prefixes = [...block.matchAll(/(?:'([^']+)'|(\w+)):\s*'([^']+)'/g)].map(m => [m[1] || m[2], m[3]]);
-  const generated = [...read('src/ui/core/variant-style-provider.tsx').matchAll(/\[prefixed\('([^']+)'\)\]/g)].map(m=>m[1]);
+  const provider = read('src/ui/core/variant-style-provider.tsx');
+  const generated = [...provider.matchAll(/\[prefixed\('([^']+)'\)\]/g)].map(m=>m[1]);
+  const tacticalDefaultCard = provider.match(/\nfunction tacticalDefaultCardColors\([\s\S]*?(?=\nfunction )/)?.[0];
+  assert.ok(tacticalDefaultCard, 'Tactical default Card must declare its own provider aliases');
+  assert.match(provider, /\.\.\.\(\s*tokenPrefix\s*===\s*'th'\s*\?\s*tacticalDefaultCardColors\([^)]*\)\s*:\s*\{\s*\}\s*\)/);
+  assert.equal((provider.match(/\btacticalDefaultCardColors\s*\(/g) ?? []).length, 2, 'only the Tactical route may call its default Card provider');
+  const tacticalAliases = [...new Set([...tacticalDefaultCard.matchAll(/^\s*'(--th-card-default-[\w-]+)':/gm)].map(m=>m[1]))];
+  assert.deepEqual(tacticalAliases.sort(), ['--th-card-default-bracket', '--th-card-default-foreground', '--th-card-default-pip']);
   const map = { background:'bg', 'text-primary':'text', 'text-secondary':'text-dim', 'text-muted':'text-dim' };
   const components = 'card alert badge item accordion progress skeleton spinner calendar aspect-ratio chart carousel table data-table sidebar collapsible scroll-area pagination breadcrumb'.split(' ');
   let count=0;
@@ -17,6 +24,7 @@ test('panel families only read declared or provider-generated family tokens', ()
     const raw = cfg.theme ?? cfg.tokens?.colors ?? cfg;
     const known = new Set(Object.entries(raw).filter(([,v])=>typeof v==='string').map(([k])=>k.startsWith('--')?k:`--${prefix}-${map[k]??k}`));
     for(const alias of generated) known.add(`--${prefix}-${alias}`);
+    if (version === 'tactical-hud') for (const alias of tacticalAliases) known.add(alias);
     for(const component of components) {
       const source=read(`src/ui/components/${version}/${component}.tsx`);
       for(const m of source.matchAll(new RegExp('(?:var)?\\((--'+prefix+'-[\\w-]+)','g'))) assert.ok(known.has(m[1]),`${version}/${component}: ${m[1]}`);
