@@ -452,7 +452,9 @@ async function main() {
     const preview=await fetch(origin+'/',{signal:AbortSignal.timeout(1000),redirect:'error'});
     assert.equal(preview.status,200,'Consumer static server not serving verified index');
     assert.deepEqual(Buffer.from(await preview.arrayBuffer()),fixture.assets.get('index.html'),'Consumer static index differs from receipt');
-    browser=launch(chrome,['--headless=new','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',
+    // Model the same desktop mouse capabilities as the real System browser
+    // gate. A 320px viewport here is responsive desktop, not touch emulation.
+    browser=launch(chrome,['--headless=new','--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',
       '--user-data-dir='+path.join(scratch,'profile'),'--no-first-run','--no-default-browser-check',
       '--disable-background-networking','--disable-dev-shm-usage','about:blank'],fixture.root,env);
     const port=await poll('allocated Chrome DevTools port',async()=>portFrom(await readFile(path.join(scratch,'profile','DevToolsActivePort'),'utf8')),browser.check);

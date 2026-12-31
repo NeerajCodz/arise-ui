@@ -126,6 +126,8 @@ export async function assertPackedTacticalInverseInk(api) {
     await media(false,false);
     for(const width of [1440,320]){
       await api.viewport(width);await move();
+      const desktop=await api.evaluate('({hover:matchMedia("(hover: hover)").matches,pointer:matchMedia("(pointer: fine)").matches})');
+      assert.deepEqual(desktop,{hover:true,pointer:true},width+'px installed responsive desktop hover/fine pointer capabilities');
       for(const [variant,fill,ink] of cases){
         const id=selector(variant);await scroll(id);
         // A previous scroll can put content underneath an unchanged mouse.
