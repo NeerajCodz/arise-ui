@@ -1,13 +1,18 @@
 'use client';
 
-import { createContext, useContext, type ComponentPropsWithRef } from 'react';
+import {
+  createContext, useCallback, useContext, useLayoutEffect, useRef, useState,
+  type ComponentPropsWithRef,
+} from 'react';
 import {
   NumberInput as VendorNumberInput,
   NumberInputControl as VendorControl,
   NumberInputDecrement as VendorDecrement,
   NumberInputGroup as VendorGroup,
   NumberInputIncrement as VendorIncrement,
+  createNumberInputController,
 } from '@ui-sdk/react/number-input';
+import { isNumberInputReading, reconcileNumberInputReading } from './number-input-range';
 
 const fixedHostKeys = [
   'render', 'class', 'role', 'tabIndex', 'tabindex', 'contentEditable', 'contenteditable',
@@ -79,8 +84,7 @@ function assertRange({ min, max, step, value, defaultValue }: Options) {
     throw new RangeError('NumberInput requires finite ordered bounds and a finite positive step');
   }
   for (const reading of [value, defaultValue]) {
-    if (reading != null && (!Number.isFinite(reading) ||
-      (min !== undefined && reading < min) || (max !== undefined && reading > max))) {
+    if (!isNumberInputReading(reading, { min, max })) {
       throw new RangeError('NumberInput readings must be null or finite and within the supplied bounds');
     }
   }
@@ -91,10 +95,38 @@ function NumberInputRoot({
   form, required, disabled, readOnly, className, children, ...props
 }: NumberInputProps) {
   assertRange({ min, max, step, value, defaultValue });
+  const [controller] = useState(createNumberInputController);
+  const reconciling = useRef(false);
+  const liveBounds = useRef({ min, max });
+
+  const change = useCallback<NonNullable<Options['onValueChange']>>((next, details) => {
+    if (!isNumberInputReading(next, { min, max })) {
+      details.cancel();
+      return;
+    }
+    if (reconciling.current) return;
+    onValueChange?.(next, details);
+    // A caller can synchronously tighten bounds in its callback.
+    if (!isNumberInputReading(next, liveBounds.current)) details.cancel();
+  }, [min, max, onValueChange]);
+
+  useLayoutEffect(() => {
+    liveBounds.current = { min, max };
+    if (value !== undefined) return; // The caller remains the controlled owner.
+    reconciling.current = true;
+    try {
+      // Runs after the vendor has applied the limits to the same native owner.
+      // This repairs raw form state, without inventing a caller edit or commit.
+      reconcileNumberInputReading(controller, liveBounds.current);
+    } finally {
+      reconciling.current = false;
+    }
+  }, [controller, min, max, value]);
+
   return <NumberInputForm.Provider value={form}>
     <VendorNumberInput {...nativeProps(props, 'root')}
       className={skin('arise-number-input', className)} value={value} defaultValue={defaultValue}
-      min={min} max={max} step={step} locale={locale} format={format} onValueChange={onValueChange}
+      min={min} max={max} step={step} locale={locale} format={format} controller={controller} onValueChange={change}
       onValueCommit={onValueCommit} name={name} form={form} required={required} disabled={disabled}
       readOnly={readOnly}>
       {children}

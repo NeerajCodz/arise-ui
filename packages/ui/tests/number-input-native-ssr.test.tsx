@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createNumberInputController, numberInput as lockedNumberInput } from '@ui-sdk/core/number-input';
+import { attrs, keep, release } from '@ui-sdk/core/renderer';
 import * as Public from '@arise-ui/ui';
+import { isNumberInputReading, reconcileNumberInputReading } from '../../../src/ui/components/default/number-input-range';
 
 function findSlot(markup: string, slot: string) {
   const tag = markup.match(/<\w+\b[^>]*>/g)?.find(part => part.includes('data-slot="' + slot + '"'));
@@ -144,5 +147,69 @@ test('nonfinite, out-of-range and inverted explicit quantities cannot reach nati
     { step: 0 }, { step: -1 }, { step: Infinity }, { min: -Number.MAX_VALUE, max: Number.MAX_VALUE },
   ]) {
     assert.throws(() => renderToStaticMarkup(<Input name="quantity" {...props}><Parts /></Input>), RangeError);
+  }
+});
+
+const arrowUp = () => Object.assign(new Event('keydown', { cancelable: true }), {
+  key: 'ArrowUp', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
+}) as KeyboardEvent;
+
+test('locked native ownership normalizes an uncontrolled value after its bounds narrow', () => {
+  const controller = createNumberInputController();
+  let max = 10;
+  const options = {
+    id: 'bounded-quantity', name: 'quantity', defaultValue: 2, min: 0, max, step: 1,
+    format: { maximumFractionDigits: 2 }, controller,
+    onValueChange: (reading: number | null, details: { cancel(): void }) => {
+      if (!isNumberInputReading(reading, { min: 0, max })) details.cancel();
+    },
+  };
+  const primitive = lockedNumberInput(options);
+  keep(primitive);
+  const raw = () => attrs(primitive.part('hidden-input')).value;
+  try {
+    for (let i = 0; i < 6; i++) primitive.api.internal.keydown(arrowUp());
+    assert.equal(raw(), '8');
+    primitive.setOptions({ ...options, max: max = 4 });
+    assert.equal(raw(), '8', 'locked vendor retains stale raw state before the facade reconciles');
+    reconcileNumberInputReading(controller, { min: 0, max });
+    assert.equal(raw(), '4');
+    assert.equal(primitive.get().text, '4');
+    primitive.api.internal.reset();
+    assert.equal(raw(), '2');
+
+    // This is a finite step, but grid arithmetic no longer represents a finite
+    // step count. Keep the native empty state rather than submit stale data.
+    primitive.setOptions({ ...options, max: max = 10 });
+    for (let i = 0; i < 6; i++) primitive.api.internal.keydown(arrowUp());
+    assert.equal(raw(), '8');
+    primitive.setOptions({ ...options, max: max = 4, step: 1e-310 });
+    reconcileNumberInputReading(controller, { min: 0, max });
+    assert.equal(raw(), '');
+    assert.equal(primitive.get().text, '');
+  } finally {
+    release(primitive);
+    primitive.destroy();
+  }
+});
+
+test('locked native step overflow can be vetoed before its hidden raw value changes', () => {
+  const options = { id: 'overflow-quantity', name: 'quantity', defaultValue: 1e308, step: 1e308 };
+  const unguarded = lockedNumberInput(options);
+  const guarded = lockedNumberInput({
+    ...options,
+    onValueChange: (reading, details) => {
+      if (!isNumberInputReading(reading, {})) details.cancel();
+    },
+  });
+  try {
+    unguarded.api.internal.keydown(arrowUp());
+    assert.equal(attrs(unguarded.part('hidden-input')).value, 'Infinity');
+    guarded.api.internal.keydown(arrowUp());
+    assert.equal(attrs(guarded.part('hidden-input')).value, '1e+308');
+    assert.equal(guarded.get().value, 1e308);
+  } finally {
+    unguarded.destroy();
+    guarded.destroy();
   }
 });
