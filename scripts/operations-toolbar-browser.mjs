@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 
 function captureToolbar() {
   const by=suffix=>document.getElementById('op-toolbar-'+suffix);
-  const ids=['horizontal','group','inspect','blocked','skip','separator','query','guide','locked-group','locked','locked-link','locked-input',
+  const ids=['horizontal','group','inspect','blocked','skip','separator','query','guide','locked-group','locked','locked-link','locked-input','visibility-continue',
     'vertical','up','down','vertical-separator','rtl','rtl-first','rtl-second'];
   if(ids.some(id=>!by(id)))return null;
   const parts={};
   for(const id of ids){
     const n=by(id),s=getComputedStyle(n),box=n.getBoundingClientRect();
     parts[id]={tag:n.tagName,role:n.getAttribute('role'),type:n.getAttribute('type'),href:n.getAttribute('href'),
-      orientation:n.getAttribute('aria-orientation'),slot:n.dataset.slot,disabled:n.disabled??null,
+      orientation:n.getAttribute('aria-orientation'),slot:n.dataset.slot,disabled:n.disabled??null,nativeDisabled:n.matches(':disabled'),
       ariaDisabled:n.getAttribute('aria-disabled'),dataDisabled:n.hasAttribute('data-disabled'),
       tab:n.getAttribute('tabindex'),name:n.getAttribute('name'),label:n.getAttribute('aria-label'),
       ref:n.dataset.toolbarNativeRef,editable:n.isContentEditable,className:n.className,inlineMargin:n.style.marginInlineStart,
@@ -47,7 +47,7 @@ export function assertToolbarNative(s,initial=true) {
   assert.match(p.inspect.className,/\bcaller-command-button\b/);
   assert.equal(p.inspect.inlineMargin,'2px','actual author inline style');
   assert.deepEqual([p.blocked.disabled,p.blocked.ariaDisabled,p.blocked.dataDisabled],[false,'true',true]);
-  assert.deepEqual([p.skip.disabled,p.skip.ariaDisabled,p.skip.tab],[true,'true',null]);
+  assert.deepEqual([p.skip.disabled,p.skip.ariaDisabled,p.skip.tab,p.skip.nativeDisabled],[true,null,null,true]);
   assert.deepEqual([p.separator.tag,p.separator.role,p.separator.orientation,p.separator.ref,p.separator.tab],['DIV','separator','vertical','DIV',null]);
   assert.deepEqual([p.query.tag,p.query.type,p.query.label,p.query.name,p.query.ref],['INPUT','text','Filter commands','query','INPUT']);
   assert.deepEqual([p.guide.tag,p.guide.href,p.guide.ref],['A','#op-toolbar-reference','A']);
@@ -99,6 +99,69 @@ async function key(send,name){
   await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
   await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
 }
+
+function captureVisibility() {
+  const by=suffix=>document.getElementById('op-toolbar-'+suffix);
+  const field=by('dynamic'),root=by('visibility'),all=by('all-excluded');
+  if(!field||!root||!all)return null;
+  const stops=host=>[...host.querySelectorAll('[tabindex="0"]')].map(node=>node.id);
+  const locked=by('nested-locked-input'), lockedLink=by('nested-locked-link');
+  return {hidden:field.hidden,fieldTab:field.tabIndex,fieldDisabled:field.disabled,fieldName:field.name,
+    fieldRef:field.dataset.toolbarNativeRef,fieldValue:field.value,stops:stops(root),allStops:stops(all),
+    inert:by('inert-command').inert,groupHidden:by('excluded-group').hidden,groupTab:by('excluded-link').tabIndex,
+    allInert:by('all-link').closest('[inert]')!==null,excludedHref:by('excluded-link').getAttribute('href'),
+    releases:Number(by('visibility-releases').textContent),
+    names:[root.getAttribute('aria-label'),root.getAttribute('aria-labelledby'),root.className,root.style.opacity],
+    data:Object.fromEntries(new FormData(by('visibility-form'))),active:document.activeElement?.id,
+    locked:[locked.getAttribute('aria-disabled'),locked.readOnly,lockedLink.getAttribute('aria-disabled'),lockedLink.getAttribute('href')],
+    focusVisible:field.matches(':focus-visible'),documentFocus:document.hasFocus()};
+}
+export function assertToolbarExclusion(s,value) {
+  assert.equal(s.hidden,true,'control keeps actual native hidden');
+  assert.deepEqual([s.fieldTab,s.fieldDisabled,s.fieldName,s.fieldRef],[-1,false,'held','INPUT']);
+  assert.deepEqual([s.inert,s.groupHidden,s.groupTab,s.allInert],[true,true,-1,true]);
+  assert.deepEqual(s.stops,[prefix+'visibility-continue'],'only genuinely visible command owns the Tab stop');
+  assert.deepEqual(s.allStops,[],'all excluded commands must not manufacture a Tab stop');
+  assert.equal(s.excludedHref,'#op-toolbar-reference');
+  assert.deepEqual(s.names,['Commands',prefix+'visibility-name','arise-toolbar visibility-caller','0.9']);
+  assert.deepEqual(s.locked,['true',true,'true','#nested-locked']);
+  assert.deepEqual(s.data,{held:value,static:'grouped'},'native hidden fields stay successful, with caller names and values');
+}
+async function proveToolbarExclusion({send,evaluate,choose,press,focus,poll,health,settle}){
+  const read=()=>evaluate('('+captureVisibility.toString()+')()');
+  const initial=await poll('real excluded native Toolbar controls and refs',async()=>{
+    const s=await read();return s?.fieldRef==='INPUT'?s:null;
+  },health);
+  assertToolbarExclusion(initial,'retained');
+  await choose('visibility-before');await press('Tab');assertToolbarFocus(await focus('visibility-continue'),'visibility-continue');
+  await press('Tab');await focus('visibility-after');
+  await choose('all-before');await press('Tab');await focus('all-after');
+  await choose('nested-locked-link');await settle();
+  assert.notEqual(await evaluate('location.hash'),'#nested-locked','real nested disabled link cannot navigate');
+  await choose('visibility-toggle');
+  await poll('controlled toolbar field revealed and caller ref replaced',async()=>{
+    const s=await read(); return s?.hidden===false&&s.fieldRef==='INPUT'&&s.releases>initial.releases?s:null;
+  },health);
+  await choose('visibility-continue');await press('Home');
+  const reached=await poll('trusted Home reaches newly visible Toolbar input',async()=>{
+    const s=await read();return s?.active===prefix+'dynamic'?s:null;
+  },health);
+  assert.deepEqual([reached.fieldValue,reached.focusVisible,reached.documentFocus],['retained',true,true]);
+  assert.ok(await evaluate('window.__ariseToolbarEvents.events.some(event=>event.key==="Home"&&event.id==="op-toolbar-visibility-continue"&&event.trusted)'),
+    'one actual trusted key opened the visibility-navigation witness');
+  await send('Input.insertText',{text:'!'});
+  const edited=await poll('native controlled value changes',async()=>{
+    const s=await read();return s?.fieldValue==='!retained'?s:null;
+  },health);
+  assert.equal(edited.data.held,'!retained');
+  await choose('visibility-toggle');
+  const excluded=await poll('controlled value and native ref survive excluding command again',async()=>{
+    const s=await read();return s?.hidden&&s.fieldRef==='INPUT'&&s.releases>edited.releases?s:null;
+  },health);
+  assertToolbarExclusion(excluded,'!retained');
+  await choose('visibility-before');await press('Tab');assertToolbarFocus(await focus('visibility-continue'),'visibility-continue');
+}
+
 export async function assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia,health=()=>{}}) {
   const read=()=>evaluate('('+captureToolbar.toString()+')()');
   const choose=suffix=>click('#'+prefix+suffix);
@@ -156,6 +219,7 @@ export async function assertOperationsToolbar({send,evaluate,click,poll,settle,v
     await choose('rtl-before');await press('Tab');assertToolbarFocus(await focus('rtl-first'),'rtl-first');
     await press('ArrowLeft');assertToolbarFocus(await focus('rtl-second'),'rtl-second');
     await press('ArrowRight');await focus('rtl-first');await press('Tab');await focus('rtl-after');
+    await proveToolbarExclusion({send,evaluate,choose,press,focus,poll,health,settle});
     await viewport(320);await media(true,false);
     await choose('vertical-before');await press('Tab');
     const forced=await focus('down');assertToolbarFocus(forced,'down','forced');

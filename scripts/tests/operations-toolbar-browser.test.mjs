@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertToolbarNative, assertToolbarWidth, assertToolbarFocus } from '../operations-toolbar-browser.mjs';
+import { assertToolbarNative, assertToolbarWidth, assertToolbarFocus, assertToolbarExclusion } from '../operations-toolbar-browser.mjs';
 
 const make=()=>{
   const parts={};
@@ -10,7 +10,7 @@ const make=()=>{
     group:row('DIV',{role:'group',ref:'DIV'}),
     inspect:row('BUTTON',{type:'button',ref:'BUTTON',className:'arise-toolbar__button caller-command-button',inlineMargin:'2px',focused:true,outline:['solid',2,'rgb(255, 255, 255)']}),
     blocked:row('BUTTON',{disabled:false,ariaDisabled:'true',dataDisabled:true}),
-    skip:row('BUTTON',{disabled:true,ariaDisabled:'true'}),
+    skip:row('BUTTON',{disabled:true,ariaDisabled:null,nativeDisabled:true}),
     separator:row('DIV',{role:'separator',orientation:'vertical',ref:'DIV'}),
     query:row('INPUT',{type:'text',label:'Filter commands',name:'query',ref:'INPUT'}),
     guide:row('A',{href:'#op-toolbar-reference',ref:'A'}),
@@ -30,7 +30,7 @@ test('Toolbar oracle rejects counterfeit native hosts, disabled activation state
   const good=make();assertToolbarNative(good);
   for(const mutate of [
     v=>v.parts.inspect.tag='DIV',v=>v.parts.inspect.type='submit',v=>v.parts.horizontal.role='group',
-    v=>v.parts.query.ref='SPAN',v=>v.parts.blocked.ariaDisabled='false',v=>v.parts.skip.disabled=false,
+    v=>v.parts.query.ref='SPAN',v=>v.parts.blocked.ariaDisabled='false',v=>v.parts.skip.disabled=false,v=>v.parts.skip.nativeDisabled=false,
     v=>v.parts['locked-link'].ariaDisabled=null,v=>v.locked[1]=false,v=>v.parts.guide.href=null,
     v=>v.parts.separator.tab='0',v=>v.parts.horizontal.editable=true,v=>v.impostors=1,
     v=>v.horizontalStops.push('op-toolbar-blocked'),v=>v.parts['vertical-separator'].orientation='vertical',
@@ -46,4 +46,19 @@ test('Toolbar width and focus oracles reject hidden native ink, lost keyboard fo
     const sample=make();mutate(sample);assert.throws(()=>assertToolbarFocus(sample,'inspect'));
   }
   assert.throws(()=>assertToolbarFocus(good,'inspect','forced'));
+});
+
+
+test('Toolbar exclusion oracle rejects unreachable roving stops, fake native disabled and missing successful data',()=>{
+  const baseline={hidden:true,fieldTab:-1,fieldDisabled:false,fieldName:'held',fieldRef:'INPUT',
+    inert:true,groupHidden:true,groupTab:-1,allInert:true,excludedHref:'#op-toolbar-reference',
+    stops:['op-toolbar-visibility-continue'],allStops:[],names:['Commands','op-toolbar-visibility-name','arise-toolbar visibility-caller','0.9'],
+    locked:['true',true,'true','#nested-locked'],data:{held:'retained',static:'grouped'}};
+  assertToolbarExclusion(baseline,'retained');
+  for(const changed of [
+    {hidden:false},{fieldTab:0},{fieldDisabled:true},{fieldRef:undefined},
+    {inert:false},{groupTab:0},{allInert:false},{stops:[]},{allStops:['op-toolbar-all-link']},
+    {excludedHref:'#wrong'},{names:['Wrong','missing','foreign','1']},
+    {locked:[null,false,null,'#nested-locked']},{data:{static:'grouped'}},
+  ])assert.throws(()=>assertToolbarExclusion({...baseline,...changed},'retained'));
 });

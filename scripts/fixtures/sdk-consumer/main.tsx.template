@@ -723,9 +723,59 @@ function OperationsToolbarLab() {
       </Toolbar>
       <button id="op-toolbar-rtl-after" type="button">After RTL</button>
     </div>
+    <ToolbarVisibilityLab />
     <p id="op-toolbar-reference">Command reference: review status before issuing an action.</p>
   </section>;
 }
+
+function ToolbarVisibilityLab() {
+  const [hidden,setHidden]=useState(true);
+  const [value,setValue]=useState('retained');
+  const [releases,setReleases]=useState(0);
+  const markField=useCallback((node: HTMLInputElement | null)=>{
+    if (!node) return;
+    node.dataset.toolbarNativeRef=node.tagName;
+    return ()=>setReleases(count=>count+1);
+  },[]);
+  const direct=(hidden?{hidden:true}:{}) as {};
+  const held={hidden:true} as {};
+  const inert={inert:true} as {};
+  const naming={class:'foreign',Style:'display:none','ARIA-LABEL':'Wrong','ARIA-LABELLEDBY':'missing'} as {};
+  const formNames={NAME:'wrong',VALUE:'wrong'} as {};
+  const hrefAlias={HREF:'#wrong'} as {};
+  return <section style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem',minWidth:0}}>
+    <h3 id="op-toolbar-visibility-name">Visible operations</h3>
+    <button id="op-toolbar-visibility-toggle" type="button" onClick={()=>setHidden(current=>!current)}>Toggle held command</button>
+    <form id="op-toolbar-visibility-form" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem',minWidth:0}}>
+      <button id="op-toolbar-visibility-before" type="button">Before visible commands</button>
+      <Toolbar {...naming} id="op-toolbar-visibility" aria-label="Commands" aria-labelledby="op-toolbar-visibility-name"
+          className="visibility-caller" style={{opacity:.9}}>
+        <ToolbarInput {...direct} {...formNames} id="op-toolbar-dynamic" ref={markField}
+          name="held" value={value} onChange={event=>setValue(event.currentTarget.value)} aria-label="Held filter"/>
+        <ToolbarButton {...inert} id="op-toolbar-inert-command">Inert command</ToolbarButton>
+        <ToolbarGroup {...held} id="op-toolbar-excluded-group"><Toolbar.Group>
+          <ToolbarInput id="op-toolbar-excluded-input" name="static" defaultValue="grouped" aria-label="Excluded grouped field"/>
+          <ToolbarLink {...hrefAlias} id="op-toolbar-excluded-link" href="#op-toolbar-reference">Excluded reference</ToolbarLink>
+        </Toolbar.Group></ToolbarGroup>
+        <ToolbarButton id="op-toolbar-visibility-continue">Continue</ToolbarButton>
+      </Toolbar>
+      <button id="op-toolbar-visibility-after" type="button">After visible commands</button>
+      <output id="op-toolbar-visibility-releases">{releases}</output>
+    </form>
+    <button id="op-toolbar-all-before" type="button">Before all excluded</button>
+    <Toolbar id="op-toolbar-all-excluded" aria-label="No available commands">
+      <Toolbar.Group {...inert}><Toolbar.Link id="op-toolbar-all-link" href="#op-toolbar-reference">Held link</Toolbar.Link></Toolbar.Group>
+    </Toolbar>
+    <button id="op-toolbar-all-after" type="button">After all excluded</button>
+    <Toolbar aria-label="Nested disabled commands">
+      <Toolbar.Group disabled><Toolbar.Group>
+        <Toolbar.Link id="op-toolbar-nested-locked-link" href="#nested-locked">Nested locked reference</Toolbar.Link>
+        <Toolbar.Input id="op-toolbar-nested-locked-input" defaultValue="nested" aria-label="Nested locked field"/>
+      </Toolbar.Group></Toolbar.Group>
+    </Toolbar>
+  </section>;
+}
+
 
 function NeonChoiceControls() {
   return <section id="neon-choice-region" aria-label="Neon native selected choices">

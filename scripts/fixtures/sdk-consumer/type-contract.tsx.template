@@ -215,3 +215,23 @@ export const toolbarBadDividerChild = <Toolbar.Separator>Not a control</Toolbar.
 export const toolbarWrongRef = <Toolbar.Button ref={createRef<HTMLAnchorElement>()} />;
 // @ts-expect-error vendor internal group disabled spoof not public
 export const toolbarBadInternal = <Toolbar.Button groupDisabled={true} />;
+
+
+// Conditional rendering is the supported typed visibility model for subparts.
+export const toolbarVisibleRoot = <Toolbar hidden inert><Toolbar.Button>Later</Toolbar.Button></Toolbar>;
+// @ts-expect-error a hidden action must be conditionally rendered
+export const toolbarHiddenAction = <Toolbar.Button hidden>Later</Toolbar.Button>;
+// @ts-expect-error an inert link must be conditionally rendered
+export const toolbarInertLink = <Toolbar.Link href="#ref" inert>Later</Toolbar.Link>;
+// @ts-expect-error a hidden group must be conditionally rendered
+export const toolbarHiddenGroup = <Toolbar.Group hidden/>;
+// @ts-expect-error an inert field must be conditionally rendered
+export const toolbarInertInput = <Toolbar.Input inert/>;
+// @ts-expect-error raw class cannot bypass className
+export const toolbarRawClass = <Toolbar class="not-the-skin"/>;
+// @ts-expect-error native linked label must use its canonical name
+export const toolbarRawLinkedName = <Toolbar {...{'ARIA-LABELLEDBY':'foreign'}}/>;
+// @ts-expect-error native href must use its canonical name
+export const toolbarRawHref = <Toolbar.Link href="#ref" HREF="#foreign">Reference</Toolbar.Link>;
+// @ts-expect-error native form value must use its canonical name
+export const toolbarRawValue = <Toolbar.Input value="ordinary" VALUE="foreign"/>;
