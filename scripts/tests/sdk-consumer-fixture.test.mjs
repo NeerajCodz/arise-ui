@@ -79,8 +79,8 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
   pkg(path.join(nm, 'react-router'), 'react-router', '7.13.1');
   const vendorPin = '0.1.0-beta.26';
   pkg(path.join(nm, '@types/react'), '@types/react', '19.2.14');
-  pkg(path.join(nm, '@ui-sdk/react'), '@ui-sdk/react', vendorPin, { 'segmented-control': true });
-  pkg(path.join(nm, '@ui-sdk/core'), '@ui-sdk/core', vendorPin, { 'segmented-control': true });
+  pkg(path.join(nm, '@ui-sdk/react'), '@ui-sdk/react', vendorPin, { 'segmented-control': true, meter: true });
+  pkg(path.join(nm, '@ui-sdk/core'), '@ui-sdk/core', vendorPin, { 'segmented-control': true, meter: true });
   function updateManifest(name, fields) {
     const file = path.join(nm, name, 'package.json');
     save(file, JSON.stringify({ ...JSON.parse(readFileSync(file,'utf8')), ...fields }));
@@ -100,6 +100,15 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
       { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, NODE_OPTIONS: '' } });
   }
   assert.equal(run().status, 0, run().stderr);
+  for (const name of ['@ui-sdk/react', '@ui-sdk/core']) {
+    const file=path.join(nm,name,'package.json');
+    const original=readFileSync(file,'utf8');
+    const manifest=JSON.parse(original);
+    delete manifest.exports['./meter'];
+    save(file,JSON.stringify(manifest));
+    assert.notEqual(run().status,0,name+' missing Meter ESM entry was accepted');
+    save(file,original);
+  }
   for (const owner of ['react-dom', 'react-router']) {
     const duplicate = path.join(nm, owner, 'node_modules', 'react');
     pkg(duplicate, 'react', '19.2.4', { 'jsx-runtime': true });
@@ -107,7 +116,7 @@ test('identity script rejects duplicates anchored in ReactDOM or Router core, ch
     rmSync(path.join(nm, owner, 'node_modules'), { recursive: true });
   }
   const vendorNested = path.join(nm,'@ui-sdk/react','node_modules');
-  pkg(path.join(vendorNested,'@ui-sdk/core'),'@ui-sdk/core',vendorPin,{'segmented-control':true});
+  pkg(path.join(vendorNested,'@ui-sdk/core'),'@ui-sdk/core',vendorPin,{'segmented-control':true,meter:true});
   const duplicateCore = run();
   assert.notEqual(duplicateCore.status, 0);
   assert.match(duplicateCore.stderr, /installed peer is duplicated: @ui-sdk\/core/);
@@ -236,4 +245,92 @@ test('immediate segmented layout witness rejects the actual stale width, local o
   assert.throws(()=>assertSegmentResizeSnap(running,'hold',768),/resize started a geometric transition/);
   const page=structuredClone(good);page.pageScrollWidth=817;
   assert.throws(()=>assertSegmentResizeSnap(page,'hold',768),/document horizontal overflow/);
+});
+
+test('Meter browser oracle rejects misleading accessible readings, geometry, colors, motion and responsive overflow', async () => {
+  const { assertMeterLabSnapshot } = await import('../meter-browser-contract.mjs');
+  const box=(left,right,height=14)=>({left,right,width:right-left,height,top:0,bottom:height});
+  const make=(name,value,min,max,text,visible,percent)=>({
+    root:{...box(16,300,50),tag:'DIV',role:'meter',tab:-1,now:String(value),min:String(min),max:String(max),
+      valueText:text,labelId:'generated-label',name,computedPercentage:percent,clientWidth:284,scrollWidth:284,interactive:0,direction:'ltr'},
+    label:{tag:'SPAN',id:'generated-label',name,linked:true},
+    value:{tag:'SPAN',text:visible,hidden:'true'},
+    track:{...box(16,300),tag:'DIV',clip:'polygon(0px 0px, 100% 0px, 100% 100%, 0px 100%)',background:'rgb(0, 0, 0)'},
+    indicator:{...box(16,16+284*percent/100),tag:'DIV',hidden:'true',display:'block',visibility:'visible',
+      inlinePercent:percent,background:'rgb(0, 150, 255)',duration:[.18],properties:['width'],animations:[]},
+  });
+  const good={
+    viewport:320,client:320,scroll:320,scrollX:0,forced:false,reduced:false,refs:'DIV/SPAN/SPAN/DIV/DIV',
+    section:box(10,310,140),controls:[0,68,100].map(value=>({...box(16,76,44),id:'meter-set-'+value,type:'button',tag:'BUTTON'})),
+    resource:make('Mana reserve',68,0,100,'68%','68%',68),
+    sensor:make('Sensor temperature',12.5,-20,45,'Temperature 12,5 °C','12,5',50),systemColors:null,
+  };
+  const verify=(state,options={})=>assertMeterLabSnapshot(state,68,{width:320,...options});
+  assert.doesNotThrow(()=>verify(good));
+  for(const wrong of [
+    state=>{state.resource.label.linked=false;},
+    state=>{state.resource.root.valueText='wrong';},
+    state=>{state.resource.root.role='progressbar';},
+    state=>{state.resource.value.hidden=null;},
+    state=>{state.resource.indicator.width=200;},
+    state=>{state.resource.indicator.background=state.resource.track.background;},
+    state=>{state.resource.indicator.animations=['width'];},
+    state=>{state.resource.indicator.properties=['color'];},
+    state=>{state.scroll=340;},
+    state=>{state.controls[0].height=30;},
+    state=>{state.refs='DIV/SPAN/DIV';},
+  ]) {const state=structuredClone(good);wrong(state);assert.throws(()=>verify(state));}
+  const reduced=structuredClone(good);reduced.reduced=true;
+  assert.throws(()=>verify(reduced,{reduced:true}));
+  for(const meter of [reduced.resource,reduced.sensor]){meter.indicator.duration=[0];meter.indicator.properties=['none'];}
+  assert.doesNotThrow(()=>verify(reduced,{reduced:true}));
+  const forced=structuredClone(reduced);forced.forced=true;
+  forced.systemColors={highlight:'rgb(255, 255, 0)',canvas:'rgb(0, 0, 0)'};
+  assert.throws(()=>verify(forced,{reduced:true,forced:true}));
+  for(const meter of [forced.resource,forced.sensor])meter.indicator.background=forced.systemColors.highlight;
+  assert.doesNotThrow(()=>verify(forced,{reduced:true,forced:true}));
+});
+
+test('reserved Meter runtime oracle rejects replaced hosts, fake values, broken names and hidden focusable content', async()=>{
+  const {assertMeterReservedSnapshot}=await import('../meter-browser-contract.mjs');
+  const good={slots:['meter','meter-label','meter-value','meter-track','meter-indicator'].map((slot,i)=>({
+    slot,tag:['DIV','SPAN','SPAN','DIV','DIV'][i],tab:-1,tabAttr:null,editAttr:null,editable:false,focused:false,
+    role:i===0?'meter':null,skin:true,callerClass:true,caller:['root','label','value','track','indicator'][i],
+  })),role:'meter',now:'5',min:'0',max:'100',valueText:'Reserve 5%',label:'Actual reserve',
+    labelId:'ui-generated-label',linked:true,labelHidden:null,value:'5%',valueHidden:'true',valueChildren:0,
+    rootPercent:'5%',callerOpacity:'0.9',indicatorDisplay:'',indicatorMaxWidth:'',
+    indicatorHidden:'true',indicatorChildren:0,indicatorText:'',inlinePercent:5,trackWidth:200,fillWidth:10,
+    imposters:0,interactive:0,focusBefore:true,focusRemains:true,refs:'DIV/SPAN/SPAN/DIV/DIV'};
+  assert.doesNotThrow(()=>assertMeterReservedSnapshot(good));
+  for(const mutate of [
+    s=>{s.slots[0].tag='BUTTON';},
+    s=>{s.slots[1].tabAttr='0';},
+    s=>{s.slots[2].focused=true;},
+    s=>{s.slots[2].editAttr='plaintext-only';},
+    s=>{s.slots[4].editable=true;},
+    s=>{s.slots[3].tab=-1;s.slots[3].tabAttr='-1';},
+    s=>{s.slots[2].role='slider';},
+    s=>{s.slots[2].skin=false;},
+    s=>{s.slots[2].callerClass=false;},
+    s=>{s.slots[2].caller=null;},
+    s=>{s.labelHidden='true';},
+    s=>{s.rootPercent='97%';},
+    s=>{s.callerOpacity='';},
+    s=>{s.indicatorDisplay='none';},
+    s=>{s.indicatorMaxWidth='0px';},
+    s=>{s.role='slider';},
+    s=>{s.valueText='forged';},
+    s=>{s.linked=false;},
+    s=>{s.labelId='forged-label';},
+    s=>{s.value='97%';},
+    s=>{s.valueChildren=1;},
+    s=>{s.indicatorChildren=1;},
+    s=>{s.indicatorText='Injected';},
+    s=>{s.fillWidth=194;},
+    s=>{s.imposters=1;},
+    s=>{s.interactive=1;},
+    s=>{s.focusBefore=false;},
+    s=>{s.focusRemains=false;},
+    s=>{s.refs='BUTTON/SPAN/SPAN/DIV/DIV';},
+  ]){const bad=structuredClone(good);mutate(bad);assert.throws(()=>assertMeterReservedSnapshot(bad));}
 });

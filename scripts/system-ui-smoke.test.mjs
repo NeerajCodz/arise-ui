@@ -13,6 +13,7 @@ import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
+import { assertMeterBrowser } from './meter-browser-contract.mjs';
 import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 import { assertCardSequentialTabReceipt, withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
@@ -803,7 +804,7 @@ function focusSnapshot(selector, forceRoot, forced) {
   }
 }
 
-test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -1090,11 +1091,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
 
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
+    await visit('/ui/progress','!!document.querySelector("#meter-resource-lab [role=meter]")');
+    await assertMeterBrowser({send,evaluate,click,settle,viewport,poll});
 
     const { assertDefaultFieldPlaceholderPaint } = await import('./default-field-placeholder-browser.mjs');
     const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
     console.log('PASS: Default Input and Textarea native placeholder contrast at 1440px and 320px (min '
       + fieldContrast.toFixed(2) + ':1)');
+    const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
+    await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
+    console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
@@ -1456,6 +1462,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     // Restore the original route settings before other independent witnesses.
     await chooseCard('outline','default');
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+    await (await import('./terminal-card-type-browser.mjs')).assertTerminalCardTypes({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
     await (await import('./tactical-card-brackets-browser.mjs')).assertTacticalCardBrackets({send,evaluate,setMedia,click,poll,tab,viewport,typeField,variantField,effectsButton});
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});

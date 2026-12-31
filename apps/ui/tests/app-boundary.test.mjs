@@ -370,3 +370,17 @@ test('the Vercel discovery alias is grounded in the original canonical directory
   assert.match(instructions, /does not establish a\s+published package or general SDK component\/family parity/);
   assert.doesNotMatch(instructions, /\]\([^)]*#field-controls-lab\)/);
 });
+
+test('the Progress gallery mounts a distinct public Vercel Meter resource lab without a new family or route', () => {
+  const page=read('src/pages/showcases/feedback/ProgressShowcase.tsx');
+  const lab=read('src/pages/showcases/feedback/MeterResourceLab.tsx');
+  const adapter=read('src/ui/components/default/meter.tsx');
+  const barrel=read('src/ui/index.ts');
+  assert.match(page,/<MeterResourceLab\s*\/>/);
+  assert.match(page,/<Progress\b/);
+  assert.match(lab,/import \{[^}]*\bMeter\b[^}]*\} from '@arise-ui\/ui'/);
+  assert.match(lab,/<Meter\s/);
+  assert.match(adapter,/Meter as VendorMeter[\s\S]*?from '@ui-sdk\/react\/meter'/);
+  assert.match(barrel,/export \{\s*Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,[\s\S]*?\} from '\.\/components\/default\/meter'/);
+  assert.doesNotMatch(read('apps/ui/src/router.tsx'),/slug: 'meter'/);
+});

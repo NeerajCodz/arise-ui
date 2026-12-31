@@ -14,6 +14,7 @@ import { Badge as QuantumBadge } from '../../quantum-gate/badge';
 import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';
 import { Alert as HoneyAlert } from '../../honey-comb/alert';
+import '../../terminal-window/__tests__/card-type.test.tsx';
 import { Item, ItemBadge, ItemAction } from '../../angular-corner/item';
 import { Card as PublicCard, VersionProvider } from '@arise-ui/ui';
 import { renderPipeableToString } from '../../../core/__tests__/render-pipeable.ts';

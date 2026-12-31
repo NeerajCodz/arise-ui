@@ -16,6 +16,7 @@ import { assertConsumerWidth, assertFamilyButton, assertFrameEffect, assertIniti
 
 import { assertBrowserOutline, assertBrowserFont, relativePixelContrast } from './outline-pixel-contract.mjs';
 import { assertPackedSegmentedControls } from './segmented-control-browser-contract.mjs';
+import { assertMeterBrowser, assertMeterReservedBrowser } from './meter-browser-contract.mjs';
 import { overlaySnapshot, assertOverlaySnapshot, assertOverlayClosed } from './overlay-browser-contract.mjs';
 import { runPackedQuantumIrisCanary, quantumTabsLayoutSnapshot, assertQuantumTabsLayout } from './quantum-selection-browser-contract.mjs';
 import { runPackedQuantumCallerTabsCanary } from './quantum-caller-tabs-browser-contract.mjs';
@@ -615,6 +616,8 @@ async function main() {
     }
     console.log('PASS: real public ColorProvider Cyan/Dark/Cyan palette, native default Button edge and Slider focus paint, stored selection and independent family/mode');
     await assertPackedSegmentedControls({send,evaluate,click,key,settle,viewport,poll,health,waitText});
+    await assertMeterBrowser({send,evaluate,click,settle,viewport,poll,health});
+    await assertMeterReservedBrowser({send,evaluate,poll,health});
 
     await click('#switch-version');await waitText('current-version','angular-corner');
     await poll('inherited lazy angular button',async()=>{assertFamilyButton((await evaluate('('+initialSnapshot.toString()+')()')).inheritedButton,'angular');return true;},health);
@@ -1056,6 +1059,14 @@ async function main() {
     await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
     await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
     await (await import('./neon-choice-ink-browser.mjs')).assertPackedNeonChoiceInk({evaluate,send,poll,settle,click,key,health,viewport});
+    const { assertPackedDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
+    const defaultCheckboxTelemetry=['default-checkbox-mark-form','default-checkbox-mark-changes','default-checkbox-mark-keys'];
+    const assertNarrowTelemetry=async()=>{
+      assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(defaultCheckboxTelemetry)+')'),320,defaultCheckboxTelemetry.length);
+      console.log('PASS: Default Checkbox 320px form and populated telemetry fit the strict consumer width contract');
+    };
+    await assertPackedDefaultCheckboxMark({evaluate,send,poll,settle,click,key,health,viewport,assertNarrowTelemetry});
+    console.log('PASS: packed Default Checkbox actual checked/mixed SVG paint, paired checked ink, caller precedence, native Space and forced/reduced markers');
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
     assert.deepEqual(external,[],'unexpected external requests (blocked)');

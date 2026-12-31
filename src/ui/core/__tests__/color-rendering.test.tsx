@@ -11,6 +11,7 @@ import { VariantStyleProvider, createVariantCssVariables } from '../variant-styl
 import { normalizeVariantColors, resolveColorToken } from '../color-token-resolver';
 import { getVersionCssVariables } from '../version-token-loader';
 import './default-field-placeholder.test';
+import './default-checkbox-mark.test';
 import './terminal-muted-foreground.test';
 import './neon-choice-ink.test';
 

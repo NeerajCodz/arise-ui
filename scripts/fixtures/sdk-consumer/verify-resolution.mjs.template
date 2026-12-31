@@ -94,13 +94,16 @@ for (const vendor of ['@ui-sdk/react', '@ui-sdk/core']) {
 assert.equal(vendorManifest.peerDependencies?.['@ui-sdk/core'], '^' + vendorPin, 'installed vendor core peer changed');
 assert.notEqual(vendorManifest.peerDependenciesMeta?.['@ui-sdk/core']?.optional, true);
 assert.equal(lock.packages['node_modules/@ui-sdk/react'].peerDependencies?.['@ui-sdk/core'], '^' + vendorPin);
-const vendorReactUrl = pathToFileURL(esm('@ui-sdk/react/segmented-control', sdkUrl)).href;
-assert.equal(vendorReactUrl, pathToFileURL(esm('@ui-sdk/react/segmented-control', fixtureUrl)).href, 'duplicate ESM vendor adapter');
-const vendorCoreEntry = esm('@ui-sdk/core/segmented-control', vendorReactUrl);
-assert.equal(vendorCoreEntry, esm('@ui-sdk/core/segmented-control', fixtureUrl), 'vendor uses another core ESM entry');
-assert.equal(vendorCoreEntry, esm('@ui-sdk/core/segmented-control', sdkUrl), 'SDK uses another vendor core ESM entry');
-for (const name of ['react','react/jsx-runtime','react-dom','react-dom/client']) {
-  assert.equal(esm(name, fixtureUrl), esm(name, vendorReactUrl), 'vendor uses another ESM React peer: ' + name);
+for (const subpath of ['segmented-control','meter']) {
+  const adapter='@ui-sdk/react/'+subpath, core='@ui-sdk/core/'+subpath;
+  const vendorReactUrl = pathToFileURL(esm(adapter, sdkUrl)).href;
+  assert.equal(vendorReactUrl, pathToFileURL(esm(adapter, fixtureUrl)).href, 'duplicate ESM vendor adapter: '+adapter);
+  const vendorCoreEntry = esm(core, vendorReactUrl);
+  assert.equal(vendorCoreEntry, esm(core, fixtureUrl), 'vendor uses another core ESM entry: '+core);
+  assert.equal(vendorCoreEntry, esm(core, sdkUrl), 'SDK uses another vendor core ESM entry: '+core);
+  for (const name of ['react','react/jsx-runtime','react-dom','react-dom/client']) {
+    assert.equal(esm(name, fixtureUrl), esm(name, vendorReactUrl), 'vendor uses another ESM React peer: ' + name);
+  }
 }
 const routerDomUrl = pathToFileURL(esm('react-router-dom',fixtureUrl)).href;
 const sdkRouterDomUrl = pathToFileURL(esm('react-router-dom',sdkUrl)).href;
