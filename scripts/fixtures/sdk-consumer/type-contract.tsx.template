@@ -9,6 +9,7 @@ import {
   Card, type CardProps, type CardComponentProps, type Version, Input, Switch,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue, type MeterProps, type MeterValueLabelDetails,
   NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
+  FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, type ToolbarProps, type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps, type ToolbarLinkProps, type ToolbarSeparatorProps,
 } from '@arise-ui/sdk-preview';
 
@@ -403,3 +404,34 @@ export const quantityWheel = <NumberInput wheel />;
 export const quantityRaw = <NumberInput dangerouslySetInnerHTML={{__html:'external'}} />;
 // @ts-expect-error The caller cannot replace the native editable host.
 export const quantityRender = <NumberInputControl render={<div />} />;
+
+export const filePicker = <FileInput ref={createRef<HTMLDivElement>()} accept={['.txt', 'text/plain']}
+  maxSize={1024} required form="real-form" name="manifest"
+  onValueChange={(files, details) => { const file: File | undefined = files[0]; if (file?.size === 0) details.cancel(); }}>
+  <FileInputTrigger ref={createRef<HTMLButtonElement>()} id="choose" aria-label="Choose locally" style={{opacity:.9}}>Choose</FileInputTrigger>
+  <FileInputList ref={createRef<HTMLDivElement>()} aria-label="Selected file">
+    <FileInputItem ref={createRef<HTMLDivElement>()}>
+      <FileInputItemRemove ref={createRef<HTMLButtonElement>()}>Remove</FileInputItemRemove>
+    </FileInputItem>
+  </FileInputList>
+</FileInput>;
+// @ts-expect-error Browser picker only; there is no controlled FileList.
+export const fileControlled = <FileInput value={[]} />;
+// @ts-expect-error Browser picker only; there is no preloaded FileList.
+export const filePreloaded = <FileInput defaultValue={[]} />;
+// @ts-expect-error This surface is single-file only.
+export const fileMultiple = <FileInput multiple />;
+// @ts-expect-error This surface does not open folders.
+export const fileDirectory = <FileInput directory />;
+// @ts-expect-error This surface does not initiate camera capture.
+export const fileCamera = <FileInput capture="environment" />;
+// @ts-expect-error No external controller can populate or observe this local picker.
+export const fileController = <FileInput controller={{}} />;
+// @ts-expect-error No dropzone or page-level paste extension is exposed.
+export const fileDropzone = <FileInput.Dropzone />;
+// @ts-expect-error The native trigger cannot be replaced.
+export const fileNonNative = <FileInput.Trigger render={<div />} />;
+// @ts-expect-error The picker button never performs native form submit.
+export const fileSubmit = <FileInputTrigger type="submit" />;
+// @ts-expect-error Item represents the picker selection only, never a caller-supplied File.
+export const fileItemSpoof = <FileInputItem file={new File([], 'supplied.txt')} />;

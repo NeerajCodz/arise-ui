@@ -5,6 +5,20 @@
     position: relative;
     overflow: hidden;
   }
+
+  :where(.arise-skeleton__default-pulse) {
+    animation: var(--animate-pulse, arise-skeleton-default-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite);
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-skeleton__default-pulse) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes arise-skeleton-default-pulse {
+  50% { opacity: .5; }
 }
 
 .arise-skeleton[data-type='none'],

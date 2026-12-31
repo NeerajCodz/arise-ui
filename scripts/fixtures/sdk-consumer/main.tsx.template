@@ -10,15 +10,49 @@ import {
   Progress, Switch, Collapsible,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
+  FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
   Accordion,
+  Skeleton,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
 const ForwardedButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   (props, ref) => <button ref={ref} {...props} />,
 );
+
+function SkeletonMotionOwnershipCanary() {
+  const [animated, setAnimated] = useState(true);
+  const [effects, setEffects] = useState<'on' | 'off'>('on');
+  const [revision, setRevision] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [completed, setCompleted] = useState(0);
+  const bind = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.dataset.skeletonRef = node.tagName;
+  }, []);
+  // Exercise the existing family type/loaded dispatch without a new public API.
+  const wave = { type: 'wave' } as const;
+  const completion = { loaded };
+  return <section aria-label="Default Skeleton motion ownership" style={{minWidth:0}}>
+    <button id="consumer-skeleton-animated" type="button" aria-pressed={animated}
+      onClick={()=>setAnimated(value=>!value)}>Skeleton animation</button>
+    <button id="consumer-skeleton-effects" type="button" aria-pressed={effects==='on'}
+      onClick={()=>setEffects(value=>value==='on'?'off':'on')}>Skeleton effects</button>
+    <button id="consumer-skeleton-rerender" type="button"
+      onClick={()=>setRevision(value=>value+1)}>Render {revision}</button>
+    <button id="consumer-skeleton-loaded" type="button" aria-pressed={loaded}
+      onClick={()=>setLoaded(value=>!value)}>Toggle completion</button>
+    <Skeleton version="default" id="consumer-skeleton-pulse" className="h-7 w-24" animated={animated} effects={effects} ref={bind}/>
+    <Skeleton {...wave} version="default" id="consumer-skeleton-wave" className="h-7 w-24" animated={animated} effects={effects} ref={bind}/>
+    <Skeleton version="default" id="consumer-skeleton-caller" className="h-7 w-24 animate-bounce" animated={false}/>
+    <Skeleton {...wave} version="default" id="consumer-skeleton-raw" className="h-7 w-24" animated={false}
+      dangerouslySetInnerHTML={{__html:'<span data-skeleton-raw="">Native raw body</span>'}}/>
+    <Skeleton {...completion} version="default" id="consumer-skeleton-completion" className="min-w-0">
+      <button id="consumer-skeleton-complete-child" type="button" onClick={()=>setCompleted(value=>value+1)}>Loaded: {completed}</button>
+    </Skeleton>
+  </section>;
+}
 
 function TacticalSolidButtonCanary() {
   const [clicks,setClicks]=useState(0);
@@ -89,6 +123,63 @@ function TacticalInverseCardCanary() {
         <button id="tactical-inverse-slot-action" type="button" onClick={event=>{const n=event.currentTarget;n.dataset.hits=String(Number(n.dataset.hits??0)+1);n.dataset.trusted=String(event.isTrusted);}}>Caller action</button>
       </section>
     </Card>
+  </form>;
+}
+
+
+function TacticalDefaultCardCanary() {
+  // Exact provider stock values independently verified by the native SSR/color
+  // oracle. 'initial' deliberately leaves the original green marker token live.
+  const palette=[
+    ['default','#1e293b','#64748b','#e2e8f0','initial','initial'],
+    ['primary','#06b6d4','#06b6d4','#000000','#000000','#000000'],
+    ['accent','#8b5cf6','#8b5cf6','#ffffff','initial','#ffffff'],
+    ['inverse','#f8fafc','#f8fafc','#0f172a','#0f172a','#0f172a'],
+  ] as const;
+  const bracketStock='hsl(160 100% 50%)',pipStock='hsl(160 100% 40%)';
+  const scoped=(surface:string,primary:string,ink:string,corner:string,pip:string)=>({
+    backgroundColor:'#0a0e14',padding:12,
+    '--th-surface':surface,'--th-primary':primary,'--th-bracket':bracketStock,'--th-pip':pipStock,
+    '--_arise-tactical-stock-bracket':bracketStock,'--_arise-tactical-stock-pip':pipStock,
+    '--th-card-default-foreground':ink,'--th-card-default-bracket':corner,'--th-card-default-pip':pip,
+  }) as CSSProperties;
+  const rootRef=(node:HTMLDivElement|null)=>{if(node)node.dataset.defaultCardRootRef=node.tagName;};
+  const caller=scoped('#06b6d4','#06b6d4','#000000','#000000','#000000');
+  return <form id="tactical-default-card-fixture" aria-label="Tactical default native Card ink and markings"
+    className="w-full min-w-0" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem'}}
+    onSubmit={event=>{event.preventDefault();const n=event.currentTarget;n.dataset.submits=String(Number(n.dataset.submits??0)+1);}}>
+    <input type="hidden" name="tactical-default-command" value="telemetry"/>
+    {palette.map(([variant,surface,primary,ink,corner,pip])=><div key={variant} data-default-card-backing=""
+      className="w-full min-w-0" style={scoped(surface,primary,ink,corner,pip)}>
+      <Card id={'consumer-tactical-default-'+variant} version="tactical-hud" type="default" variant={variant}
+        effects="off" clickable className="w-full max-w-64" ref={rootRef}>
+        <span data-default-card-glyph="" style={{fontFamily:'monospace',fontWeight:700,fontSize:22}}>Telemetry</span>
+      </Card>
+    </div>)}
+    <div className="w-full min-w-0" style={caller}>
+      <Card id="consumer-tactical-default-classes" version="tactical-hud" type="default" clickable effects="off"
+        className="w-full max-w-64 text-[#123456] bg-[#abcdef] hover:bg-[#fedcba] text-lg" ref={rootRef}>
+        <span>Caller colors</span>
+      </Card>
+      <Card id="consumer-tactical-default-inline" version="tactical-hud" type="default" effects="off" className="w-full max-w-64"
+        style={{color:'#0c2238',backgroundColor:'#d2dce6','--th-bracket':'#123456','--th-pip':'#654321'} as CSSProperties} ref={rootRef}>
+        <span>Caller inline marks</span>
+      </Card>
+      <div style={{'--th-bracket':'#123456'} as CSSProperties}>
+        <Card id="consumer-tactical-default-inherited" version="tactical-hud" type="default" effects="off"
+          className="w-full max-w-64" ref={rootRef}><span>Caller inherited bracket</span></Card>
+      </div>
+      <style>{'.bg-tactical-marker-canary { --th-pip: #654321; }'}</style>
+      <Card id="consumer-tactical-default-stylesheet" version="tactical-hud" type="default" effects="off"
+        className="w-full max-w-64 bg-tactical-marker-canary" ref={rootRef}><span>Caller stylesheet pip</span></Card>
+      <Card id="consumer-tactical-default-slot" version="tactical-hud" type="default" asChild effects="off" className="w-full max-w-64 font-bold text-lg"
+        style={{backgroundColor:'#112233',borderWidth:3}} ref={rootRef}>
+        <section className="text-[#253746] bg-[#abcdef]" style={{backgroundColor:'#778899',color:'#334455'}}
+          ref={node=>{if(node)node.dataset.defaultCardChildRef=node.tagName;}}>
+          <button id="tactical-default-slot-action" type="button" onClick={event=>{const n=event.currentTarget;n.dataset.hits=String(Number(n.dataset.hits??0)+1);n.dataset.trusted=String(event.isTrusted);}}>Caller action</button>
+        </section>
+      </Card>
+    </div>
   </form>;
 }
 
@@ -187,7 +278,7 @@ const LEASE_B = { [LEASE_TOKEN]: 'lease-b', [LEASE_SECONDARY]: 'lease-b-secondar
 
 type FixtureCarouselApi = Parameters<NonNullable<ComponentPropsWithoutRef<typeof Carousel>['setApi']>>[0];
 
-function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner'|'pill'|'tactical-hud';fixturePrefix:string}) {
+function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner'|'pill'|'tactical-hud'|'compact';fixturePrefix:string}) {
   const [api,setApi]=useState<FixtureCarouselApi>();
   const [receipt,setReceipt]=useState('');
   const [callerKey,setCallerKey]=useState('');
@@ -227,7 +318,7 @@ function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefi
   const callerOptions={opts:{startIndex:name==='normal'?1:0,duration:35,align:'center' as const,loop:false,
     breakpoints:{'(min-width: 800px)':{align:'start' as const}}}};
   const prefix=fixturePrefix+'-'+name;
-  const familyLabel=version==='default'?'Default':version==='angular-corner'?'Angular Corner':version==='pill'?'Pill':'Tactical HUD';
+  const familyLabel=version==='default'?'Default':version==='angular-corner'?'Angular Corner':version==='pill'?'Pill':version==='tactical-hud'?'Tactical HUD':'Compact';
   return <section aria-label={familyLabel+' carousel '+name} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={prefix+'-before'}>Before {name} carousel</button>
     <div style={{paddingInline:48,minWidth:0}}>
@@ -236,6 +327,8 @@ function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefi
         {...(name==='static'?{onKeyDown:(event:KeyboardEvent<HTMLDivElement>)=>setCallerKey(event.key)}:{})}>
         <Carousel.Content id={prefix+'-track'} ref={ref} {...(version==='tactical-hud'?{
           className:'tactical-carousel-caller-track',style:{outlineOffset:7},'aria-label':'Caller Tactical HUD slide track',
+        }:version==='compact'?{
+          className:'compact-carousel-caller-track',style:{outlineOffset:7},'aria-label':'Caller Compact slide track',
         }:{})}>
           {[0,1,2].map(index=><Carousel.Item key={index} id={prefix+'-slide-'+index}>
             <div style={{minHeight:76,padding:4,border:'1px solid currentColor'}}>
@@ -253,11 +346,11 @@ function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefi
   </section>;
 }
 
-function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner'|'pill'|'tactical-hud';fixturePrefix?:string}) {
+function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner'|'pill'|'tactical-hud'|'compact';fixturePrefix?:string}) {
   const [mounted,setMounted]=useState(true),[animated,setAnimated]=useState(true);
   const [attached,setAttached]=useState(0),[cleaned,setCleaned]=useState(0);
   const report=useCallback((active:boolean)=>{if(active)setAttached(value=>value+1);else setCleaned(value=>value+1);},[]);
-  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':version==='angular-corner'?'Angular Corner native Carousel':version==='pill'?'Pill native Carousel':'Tactical HUD native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
+  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':version==='angular-corner'?'Angular Corner native Carousel':version==='pill'?'Pill native Carousel':version==='tactical-hud'?'Tactical HUD native Carousel':'Compact native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={fixturePrefix+'-unmount'} onClick={()=>setMounted(value=>!value)}>Toggle native carousel mount</button>
     <button type="button" id={fixturePrefix+'-toggle'} aria-pressed={!animated} onClick={()=>setAnimated(value=>!value)}>Toggle static carousel navigation</button>
     <output id={fixturePrefix+'-ref-count'}>{attached}:{cleaned}</output>
@@ -754,6 +847,7 @@ function Consumer() {
 
     <TacticalSolidButtonCanary />
     <TacticalInverseCardCanary />
+    <TacticalDefaultCardCanary />
 
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
     <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
@@ -857,6 +951,7 @@ function Consumer() {
 
     <NativeNumberInputCanary />
     <NativeNumberInputBoundsCanary />
+    <NativeFileInputCanary />
     <NativeInputFormCanary />
 
     <AlertDialog version="angular-corner">
@@ -916,6 +1011,7 @@ function Consumer() {
     <RadioGroupSlotCanary />
     <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
     <div id="spinner-static"><Spinner version="default" animated={false} label="Consumer loading (static)" /></div>
+    <SkeletonMotionOwnershipCanary/>
 
     <section id="consumer-command">
       <Command label="Choose command">
@@ -976,6 +1072,7 @@ function Consumer() {
     <DefaultCarouselMotionFixture version="angular-corner" fixturePrefix="carousel-angular-motion" />
     <DefaultCarouselMotionFixture version="pill" fixturePrefix="carousel-pill-motion" />
     <DefaultCarouselMotionFixture version="tactical-hud" fixturePrefix="carousel-tactical-motion" />
+    <DefaultCarouselMotionFixture version="compact" fixturePrefix="carousel-compact-motion" />
 
     <TextareaAutoGrowCanary />
 
@@ -1042,6 +1139,7 @@ function Consumer() {
     <CheckboxSlotCanary />
     <AngularAccordionCanary />
     <QuantumAccordionCanary />
+    <PillAccordionCanary />
     <OperationsToolbarLab />
   </main>;
 }
@@ -1097,6 +1195,35 @@ function QuantumAccordionCanary() {
       <Accordion.Item value="raw">
         <Accordion.Trigger data-quantum-raw-trigger="" ref={stamp} dangerouslySetInnerHTML={{__html:'<i>Caller raw trigger</i>'}} />
         <Accordion.Content ref={stamp} dangerouslySetInnerHTML={{__html:'<p>Caller raw panel</p>'}} />
+      </Accordion.Item>
+    </Accordion>
+  </section>;
+}
+
+function PillAccordionCanary() {
+  const mark=(node:HTMLElement|null)=>{if(node)node.dataset.pillRef=node.tagName;};
+  return <section aria-label="Pill native disclosures" style={{display:'grid',gap:'.5rem',width:'100%',maxWidth:420,minWidth:0}}>
+    <button id="pill-accordion-native-before" type="button">Before Pill disclosures</button>
+    <Accordion id="pill-accordion-consumer" ref={mark} version="pill" type="single" collapsible aria-label="Ordinary Pill disclosures">
+      <Accordion.Item value="one" ref={mark}><Accordion.Trigger ref={mark}>Pill section one
+        <svg data-pill-caller-svg="" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3" /></svg>
+      </Accordion.Trigger><Accordion.Content ref={mark}><p>First Pill disclosure content</p></Accordion.Content></Accordion.Item>
+      <Accordion.Item value="two" ref={mark}><Accordion.Trigger ref={mark}>Pill section two</Accordion.Trigger>
+        <Accordion.Content ref={mark}><p>Second Pill disclosure content</p></Accordion.Content></Accordion.Item>
+    </Accordion>
+    <button id="pill-accordion-slot-before" type="button">Before caller Pill disclosure</button>
+    <Accordion id="pill-accordion-slot-root" version="pill" type="single" collapsible aria-label="Caller Pill disclosure">
+      <Accordion.Item asChild value="slot" ref={mark}><article>
+        <Accordion.Trigger asChild aria-label="Caller Pill disclosure" ref={mark}>
+          <button type="button" ref={node=>{if(node)node.dataset.pillChildRef=node.tagName;}}>Caller Pill trigger</button>
+        </Accordion.Trigger>
+        <Accordion.Content asChild ref={mark}><section>Caller Pill panel</section></Accordion.Content>
+      </article></Accordion.Item>
+    </Accordion>
+    <Accordion id="pill-accordion-raw-root" version="pill" defaultValue="raw">
+      <Accordion.Item value="raw">
+        <Accordion.Trigger ref={mark} dangerouslySetInnerHTML={{__html:'<i>Pill caller raw</i>'}} />
+        <Accordion.Content ref={mark} dangerouslySetInnerHTML={{__html:'<p>Pill caller body</p>'}} />
       </Accordion.Item>
     </Accordion>
   </section>;
@@ -1524,6 +1651,57 @@ function NativeNumberInputCanary() {
       </NumberInput>
     </form>
     <output id="number-input-ref-tags" hidden>{tags}</output>
+  </section>;
+}
+
+function markFilePickerHost(node: HTMLElement | null) {
+  if (node) node.dataset.fileRef = node.tagName;
+}
+
+function NativeFileInputCanary() {
+  const [disabled, setDisabled] = useState(false);
+  const [receipt, setReceipt] = useState('');
+  const [submits, setSubmits] = useState(0);
+  const [rejected, setRejected] = useState('');
+  const [proposals, setProposals] = useState<string[][]>([]);
+  const cancel = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  return <section aria-label="Native local File Input canary" style={{display:'grid',gap:8,minWidth:0}}>
+    <button id="file-input-before" type="button">Before file picker</button>
+    <FileInput id="file-input-sample" className="caller-file-root" style={{paddingInline:9}} ref={markFilePickerHost}
+      name="manifest" form="file-input-request" accept=".txt" minSize={1} maxSize={1024} required disabled={disabled}
+      onValueChange={(files, details) => {
+        const veto = cancel.current;
+        cancel.current = false;
+        if (veto) details.cancel();
+        setProposals(old => [...old, [details.reason, files[0]?.name ?? '', veto ? 'canceled' : 'allowed']]);
+      }}
+      onReject={(records, details) => {
+        const current = form.current && new FormData(form.current).get('manifest');
+        setRejected(JSON.stringify([details.reason, records[0]?.reasons, current instanceof File ? current.name : null]));
+      }}>
+      <FileInputTrigger id="file-input-choose" ref={markFilePickerHost}>Choose a file</FileInputTrigger>
+      <FileInputList aria-label="Selected file" ref={markFilePickerHost}>
+        <FileInputItem ref={markFilePickerHost}>
+          <FileInputItemRemove ref={markFilePickerHost}>Remove</FileInputItemRemove>
+        </FileInputItem>
+      </FileInputList>
+    </FileInput>
+    <form id="file-input-request" ref={form} onSubmit={event => {
+      event.preventDefault();
+      const file = new FormData(event.currentTarget).get('manifest');
+      setSubmits(n => n + 1);
+      setReceipt(file instanceof File ? JSON.stringify([file.name, file.size, file.type]) : '');
+    }} onReset={() => setReceipt('')}>
+      <button type="submit">Record</button>
+      <button type="reset">Reset</button>
+    </form>
+    <button type="button" id="file-input-cancel" onClick={() => {cancel.current = true;}}>Veto next manual proposal</button>
+    <button type="button" id="file-input-toggle-disabled" onClick={() => setDisabled(old => !old)}>Toggle picker disabled</button>
+    <output id="file-input-receipt" style={{overflowWrap:'anywhere'}}>{receipt}</output>
+    <output id="file-input-submits" hidden>{submits}</output>
+    <output id="file-input-reject" hidden>{rejected}</output>
+    <output id="file-input-proposals" hidden>{JSON.stringify(proposals)}</output>
   </section>;
 }
 

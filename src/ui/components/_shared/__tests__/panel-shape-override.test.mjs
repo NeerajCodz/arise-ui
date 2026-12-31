@@ -56,7 +56,7 @@ test('Tactical Card ordinary corner/pip layer preserves native host background o
   const text=source('tactical-hud/card.tsx');
   assert.match(text,/shouldUseShapeFrame\(style, asChild\)/);
   assert.match(text,/useBrackets && !separateMarks \? \{ \.\.\.bracketsStyle, \.\.\.style \} : style/);
-  assert.match(text,/aria-hidden="true" className="arise-tactical-card-markings"/);
+  assert.match(text,/<span\s+aria-hidden="true"\s+className=\{cn\('arise-tactical-card-markings',/);
   assert.match(text,/type === 'default' && pips.map/);
   assert.match(text,/asChild=\{asChild\}/);
   const css=source('tactical-hud/card-brackets.css');

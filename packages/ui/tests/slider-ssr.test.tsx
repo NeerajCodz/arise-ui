@@ -11,6 +11,7 @@ import './default-carousel-native-ssr.test.tsx';
 import './angular-carousel-native-ssr.test.tsx';
 import './pill-carousel-native-ssr.test.tsx';
 import './tactical-carousel-native-ssr.test.tsx';
+import './compact-carousel-native-ssr.test.tsx';
 import './context-menu-submenu-ssr.test.tsx';
 
 // The normal contour/range SSR suite also exercises Progress's normalized
@@ -20,6 +21,7 @@ import './progress-motion-ssr.test.tsx';
 import './collapsible-motion-ssr.test.tsx';
 import '../../../src/ui/components/default/__tests__/meter.test.tsx';
 import './number-input-native-ssr.test.tsx';
+import './file-input-native-ssr.test.tsx';
 
 // Actual React server rendering verifies initial structure, not Radix's
 // measured thumb positions or live value/keyboard behavior after hydration.

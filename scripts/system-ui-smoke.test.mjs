@@ -852,10 +852,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
   assert.ok(chrome, 'No installed Chrome/Chromium binary on runner (no download fallback)');
   const profile = await mkdtemp(join(tmpdir(), 'arise-smoke-'));
   let preview, browser, cdp, testError;
-  const errors = [], fontWarnings = [];
+  const errors = [], fontWarnings = [], fileChoosers = [];
   const localRequests = new Set();
   const heldLazyRequests = [];
   const onEvent = ({ method, params: p }) => {
+    if (method === 'Page.fileChooserOpened') { fileChoosers.push(p); return; }
     if (method === 'Fetch.requestPaused') { heldLazyRequests.push(p); return; }
     if (method === 'Runtime.exceptionThrown') errors.push(p.exceptionDetails.text + ': ' + (p.exceptionDetails.exception?.description || ''));
     if (method === 'Runtime.consoleAPICalled' && ['error', 'assert'].includes(p.type)) {
@@ -1140,6 +1141,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
     await visit('/ui/input','!!document.querySelector("#number-input-en [data-slot=number-input-control]")');
     await (await import('./number-input-browser.mjs')).assertNumberInputBrowser({send,evaluate,click,settle,viewport,poll});
+    await (await import('./file-input-browser.mjs')).assertFileInputBrowser({send,evaluate,click,settle,viewport,poll,choosers:fileChoosers});
     await visit('/ui/progress','!!document.querySelector("#meter-resource-lab [role=meter]")');
     await assertMeterBrowser({send,evaluate,click,settle,viewport,poll});
 
@@ -1755,7 +1757,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
     await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
 
-    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion, assertGalleryTacticalCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion, assertGalleryTacticalCarouselMotion, assertGalleryCompactCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertGalleryDefaultCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Default gallery Carousel native controls, keyboard slide geometry, reduced/forced jump and 320px interaction');
     await assertGalleryAngularCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
@@ -1764,6 +1766,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     console.log('PASS: real Pill gallery Carousel rounded native viewport, themed buttons, trusted keyboard movement, preferences and 320px native controls');
     await assertGalleryTacticalCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Tactical HUD gallery Carousel original unclipped viewport, bracket and scanline controls, trusted movement/preferences and 320px native controls');
+    await assertGalleryCompactCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
+    console.log('PASS: real Compact gallery Carousel plain viewport, square native 1px controls, trusted movement/preferences and 320px native controls');
 
 
 
@@ -1832,6 +1836,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     console.log('PASS: real native gallery Collapsible measured entry, immediate close and preference/cancellation lifecycle');
     await (await import('./angular-accordion-browser.mjs')).assertNativeAccordionFamilies({send,evaluate,poll,settle,viewport,setMedia,visit});
     console.log('PASS: actual Angular and Quantum Gate Accordion native disclosures, continuous 8px/2px and 12px/1px mixed cut rings, trusted focus and forced colors at 1440/320');
+    await (await import('./pill-accordion-browser.mjs')).assertPillAccordion({send,evaluate,poll,settle,viewport,setMedia,visit});
+    console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
     console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
@@ -1956,6 +1962,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
     console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
+    await (await import('./default-skeleton-motion-browser.mjs')).assertGalleryDefaultSkeletonOwnership({evaluate,visit,click,poll,settle,setMedia,viewport});
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');

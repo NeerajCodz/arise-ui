@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import './native-select-placeholder.test.tsx';
 import './checkbox-slot-ssr.test.tsx';
 import './toolbar-ssr.test.tsx';
+import '../../../src/ui/components/default/__tests__/skeleton-motion-ownership.test.tsx';
 import { Input as AngularInput } from '../../../src/ui/components/angular-corner/input';
 import { Textarea as AngularTextarea } from '../../../src/ui/components/angular-corner/textarea';
 import { NativeSelect as AngularSelect } from '../../../src/ui/components/angular-corner/native-select';
@@ -68,3 +69,4 @@ test('unstyled inputs do not acquire a native contour on caller paint override',
 
 import './angular-accordion-ssr.test.tsx';
 import './quantum-accordion-ssr.test.tsx';
+import './pill-accordion-ssr.test.tsx';

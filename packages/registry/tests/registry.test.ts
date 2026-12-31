@@ -30,6 +30,7 @@ const expected = {
   'digital-clock': ['DigitalClock'],
   drawer: ['Drawer'],
   'dropdown-menu': ['DropdownMenu'],
+  'file-input': ['FileInput', 'FileInputItem', 'FileInputItemRemove', 'FileInputList', 'FileInputTrigger'],
   'hover-card': ['HoverCard', 'HoverCardContent', 'HoverCardTrigger'],
   input: ['Input'],
   label: ['Label'],
@@ -69,7 +70,7 @@ const expected = {
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
   typography: ['Typography'],
 };
-const defaultOnlySlugs = new Set(['chart', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'number-input', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
+const defaultOnlySlugs = new Set(['chart', 'file-input', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'number-input', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -306,6 +307,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
     drawer: ['/ui/drawer', 'overlays/DrawerShowcase'],
     'dropdown-menu': ['/ui/dropdown-menu', 'overlays/DropdownMenuShowcase'],
     'hover-card': ['/ui/hover-card', 'overlays/HoverCardShowcase'],
+    'file-input': ['/ui/input', 'inputs/InputShowcase'],
     input: ['/ui/input', 'inputs/InputShowcase'],
     label: ['/ui/label', 'inputs/LabelShowcase'],
     menubar: ['/ui/menubar', 'navigation/MenubarShowcase'],
@@ -343,7 +345,7 @@ test('catalog links explicitly to existing local showcase routes without implyin
   for (const [slug, [path, example]] of Object.entries(examples)) {
     const item = getCatalogEntry(slug)!;
     assert.deepEqual(item.showcase, {
-      path, source: defaultOnlySlugs.has(slug) && slug !== 'toolbar' && slug !== 'number-input' ? 'alternate-handler' : 'catalog-source',
+      path, source: defaultOnlySlugs.has(slug) && slug !== 'toolbar' && slug !== 'number-input' && slug !== 'file-input' ? 'alternate-handler' : 'catalog-source',
     });
     const routeSlug = path.slice('/ui/'.length);
     const element = example.split('/').at(-1);
@@ -353,6 +355,12 @@ test('catalog links explicitly to existing local showcase routes without implyin
     if (item.sourceKind === 'versioned-handler' || item.sourceKind === 'partial-family-handler') {
       const module = item.sourcePath.replace(/^src\//, '@/').replace(/\.tsx$/, '');
       assert.ok(source.includes(`from '${module}'`) || source.includes(`from "${module}"`), `${slug}: example no longer imports the cataloged handler`);
+    } else if (slug === 'file-input') {
+      assert.match(source, /from '\.\/FileInputResourceLab'/);
+      assert.match(source, /<FileInputResourceLab\s*\/>/);
+      const lab = readSource('src/pages/showcases/inputs/FileInputResourceLab.tsx');
+      assert.match(lab, /import \{\s*FileInput\s*\} from '@arise-ui\/ui'/);
+      assert.match(lab, /<FileInput\.Trigger\b/);
     } else if (slug === 'number-input') {
       assert.match(source, /from '\.\/NumberInputResourceLab'/);
       assert.match(source, /<NumberInputResourceLab\s*\/>/);
