@@ -5,9 +5,37 @@ const animationName='arise-default-tooltip-entry';
 function setupTooltipProbe(triggerSelector,contentSelector,eventName,pauseOnStart=false) {
   window.__ariseTooltipProbe?.close();
   const events=[];
+  const trace=[];
+  const record=value=>{if(trace.length<24)trace.push(value);};
+  const ids=new WeakMap();
+  let nextHost=0;
+  const hostId=node=>{
+    if(!ids.has(node))ids.set(node,++nextHost);
+    return ids.get(node);
+  };
+  const marker='data-arise-tooltip-entry-active';
+  const observer=new MutationObserver(records=>{
+    for(const change of records) {
+      if(change.type==='attributes'&&change.target.matches(contentSelector+','+triggerSelector)) {
+        const el=change.target;
+        record({time:performance.now(),kind:'attribute',node:hostId(el),selector:el.matches(contentSelector)?'content':'trigger',
+          attribute:change.attributeName,old:change.oldValue,observed:el.getAttribute(change.attributeName),connected:el.isConnected});
+      }
+      if(change.type==='childList')for(const [kind,nodes] of [['mount',change.addedNodes],['unmount',change.removedNodes]])for(const n of nodes) {
+        if(n.nodeType!==1)continue;
+        const node=n.matches(contentSelector)?n:n.querySelector(contentSelector);
+        if(node)record({time:performance.now(),kind,node:hostId(node),state:node.dataset.state,connected:node.isConnected});
+      }
+    }
+  });
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeOldValue:true,
+    attributeFilter:[marker,'data-state','aria-describedby']});
   let pausedEntry;
   const listener=e=>{
-    if(e.animationName!==eventName||!e.target.matches(contentSelector))return;
+    if(!e.target.matches(contentSelector))return;
+    record({time:performance.now(),kind:e.type,node:hostId(e.target),name:e.animationName,pseudo:e.pseudoElement,
+      elapsed:e.elapsedTime,marker:e.target.hasAttribute(marker),connected:e.target.isConnected});
+    if(e.animationName!==eventName)return;
     const style=getComputedStyle(e.target,'::after');
     if(pauseOnStart&&e.type==='animationstart'){
       pausedEntry=e.target.getAnimations({subtree:true}).find(a=>a.animationName===eventName);
@@ -30,7 +58,26 @@ function setupTooltipProbe(triggerSelector,contentSelector,eventName,pauseOnStar
       reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,forced:matchMedia('(forced-colors: active)').matches,
     };
   };
-  window.__ariseTooltipProbe={read,close:()=>{for(const kind of ['animationstart','animationend','animationcancel'])document.removeEventListener(kind,listener,true);}};
+  const diagnostic=()=>{
+    const content=document.querySelector(contentSelector);
+    const style=content&&getComputedStyle(content,'::after');
+    const popper=content?.closest('[data-radix-popper-content-wrapper]');
+    const rulePresent=rules=>Array.from(rules).some(rule=>rule.selectorText?.includes(marker)||(rule.cssRules&&rulePresent(rule.cssRules)));
+    const hasRule=[...document.styleSheets].some(sheet=>{try{return rulePresent(sheet.cssRules);}catch{return false;}});
+    return {observed:read(),time:performance.now(),host:content&&{node:hostId(content),connected:content.isConnected,
+      actualAnimation:getComputedStyle(content).animationName,inlineAnimation:content.style.animation,display:getComputedStyle(content).display},
+      pseudo:style&&{name:style.animationName,duration:style.animationDuration,play:style.animationPlayState,content:style.content,
+        display:style.display,opacity:style.opacity,pointer:style.pointerEvents},
+      animations:content?.getAnimations({subtree:true}).slice(0,10).map(animation=>({name:animation.animationName,
+        currentTime:animation.currentTime,state:animation.playState,pseudo:animation.effect?.pseudoElement})),
+      popper:popper&&{style:popper.style.transform,computed:getComputedStyle(popper).transform},
+      eligibility:{noPreference:matchMedia('(prefers-reduced-motion: no-preference)').matches,
+        forcedNone:matchMedia('(forced-colors: none)').matches,hasRule},trace:[...trace]};
+  };
+  window.__ariseTooltipProbe={read,diagnostic,close:()=>{
+    observer.disconnect();
+    for(const kind of ['animationstart','animationend','animationcancel'])document.removeEventListener(kind,listener,true);
+  }};
   return true;
 }
 
@@ -84,9 +131,21 @@ async function runTooltip(api, opts) {
     return wait('actual Tooltip keyboard disclosure',async()=>{const s=await snapshot();return s.t?.focus&&s.owned?s:null;});
   };
   const finish=async mode=>{
-    const complete=mode==='normal'
-      ?await wait('whole actual native Tooltip decoration',async()=>{const s=await snapshot();return s.events.some(e=>e.type==='animationend')&&!s.c?.marker?s:null;})
-      :await wait('actual native Tooltip positioned with quiet paint',async()=>{const s=await snapshot();return s.owned&&s.c&&!s.c.marker&&s.c.box[2]>0&&s.c.box[1]>=0&&s.c.box[1]+s.c.box[3]<=s.height+1?s:null;});
+    let complete;
+    try {
+      complete=mode==='normal'
+        ?await wait('whole actual native Tooltip decoration',async()=>{const s=await snapshot();return s.events.some(e=>e.type==='animationend')&&!s.c?.marker?s:null;})
+        :await wait('actual native Tooltip positioned with quiet paint',async()=>{const s=await snapshot();return s.owned&&s.c&&!s.c.marker&&s.c.box[2]>0&&s.c.box[1]>=0&&s.c.box[1]+s.c.box[3]<=s.height+1?s:null;});
+    } catch(error) {
+      if(mode==='normal')try {
+        console.error('Default Tooltip native decoration diagnostic',JSON.stringify({
+          surface:opts.surface,mode,...await evaluate('window.__ariseTooltipProbe.diagnostic()'),
+        }));
+      } catch(reportError) {
+        console.error('Default Tooltip diagnostic unavailable',String(reportError));
+      }
+      throw error;
+    }
     verifyTooltipOwnership(complete,mode,opts.surface+' '+mode+' '+complete.width,opts);
   };
   const close=async()=>{
