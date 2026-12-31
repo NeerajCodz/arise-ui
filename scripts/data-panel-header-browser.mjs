@@ -243,6 +243,10 @@ export function assertDataHeaderNarrowRawContext(reference,natural,hidden,restor
   assertDataHeaderPeerState(natural,hidden,restored);
 }
 
+export function assertDataHeaderNarrowSteadyPixels(firstRestored,steady){
+  assert.deepEqual(steady,firstRestored,'Data Header narrow steady A pixels changed from the first-restored raster');
+}
+
 function assertDataHeaderColorContext(a,colorPeer,restored){
   assert.equal(colorPeer.ring.visibility,'visible');
   const peer={...visualState(colorPeer),ring:{...colorPeer.ring,color:a.ring.color,rgba:a.ring.rgba}};
@@ -348,7 +352,7 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
     console.log('Data Header narrow deterministic initial raster conditioning (not restoration acceptance) '+JSON.stringify({label,box:state.box,phase:state.box.map(v=>v-Math.floor(v)),rawContextExact:true,...summary}));
     const steady=await observe(label+' steady natural baseline');
     assert.deepEqual(visualState(steady),visualState(firstRestored.state),'Data Header steady primary did not start in exact first-restored raw context');
-    return {state:steady,reference:firstRestored.state,summary};
+    return {state:steady,reference:firstRestored.state,referenceSamples:firstRestored.samples,summary};
   }
   async function measure(label){
     await scroll();const state=await observe(label+' A');assertShape(state);assert.equal(state.dpr,1);
@@ -356,6 +360,7 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
     verifyProbeBounds(state,probes);
     const conditioning=label==='320 default'?await conditionNarrowRestoration(label,probes,state):null;
     const a=await capture(conditioning?'B':'A',label+' A',probes,conditioning?.state??state);
+    if(conditioning)assertDataHeaderNarrowSteadyPixels(conditioning.referenceSamples,a.samples);
     const b=await withRingPeer('visibility:hidden!important',()=>capture('B',label+' B',probes));
     const restored=await capture('A-prime',label+' A-prime',probes);assertDataHeaderPeerState(a.state,b.state,restored.state);
     if(conditioning)assertDataHeaderNarrowRawContext(conditioning.reference,a.state,b.state,restored.state);
@@ -363,8 +368,8 @@ export async function assertDataPanelHeader({send,evaluate,setMedia,click,poll,v
     if(conditioning){
       const steadyRestoration=dataHeaderDiagnosticDifference(probes,a.samples,restored.samples);
       assert.equal(steadyRestoration.changedChannels,0);
-      result.conditioning={...conditioning.summary,steadyRestoration,steadyRawContextExact:true};
-      console.log('Data Header narrow steady actual exact restoration receipt '+JSON.stringify({label,steadyRestoration,rawContextExact:true,physical:{edgeContrast:result.edgeContrast,thickness:result.thickness,backing:result.backing}}));
+      result.conditioning={...conditioning.summary,steadyRestoration,steadyRawContextExact:true,steadyMatchesFirstRestoredRGB:true};
+      console.log('Data Header narrow steady actual exact restoration receipt '+JSON.stringify({label,steadyRestoration,rawContextExact:true,steadyMatchesFirstRestoredRGB:true,physical:{edgeContrast:result.edgeContrast,thickness:result.thickness,backing:result.backing}}));
     }
     await verifySystemInk(state);
     if(state.type==='default'&&!state.forced){

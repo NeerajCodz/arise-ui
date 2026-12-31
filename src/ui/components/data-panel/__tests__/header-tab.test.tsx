@@ -298,3 +298,11 @@ test('narrow Data conditioning and steady primary must keep exact raw original h
   const powered=structuredClone(a);powered.pressed='true';assert.throws(()=>assertDataHeaderNarrowRawContext(powered,powered,hidden,powered),/unpowered/);
   const moved=structuredClone(a);moved.content[0].box[0]++;assert.throws(()=>assertDataHeaderNarrowRawContext(a,a,hidden,moved),/raw/);
 });
+
+test('narrow Data steady A is exactly the first-restored RGB baseline rather than a second raster shift',async()=>{
+  const {assertDataHeaderNarrowSteadyPixels}=await import('../../../../../scripts/data-panel-header-browser.mjs');
+  const firstRestored=[[[90,151,226]],[[32,46,67],[16,24,40]]];
+  assert.doesNotThrow(()=>assertDataHeaderNarrowSteadyPixels(firstRestored,structuredClone(firstRestored)));
+  const shifted=structuredClone(firstRestored);shifted[0][0][0]++;
+  assert.throws(()=>assertDataHeaderNarrowSteadyPixels(firstRestored,shifted),/steady A.*first-restored/);
+});
