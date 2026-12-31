@@ -102,3 +102,84 @@ test('public Toolbar fixed semantic hosts reject structural spoofing through spr
   assert.equal(attr(tags(html,'separator'),'tabindex'),undefined);
   assert.match(html,/<span>Caller<\/span>/);
 });
+
+
+test('known hidden and inert commands do not claim the visible vendor Tab stop or change native form names',()=>{
+  const {Toolbar:T}=api();
+  for(const visibility of [{hidden:true},{inert:true}]){
+    const html=renderToStaticMarkup(<form><T aria-label="Visible operations">
+      <T.Button {...visibility} id="hidden-button">Concealed</T.Button>
+      <T.Input {...visibility} id="hidden-input" name="held" defaultValue="remembered" />
+      <T.Link {...visibility} id="hidden-link" href="#guide">Reference</T.Link>
+      <T.Group {...visibility} id="hidden-group"><T.Group id="nested-group">
+        <T.Input id="nested-input" name="concealed" defaultValue="still submitted"/>
+        <T.Link id="nested-link" href="#guide">Group reference</T.Link>
+      </T.Group></T.Group>
+      <T.Button id="continue">Continue</T.Button>
+    </T></form>);
+    const host=(id:string)=>tags(html,id);
+    for(const id of ['hidden-button','hidden-input','hidden-link','nested-input','nested-link']) {
+      assert.equal(attr(host(id),'tabindex'),'-1',id);
+      assert.equal(attr(host(id),'disabled'),undefined,id);
+    }
+    assert.equal(attr(host('hidden-button'),Object.keys(visibility)[0]),'');
+    assert.equal(attr(host('hidden-group'),Object.keys(visibility)[0]),'');
+    assert.deepEqual(['name','value'].map(k=>attr(host('hidden-input'),k)),['held','remembered']);
+    assert.deepEqual(['name','value'].map(k=>attr(host('nested-input'),k)),['concealed','still submitted']);
+    assert.equal(attr(host('hidden-link'),'href'),'#guide');
+    assert.equal(attr(host('nested-link'),'href'),'#guide');
+    assert.equal(attr(host('continue'),'tabindex'),'0');
+    assert.equal((html.match(/tabindex="0"/gi)??[]).length,1);
+    const all=renderToStaticMarkup(<T><T.Group {...visibility}><T.Button id="only">Concealed</T.Button></T.Group></T>);
+    assert.equal(attr(tags(all,'only'),'tabindex'),'-1');
+    assert.doesNotMatch(all,/tabindex="0"/i);
+  }
+});
+
+test('nested disabled groups propagate to real vendor controls and excluded native fallbacks',()=>{
+  const {Toolbar:T}=api();
+  const html=renderToStaticMarkup(<T><T.Group disabled id="locked"><T.Group id="deeper">
+    <T.Link id="locked-link" href="#reference">Reference</T.Link>
+    <T.Input id="locked-input" name="public" defaultValue="preserved"/>
+    <T.Button hidden id="locked-excluded-button">Held</T.Button>
+    <T.Input inert id="locked-excluded-input" name="hidden" defaultValue="preserved"/>
+    <T.Input inert id="locked-native-input" name="excluded" defaultValue="not successful" focusableWhenDisabled={false}/>
+  </T.Group></T.Group><T.Button id="enabled">Continue</T.Button></T>);
+  const host=(id:string)=>tags(html,id);
+  assert.equal(attr(host('deeper'),'data-disabled'),'');
+  assert.equal(attr(host('locked-link'),'href'),'#reference');
+  for(const id of ['locked-link','locked-input','locked-excluded-button','locked-excluded-input']) {
+    assert.equal(attr(host(id),'aria-disabled'),'true');
+    assert.equal(attr(host(id),'disabled'),undefined);
+  }
+  assert.equal(attr(host('locked-input'),'readonly'),'');
+  assert.equal(attr(host('locked-excluded-input'),'readonly'),'');
+  assert.equal(attr(host('locked-excluded-input'),'name'),'hidden');
+  assert.equal(attr(host('locked-native-input'),'disabled'),'');
+  assert.equal(attr(host('locked-native-input'),'aria-disabled'),undefined);
+  assert.equal(attr(host('enabled'),'tabindex'),'0');
+});
+
+test('HTML-folded aliases cannot replace native skin, canonical names, successful input or href in either spread order',()=>{
+  const {Toolbar:T}=api();
+  const legit={className:'caller',style:{opacity:.8},'aria-label':'Operations','aria-labelledby':'label'};
+  const alternate={class:'foreign-skin',Style:'display:none','ARIA-LABEL':'Wrong','ARIA-LABELLEDBY':'missing'};
+  const actualInput={name:'query',defaultValue:'live'};
+  const alternateInput={NAME:'wrong',VALUE:'changed'};
+  const link={href:'#reference'};
+  const alternateLink={HREF:'#changed'};
+  for(const aliasFirst of [true,false]){
+    const order=(a:object,b:object)=>aliasFirst?{...b,...a}:{...a,...b};
+    const html=renderToStaticMarkup(<T {...order(legit,alternate)} id="root">
+      <span id="label">Real heading</span>
+      <T.Input {...order(actualInput,alternateInput)} id="input"/>
+      <T.Link {...order(link,alternateLink)} id="link">Actual reference</T.Link>
+    </T>);
+    const host=(id:string)=>tags(html,id);
+    assert.deepEqual(['class','style','aria-label','aria-labelledby'].map(k=>attr(host('root'),k)),
+      ['arise-toolbar caller','opacity:0.8','Operations','label']);
+    assert.deepEqual(['name','value'].map(k=>attr(host('input'),k)),['query','live']);
+    assert.equal(attr(host('link'),'href'),'#reference');
+    assert.doesNotMatch(html,/foreign-skin|display:none|Wrong|missing|changed|wrong/);
+  }
+});
