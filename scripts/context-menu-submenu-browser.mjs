@@ -44,8 +44,16 @@ function inspectSubmenu(source, menu, trigger, submenu, child) {
   const toggle = root?.querySelector(trigger), panel = document.querySelector(submenu);
   if (!start || !root || !toggle || !panel) return null;
   const item = panel.querySelector(child);
-  const { left, top, width, height } = panel.getBoundingClientRect();
+  const bounds = panel.getBoundingClientRect();
+  const { left, top, width, height } = bounds;
   const css = getComputedStyle(panel), frame = getComputedStyle(panel, '::before');
+  const labelsInside = [...panel.querySelectorAll('[role="menuitem"]')].map(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()];
+    return node.textContent.trim() !== '' && rects.length > 0 && rects.every(rect =>
+      rect.left >= bounds.left && rect.right <= bounds.right && rect.top >= bounds.top && rect.bottom <= bounds.bottom);
+  });
   return {
     portals: !start.closest('[data-showcase-family]').contains(root) && !root.contains(panel),
     roles: [toggle.getAttribute('role'), panel.getAttribute('role'), item?.getAttribute('role')],
@@ -56,6 +64,12 @@ function inspectSubmenu(source, menu, trigger, submenu, child) {
       ...['tl', 'tr', 'br', 'bl'].map(corner => css.getPropertyValue('--cyber-cut-' + corner).trim() === 'var(--corner)'
         ? css.getPropertyValue('--corner').trim() : css.getPropertyValue('--cyber-cut-' + corner).trim())],
     box: { left, top, width, height }, viewport: [innerWidth, innerHeight], dpr: devicePixelRatio,
+    fit: {
+      room: Number.parseFloat(css.getPropertyValue('--radix-context-menu-content-available-width')),
+      maxWidth: Number.parseFloat(css.maxWidth),
+      wrap: css.overflowWrap,
+      labelsInside,
+    },
     animation: css.animationName, pendingAnimation: panel.getAnimations().some(a => a.playState === 'running' || a.pending),
     forced: matchMedia('(forced-colors: active)').matches,
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -219,6 +233,15 @@ export async function assertGalleryContextSubmenu({ send, evaluate, poll, settle
           }
           throw error;
         }
+        // Recheck the native room after paint; do not constrain the captured
+        // layout from the harness or exempt an offscreen contour sample.
+        const fit = await read();
+        assert.ok(fit.box.left >= 4 && fit.box.left + fit.box.width <= width - 4,
+          'actual submenu keeps its 4px stock viewport gutter');
+        assert.ok(fit.fit.room > 0 && fit.box.width <= fit.fit.room + 0.125 &&
+          Math.abs(fit.fit.maxWidth - fit.fit.room) <= 0.125, 'actual border box respects Radix available width');
+        assert.equal(fit.fit.wrap, 'anywhere');
+        assert.deepEqual(fit.fit.labelsInside, [true, true], 'both native menu item labels fit inside the submenu');
         await key('Escape', 27);
         await poll('native Escape closes both menus and restores the original caller trigger', async () =>
           !(await visible(menu)) && !(await visible(submenu)) && await focused(source));

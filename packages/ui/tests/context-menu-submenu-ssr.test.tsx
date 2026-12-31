@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as Radix from '@radix-ui/react-context-menu';
+import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
+import { compile } from 'tailwindcss';
 import {
   ContextMenu, ContextMenuItem, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger,
 } from '../../../src/ui/handlers/context-menu';
+import { ContextMenuSubContent as AngularSubContent } from '../../../src/ui/components/angular-corner/context-menu';
 import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
 import type { Version } from '../../../src/ui/types/common';
 
@@ -75,5 +78,49 @@ test('themed submenu inherits Effects off and preserves an explicit leaf Effects
   for (const part of [activeTrigger, activeContent]) {
     assert.match(part, /var\(--th-(?:primary|surface)\)/);
     assert.doesNotMatch(part, /(?:^|\s)!filter-none(?:\s|$)/);
+  }
+});
+
+test('Angular submenu stock width follows the native collision room without owning caller sizing', async () => {
+  const [, , angular] = await renderMenu('angular-corner');
+  const [, , ordinary] = await renderMenu('default');
+  const compileClasses = async (classes: string) => {
+    const compiler = await compile('@theme { --spacing: .25rem; } @tailwind utilities;');
+    return compiler.build([...classes.replaceAll('&amp;', '&').split(/\s+/), 'min-w-0', 'max-w-56', 'whitespace-nowrap']);
+  };
+  const css = await compileClasses(angular);
+  assert.doesNotMatch(angular, /(?:^|\s)min-w-\[8rem\](?:\s|$)/, 'the unconditional width floor cannot defeat the collision room');
+  assert.match(css, /:where\(&\)\s*\{\s*--_arise-angular-submenu-room:\s*max\(0px,\s*var\(--radix-context-menu-content-available-width,\s*calc\(100vw - 8px\)\)\);/);
+  assert.match(css, /:where\(&\)\s*\{\s*min-width:\s*min\(8rem,\s*var\(--_arise-angular-submenu-room\)\);/);
+  assert.match(css, /:where\(&\)\s*\{\s*max-width:\s*var\(--_arise-angular-submenu-room\);/);
+  for (const property of ['box-sizing: border-box;', 'white-space: normal;', 'overflow-wrap: anywhere;']) {
+    assert.ok(css.includes(':where(&) {\n    ' + property), 'low priority native declaration: ' + property);
+  }
+  assert.match(css, /\.min-w-0\s*\{\s*min-width:\s*calc\(var\(--spacing\) \* 0\);/);
+  assert.match(css, /\.max-w-56\s*\{\s*max-width:/);
+  assert.match(css, /\.whitespace-nowrap\s*\{\s*white-space:\s*nowrap/);
+  assert.doesNotMatch(await compileClasses(ordinary), /--_arise-angular-submenu-room/);
+});
+
+test('Angular submenu gives Radix a stock gutter and preserves explicit native collision props', () => {
+  type NativeProps = ComponentPropsWithoutRef<typeof AngularSubContent>;
+  // This forwardRef leaf has no hooks; inspect its actual React element before
+  // Radix consumes collision options that do not appear in rendered HTML.
+  const leaf = AngularSubContent as unknown as { render: (props: NativeProps, ref: null) => ReactElement<NativeProps> };
+  const custom = { top: 2, right: 9, bottom: 3, left: 11 };
+  const style = { maxWidth: 330, outlineOffset: 7 };
+  for (const [props, expected] of [
+    [{}, 4],
+    [{ collisionPadding: undefined }, 4],
+    [{ collisionPadding: 0 }, 0],
+    [{ collisionPadding: custom }, custom],
+  ] as const) {
+    const node = leaf.render({ ...props, className: 'caller-sub-content', style, avoidCollisions: false, sideOffset: 9 }, null);
+    assert.equal(node.type, Radix.SubContent);
+    assert.equal(node.props.collisionPadding, expected);
+    assert.strictEqual(node.props.style, style);
+    assert.equal(node.props.avoidCollisions, false);
+    assert.equal(node.props.sideOffset, 9);
+    assert.match(node.props.className ?? '', /\bcaller-sub-content\b/);
   }
 });
