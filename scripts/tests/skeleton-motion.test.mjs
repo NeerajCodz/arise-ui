@@ -35,7 +35,7 @@ test('all 21 Skeleton visual families share the animation-owning base', () => {
 });
 
 test('wave has one declared animation and a non-interactive decorative layer', () => {
-  assert.match(base, /type === 'wave' && <span className="arise-skeleton__wave" aria-hidden="true"\s*\/>/);
+  assert.match(base, /animated !== false && type === 'wave' && <span className="arise-skeleton__wave" aria-hidden="true"\s*\/>/);
   assert.match(css, /\.arise-skeleton__wave\s*\{[^}]*pointer-events: none;[^}]*animation: arise-skeleton-wave 1\.8s ease-in-out infinite;/s);
   assert.match(css, /@keyframes arise-skeleton-wave\s*\{\s*from\s*\{ transform: translateX\(-100%\); \}\s*to\s*\{ transform: translateX\(100%\); \}/);
   assert.doesNotMatch(read('src/ui/components/default/skeleton.tsx'), /before:animate|shimmer_2s/);
