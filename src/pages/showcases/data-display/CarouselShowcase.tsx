@@ -16,7 +16,8 @@ export function CarouselShowcase() {
       typeNotice="Fade transition is not implemented in this carousel preview."
       columns={3}
       renderComponent={({ version, variant, effects }) => (
-        <Carousel version={version} variant={variant} effects={effects} className="w-full max-w-xs">
+        <Carousel version={version} variant={variant} effects={effects}
+          className={version === 'default' ? 'w-[calc(100%_-_6rem)] max-w-xs' : 'w-full max-w-xs'}>
           <CarouselContent>
             {Array.from({ length: 3 }).map((_, index) => (
               <CarouselItem key={index}>
