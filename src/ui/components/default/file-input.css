@@ -1,0 +1,84 @@
+/* One native file picker with a continuous, unclipped Arise perimeter. */
+@layer components {
+  :where(.arise-file-input) {
+    --_picker-surface: var(--arise-file-input-surface, var(--df-surface, #0f1c29));
+    --_picker-border: var(--arise-file-input-border, var(--df-border, #627f93));
+    --_picker-ink: var(--arise-file-input-ink, var(--df-text, #effaff));
+    --_picker-focus: var(--arise-file-input-focus, var(--df-ring, #8ce3ff));
+    position: relative;
+    display: grid;
+    gap: .375rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    padding: .5rem;
+    border: 1px solid var(--_picker-border);
+    border-start-start-radius: .375rem;
+    border-end-end-radius: .375rem;
+    background: var(--_picker-surface);
+    color: var(--_picker-ink);
+  }
+
+  :where(.arise-file-input__list, .arise-file-input__name) {
+    min-inline-size: 0;
+  }
+
+  :where(.arise-file-input__name) {
+    overflow-wrap: anywhere;
+  }
+
+  :where(.arise-file-input__item) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-inline-size: 0;
+    padding: .375rem;
+    border: 1px solid var(--_picker-border);
+  }
+
+  :where(.arise-file-input__trigger, .arise-file-input__remove) {
+    justify-self: start;
+    min-block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    max-inline-size: 100%;
+    padding-inline: .625rem;
+    border: 1px solid var(--_picker-border);
+    background: var(--_picker-surface);
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transition: border-color 140ms ease-out;
+  }
+
+  :where(.arise-file-input__trigger, .arise-file-input__remove):not(:disabled):hover {
+    border-color: var(--_picker-focus);
+  }
+
+  :where(.arise-file-input__trigger, .arise-file-input__remove):disabled {
+    opacity: .55;
+    cursor: default;
+  }
+
+  :where(.arise-file-input__trigger, .arise-file-input__item, .arise-file-input__remove):focus-visible {
+    outline: 2px solid var(--_picker-focus);
+    outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(.arise-file-input__trigger, .arise-file-input__remove) { transition: none; }
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-file-input, .arise-file-input__item) { background: Canvas; color: CanvasText; border-color: CanvasText; }
+    :where(.arise-file-input__trigger, .arise-file-input__remove) {
+      background: ButtonFace;
+      color: ButtonText;
+      border-color: ButtonText;
+    }
+    :where(.arise-file-input__trigger, .arise-file-input__remove):disabled { color: GrayText; opacity: 1; }
+    :where(.arise-file-input__trigger, .arise-file-input__item, .arise-file-input__remove):focus-visible { outline-color: Highlight; }
+  }
+}
