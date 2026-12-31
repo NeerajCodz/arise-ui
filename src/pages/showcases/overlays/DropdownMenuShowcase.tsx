@@ -18,16 +18,19 @@ export function DropdownMenuShowcase() {
       columns={5}
       renderComponent={({ version, variant, effects }) => (
         <DropdownMenu version={version} variant={variant} effects={effects ?? 'off'}>
-          <DropdownMenuTrigger asChild>
+          <DropdownMenuTrigger asChild id={version === "honey-comb" ? "gallery-honey-action-trigger" : undefined}>
             <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm">
               Open Menu
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent>
+          <DropdownMenuContent {...(version === 'honey-comb' ? {
+            collisionPadding: 12,
+            style: { width: 'min(264px, calc(100vw - 88px))' },
+          } : {})}>
             <DropdownMenuLabel>My Account</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Profile</DropdownMenuItem>
-            <DropdownMenuItem>Settings</DropdownMenuItem>
+            <DropdownMenuItem id={version === "honey-comb" ? "gallery-honey-action-first" : undefined}>Profile</DropdownMenuItem>
+            <DropdownMenuItem id={version === "honey-comb" ? "gallery-honey-action-next" : undefined}>Settings</DropdownMenuItem>
             <DropdownMenuItem>Logout</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -1,4 +1,5 @@
 import { overlayFrame } from '../_shared/overlay-frame';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import * as React from "react";
 import { DropdownMenuPrimitive } from '../_base/dropdown-menu';
 import { Check, ChevronRight, Circle } from "lucide-react";
@@ -73,18 +74,41 @@ const DropdownMenuItem = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean
+    uiType?: string
+    visualType?: string
   }
->(({ className, inset, ...props }, ref) => (
-  <DropdownMenuPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
-      inset && "pl-8",
-      className
-    )}
-    {...props}
-  />
-))
+>(({ className, inset, ...props }, ref) => {
+  const ownChild = props.asChild && React.isValidElement<{ className?: string; style?: React.CSSProperties }>(props.children)
+    ? props.children.props
+    : undefined;
+  const tokens = cn(className, ownChild?.className).split(/\s+/);
+  const customShape = tokens.some(token =>
+    /(?:^|:)!?(?:clip-path-|cyber-shape-|border(?:-|!|$)|(?:static|contents)!?$|\[(?:(?:-webkit-)?clip-path:|border(?:-[^:]+)?:))/.test(token)
+  );
+  const customFocus = [props.style, ownChild?.style].some(style => Object.keys(style ?? {}).some(key =>
+    key.startsWith('outline') || key === 'boxShadow')) ||
+    tokens.some(token => /(?:^|:)!?(?:outline(?:-|!|$)|ring(?:-|!|$)|\[outline(?:-[^:]+)?:)/.test(token));
+  const unstyled = (props.visualType ?? props.uiType) === 'unstyled';
+  // An ordinary Slot keeps its existing fill. Explicit caller geometry
+  // owns that host instead, including border props on the slotted element.
+  const stockShape = !unstyled && !customShape && shouldUseShapeFrame(props.style) && shouldUseShapeFrame(ownChild?.style);
+  const framed = stockShape && !props.asChild && !props.disabled && !props.dangerouslySetInnerHTML && !customFocus;
+
+  return (
+    <DropdownMenuPrimitive.Item
+      ref={ref}
+      className={cn(
+        "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        framed && "arise-honey-dropdown-action",
+        !framed && !customFocus && "outline-none forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
+        !framed && stockShape && "[clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
+        inset && "pl-8",
+        className
+      )}
+      {...props}
+    />
+  );
+})
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName
 
 const DropdownMenuCheckboxItem = React.forwardRef<
