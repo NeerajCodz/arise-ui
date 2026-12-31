@@ -117,6 +117,7 @@ export const CATALOG: readonly CatalogEntry[] = Object.freeze([
   entry('toggle', 'Toggle', 'Inputs & Actions', 'Pressed-state control from the default public source.', ['Toggle'], '/ui/toggle', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toggle.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   entry('toggle-group', 'Toggle Group', 'Inputs & Actions', 'Default public compound toggle selection with Item attached to the root.', ['ToggleGroup'], '/ui/toggle-group', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toggle-group.tsx', sourceVersions: ['default'], showcaseSource: 'alternate-handler' }),
   // The public barrel directly exports the default Tooltip source, not its version handler.
+  entry('toolbar', 'Toolbar', 'Inputs & Actions', 'Default public Operations toolbar with fixed native button, group, input, link and separator parts backed by Vercel roving focus.', ['Toolbar', 'ToolbarButton', 'ToolbarGroup', 'ToolbarInput', 'ToolbarLink', 'ToolbarSeparator'], '/ui/button-group', { sourceKind: 'default-only', sourcePath: 'src/ui/components/default/toolbar.tsx', sourceVersions: ['default'] }),
   entry('tooltip', 'Tooltip', 'Overlays & Feedback', 'Default tooltip trigger, content and provider.', ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'], '/ui/tooltip', {
     sourceKind: 'default-only',
     showcaseSource: 'alternate-handler',
