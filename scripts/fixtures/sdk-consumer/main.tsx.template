@@ -188,49 +188,56 @@ const LEASE_B = { [LEASE_TOKEN]: 'lease-b', [LEASE_SECONDARY]: 'lease-b-secondar
 
 type FixtureCarouselApi = Parameters<NonNullable<ComponentPropsWithoutRef<typeof Carousel>['setApi']>>[0];
 
-function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner'|'pill';fixturePrefix:string}) {
+function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefix}: {name:'normal'|'static';animated:boolean;reportRef?:(attached:boolean)=>void;version:'default'|'angular-corner'|'pill'|'tactical-hud';fixturePrefix:string}) {
   const [api,setApi]=useState<FixtureCarouselApi>();
   const [receipt,setReceipt]=useState('');
   const [callerKey,setCallerKey]=useState('');
   const originalApi=useRef<FixtureCarouselApi>(undefined);
   const reInits=useRef(0);
-  const rootRef=useRef<HTMLDivElement>(null),viewportRef=useRef<HTMLDivElement>(null);
+  const rootRef=useRef<HTMLDivElement>(null),contentRef=useRef<HTMLDivElement>(null);
   const ref=useCallback((node:HTMLDivElement|null)=>{
-    viewportRef.current=node;
+    contentRef.current=node;
     if(node){
       node.dataset.carouselCallerRef=node.tagName;
       reportRef?.(true);
-      return ()=>{if(viewportRef.current===node)viewportRef.current=null;reportRef?.(false);};
+      return ()=>{if(contentRef.current===node)contentRef.current=null;reportRef?.(false);};
     }
   },[reportRef]);
   useEffect(()=>{
     if(!api)return;
     originalApi.current??=api;
-    const update=()=>setReceipt(JSON.stringify({
-      selected:api.selectedScrollSnap(),duration:api.internalEngine().options.duration,align:api.internalEngine().options.align,
-      sameApi:api===originalApi.current,reInits:reInits.current,
-      viewport:api.rootNode()===viewportRef.current,track:api.containerNode()===viewportRef.current?.firstElementChild,
-      root:rootRef.current===viewportRef.current?.parentElement,rootTag:rootRef.current?.tagName,
-      count:api.scrollSnapList().length,prev:api.canScrollPrev(),next:api.canScrollNext(),
-    }));
+    const update=()=>{
+      const content=contentRef.current, isTactical=version==='tactical-hud';
+      const viewport=isTactical?content?.parentElement:content;
+      const track=isTactical?content:content?.firstElementChild;
+      setReceipt(JSON.stringify({
+        selected:api.selectedScrollSnap(),duration:api.internalEngine().options.duration,align:api.internalEngine().options.align,
+        sameApi:api===originalApi.current,reInits:reInits.current,
+        viewport:api.rootNode()===viewport,track:api.containerNode()===track,
+        root:rootRef.current===viewport?.parentElement,rootTag:rootRef.current?.tagName,
+        count:api.scrollSnapList().length,prev:api.canScrollPrev(),next:api.canScrollNext(),
+      }));
+    };
     const reInit=()=>{reInits.current++;update();};
     update();
     api.on('select',update);api.on('reInit',reInit);
     return()=>{api.off('select',update);api.off('reInit',reInit);};
-  },[api]);
+  },[api,version]);
   // The existing Default family accepts Embla options through the runtime
   // handler. Do not add a new public opts declaration or family claim here.
   const callerOptions={opts:{startIndex:name==='normal'?1:0,duration:35,align:'center' as const,loop:false,
     breakpoints:{'(min-width: 800px)':{align:'start' as const}}}};
   const prefix=fixturePrefix+'-'+name;
-  const familyLabel=version==='default'?'Default':version==='angular-corner'?'Angular Corner':'Pill';
+  const familyLabel=version==='default'?'Default':version==='angular-corner'?'Angular Corner':version==='pill'?'Pill':'Tactical HUD';
   return <section aria-label={familyLabel+' carousel '+name} style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',minWidth:0,overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={prefix+'-before'}>Before {name} carousel</button>
     <div style={{paddingInline:48,minWidth:0}}>
       <Carousel version={version} {...callerOptions} animated={animated} ref={rootRef} setApi={setApi}
         id={prefix+'-root'} tabIndex={0} aria-label={'Carousel '+name} style={{width:'100%',maxWidth:240,marginInline:'auto'}}
         {...(name==='static'?{onKeyDown:(event:KeyboardEvent<HTMLDivElement>)=>setCallerKey(event.key)}:{})}>
-        <Carousel.Content id={prefix+'-track'} ref={ref}>
+        <Carousel.Content id={prefix+'-track'} ref={ref} {...(version==='tactical-hud'?{
+          className:'tactical-carousel-caller-track',style:{outlineOffset:7},'aria-label':'Caller Tactical HUD slide track',
+        }:{})}>
           {[0,1,2].map(index=><Carousel.Item key={index} id={prefix+'-slide-'+index}>
             <div style={{minHeight:76,padding:4,border:'1px solid currentColor'}}>
               <p>Slide {index+1}</p>
@@ -247,11 +254,11 @@ function DefaultCarouselMotionCase({name,animated,reportRef,version,fixturePrefi
   </section>;
 }
 
-function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner'|'pill';fixturePrefix?:string}) {
+function DefaultCarouselMotionFixture({version='default',fixturePrefix='carousel-motion'}:{version?:'default'|'angular-corner'|'pill'|'tactical-hud';fixturePrefix?:string}) {
   const [mounted,setMounted]=useState(true),[animated,setAnimated]=useState(true);
   const [attached,setAttached]=useState(0),[cleaned,setCleaned]=useState(0);
   const report=useCallback((active:boolean)=>{if(active)setAttached(value=>value+1);else setCleaned(value=>value+1);},[]);
-  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':version==='angular-corner'?'Angular Corner native Carousel':'Pill native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
+  return <section id={fixturePrefix+'-fixture'} aria-label={version==='default'?'Default native Carousel':version==='angular-corner'?'Angular Corner native Carousel':version==='pill'?'Pill native Carousel':'Tactical HUD native Carousel'} style={{minWidth:0,display:'grid',gridTemplateColumns:'minmax(0,1fr)',overflowWrap:'anywhere',gap:'.5rem'}}>
     <button type="button" id={fixturePrefix+'-unmount'} onClick={()=>setMounted(value=>!value)}>Toggle native carousel mount</button>
     <button type="button" id={fixturePrefix+'-toggle'} aria-pressed={!animated} onClick={()=>setAnimated(value=>!value)}>Toggle static carousel navigation</button>
     <output id={fixturePrefix+'-ref-count'}>{attached}:{cleaned}</output>
@@ -794,6 +801,24 @@ function Consumer() {
       </Card>
     </section>
 
+    <section aria-label="Ghost native focus fixture" className="w-full min-w-0 px-2">
+      <button id="consumer-ghost-ordinary-before" type="button">Before Ghost focus</button>
+      <Card version="ghost" effects="off" id="consumer-ghost-ordinary-card" className="w-full max-w-60"
+        style={{"--df-ring":"#94a3b8"} as import('react').CSSProperties}
+        ref={node=>{if(node)node.dataset.ghostRootRef=node.tagName;}}>
+        <label htmlFor="consumer-ghost-ordinary-child">Ghost caller value</label>
+        <input id="consumer-ghost-ordinary-child" name="ghost-caller-value" type="text" defaultValue="native caller" className="block w-full min-w-0 max-w-52"/>
+      </Card>
+      <button id="consumer-ghost-ordinary-after" type="button">After Ghost focus</button>
+      <button id="consumer-ghost-caller-before" type="button">Before caller outline</button>
+      <Card version="ghost" effects="off" id="consumer-ghost-caller-card"
+        className="w-full max-w-60 focus-within:outline-4 focus-within:outline-[color:rgb(120,20,180)]"
+        style={{outlineOffset:1}} ref={node=>{if(node)node.dataset.ghostRootRef=node.tagName;}}>
+        <button id="consumer-ghost-caller-child" type="button">Ghost caller control</button>
+      </Card>
+      <button id="consumer-ghost-caller-after" type="button">After caller outline</button>
+    </section>
+
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
       <CardContent id="consumer-card-body">
@@ -952,6 +977,7 @@ function Consumer() {
     <DefaultCarouselMotionFixture />
     <DefaultCarouselMotionFixture version="angular-corner" fixturePrefix="carousel-angular-motion" />
     <DefaultCarouselMotionFixture version="pill" fixturePrefix="carousel-pill-motion" />
+    <DefaultCarouselMotionFixture version="tactical-hud" fixturePrefix="carousel-tactical-motion" />
 
     <TextareaAutoGrowCanary />
 

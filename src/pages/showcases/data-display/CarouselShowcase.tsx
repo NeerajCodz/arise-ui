@@ -16,7 +16,7 @@ export function CarouselShowcase() {
       typeNotice="Fade transition is not implemented in this carousel preview."
       columns={3}
       renderComponent={({ version, variant, effects }) => {
-        const usesNativeControls = version === 'default' || version === 'angular-corner' || version === 'pill';
+        const usesNativeControls = version === 'default' || version === 'angular-corner' || version === 'pill' || version === 'tactical-hud';
         return <Carousel version={version} variant={variant} effects={effects}
           className={usesNativeControls ? 'w-full max-w-xs sm:w-[calc(100%_-_6rem)]' : 'w-full max-w-xs'}>
           <CarouselContent>

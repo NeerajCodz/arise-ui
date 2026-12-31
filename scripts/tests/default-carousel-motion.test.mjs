@@ -22,7 +22,7 @@ test('actual Default Carousel binds Embla to the outer native viewport while pre
   assert.match(source,/target\.closest\?\.\('\[data-arise-default-carousel-nav\]'\)/);
   assert.match(source,/onKeyDown=\{handleKeyDown\}[\s\S]*?\{\.\.\.props\}/,'caller root props remain last');
   const gallery=read('src/pages/showcases/data-display/CarouselShowcase.tsx');
-  assert.match(gallery,/const usesNativeControls = version === 'default' \|\| version === 'angular-corner' \|\| version === 'pill'/,'Default, Angular Corner and Pill are the only native gallery cases');
+  assert.match(gallery,/const usesNativeControls = version === 'default' \|\| version === 'angular-corner' \|\| version === 'pill' \|\| version === 'tactical-hud';/,'Default, Angular Corner, Pill and Tactical HUD are the only native gallery cases');
   assert.match(gallery,/usesNativeControls \? 'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]' : 'w-full max-w-xs'/,'those native gallery families reserve the wide nav overhang');
   assert.match(gallery,/usesNativeControls \? \([\s\S]*?className="mt-2 flex justify-center gap-4 sm:contents"[\s\S]*?<CarouselPrevious className="max-sm:static max-sm:translate-y-0" \/>[\s\S]*?<CarouselNext className="max-sm:static max-sm:translate-y-0" \/>/,'those narrow native previews use real in-flow navigation controls');
   assert.match(source,/animated = true/);

@@ -845,7 +845,7 @@ function focusSnapshot(selector, forceRoot, forced) {
   }
 }
 
-test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -1523,6 +1523,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./compact-card-ink-browser.mjs')).assertCompactCardInk({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
     await (await import('./holo-frame-card-browser.mjs')).assertHoloFrameCard({send,evaluate,setMedia,click,poll,settle,tab,viewport,typeField,variantField,effectsButton});
+    await (await import('./ghost-card-focus-browser.mjs')).assertGhostCardFocus({send,evaluate,setMedia,click,poll,viewport,typeField,effectsButton});
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
     const backingLayout=await evaluate(`(() => {
@@ -1756,13 +1757,15 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
     await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
 
-    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion, assertGalleryTacticalCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertGalleryDefaultCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Default gallery Carousel native controls, keyboard slide geometry, reduced/forced jump and 320px interaction');
     await assertGalleryAngularCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Angular Corner gallery Carousel clipped native viewport/frames, trusted keyboard movement, preferences and 320px native controls');
     await assertGalleryPillCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Pill gallery Carousel rounded native viewport, themed buttons, trusted keyboard movement, preferences and 320px native controls');
+    await assertGalleryTacticalCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
+    console.log('PASS: real Tactical HUD gallery Carousel original unclipped viewport, bracket and scanline controls, trusted movement/preferences and 320px native controls');
 
 
 
