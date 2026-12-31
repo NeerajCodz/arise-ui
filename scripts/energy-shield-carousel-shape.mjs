@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import {outlinePoints} from './outline-pixel-contract.mjs';
+
+// Independent Energy Shield design geometry: pointed top/bottom, 5% inset on
+// the left/right verticals. Never derive acceptance vertices from the CSS.
+const outerDesign=(w,h)=>[[.05*w,.25*h],[.5*w,0],[.95*w,.25*h],[.95*w,.75*h],[.5*w,h],[.05*w,.75*h],[.05*w,.25*h]];
+const innerDesign=(w,h,s)=>[[.05*w+s,.25*h+s/2],[.05*w+s,.75*h-s/2],[.5*w,h-s],
+  [.95*w-s,.75*h-s/2],[.95*w-s,.25*h+s/2],[.5*w,s],[.05*w+s,.25*h+s/2]];
+
+function splitOutside(value,separator){
+  let depth=0,start=0;
+  const out=[];
+  for(let i=0;i<value.length;i++){
+    if(value[i]==='(')depth++;
+    if(value[i]===')')depth--;
+    if(!depth&&separator.test(value[i])){
+      if(i>start)out.push(value.slice(start,i).trim());
+      start=i+1;
+    }
+  }
+  const last=value.slice(start).trim();if(last)out.push(last);
+  return out;
+}
+function length(value,axis){
+  if(/^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|%)?$/.test(value))
+    return parseFloat(value)*(value.endsWith('%')?axis/100:1);
+  const call=/^(calc|min|max|clamp)\((.*)\)$/.exec(value);
+  assert.ok(call,'unexpected real Energy Shield CSS geometry '+value);
+  const values=splitOutside(call[2],call[1]==='calc'?/\s/:/,/);
+  if(call[1]==='calc'){
+    let result=length(values[0],axis);
+    for(let i=1;i<values.length;i+=2){
+      const n=length(values[i+1],axis);
+      if(values[i]==='+')result+=n;
+      else if(values[i]==='-')result-=n;
+      else if(values[i]==='*')result*=n;
+      else assert.fail('unexpected Energy Shield CSS geometry operation '+values[i]);
+    }
+    return result;
+  }
+  const n=values.map(x=>length(x,axis));
+  if(call[1]==='min')return Math.min(...n);
+  if(call[1]==='max')return Math.max(...n);
+  assert.equal(n.length,3);return Math.max(n[0],Math.min(n[1],n[2]));
+}
+function polygon(css,w,h,ring=false){
+  assert.match(css,/^polygon\(/,'expected real native polygon, not a square frame');
+  const rows=splitOutside(css.slice(8,-1),/,/);
+  if(ring)assert.equal(rows.shift(),'evenodd','real native hollow pseudo perimeter');
+  return rows.map(row=>{
+    const p=splitOutside(row,/\s/);assert.equal(p.length,2,'actual native vector pair '+row);
+    return [length(p[0],w),length(p[1],h)];
+  });
+}
+function assertVertices(actual,expected,label){
+  assert.equal(actual.length,expected.length,label+' vertex count');
+  for(let i=0;i<expected.length;i++)for(let axis=0;axis<2;axis++)
+    assert.ok(Math.abs(actual[i][axis]-expected[i][axis])<=.08,label+' point '+i+' '+JSON.stringify({actual,expected}));
+}
+
+export function assertEnergyShieldControlShape(control,forced){
+  assert.equal(control.visualType,'default','original public native Energy Shield Button type');
+  assert.deepEqual(control.utilities,[true,true,true,true,true],'original native Energy Shield pointed frame and utilities');
+  assert.ok(control.width>16&&control.height>16,'actual native button geometry');
+  const stroke=control.focusVisible?3:1;
+  assert.equal(control.ringWidth,stroke+'px','actual native Energy Shield rest/focus stroke');
+  assertVertices(polygon(control.clipPath,control.width,control.height),outerDesign(control.width,control.height),'actual Energy Shield pointed host');
+  assertVertices(polygon(control.ring,control.width,control.height,true),
+    outerDesign(control.width,control.height).concat(innerDesign(control.width,control.height,stroke)),
+    'actual Energy Shield independent closed outer/inner ring');
+  assert.ok(control.ringAlpha>0&&control.ringAlpha<=255&&control.ringPaint!=='transparent','actual native ring has visible paint');
+  if(forced)assert.equal(control.ringPaint,control.systemPaint,'real forced-color CanvasText/GrayText/Highlight ring');
+}
+
+export function assertEnergyShieldCarouselShape(row,packed=false){
+  assert.deepEqual([row.clipPath,row.corner,row.overflow],['none','16px',['hidden','hidden']],
+    'original rectangular Energy Shield viewport with inert corner token');
+  assert.ok(row.energyEffects==='true'||row.energyEffects==='false','actual Energy Shield Effects state');
+  assert.equal(row.energyThemedControls?.length,2,'both original Energy Shield native controls');
+  for(const control of row.energyThemedControls){
+    assertEnergyShieldControlShape(control,row.forced);
+    if(row.energyEffects==='false')assert.equal(control.filter,'none','actual Energy Shield glow off');
+    else if(!row.forced){
+      assert.match(control.filter,/drop-shadow\(/,'original Energy Shield optional plasma glow on');
+      assert.match(control.filter,/(?:^|\s)4px(?:\s|\)|$)/,'actual settled original native 4px plasma glow');
+    }
+  }
+  if(packed)assert.equal(row.energyCallerTrack,true,'original native outer ref and separate inner caller attributes/class/style');
+}
+
+// Derive physical probes from independent six-point geometry and sample each
+// visible edge through its length, not only the apex or rectangular sides.
+export function energyShieldRingProbes(box,stroke){
+  const {left,top,width:w,height:h}=box;
+  const vertices=outerDesign(w,h).map(([x,y])=>[left+x,top+y]);
+  const probes=[];
+  for(let i=0;i<6;i++){
+    const a=vertices[i],b=vertices[i+1],n=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const dir=[(b[0]-a[0])/n,(b[1]-a[1])/n],inward=[-dir[1],dir[0]];
+    const at=(fraction,depth)=>a.map((x,k)=>x+dir[k]*n*fraction+inward[k]*depth);
+    const steps=Math.max(2,Math.ceil(n-2));
+    for(let k=0;k<=steps;k++){
+      const f=(1+(n-2)*k/steps)/n;
+      probes.push({edge:i,painted:true,points:outlinePoints({at:at(f,stroke*.45),painted:true})});
+    }
+    for(const depth of [-2.25,stroke+2.25])
+      probes.push({edge:i,painted:false,points:outlinePoints({at:at(.5,depth),painted:false})});
+  }
+  assert.ok(probes.every(p=>p.points.length),'actual independent Energy Shield pixel positions');
+  return probes;
+}
+export function assertEnergyShieldRingPixels(probes,paint,quiet,restored,ink){
+  assert.equal(ink.length,4);assert.ok(ink[3]>0);
+  assert.equal(paint.length,probes.length);assert.equal(quiet.length,probes.length);
+  assert.deepEqual(restored,paint,'actual Energy Shield natural ring restores pixel-for-pixel');
+  const seen=new Set();
+  for(const [i,probe] of probes.entries()){
+    const row=paint[i],peer=quiet[i];assert.equal(row.length,probe.points.length);assert.equal(peer.length,probe.points.length);
+    const deltas=row.map((p,j)=>Math.max(...p.map((n,k)=>Math.abs(n-peer[j][k]))));
+    if(!probe.painted){
+      assert.ok(Math.max(...deltas)<=3,'Energy Shield unexpected paint outside ring at edge '+probe.edge);
+      continue;
+    }
+    const coverage=row.map((p,j)=>{
+      const delta=ink.slice(0,3).map((n,k)=>(n-peer[j][k])*ink[3]/255);
+      const norm=delta.reduce((sum,n)=>sum+n*n,0);
+      if(!norm)return 0;
+      return p.reduce((sum,n,k)=>sum+(n-peer[j][k])*delta[k],0)/norm;
+    });
+    assert.ok(coverage.some((v,k)=>v>=.20&&deltas[k]>=12),'Energy Shield natural perimeter gap at edge '+probe.edge+' '+JSON.stringify({probe,row,peer,ink,coverage}));
+    seen.add(probe.edge);
+  }
+  assert.deepEqual([...seen].sort((a,b)=>a-b),[0,1,2,3,4,5],'actual all six independent points of the native Energy Shield silhouette');
+}
+
+function frameSnapshot(selector,scroll){
+  const el=document.querySelector(selector);
+  if(!el)throw Error('Missing actual Energy Shield Carousel Button '+selector);
+  if(scroll)el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+  const {left,top,width,height}=el.getBoundingClientRect(),style=getComputedStyle(el),pseudo=getComputedStyle(el,'::before');
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const context=canvas.getContext('2d');
+  const rgba=value=>{context.clearRect(0,0,1,1);context.fillStyle=value;context.fillRect(0,0,1,1);return Array.from(context.getImageData(0,0,1,1).data);};
+  const forced=matchMedia('(forced-colors: active)').matches,focus=el===document.activeElement&&el.matches(':focus-visible');
+  const system=document.createElement('span');
+  system.style.cssText='position:absolute;visibility:hidden;forced-color-adjust:none';
+  system.style.color=focus?'Highlight':el.disabled?'GrayText':'CanvasText';
+  el.ownerDocument.body.append(system);const systemPaint=getComputedStyle(system).color;system.remove();
+  const ink=rgba(pseudo.backgroundColor);
+  return {box:{left,top,width,height},viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,ink,forced,focus,
+    control:{width,height,visualType:el.getAttribute('data-type'),
+      utilities:['arise-energy-button','cyber-shape-frame','cyber-shape-hex-pointed','font-bold','rounded'].map(c=>el.classList.contains(c)),
+      clipPath:style.clipPath,ring:pseudo.clipPath,ringWidth:style.getPropertyValue('--_cyber-render-width').trim(),
+      ringPaint:pseudo.backgroundColor,ringAlpha:ink[3],focusVisible:focus,
+      systemPaint,filter:style.filter}};
+}
+async function screenshotSamples(png,probes,viewport){
+  const image=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
+  try{
+    if(image.width!==viewport[0]||image.height!==viewport[1])throw Error('Unexpected Energy Shield screenshot size');
+    const all=probes.flatMap(p=>p.points),left=Math.min(...all.map(p=>p[0])),top=Math.min(...all.map(p=>p[1]));
+    const width=1+Math.max(...all.map(p=>p[0]))-left,height=1+Math.max(...all.map(p=>p[1]))-top;
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const context=canvas.getContext('2d');
+    context.drawImage(image,-left,-top);const data=context.getImageData(0,0,width,height).data;
+    return probes.map(p=>p.points.map(([x,y])=>Array.from(data.slice(4*((y-top)*width+x-left),4*((y-top)*width+x-left)+3))));
+  }finally{image.close();}
+}
+export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused}){
+  const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
+  const marker='data-arise-energy-carousel-paint-probe';
+  const snap=scroll=>call(frameSnapshot,selector,scroll);
+  const capture=async(probes,viewport)=>{
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);
+    return call(screenshotSamples,data,probes,viewport);
+  };
+  await snap(true);
+  // Remove pointer hover without touching native keyboard focus or selection.
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+  await call(async selector=>{
+    const node=document.querySelector(selector);
+    if(!node)throw Error('Energy Shield button disappeared');
+    const finite=node.getAnimations().filter(a=>a.playState==='running'&&Number.isFinite(a.effect?.getComputedTiming().endTime)&&a.effect.getComputedTiming().endTime<=1000);
+    await Promise.allSettled(finite.map(a=>a.finished));
+  },selector);
+  await settle();
+  const before=await snap(false);assert.equal(before.dpr,1);assert.equal(before.focus,focused);
+  assert.equal(before.control.filter,'none','natural Energy Shield physical ring probe uses original Effects-off surface');
+  assertEnergyShieldControlShape(before.control,before.forced);
+  const probes=energyShieldRingProbes(before.box,focused?3:1);
+  assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<before.viewport[0]&&y<before.viewport[1])),
+    'Energy Shield actual six-edge samples must all be visible '+JSON.stringify(before.box));
+  const a=await capture(probes,before.viewport);
+  let quiet;
+  try{
+    await call((selector,marker)=>{
+      const el=document.querySelector(selector);if(!el)throw Error('Energy Shield frame disappeared');
+      el.setAttribute(marker,'');const style=document.createElement('style');style.id=marker;
+      style.textContent='['+marker+']::before { background-color: transparent !important; }';
+      document.head.append(style);
+    },selector,marker);
+    await settle();const peer=await snap(false);
+    assert.equal(peer.ink[3],0);assert.deepEqual(peer.box,before.box);assert.equal(peer.focus,before.focus);
+    assert.equal(peer.control.clipPath,before.control.clipPath);assert.equal(peer.control.ring,before.control.ring);
+    quiet=await capture(probes,before.viewport);
+  }finally{
+    await call((selector,marker)=>{document.getElementById(marker)?.remove();document.querySelector(selector)?.removeAttribute(marker);},selector,marker);
+  }
+  await settle();const after=await snap(false);assert.deepEqual(after,before,'natural Energy Shield native host/paint restored');
+  const restored=await capture(probes,before.viewport);
+  assertEnergyShieldRingPixels(probes,a,quiet,restored,before.ink);
+}
