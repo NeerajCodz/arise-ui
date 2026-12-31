@@ -727,6 +727,24 @@ function Consumer() {
       </Card>
     </section>
 
+    <section aria-label="Ghost native focus fixture" className="w-full min-w-0 px-2">
+      <button id="consumer-ghost-ordinary-before" type="button">Before Ghost focus</button>
+      <Card version="ghost" effects="off" id="consumer-ghost-ordinary-card" className="w-full max-w-60"
+        style={{"--df-ring":"#94a3b8"} as import('react').CSSProperties}
+        ref={node=>{if(node)node.dataset.ghostRootRef=node.tagName;}}>
+        <label htmlFor="consumer-ghost-ordinary-child">Ghost caller value</label>
+        <input id="consumer-ghost-ordinary-child" name="ghost-caller-value" type="text" defaultValue="native caller" className="block w-full min-w-0 max-w-52"/>
+      </Card>
+      <button id="consumer-ghost-ordinary-after" type="button">After Ghost focus</button>
+      <button id="consumer-ghost-caller-before" type="button">Before caller outline</button>
+      <Card version="ghost" effects="off" id="consumer-ghost-caller-card"
+        className="w-full max-w-60 focus-within:outline-4 focus-within:outline-[color:rgb(120,20,180)]"
+        style={{outlineOffset:1}} ref={node=>{if(node)node.dataset.ghostRootRef=node.tagName;}}>
+        <button id="consumer-ghost-caller-child" type="button">Ghost caller control</button>
+      </Card>
+      <button id="consumer-ghost-caller-after" type="button">After caller outline</button>
+    </section>
+
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
       <CardContent id="consumer-card-body">

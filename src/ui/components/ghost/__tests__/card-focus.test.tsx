@@ -70,3 +70,19 @@ test('Ghost native focus paint is component-layer only, with existing qualified 
   const ratio=(a:string,b:string)=>(Math.max(luminance(a),luminance(b))+.05)/(Math.min(luminance(a),luminance(b))+.05);
   assert.ok(ratio(ink,'#19313b')>=3,'existing qualified Ghost ring fails known bright dark gallery surface');
 });
+
+test('Ghost actual focus paint oracle rejects missing edges, unrelated paint, and failed restoration',async()=>{
+  const { ghostOutlineProbes,assertGhostOutlinePixels }=await import('../../../../../scripts/ghost-card-focus-browser.mjs');
+  const probes=ghostOutlineProbes([20,20,120,80]),bg=[25,49,59],ink=[148,163,184,255];
+  const rest=probes.map(row=>row.points.map(()=>bg.slice()));
+  const focus=probes.map(row=>row.points.map((_,i)=>i===2||i===3?ink.slice(0,3):bg.slice()));
+  const accepted=assertGhostOutlinePixels(probes,rest,focus,structuredClone(rest),ink);
+  assert.deepEqual([accepted.profiles,accepted.minWidth,accepted.maxWidth],[12,2,2]);
+  assert.ok(accepted.minContrast>=3);
+  const missing=structuredClone(focus);missing[0]=structuredClone(rest[0]);
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,missing,rest,ink),/wrong native Ghost outline/);
+  const spill=structuredClone(focus);spill[0][7]=ink.slice(0,3);
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,spill,rest,ink),/outside native outline/);
+  const changed=structuredClone(rest);changed[0][0][0]++;
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,focus,changed,ink),/did not restore/);
+});

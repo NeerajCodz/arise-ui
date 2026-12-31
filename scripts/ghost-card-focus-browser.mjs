@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { relativePixelContrast } from './outline-pixel-contract.mjs';
+
+const galleryRoot='[data-showcase-family="ghost"] .arise-ghost-card';
+const galleryControl=galleryRoot+' [data-ghost-card-focus-control]';
+const handle='__ariseGhostCardFocusWitness';
+
+// Three independent cross-sections on each straight edge, away from the
+// existing small corner radius. The native outline is 2px outside its 2px gap.
+export function ghostOutlineProbes([l,t,r,b]){
+  assert.ok(r-l>=24&&b-t>=24,'Ghost native host is too small');
+  return ['top','right','bottom','left'].flatMap(edge=>[.24,.50,.76].map(part=>{
+    const x=Math.floor(l+(r-l)*part),y=Math.floor(t+(b-t)*part);
+    const points=Array.from({length:8},(_,i)=>{
+      if(edge==='top')return [x,Math.floor(t)-i-1];
+      if(edge==='right')return [Math.floor(r)+i,y];
+      if(edge==='bottom')return [x,Math.floor(b)+i];
+      return [Math.floor(l)-i-1,y];
+    });
+    return {edge,points};
+  }));
+}
+
+export function assertGhostOutlinePixels(probes,rest,focus,restored,ink){
+  assert.equal(ink[3],255,'Ghost native system/qualified focus paint is opaque');
+  assert.equal(probes.length,12);assert.equal(rest.length,probes.length);assert.equal(focus.length,probes.length);
+  assert.deepEqual(restored,rest,'Ghost native outline/quiet pixels did not restore after real focus left');
+  const rows=probes.map((p,i)=>{
+    const base=rest[i],paint=focus[i];assert.equal(base.length,p.points.length);assert.equal(paint.length,p.points.length);
+    const channelDelta=(a,b)=>Math.max(...a.map((v,j)=>Math.abs(v-b[j])));
+    assert.ok(base.slice(-2).every((v,j)=>channelDelta(v,paint[j+base.length-2])<=2),'unexpected Ghost paint outside native outline '+p.edge);
+    const profile=paint.map((rgb,j)=>{
+      const target=ink.slice(0,3).map((c,k)=>c-base[j][k]),denominator=target.reduce((n,c)=>n+c*c,0);
+      if(!denominator)return 0;
+      return Math.max(0,Math.min(1,rgb.reduce((n,c,k)=>n+(c-base[j][k])*target[k],0)/denominator));
+    });
+    const thickness=profile.reduce((n,c)=>n+c,0),peak=Math.max(...profile);
+    assert.ok(Math.abs(thickness-2)<=.55&&peak>=56/255,'missing or wrong native Ghost outline '+p.edge+' '+JSON.stringify({thickness,profile}));
+    const ratios=paint.map((rgb,j)=>relativePixelContrast(rgb,base[j]));
+    const contrast=Math.max(...ratios);
+    assert.ok(contrast>=3,'Ghost actual physical outline below 3:1 '+p.edge+' '+contrast);
+    return {edge:p.edge,thickness,contrast};
+  });
+  return {profiles:rows.length,minWidth:Math.min(...rows.map(x=>x.thickness)),maxWidth:Math.max(...rows.map(x=>x.thickness)),minContrast:Math.min(...rows.map(x=>x.contrast))};
+}
+
+function snapshot(rootSelector,childSelector,originSelector){
+  const root=document.querySelector(rootSelector),child=document.querySelector(childSelector),origin=document.querySelector(originSelector);
+  if(!root||!child||!origin)return null;
+  const s=getComputedStyle(root),r=root.getBoundingClientRect(),cv=document.createElement('canvas');
+  cv.width=cv.height=1;const ctx=cv.getContext('2d');const rgba=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+  const receipt=window.__ariseGhostCardFocusWitness;
+  return {tag:root.tagName,child:child.tagName,contains:root.contains(child),role:root.getAttribute('role'),tabIndex:root.getAttribute('tabindex'),
+    viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,box:[r.left,r.top,r.right,r.bottom],scroll:[scrollX,scrollY],
+    focusWithin:root.matches(':focus-within'),childFocus:child===document.activeElement,childVisible:child.matches(':focus-visible'),
+    originFocus:origin===document.activeElement,documentFocus:document.hasFocus(),
+    same:receipt?receipt.root===root&&receipt.child===child&&receipt.origin===origin&&root.isConnected&&child.isConnected:null,
+    hover:root.matches(':hover'),outline:[s.outlineWidth,s.outlineStyle,s.outlineColor,s.outlineOffset],ink:rgba(s.outlineColor),
+    border:[s.borderTopWidth,s.borderTopStyle,rgba(s.borderTopColor)],radius:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomRightRadius,s.borderBottomLeftRadius],
+    fill:rgba(s.backgroundColor),inkToken:s.getPropertyValue('--df-ring').trim(),qualifiedInk:rgba(s.getPropertyValue('--df-ring').trim()||'#f1f7ff'),
+    transitions:[s.transitionProperty,s.transitionDuration],pressed:origin.getAttribute('aria-pressed'),
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    rootRef:root.dataset.ghostRootRef??null,value:'value' in child?child.value:null};
+}
+async function pixels(encoded,probes,[width,height]){
+  const data=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  const bmp=await createImageBitmap(new Blob([data],{type:'image/png'}));
+  try{
+    if(bmp.width!==width||bmp.height!==height)throw Error('Ghost screenshot viewport mismatch');
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d');ctx.drawImage(bmp,0,0);
+    const raw=ctx.getImageData(0,0,width,height).data;
+    return probes.map(group=>group.points.map(([x,y])=>{
+      if(x<0||x>=width||y<0||y>=height)throw Error('Ghost actual native outline probe is clipped');
+      const k=4*(y*width+x);if(raw[k+3]!==255)throw Error('Ghost screenshot backing is not opaque');
+      return [...raw.slice(k,k+3)];
+    }));
+  }finally{bmp.close();}
+}
+const read=(evaluate,root,child,origin)=>evaluate('('+snapshot.toString()+')('+[root,child,origin].map(s=>JSON.stringify(s)).join(',')+')');
+const affirmative=(p,key)=>assert.equal(p[key],true,'Ghost native '+key+' witness');
+function assertCardRoot(p,kind){
+  assert.ok(p,'Missing actual Ghost native Card');assert.equal(p.tag,'DIV');assert.equal(p.child,kind);
+  assert.equal(p.role,null);assert.equal(p.tabIndex,null);affirmative(p,'contains');
+}
+const settleGhost=evaluate=>evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
+const keyTab=(send,back=false)=>{
+  const args={key:'Tab',code:'Tab',windowsVirtualKeyCode:9,nativeVirtualKeyCode:9,modifiers:back?8:0};
+  return send('Input.dispatchKeyEvent',{type:'keyDown',...args}).then(()=>send('Input.dispatchKeyEvent',{type:'keyUp',...args}));
+};
+const quietInk=p=>p.outline[0]==='0px'||p.outline[1]==='none';
+const staticMotion=p=>p.transitions[0]==='none'||p.transitions[1].split(',').every(v=>Number.parseFloat(v)===0);
+
+async function remember(evaluate,root,child,origin){
+  await evaluate(`(() => {
+    if(window[${JSON.stringify(handle)}])throw Error('Existing Ghost focus probe');
+    const [root,child,origin]=${JSON.stringify([root,child,origin])}.map(s=>document.querySelector(s));
+    if(!root||!child||!origin)throw Error('Missing actual Ghost focus control');
+    const receipt={root,child,origin,keys:[],focus:[]};
+    receipt.key=e=>{if(e.key==='Tab')receipt.keys.push([e.target===origin,e.target===child,e.isTrusted,e.shiftKey]);};
+    receipt.enter=e=>{if(e.target===child||e.target===origin)receipt.focus.push([e.target===child,e.target===origin,e.relatedTarget===origin,e.relatedTarget===child,e.isTrusted]);};
+    document.addEventListener('keydown',receipt.key,true);document.addEventListener('focusin',receipt.enter,true);
+    window[${JSON.stringify(handle)}]=receipt;
+  })()`);
+}
+async function forget(evaluate){
+  await evaluate(`(() => {const r=window[${JSON.stringify(handle)}];if(!r)return;
+    document.removeEventListener('keydown',r.key,true);document.removeEventListener('focusin',r.enter,true);
+    delete window[${JSON.stringify(handle)}];})()`);
+}
+const trace=evaluate=>evaluate(`(() => {const r=window[${JSON.stringify(handle)}];return {keys:r.keys,focus:r.focus};})()`);
+async function originFocus(evaluate,selector){
+  const p=JSON.stringify(selector);
+  assert.equal(await evaluate(`(() => {const e=document.querySelector(${p});e.focus({preventScroll:true});return document.activeElement===e&&document.hasFocus();})()`),true);
+}
+
+export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,viewport,typeField,effectsButton}){
+  const type=JSON.stringify(typeField),root=JSON.stringify(galleryRoot),effects=JSON.stringify(effectsButton);
+  const initial=await evaluate(`(() => ({type:document.querySelector(${type}).value,effects:document.querySelector(${effects}).getAttribute('aria-pressed'),width:innerWidth,scroll:[scrollX,scrollY],forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}))()`);
+  const choose=async value=>evaluate(`(() => {const e=document.querySelector(${type});if(e.value!==${JSON.stringify(value)}){e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));}})()`);
+  const setEffects=async value=>{if(await evaluate(`document.querySelector(${effects}).getAttribute('aria-pressed')`)!==value)await click(effectsButton);await poll('actual Ghost effects setting '+value,()=>evaluate(`document.querySelector(${effects}).getAttribute('aria-pressed')===${JSON.stringify(value)}`));};
+  const state=()=>read(evaluate,galleryRoot,galleryControl,effectsButton);
+  const home=async()=>{await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});await evaluate(`document.querySelector(${root}).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})`);await settleGhost(evaluate);};
+  const take=async(p,probes)=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);return evaluate('('+pixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(p.viewport)+')');};
+  const systemHighlight=()=>evaluate(`(() => {const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d'),p=document.createElement('span');p.style.backgroundColor='Highlight';p.style.forcedColorAdjust='none';p.hidden=true;document.body.append(p);try{x.fillStyle=getComputedStyle(p).backgroundColor;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data];}finally{p.remove();}})()`);
+  const check=async(width,forced)=>{
+    await viewport(width);await home();await originFocus(evaluate,effectsButton);await home();await remember(evaluate,galleryRoot,galleryControl,effectsButton);
+    try{
+      const a=await state();assertCardRoot(a,'SUMMARY');assert.equal(a.dpr,1);assert.equal(a.viewport[0],width);assert.equal(a.forced,forced);
+      assert.equal(a.focusWithin,false);assert.equal(a.hover,false);assert.ok(quietInk(a));assert.ok(staticMotion(a));
+      if(!forced){assert.equal(a.fill[3],0,'Ghost rest has actual native fill');assert.equal(a.border[2][3],0,'Ghost rest has actual native border');}
+      const probes=ghostOutlineProbes(a.box),aPixels=await take(a,probes);
+      await keyTab(send);await home();const b=await state();
+      for(const k of ['focusWithin','childFocus','childVisible','documentFocus','same'])affirmative(b,k);
+      assert.equal(b.hover,false);assert.deepEqual(b.box,a.box,'native focus changed Ghost layout');
+      assert.deepEqual(b.scroll,a.scroll,'actual focused Ghost changed scoped screenshot position');
+      assert.deepEqual([b.outline[0],b.outline[1],b.outline[3]],['2px','solid','2px']);
+      assert.deepEqual(b.ink,forced?await systemHighlight():b.qualifiedInk);
+      assert.ok(staticMotion(b));
+      const bPixels=await take(b,probes);
+      await keyTab(send,true);await home();const c=await state();
+      affirmative(c,'originFocus');affirmative(c,'same');assert.equal(c.focusWithin,false);assert.ok(quietInk(c));assert.deepEqual(c.box,a.box);assert.deepEqual(c.scroll,a.scroll);
+      const record=await trace(evaluate);
+      assert.deepEqual(record.keys,[[true,false,true,false],[false,true,true,true]]);
+      assert.deepEqual(record.focus,[[true,false,true,false,true],[false,true,false,true,true]]);
+      return assertGhostOutlinePixels(probes,aPixels,bPixels,await take(c,probes),b.ink);
+    }finally{await forget(evaluate);}
+  };
+  try{
+    await setMedia(false,false);await choose('default');await setEffects('false');
+    await poll('actual published Ghost native disclosure',async()=>!!await state());
+    const wide=await check(1440,false),narrow=await check(320,false);
+    // Hover remains real and paint-only at the same native root.
+    await home();const p=await state(),[l,t,r,b]=p.box;
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:(l+r)/2,y:(t+b)/2});await settleGhost(evaluate);
+    const hovered=await state();affirmative(hovered,'hover');assert.equal(hovered.focusWithin,false);assert.ok(hovered.fill[3]>0&&hovered.border[2][3]>0);assert.ok(quietInk(hovered));await home();
+    await setEffects('true');await home();const on=await state();assert.ok(!staticMotion(on),'existing enabled Ghost transition must remain');
+    await setMedia(false,true);await home();const reduced=await state();assert.equal(reduced.reduced,true);assert.ok(staticMotion(reduced),'Ghost reduced motion must remain static with effects on');
+    await setMedia(true,true);const forced=await check(320,true);
+    console.log('PASS: actual Ghost native child focus materializes an original Card with verified 2px paint and contrast, quiet rest/hover, FX-off, reduced and forced '+JSON.stringify({wide,narrow,forced}));
+  }finally{
+    await forget(evaluate);await setMedia(initial.forced,initial.reduced);await viewport(initial.width);await choose(initial.type);await setEffects(initial.effects);
+    await evaluate(`window.scrollTo({left:${initial.scroll[0]},top:${initial.scroll[1]},behavior:'instant'})`);
+  }
+}
+
+export async function assertPackedGhostFocus({send,evaluate,poll,health,width}){
+  for(const [name,kind,shape] of [['ordinary','INPUT',['2px','solid','rgb(148, 163, 184)','2px']],['caller','BUTTON',['4px','solid','rgb(120, 20, 180)','1px']]]){
+    const id='#consumer-ghost-'+name,root=id+'-card',child=id+'-child',origin=id+'-before',after=id+'-after';
+    const state=()=>read(evaluate,root,child,origin);
+    await poll('actual Ghost '+name+' native ref',async()=>(await state())?.rootRef==='DIV',health);
+    await originFocus(evaluate,origin);await remember(evaluate,root,child,origin);
+    try{
+      const a=await state();assertCardRoot(a,kind);assert.equal(a.focusWithin,false);assert.equal(a.fill[3],0);assert.equal(a.border[2][3],0);assert.ok(quietInk(a));
+      const origValue=a.value;
+      await keyTab(send);await settleGhost(evaluate);const b=await state();
+      for(const k of ['focusWithin','childFocus','childVisible','documentFocus','same'])affirmative(b,k);
+      assert.deepEqual(b.outline,shape,'actual Ghost caller outline and inline offset must win');
+      assert.equal(b.value,origValue);assert.equal(b.rootRef,'DIV');
+      assert.ok(b.box[0]>=0&&b.box[2]<=width,'actual Ghost native Card exceeds viewport');
+      await keyTab(send);await settleGhost(evaluate);const c=await state();
+      assert.equal(await evaluate(`document.activeElement===document.querySelector(${JSON.stringify(after)})`),true);
+      assert.equal(c.focusWithin,false);assert.equal(c.value,origValue);affirmative(c,'same');assert.ok(quietInk(c));
+      const actual=await trace(evaluate);
+      assert.deepEqual(actual.keys,[[true,false,true,false],[false,true,true,false]]);
+      assert.deepEqual(actual.focus,[[true,false,true,false,true]]);
+    }finally{await forget(evaluate);}
+  }
+  console.log('PASS: actual packed Ghost native child keyboard focus, caller outline/inline precedence, refs and blur restore at '+width+'px');
+}
