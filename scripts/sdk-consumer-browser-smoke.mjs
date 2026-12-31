@@ -415,10 +415,11 @@ async function main() {
   const scratch=await mkdtemp(path.join(tmpdir(),'arise-consumer-browser-'));
   const env={PATH:process.env.PATH,HOME:scratch,TMPDIR:scratch,XDG_CONFIG_HOME:scratch,XDG_CACHE_HOME:scratch,NODE_OPTIONS:''};
   let server,browser,cdp,serverError,primary,failed=false;
-  const errors=[],external=[];
+  const errors=[],external=[],fileChoosers=[];
   const localRequests=new Set();
   const onlineLocal=url=>{try{return new URL(url).origin===origin;}catch{return false;}};
   function event({method,params:p}) {
+    if(method==='Page.fileChooserOpened') {fileChoosers.push(p);return;}
     if(method==='Fetch.requestPaused') {
       const local=onlineLocal(p.request.url);
       if(!local)external.push(p.request.url);
@@ -649,6 +650,7 @@ async function main() {
     console.log('PASS: native typed Input hosts, real form validation, stepping, disabled data, and reset');
     await (await import('./number-input-browser.mjs')).assertNumberInputBrowser({send,evaluate,click,settle,viewport,poll,health});
     await (await import('./number-input-browser.mjs')).assertNumberInputDynamicBoundsBrowser({send,evaluate,click,settle,poll,health});
+    await (await import('./file-input-browser.mjs')).assertFileInputBrowser({send,evaluate,click,settle,viewport,poll,health,choosers:fileChoosers},true);
     await click('#custom-dialog-trigger');
     const opened=await poll('real open dialog',()=>evaluate(`(()=>{const d=document.querySelector('[role=dialog][data-state=open]');if(!d)return null;const title=document.getElementById(d.getAttribute('aria-labelledby')||'');const description=document.getElementById(d.getAttribute('aria-describedby')||'');return {title:title?.textContent,description:description?.textContent,contained:!!(title&&description&&d.contains(title)&&d.contains(description))};})()`),health);
     // Inspect the first real opening snapshot rather than polling away an inaccessible mount.
