@@ -60,3 +60,20 @@ test('Angular native Carousel oracle requires the existing eight-point 16px view
   }
   assert.doesNotThrow(()=>assertDefaultCarouselSample({...angular,clipPath:angular.clipPath.replace(/(?<!\d)0%/g,'0px')},1,{packed:true,duration:35}));
 });
+
+test('Pill Carousel oracle requires its original rounded outline, not an Angular cut or an unthemed control',()=>{
+  const control={visualType:'default',utilities:[true,true,true,true],borderWidths:['2px','2px','2px','2px']};
+  const pill={...row(1),marker:'pill',clipPath:'none',rootRem:16,cornerRadii:['28px','28px','28px','28px'],pillThemedControls:[control,control]};
+  assert.doesNotThrow(()=>assertDefaultCarouselSample(pill,1,{packed:true,duration:35}));
+  for(const changes of [
+    {clipPath:'polygon(0 0,100% 0,100% 100%,0 100%)'},
+    {cornerRadii:['28px','0px','28px','28px']},
+    {cornerRadii:['16px','16px','16px','16px']},
+    {pillThemedControls:[control,{...control,visualType:'outline'}]},
+    {pillThemedControls:[control,{...control,utilities:[true,true,false,true]}]},
+    {pillThemedControls:[control,{...control,utilities:[true,true,true,false]}]},
+    {pillThemedControls:[control,{...control,borderWidths:['2px','1px','2px','2px']}]},
+    {rootRem:0},
+  ]) assert.throws(()=>assertDefaultCarouselSample({...pill,...changes},1,{packed:true,duration:35}));
+  assert.doesNotThrow(()=>assertDefaultCarouselSample({...pill,rootRem:20,cornerRadii:['35px','35px','35px','35px']},1,{packed:true,duration:35}));
+});

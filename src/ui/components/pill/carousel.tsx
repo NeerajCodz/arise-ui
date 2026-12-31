@@ -4,26 +4,31 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { CarouselContext } from '../_base/carousel';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
+import { resolveCarouselMotionOptions, shouldJumpCarousel } from '../_base/carousel-motion';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
 type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
 
+// Bind only Pill's rounded native viewport without changing other family contexts.
+const PillViewportContext = React.createContext<UseEmblaCarouselType[0] | null>(null);
+
 export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   opts?: CarouselOptions;
   plugins?: CarouselPlugin;
   orientation?: 'horizontal' | 'vertical';
   setApi?: (api: CarouselApi) => void;
+  animated?: boolean;
 }
 
 const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
-  ({ orientation = 'horizontal', opts, setApi, plugins, className, children, ...props }, ref) => {
-    const [, api] = useEmblaCarousel(
-      {
+  ({ orientation = 'horizontal', opts, setApi, plugins, animated = true, className, children, ...props }, ref) => {
+    const [carouselRef, api] = useEmblaCarousel(
+      resolveCarouselMotionOptions({
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
-      },
+      }),
       plugins
     );
     const [canScrollPrev, setCanScrollPrev] = React.useState(false);
@@ -37,20 +42,31 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       setSelectedIndex(api.selectedScrollSnap());
     }, []);
 
+    const jump = React.useCallback(() => shouldJumpCarousel(
+      animated, api?.rootNode().ownerDocument.defaultView,
+    ), [animated, api]);
+
     const scrollTo = React.useCallback((index: number) => {
-      api?.scrollTo(index);
-    }, [api]);
+      api?.scrollTo(index, jump());
+    }, [api, jump]);
 
     const scrollPrev = React.useCallback(() => {
-      api?.scrollPrev();
-    }, [api]);
+      api?.scrollPrev(jump());
+    }, [api, jump]);
 
     const scrollNext = React.useCallback(() => {
-      api?.scrollNext();
-    }, [api]);
+      api?.scrollNext(jump());
+    }, [api, jump]);
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!api || event.defaultPrevented) return;
+        const target = event.target as Element;
+        // Root and generated navigation controls own carousel arrow keys.
+        // Arbitrary slide content, including editable fields, owns its keys.
+        if (target !== event.currentTarget &&
+          (!target.closest?.('[data-arise-pill-carousel-nav]') ||
+            target.closest?.('[data-arise-pill-carousel-root]') !== event.currentTarget)) return;
         if (event.key === 'ArrowLeft') {
           event.preventDefault();
           scrollPrev();
@@ -59,7 +75,7 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollNext();
         }
       },
-      [scrollPrev, scrollNext]
+      [api, scrollPrev, scrollNext]
     );
 
     React.useEffect(() => {
@@ -74,7 +90,8 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       api.on('select', onSelect);
 
       return () => {
-        api?.off('select', onSelect);
+        api.off('select', onSelect);
+        api.off('reInit', onSelect);
       };
     }, [api, onSelect]);
 
@@ -90,16 +107,19 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollTo,
         }}
       >
-        <div
-          ref={ref}
-          onKeyDown={handleKeyDown}
-          className={cn('relative', className)}
-          role="region"
-          aria-roledescription="carousel"
-          {...props}
-        >
-          {children}
-        </div>
+        <PillViewportContext.Provider value={carouselRef}>
+          <div
+            ref={ref}
+            onKeyDown={handleKeyDown}
+            className={cn('relative', className)}
+            role="region"
+            aria-roledescription="carousel"
+            data-arise-pill-carousel-root=""
+            {...props}
+          >
+            {children}
+          </div>
+        </PillViewportContext.Provider>
       </CarouselContext.Provider>
     );
   }
@@ -109,9 +129,19 @@ Carousel.displayName = 'Carousel';
 const CarouselContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => {
     const { orientation } = React.useContext(CarouselContext)!;
+    const carouselRef = React.useContext(PillViewportContext);
+    const viewport = React.useRef<HTMLDivElement>(null);
+    // The caller keeps the rounded outer DIV; changing a caller ref does not
+    // remount Embla or move it to the inner track.
+    React.useImperativeHandle(ref, () => viewport.current!, []);
+    React.useLayoutEffect(() => {
+      if (!carouselRef || !viewport.current) return;
+      carouselRef(viewport.current);
+      return () => carouselRef(null);
+    }, [carouselRef]);
 
     return (
-      <div ref={ref} className="overflow-hidden rounded-[1.75rem]">
+      <div ref={viewport} className="overflow-hidden rounded-[1.75rem]">
         <div
           className={cn(
             'flex',
@@ -164,6 +194,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
           className
         )}
         disabled={!canScrollPrev}
+        data-arise-pill-carousel-nav="previous"
         onClick={scrollPrev}
         {...props}
       >
@@ -192,6 +223,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
           className
         )}
         disabled={!canScrollNext}
+        data-arise-pill-carousel-nav="next"
         onClick={scrollNext}
         {...props}
       >

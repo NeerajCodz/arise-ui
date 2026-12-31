@@ -41,6 +41,19 @@ function installDefaultCarouselObservation(cases) {
     rows:rows.map(row=>{
       const {name,selector,marker,prefix,navAttr,root,viewport,track,slides,prev,next}=row;
       const receipt=document.getElementById(prefix+'-'+name+'-api')?.textContent;
+      const viewCss=getComputedStyle(viewport);
+      const pillShape=marker==='pill'?{
+        rootRem:parseFloat(getComputedStyle(document.documentElement).fontSize),
+        cornerRadii:[viewCss.borderTopLeftRadius,viewCss.borderTopRightRadius,viewCss.borderBottomRightRadius,viewCss.borderBottomLeftRadius],
+        pillThemedControls:[prev,next].map(button=>{
+          const css=getComputedStyle(button);
+          return {
+            visualType:button.getAttribute('data-type'),
+            utilities:['rounded-full','border-2','border-[var(--ac-border)]','bg-[var(--ac-bg)]'].map(name=>button.classList.contains(name)),
+            borderWidths:[css.borderTopWidth,css.borderRightWidth,css.borderBottomWidth,css.borderLeftWidth],
+          };
+        }),
+      }:{};
       return {
         name,selector,marker,navAttr,connected:root.isConnected,
         same:document.querySelector(selector)===root&&root.querySelector(':scope > .overflow-hidden')===viewport&&
@@ -50,7 +63,7 @@ function installDefaultCarouselObservation(cases) {
         rootTag:root.tagName,viewportTag:viewport.tagName,trackTag:track.tagName,viewportRef:viewport.dataset.carouselCallerRef,
         prevTag:prev.tagName,nextTag:next.tagName,prevType:prev.type,nextType:next.type,
         prevDisabled:prev.disabled,nextDisabled:next.disabled,prevLabel:prev.textContent.trim(),nextLabel:next.textContent.trim(),
-        clipPath:getComputedStyle(viewport).clipPath,corner:getComputedStyle(viewport).getPropertyValue('--corner').trim(),
+        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,
         previousFrame:prev.classList.contains('cyber-shape-frame'),nextFrame:next.classList.contains('cyber-shape-frame'),
         ...geometry(row),api:receipt?JSON.parse(receipt):null,
         callerKey:document.getElementById(prefix+'-'+name+'-caller-key')?.textContent,
@@ -103,6 +116,19 @@ export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}
     const clip=row.clipPath.replace(/\s+/g,'').replace(/(?<!\d)0px/g,'0%');
     assert.equal(clip,'polygon(16px0%,calc(100%-16px)0%,100%16px,100%calc(100%-16px),calc(100%-16px)100%,16px100%,0%calc(100%-16px),0%16px)',label+': original eight-point clipped viewport');
     assert.deepEqual([row.previousFrame,row.nextFrame],[true,true],label+': actual Angular native Button frames');
+  }
+  if(row.marker==='pill'){
+    assert.equal(row.clipPath,'none',label+': original unclipped rounded viewport');
+    assert.ok(Number.isFinite(row.rootRem)&&row.rootRem>0,label+': actual root rem for the viewport radius');
+    assert.equal(row.cornerRadii?.length,4,label+': all native viewport corners');
+    assert.ok(row.cornerRadii.every(radius=>/^\d+(?:\.\d+)?px$/.test(radius)&&close(parseFloat(radius),1.75*row.rootRem,.05)),
+      label+': original 1.75rem Pill native viewport radius');
+    assert.equal(row.pillThemedControls?.length,2,label+': both native Pill Buttons have measured paint');
+    for(const control of row.pillThemedControls){
+      assert.equal(control.visualType,'default',label+': original public Pill default Button type');
+      assert.deepEqual(control.utilities,[true,true,true,true],label+': original Pill native Button theme');
+      assert.deepEqual(control.borderWidths,['2px','2px','2px','2px'],label+': actual 2px native Pill Button borders');
+    }
   }
   if(packed){
     assert.equal(row.viewportRef,'DIV',label+': caller actual outer viewport callback ref');
@@ -258,6 +284,10 @@ export function assertGalleryAngularCarouselMotion(args){
   return assertGalleryCarouselMotion(args,{family:'angular-corner',marker:'angular'});
 }
 
+export function assertGalleryPillCarouselMotion(args){
+  return assertGalleryCarouselMotion(args,{family:'pill',marker:'pill'});
+}
+
 async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health},{marker,prefix}){
   const id=suffix=>prefix+'-'+suffix;
   const watch=motionWatch(evaluate,['normal','static'].map(name=>({name,selector:'#'+id(name+'-root'),marker,prefix})));
@@ -356,4 +386,8 @@ export function assertPackedDefaultCarouselMotion(args){
 
 export function assertPackedAngularCarouselMotion(args){
   return assertPackedCarouselMotion(args,{marker:'angular',prefix:'carousel-angular-motion'});
+}
+
+export function assertPackedPillCarouselMotion(args){
+  return assertPackedCarouselMotion(args,{marker:'pill',prefix:'carousel-pill-motion'});
 }
