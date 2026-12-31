@@ -63,6 +63,38 @@ function inspectSubmenu(source, menu, trigger, submenu, child) {
   };
 }
 
+function inspectSubmenuPlacement(source, menu, trigger, submenu) {
+  const origin = document.querySelector(source), root = document.querySelector(menu);
+  const panel = document.querySelector(submenu), toggle = root?.querySelector(trigger);
+  const rect = el => {
+    const r = el.getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom, r.width, r.height];
+  };
+  const inspect = el => {
+    if (!el) return null;
+    const wrapper = el.closest('[data-radix-popper-content-wrapper]');
+    const style = wrapper?.style;
+    return { rect: rect(el), side: el.dataset.side, align: el.dataset.align,
+      popper: wrapper && { rect: rect(wrapper), transform: style.transform,
+        measuring: /-200%/.test(style.transform),
+        available: ['width', 'height'].map(axis => style.getPropertyValue('--radix-popper-available-' + axis)) } };
+  };
+  return { origin: inspect(origin), root: inspect(root), toggle: inspect(toggle), panel: inspect(panel),
+    viewport: [innerWidth, innerHeight, document.documentElement.clientWidth, document.documentElement.clientHeight],
+    visualViewport: window.visualViewport && [visualViewport.offsetLeft, visualViewport.offsetTop, visualViewport.width, visualViewport.height],
+    scroll: [scrollX, scrollY], activeChild: panel?.contains(document.activeElement) };
+}
+
+function describeOffscreenProbes(frame) {
+  const { box, viewport } = frame;
+  const [w, h] = viewport;
+  const outside = outlineWitnesses(box, cuts, 1).flatMap(probe =>
+    outlinePoints(probe).filter(([x, y]) => x < 0 || y < 0 || x >= w || y >= h)
+      .map(point => ({ label: probe.label, kind: probe.thickness ? 'thickness' : probe.painted ? 'stroke' : 'clear', point })));
+  return { frameInside: box.left >= 0 && box.top >= 0 && box.left + box.width <= w && box.top + box.height <= h,
+    outsideCount: outside.length, firstOutside: outside.slice(0, 12) };
+}
+
 // Compare original forced-color pixels to the same menu with only its ring
 // paint removed. Keep the Radix portal, layout, clip-path and focus untouched.
 async function forcedOutline(send, call, settle, read, state) {
@@ -163,11 +195,30 @@ export async function assertGalleryContextSubmenu({ send, evaluate, poll, settle
         assert.deepEqual([hasPopup, expanded, labelledBy, controls], ['menu', 'true', triggerId, contentId]);
         assert.deepEqual(state.frame, [true, '1px', '8px', '8px', '8px', '8px']);
         assert.deepEqual([state.viewport[0], state.dpr, state.forced, state.reduced], [width, 1, forced, forced]);
-        if (forced) {
-          assert.equal(state.animation, 'none', 'actual open submenu honors reduced motion');
-          await assertForcedFocus(evaluate, { selector: submenu, pseudo: '::before', minWidth: 1, focused: false });
-          await forcedOutline(send, call, settle, read, state);
-        } else await assertBrowserOutline(send, evaluate, { selector: submenu, cuts, stroke: 1, scroll: false });
+        let sampledFrame = state;
+        const inspectOutline = async expression => {
+          const result = await evaluate(expression);
+          if (result?.box && Array.isArray(result.viewport) && typeof result.focus === 'boolean') sampledFrame = result;
+          return result;
+        };
+        try {
+          if (forced) {
+            assert.equal(state.animation, 'none', 'actual open submenu honors reduced motion');
+            await assertForcedFocus(evaluate, { selector: submenu, pseudo: '::before', minWidth: 1, focused: false });
+            await forcedOutline(send, call, settle, read, state);
+          } else await assertBrowserOutline(send, inspectOutline, { selector: submenu, cuts, stroke: 1, scroll: false });
+        } catch (error) {
+          try {
+            const live = await call(inspectSubmenuPlacement, source, menu, trigger, submenu);
+            console.error('DIAGNOSTIC: native Context Menu submenu contour placement', JSON.stringify({
+              width, forced, acceptedBox: state.box, sampledBox: sampledFrame.box, sampledViewport: sampledFrame.viewport,
+              ...describeOffscreenProbes(sampledFrame), live,
+            }));
+          } catch (diagnosticError) {
+            console.error('DIAGNOSTIC: native submenu placement unavailable:', diagnosticError?.message);
+          }
+          throw error;
+        }
         await key('Escape', 27);
         await poll('native Escape closes both menus and restores the original caller trigger', async () =>
           !(await visible(menu)) && !(await visible(submenu)) && await focused(source));
