@@ -65,3 +65,5 @@ test('unstyled inputs do not acquire a native contour on caller paint override',
     assert.doesNotMatch(renderToStaticMarkup(node), /arise-angular-field/);
   }
 });
+
+import './angular-accordion-ssr.test.tsx';

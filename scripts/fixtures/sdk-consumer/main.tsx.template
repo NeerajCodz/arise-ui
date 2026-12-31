@@ -11,6 +11,7 @@ import {
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
+  Accordion,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
@@ -967,12 +968,36 @@ function Consumer() {
     <NativeSelectPlaceholderCanary />
     <SelectTriggerSlotCanary />
     <CheckboxSlotCanary />
+    <AngularAccordionCanary />
     <OperationsToolbarLab />
   </main>;
 }
 
 function markOperationHost(node: HTMLElement | null) {
   if (node) node.dataset.toolbarNativeRef = node.tagName;
+}
+
+function AngularAccordionCanary() {
+  const stamp=(node:HTMLElement|null)=>{if(node)node.dataset.accordionRef=node.tagName;};
+  return <section aria-label="Angular native disclosures" style={{display:'grid',gap:'.5rem',width:'100%',maxWidth:420,minWidth:0}}>
+    <button id="angular-accordion-native-before" type="button">Before disclosures</button>
+    <Accordion id="angular-accordion-consumer" version="angular-corner" type="single" collapsible aria-label="Ordinary disclosures">
+      <Accordion.Item value="one" ref={stamp}><Accordion.Trigger ref={stamp}>Section one</Accordion.Trigger>
+        <Accordion.Content ref={stamp}><p>First disclosure content</p></Accordion.Content></Accordion.Item>
+      <Accordion.Item value="two" ref={stamp}><Accordion.Trigger ref={stamp}>Section two</Accordion.Trigger>
+        <Accordion.Content ref={stamp}><p>Second disclosure content</p></Accordion.Content></Accordion.Item>
+    </Accordion>
+    <button id="angular-accordion-slot-before" type="button">Before caller disclosure</button>
+    <Accordion id="angular-accordion-slot-root" version="angular-corner" type="single" collapsible aria-label="Caller disclosure">
+      <Accordion.Item asChild value="slot" ref={stamp}><article id="angular-accordion-slot-item">
+        <Accordion.Trigger asChild aria-label="Caller disclosure" ref={stamp} style={{marginInlineStart:2}}>
+          <button data-angular-accordion-slot-trigger="" type="button" className="caller-angular-disclosure"
+            ref={node=>{if(node)node.dataset.accordionChildRef=node.tagName;}}>Caller trigger</button>
+        </Accordion.Trigger>
+        <Accordion.Content asChild ref={stamp}><section>Caller panel</section></Accordion.Content>
+      </article></Accordion.Item>
+    </Accordion>
+  </section>;
 }
 
 function OperationsToolbarLab() {
