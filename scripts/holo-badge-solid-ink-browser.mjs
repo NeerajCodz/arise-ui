@@ -30,6 +30,35 @@ export function assertHoloBadgeGlyphPixels(natural, quiet, restored, fill, foreg
   return {contrasting,maxContrast};
 }
 
+// Only inspect residuals after the original strict acceptance throws.
+// This receipt reports the already-captured A/hidden/A′ pixels; it does not
+// ask the browser for another frame or admit a different blend model.
+function describeHoloBadgeGlyphFailure(selector,expected,normal,[x,y,w,h],natural,quiet,restored,fill,foreground) {
+  const axis=foreground.map((value,index)=>value-fill[index]);
+  const energy=axis.reduce((sum,value)=>sum+value*value,0);
+  const samples=[];
+  let changed=0, outside=0, contrasting=0, restoredDrift=0, quietDelta=0, maxResidual=0;
+  for(let i=0;i<natural.length;i++){
+    const pixel=natural[i], hidden=quiet[i], final=restored[i];
+    if(!hidden||!final)continue;
+    quietDelta=Math.max(quietDelta,far(hidden,fill));
+    if(far(pixel,final)>0)restoredDrift++;
+    if(far(pixel,hidden)<=2)continue;
+    changed++;
+    const projection=energy?pixel.reduce((sum,value,c)=>sum+(value-fill[c])*axis[c],0)/energy:null;
+    const residual=projection===null?null:far(pixel,fill.map((value,c)=>value+projection*axis[c]));
+    const contrast=relativePixelContrast(pixel,hidden);
+    if(contrast>=4.5)contrasting++;
+    if(residual!==null)maxResidual=Math.max(maxResidual,residual);
+    if(projection===null||projection<-.04||projection>1.05||residual>8){
+      outside++;
+      if(samples.length<12)samples.push({x:x+i%w,y:y+Math.floor(i/w),natural:pixel,hidden,restored:final,
+        projection,residual,contrast,channelCoverage:axis.map((value,c)=>value?(pixel[c]-fill[c])/value:null)});
+    }
+  }
+  return {selector,expected,normal,crop:[x,y,w,h],fill,foreground,changed,outside,contrasting,restoredDrift,quietDelta,maxResidual,samples};
+}
+
 function state(selector,labelSelector) {
   const host=document.querySelector(selector),text=host?.querySelector(labelSelector);
   if(!host||!text||!host.isConnected||!text.isConnected)return null;
@@ -135,7 +164,16 @@ async function observe(api,selector,expected,forInstalled=false) {
   try {await (settle?.()??evaluate(raf));quiet=await shot('hidden');}
   finally {await evaluate('('+setHidden.toString()+')('+args+',false)');await (settle?.()??evaluate(raf));}
   const restored=await shot('visible');
-  return assertHoloBadgeGlyphPixels(a,quiet,restored,normal.fill.slice(0,3),normal.ink.slice(0,3));
+  const fill=normal.fill.slice(0,3), foreground=normal.ink.slice(0,3);
+  try {
+    return assertHoloBadgeGlyphPixels(a,quiet,restored,fill,foreground);
+  } catch(error) {
+    try {
+      console.error('Holo Badge glyph failure: '+JSON.stringify(describeHoloBadgeGlyphFailure(
+        selector,expected,normal,[x,y,w,h],a,quiet,restored,fill,foreground)));
+    } catch {}
+    throw error;
+  }
 }
 async function media(api,forced,reduced) {
   if(api.setMedia){await api.setMedia(forced,reduced);return;}
