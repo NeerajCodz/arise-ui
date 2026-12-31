@@ -617,6 +617,27 @@ function Consumer() {
 
     <HoloReconciliationCanary/>
 
+    <section id="compact-card-caller-fixture" aria-label="Compact native caller fixture" className="w-full min-w-0">
+      <Card id="consumer-compact-utility" version="compact" type="solid" className="text-white w-full max-w-64"
+        style={{"--cp-accent":"#06b6d4","--df-accent-foreground":"#000000"} as import('react').CSSProperties}
+        ref={node=>{if(node)node.dataset.compactRootRef=node.tagName;}}>
+        <span>Caller utility</span>
+      </Card>
+      <Card id="consumer-compact-inline" version="compact" type="solid" className="w-full max-w-64"
+        style={{"--cp-accent":"#06b6d4","--df-accent-foreground":"#000000",color:"rgb(12, 34, 56)",backgroundColor:"rgb(210, 220, 230)",borderWidth:3,borderStyle:"double",borderColor:"rgb(10, 20, 30)",borderRadius:5,clipPath:"none"} as import('react').CSSProperties}
+        ref={node=>{if(node)node.dataset.compactRootRef=node.tagName;}}>
+        <span>Caller inline</span>
+      </Card>
+      <Card id="consumer-compact-slot" version="compact" type="solid" asChild className="text-lg font-bold w-full max-w-64"
+        style={{"--cp-accent":"#64748b","--df-accent-foreground":"#ffffff",backgroundColor:"rgb(66, 77, 88)",borderWidth:3,borderStyle:"double",borderColor:"rgb(10, 20, 30)",borderRadius:5,clipPath:"none"} as import('react').CSSProperties}
+        ref={node=>{if(node)node.dataset.compactRootRef=node.tagName;}}>
+        <section className="text-black" aria-label="Compact caller section" style={{backgroundColor:"rgb(200, 210, 220)",borderWidth:4,borderRadius:2}}
+          ref={node=>{if(node)node.dataset.compactCallerRef=node.tagName;}}>
+          <button id="consumer-compact-slot-action" type="button" onClick={event=>{const n=event.currentTarget;n.dataset.compactHits=String(Number(n.dataset.compactHits??0)+1);n.dataset.compactTrusted=String(event.isTrusted);}}>Caller action</button>
+        </section>
+      </Card>
+    </section>
+
     <Card id="consumer-card" version="default">
       <CardHeader><CardTitle id="consumer-card-title">Card from packed SDK</CardTitle></CardHeader>
       <CardContent id="consumer-card-body">

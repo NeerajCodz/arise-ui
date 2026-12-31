@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
+import { twMerge } from 'tailwind-merge';
 import { CardBase, CardContentBase, CardDescriptionBase, CardFooterBase, CardHeaderBase, CardTitleBase, type CardBaseProps } from '../_base/card';
 
 export interface CardProps extends CardBaseProps {}
@@ -9,7 +10,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'default':
       return 'bg-[var(--cp-bg)] border border-[var(--cp-border)] text-[var(--text-primary)] shadow-sm';
     case 'solid':
-      return 'bg-[var(--cp-accent)] border border-[var(--cp-accent)] text-[var(--cp-accent)]';
+      return 'bg-[var(--cp-accent)] border border-[var(--cp-accent)]';
     case 'outline':
       return 'bg-transparent border border-[var(--cp-accent)] text-[var(--cp-accent)]';
     case 'ghost':
@@ -50,20 +51,37 @@ const getSizeStyles = (size: string = 'md') => {
   }
 };
 
+const solidInk = 'text-[color:var(--df-accent-foreground)]';
+
+// The Compact accent and existing provider accent foreground are paired.
+// Resolve only the new base ink against caller color utilities, not the
+// caller's class string, native fill/border, size or original utility order.
+function compactSolidInk(className: string | undefined, props: CardProps) {
+  const slotClass = props.asChild && React.isValidElement<{ className?: string }>(props.children)
+    ? props.children.props.className
+    : undefined;
+  const caller = [className, slotClass].filter((value): value is string => typeof value === 'string')
+    .join(' ').split(/\s+/).filter(Boolean);
+  // Important color utilities already win in CSS; normalize only for merge
+  // inference so we can omit our redundant base ink without editing callers.
+  const inferred = caller.map(token => token.replace(/^!|!$/g, ''));
+  if (inferred.some(token => /^\[color:.+\]$/.test(token) || token === solidInk)) return '';
+  return twMerge(solidInk, inferred.join(' ')).split(/\s+/).includes(solidInk) ? solidInk : '';
+}
+
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, type = 'default', size = 'md', clickable, style, ...props }, ref) => {
-    // Merge custom style with clip-path, unless unstyled or link
-    
-
     return (
       <CardBase
         ref={ref}
         type={type}
         size={size}
         clickable={clickable}
+        style={style}
         className={cn(
           'transition-all duration-75 relative font-mono',
           getVisualTypeStyles(type),
+          type === 'solid' && compactSolidInk(className, props),
           getSizeStyles(size),
           clickable && 'cursor-pointer hover:border-[var(--cp-accent)] hover:shadow-[0_0_20px_rgba(0,200,255,0.1)] active:scale-[0.99]',
           className

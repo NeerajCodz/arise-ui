@@ -1468,6 +1468,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./glass-card-default-browser.mjs')).assertGlassCardDefault({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
+    await (await import('./compact-card-ink-browser.mjs')).assertCompactCardInk({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
     await (await import('./holo-frame-card-browser.mjs')).assertHoloFrameCard({send,evaluate,setMedia,click,poll,settle,tab,viewport,typeField,variantField,effectsButton});
 
     // Actual pointerless gallery backdrops are not substitute hit masks.
