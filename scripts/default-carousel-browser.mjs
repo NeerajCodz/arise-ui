@@ -54,6 +54,27 @@ function installDefaultCarouselObservation(cases) {
           };
         }),
       }:{};
+      const tacticalShape=marker==='tactical'?{
+        forced:matchMedia('(forced-colors: active)').matches,
+        tacticalEffects:name==='gallery'?document.querySelector('.arise-docs-showcase-controls button[aria-label="Effects"]')
+          ?.getAttribute('aria-pressed'):'true',
+        overflow:[viewCss.overflowX,viewCss.overflowY],
+        trackRef:track.dataset.carouselCallerRef,
+        tacticalCallerTrack:track.classList.contains('tactical-carousel-caller-track')&&track.style.outlineOffset==='7px'&&
+          track.getAttribute('aria-label')==='Caller Tactical HUD slide track'&&!viewport.classList.contains('tactical-carousel-caller-track')&&
+          viewport.style.outlineOffset===''&&!viewport.hasAttribute('aria-label'),
+        tacticalThemedControls:[prev,next].map(button=>{
+          const gradients=paint=>(paint.match(/linear-gradient\(/g)??[]).length;
+          return {
+            visualType:button.getAttribute('data-type'),
+            utilities:['arise-forced-focus','bg-[var(--th-surface)]/80','text-[var(--th-primary)]','before:bg-[length:100%_4px]']
+              .map(name=>button.classList.contains(name)),
+            brackets:gradients(button.style.backgroundImage),
+            renderedBrackets:gradients(getComputedStyle(button).backgroundImage),
+            scanline:gradients(getComputedStyle(button,'::before').backgroundImage)===1,
+          };
+        }),
+      }:{};
       return {
         name,selector,marker,navAttr,connected:root.isConnected,
         same:document.querySelector(selector)===root&&root.querySelector(':scope > .overflow-hidden')===viewport&&
@@ -63,7 +84,7 @@ function installDefaultCarouselObservation(cases) {
         rootTag:root.tagName,viewportTag:viewport.tagName,trackTag:track.tagName,viewportRef:viewport.dataset.carouselCallerRef,
         prevTag:prev.tagName,nextTag:next.tagName,prevType:prev.type,nextType:next.type,
         prevDisabled:prev.disabled,nextDisabled:next.disabled,prevLabel:prev.textContent.trim(),nextLabel:next.textContent.trim(),
-        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,
+        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,...tacticalShape,
         previousFrame:prev.classList.contains('cyber-shape-frame'),nextFrame:next.classList.contains('cyber-shape-frame'),
         ...geometry(row),api:receipt?JSON.parse(receipt):null,
         callerKey:document.getElementById(prefix+'-'+name+'-caller-key')?.textContent,
@@ -130,8 +151,28 @@ export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}
       assert.deepEqual(control.borderWidths,['2px','2px','2px','2px'],label+': actual 2px native Pill Button borders');
     }
   }
+  if(row.marker==='tactical'){
+    assert.deepEqual([row.clipPath,row.corner,row.overflow],['none','16px',['hidden','hidden']],label+': original unclipped viewport and inert corner token');
+    assert.ok(row.tacticalEffects==='true'||(!packed&&row.tacticalEffects==='false'),label+': observed existing Tactical HUD Effects state');
+    const effectsOn=row.tacticalEffects==='true';
+    assert.equal(row.tacticalThemedControls?.length,2,label+': both native Tactical HUD Buttons');
+    for(const control of row.tacticalThemedControls){
+      assert.equal(control.visualType,'default',label+': original public Tactical HUD default Button type');
+      assert.deepEqual(control.utilities,[true,true,true,effectsOn],label+': original Tactical HUD theme and Effects-controlled scanline utility');
+      assert.equal(control.brackets,12,label+': both original L-brackets and pips on the native Button');
+      if(!row.forced){
+        assert.equal(control.renderedBrackets,12,label+': actual normal-color Tactical HUD bracket and pip layers');
+        assert.equal(control.scanline,effectsOn,label+': actual Tactical HUD scanline paint follows Effects');
+      }
+    }
+  }
   if(packed){
-    assert.equal(row.viewportRef,'DIV',label+': caller actual outer viewport callback ref');
+    if(row.marker==='tactical'){
+      assert.deepEqual([row.viewportRef,row.trackRef,row.tacticalCallerTrack],[undefined,'DIV',true],
+        label+': caller ref, attributes and style stay on the original inner track, not the Embla viewport');
+    } else {
+      assert.equal(row.viewportRef,'DIV',label+': caller actual outer viewport callback ref');
+    }
     assert.deepEqual([row.api?.viewport,row.api?.track,row.api?.root,row.api?.rootTag,row.api?.count],
       [true,true,true,'DIV',3],label+': actual setApi identity and root object ref');
     assert.deepEqual([row.api.selected,row.api.prev,row.api.next],[index,index>0,index<2],label+': physical/API selection agrees');
@@ -220,6 +261,14 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
     assert.equal(await watch.install(),true,'actual '+family+' gallery native viewport and controls');
     mediaMode(await watch.snapshot(),false,false);
     const wide=await waitAt({...shared,index:0});
+    if(marker==='tactical'){
+      const effects='.arise-docs-showcase-controls button[aria-label="Effects"]';
+      assert.equal(wide.tacticalEffects,'false','actual gallery starts with Tactical HUD scanlines off');
+      await click(effects);
+      assert.equal((await waitAt({...shared,index:0})).tacticalEffects,'true','trusted gallery Effects enables the original native scanlines');
+      await click(effects);
+      assert.equal((await waitAt({...shared,index:0})).tacticalEffects,'false','original native scanlines switch off without changing the selected slide');
+    }
     await move({...shared,index:1,nav:'next',immediate:false});
     await move({...shared,index:0,nav:'next',keyName:'ArrowLeft',immediate:false});
     await setMedia(false,true);mediaMode(await watch.snapshot(),false,true);
@@ -288,8 +337,13 @@ export function assertGalleryPillCarouselMotion(args){
   return assertGalleryCarouselMotion(args,{family:'pill',marker:'pill'});
 }
 
-async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health},{marker,prefix}){
+export function assertGalleryTacticalCarouselMotion(args){
+  return assertGalleryCarouselMotion(args,{family:'tactical-hud',marker:'tactical'});
+}
+
+async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health,viewport},{marker,prefix}){
   const id=suffix=>prefix+'-'+suffix;
+  const refHost=marker==='tactical'?'inner track':'outer viewport';
   const watch=motionWatch(evaluate,['normal','static'].map(name=>({name,selector:'#'+id(name+'-root'),marker,prefix})));
   const media=async(forced,reduced)=>{
     await send('Emulation.setEmulatedMedia',{features:[
@@ -304,7 +358,7 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
     await poll('actual packed '+marker+' native Carousels',watch.install,health);
     await waitAt({...shared,name:'normal',index:1,duration:35});
     await waitAt({...shared,name:'static',index:0,duration:35});
-    assert.equal((await watch.snapshot()).refCount,'1:0','actual React19 outer viewport callback attached once');
+    assert.equal((await watch.snapshot()).refCount,'1:0','actual React19 '+refHost+' callback attached once');
     // The actual editable slide stays selected and its native caret moves.
     await click('#'+id('normal-input'));
     await key('End','End',35);
@@ -372,7 +426,19 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
     await click('#'+id('unmount'));await settle();
     const disconnected=await watch.snapshot();
     assert.equal(disconnected.rows.find(row=>row.name==='normal').connected,false,'actual viewport/root unmounted');
-    assert.equal(disconnected.refCount,'1:1','React19 actual native viewport forwarded callback cleanup once');
+    assert.equal(disconnected.refCount,'1:1','React19 actual native '+refHost+' forwarded callback cleanup once');
+    if(marker==='tactical'){
+      const priorWidth=await evaluate('innerWidth');
+      const wide=await watch.read('static');
+      try {
+        await viewport(320);
+        const narrow=await waitAt({...shared,name:'static',index:1,duration:35});
+        assert.ok(narrow.width<wide.width,'actual narrower Tactical HUD consumer viewport');
+        await move({...shared,name:'static',index:0,duration:35,nav:'previous',immediate:true});
+      } finally {
+        await viewport(priorWidth);
+      }
+    }
   }catch(error){failure=error;throw error;}
   finally{
     try{await watch.cleanup();await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});await settle();}
@@ -390,4 +456,8 @@ export function assertPackedAngularCarouselMotion(args){
 
 export function assertPackedPillCarouselMotion(args){
   return assertPackedCarouselMotion(args,{marker:'pill',prefix:'carousel-pill-motion'});
+}
+
+export function assertPackedTacticalCarouselMotion(args){
+  return assertPackedCarouselMotion(args,{marker:'tactical',prefix:'carousel-tactical-motion'});
 }
