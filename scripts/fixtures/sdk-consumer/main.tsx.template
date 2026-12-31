@@ -92,6 +92,54 @@ function TacticalInverseCardCanary() {
   </form>;
 }
 
+
+function TacticalDefaultCardCanary() {
+  // Exact provider stock values independently verified by the native SSR/color
+  // oracle. 'initial' deliberately leaves the original green marker token live.
+  const palette=[
+    ['default','#1e293b','#64748b','#e2e8f0','initial','initial'],
+    ['primary','#06b6d4','#06b6d4','#000000','#000000','#000000'],
+    ['accent','#8b5cf6','#8b5cf6','#ffffff','initial','#ffffff'],
+    ['inverse','#f8fafc','#f8fafc','#0f172a','#0f172a','#0f172a'],
+  ] as const;
+  const scoped=(surface:string,primary:string,ink:string,corner:string,pip:string)=>({
+    backgroundColor:'#0a0e14',padding:12,
+    '--th-surface':surface,'--th-primary':primary,'--th-bracket':'#00ffaa','--th-pip':'#00cc88',
+    '--th-card-default-foreground':ink,'--th-card-default-bracket':corner,'--th-card-default-pip':pip,
+  }) as CSSProperties;
+  const rootRef=(node:HTMLDivElement|null)=>{if(node)node.dataset.defaultCardRootRef=node.tagName;};
+  const caller=scoped('#06b6d4','#06b6d4','#000000','#000000','#000000');
+  return <form id="tactical-default-card-fixture" aria-label="Tactical default native Card ink and markings"
+    className="w-full min-w-0" style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:'.5rem'}}
+    onSubmit={event=>{event.preventDefault();const n=event.currentTarget;n.dataset.submits=String(Number(n.dataset.submits??0)+1);}}>
+    <input type="hidden" name="tactical-default-command" value="telemetry"/>
+    {palette.map(([variant,surface,primary,ink,corner,pip])=><div key={variant} data-default-card-backing=""
+      className="w-full min-w-0" style={scoped(surface,primary,ink,corner,pip)}>
+      <Card id={'consumer-tactical-default-'+variant} version="tactical-hud" type="default" variant={variant}
+        effects="off" clickable className="w-full max-w-64" ref={rootRef}>
+        <span data-default-card-glyph="" style={{fontFamily:'monospace',fontWeight:700,fontSize:22}}>Telemetry</span>
+      </Card>
+    </div>)}
+    <div className="w-full min-w-0" style={caller}>
+      <Card id="consumer-tactical-default-classes" version="tactical-hud" type="default" clickable effects="off"
+        className="w-full max-w-64 text-[#123456] bg-[#abcdef] hover:bg-[#fedcba] text-lg" ref={rootRef}>
+        <span>Caller colors</span>
+      </Card>
+      <Card id="consumer-tactical-default-inline" version="tactical-hud" type="default" effects="off" className="w-full max-w-64"
+        style={{color:'#0c2238',backgroundColor:'#d2dce6','--th-bracket':'#123456','--th-pip':'#654321'} as CSSProperties} ref={rootRef}>
+        <span>Caller inline marks</span>
+      </Card>
+      <Card id="consumer-tactical-default-slot" version="tactical-hud" type="default" asChild effects="off" className="w-full max-w-64 font-bold text-lg"
+        style={{backgroundColor:'#112233',borderWidth:3}} ref={rootRef}>
+        <section className="text-[#253746] bg-[#abcdef]" style={{backgroundColor:'#778899',color:'#334455'}}
+          ref={node=>{if(node)node.dataset.defaultCardChildRef=node.tagName;}}>
+          <button id="tactical-default-slot-action" type="button" onClick={event=>{const n=event.currentTarget;n.dataset.hits=String(Number(n.dataset.hits??0)+1);n.dataset.trusted=String(event.isTrusted);}}>Caller action</button>
+        </section>
+      </Card>
+    </div>
+  </form>;
+}
+
 function RoutedPagination() {
   const location = useLocation();
   return <>
@@ -747,6 +795,7 @@ function Consumer() {
 
     <TacticalSolidButtonCanary />
     <TacticalInverseCardCanary />
+    <TacticalDefaultCardCanary />
 
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
     <Card id="consumer-quantum-frame" version="quantum-gate" type="outline"><p>Quantum packed frame</p></Card>
