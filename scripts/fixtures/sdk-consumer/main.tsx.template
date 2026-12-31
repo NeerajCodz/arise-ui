@@ -297,6 +297,26 @@ function HoloReconciliationCanary() {
   </section>;
 }
 
+
+function TechPanelPowerEntryFixture() {
+  const [generation,setGeneration]=useState(0);
+  const [show,setShow]=useState(false);
+  const [effects,setEffects]=useState<'on'|'off'>('on');
+  return <section id="tech-power-entry-fixture" aria-label="Tech Panel power activation" style={{minWidth:0}}>
+    <button id="tech-power-entry-reset" type="button" onClick={()=>{
+      setGeneration(value=>value+1);setShow(false);setEffects('on');
+    }}>Remount power card</button>
+    <button id="tech-power-entry-effects" type="button" aria-pressed={effects==='on'}
+      onClick={()=>setEffects(value=>value==='on'?'off':'on')}>Power effects</button>
+    <button id="tech-power-entry-toggle" type="button" aria-pressed={show}
+      onClick={()=>setShow(value=>!value)}>Show power lights</button>
+    <Card id="tech-power-entry-card" key={generation} version="tech-panel" type="solid" showLights={show}
+      effects={effects} className="w-full max-w-64 min-w-0">
+      <input id="tech-power-entry-input" aria-label="Power Card caller" defaultValue="caller" style={{maxWidth:'100%'}}/>
+    </Card>
+  </section>;
+}
+
 type TechLightsFixtureRef<T extends HTMLElement> = (node:T|null)=>void|(()=>void);
 
 function TechLightsFixtureInput({bind}:{bind:TechLightsFixtureRef<HTMLInputElement>}) {
@@ -348,6 +368,7 @@ function TechPanelLightsCanary() {
     </Card>
     <Card id="consumer-tech-lights-raw" version="tech-panel" type="solid" showLights
       dangerouslySetInnerHTML={{__html:'<p data-tech-raw-native="yes">Raw native body</p>'}}/>
+    <TechPanelPowerEntryFixture/>
   </section>;
 }
 

@@ -3,6 +3,7 @@ import { CardBase, type CardBaseProps } from '../_base/card';
 import { cn } from '@/lib/utils';
 import { techPanelEffectsClass, type TechPanelEffects, TechPanelPowerLights } from './_effects';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { scheduleTechPanelPowerLightEntry } from './_power-light-motion';
 
 export const cardVariants = cva(
   'rounded-none transition-all duration-300',
@@ -32,6 +33,18 @@ export interface CardProps extends Omit<CardBaseProps, 'visualType'>, VariantPro
   showLights?: boolean;
 }
 
+function TechPanelPowerLightRow({ animate }: { animate: boolean }) {
+  const row = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (row.current) return scheduleTechPanelPowerLightEntry(row.current, animate);
+  }, [animate]);
+  return (
+    <div ref={row} data-tech-panel-power-row="" className="flex min-w-0 items-center justify-end px-4 pt-3 pointer-events-none">
+      <TechPanelPowerLights />
+    </div>
+  );
+}
+
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ className, effects = 'on', visualType, children, showLights, asChild, ...props }, ref) => {
     return (
@@ -49,9 +62,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
         {/* Only ordinary library-owned hosts may add decoration. The
             caller's fragment slot stays stable when the opt-in changes. */}
         {asChild || props.dangerouslySetInnerHTML ? children : <>
-          {showLights && <div data-tech-panel-power-row="" className="flex min-w-0 items-center justify-end px-4 pt-3 pointer-events-none">
-            <TechPanelPowerLights />
-          </div>}
+          {showLights && <TechPanelPowerLightRow animate={effects !== 'off' && props.animated !== false} />}
           {children}
         </>}
       </CardBase>
