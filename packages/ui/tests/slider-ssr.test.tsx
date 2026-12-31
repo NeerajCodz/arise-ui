@@ -10,6 +10,7 @@ import { SliderThumbs } from '../../../src/ui/components/_shared/slider-thumbs';
 import './default-carousel-native-ssr.test.tsx';
 import './angular-carousel-native-ssr.test.tsx';
 import './pill-carousel-native-ssr.test.tsx';
+import './data-panel-carousel-native-ssr.test.tsx';
 import './tactical-carousel-native-ssr.test.tsx';
 import './compact-carousel-native-ssr.test.tsx';
 

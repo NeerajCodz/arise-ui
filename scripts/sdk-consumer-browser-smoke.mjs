@@ -954,6 +954,9 @@ async function main() {
     console.log('PASS: packed Angular Corner Carousel native cut viewport/frames, trusted movement, caller input/refs and motion preferences');
     await assertPackedPillCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Pill Carousel native rounded viewport/themed buttons, trusted movement, caller input/refs and motion preferences');
+    const { assertPackedDataPanelCarouselMotion } = await import('./default-carousel-browser.mjs');
+    await assertPackedDataPanelCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport });
+    console.log('PASS: packed Data Panel Carousel real square native viewport and buttons, outer ref with inner track ownership, trusted moves at 1440/320/768');
     await assertPackedTacticalCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport });
     console.log('PASS: packed Tactical HUD Carousel distinct native viewport/caller inner track, bracket and scanline controls, trusted movement, caret, refs, motion preferences and 320px native activation');
     await assertPackedCompactCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport });
