@@ -128,3 +128,33 @@ test('Ghost forced outside-paint diagnostics preserve the original strict verdic
   await assert.rejects(()=>diagnoseGhostForcedSpill(other,true,async()=>{captures++;}),error=>error===other);
   assert.deepEqual([captures,reports],[2,1]);
 });
+
+test('Ghost powered forced paint retains strict physical coverage and proves only measured ambient with a filter-only peer',async()=>{
+  const { ghostOutlineProbes,assertGhostPoweredFocusPixels,assertGhostOutlinePixels,assertGhostFilterControl }=await import('../../../../../scripts/ghost-card-focus-browser.mjs');
+  const probes=ghostOutlineProbes([20,20,120,80]),ink=[5,0,70,204],quiet=[255,255,255];
+  const a=probes.map(p=>p.points.map(()=>quiet.slice()));
+  const b=structuredClone(a);
+  for(const profile of b)for(const i of [2,3])profile[i]=[55,51,107];
+  const power=structuredClone(b);power[0][6]=[251,254,255];
+  assert.throws(()=>assertGhostOutlinePixels(probes,a,power,a,ink,true),/unexpected Ghost paint outside/);
+  const natural=assertGhostPoweredFocusPixels(probes,a,power,a,ink);
+  assert.ok(natural.minWidth>=2&&natural.maxWidth<=2.55&&natural.minContrast>=3);
+  assert.equal(assertGhostOutlinePixels(probes,a,b,a,ink,true).minWidth,2);
+  const missing=structuredClone(power);missing[0][2]=quiet;missing[0][3]=quiet;
+  assert.throws(()=>assertGhostPoweredFocusPixels(probes,a,missing,a,ink),/wrong native Ghost outline/);
+  const restored=structuredClone(a);restored[0][0][0]--;
+  assert.throws(()=>assertGhostPoweredFocusPixels(probes,a,power,restored,ink),/did not restore/);
+  const owner={same:true,filterTransition:false,filter:'drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)',style:'--custom: yes;',
+    otherInline:[['--custom','yes','']],ownerBox:[20,20,120,80],rootBox:[20,20,120,80],childBox:[40,40,100,60],
+    originBox:[20,0,120,10],viewport:[320,900],scroll:[0,10]};
+  const states=[{focus:false,ink:[0,0,0,255]},{focus:true,ink},{focus:false,ink:[0,0,0,255]}];
+  const n={owner,states,outsideMax:4};
+  const i={owner:{...owner,filter:'none',style:'--custom: yes; filter: none !important;'},states,outsideMax:0};
+  assert.deepEqual(assertGhostFilterControl(n,i,owner),{naturalOutsideMax:4,isolatedOutsideMax:0,filter:owner.filter});
+  assert.throws(()=>assertGhostFilterControl(n,{...i,outsideMax:3},owner),/outside native paint/);
+  assert.throws(()=>assertGhostFilterControl(n,{...i,owner:{...i.owner,filterTransition:true}},owner),/sampled a running transition/);
+  assert.throws(()=>assertGhostFilterControl(n,{...i,owner:{...i.owner,childBox:[41,40,100,60]}},owner),/changed other native owner/);
+  assert.throws(()=>assertGhostFilterControl(n,{...i,states:[...states.slice(0,1),{...states[1],ink:[5,0,72,255]},states[2]]},owner),/changed actual focus\/ink\/geometry/);
+  assert.throws(()=>assertGhostFilterControl(n,i,{...owner,style:'--custom: no;'}),/did not restore exactly/);
+  assert.throws(()=>assertGhostFilterControl(n,{...i,owner:{...i.owner,filter:owner.filter}},owner),/failed to isolate/);
+});

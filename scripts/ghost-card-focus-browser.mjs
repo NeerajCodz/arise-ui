@@ -21,7 +21,7 @@ export function ghostOutlineProbes([l,t,r,b]){
   }));
 }
 
-export function assertGhostOutlinePixels(probes,rest,focus,restored,ink,forced=false){
+function measureGhostOutlinePixels(probes,rest,focus,restored,ink,forced,guardOutside){
   if(forced){
     assert.ok(ink.length===4&&Number.isInteger(ink[3])&&ink[3]>0&&ink[3]<=255,'Ghost native system focus paint must have positive alpha');
   }else{
@@ -35,7 +35,7 @@ export function assertGhostOutlinePixels(probes,rest,focus,restored,ink,forced=f
   const rows=probes.map((p,i)=>{
     const base=rest[i],paint=focus[i];assert.equal(base.length,p.points.length);assert.equal(paint.length,p.points.length);
     const channelDelta=(a,b)=>Math.max(...a.map((v,j)=>Math.abs(v-b[j])));
-    assert.ok(base.slice(-2).every((v,j)=>channelDelta(v,paint[j+base.length-2])<=2),'unexpected Ghost paint outside native outline '+p.edge);
+    if(guardOutside)assert.ok(base.slice(-2).every((v,j)=>channelDelta(v,paint[j+base.length-2])<=2),'unexpected Ghost paint outside native outline '+p.edge);
     const profile=paint.map((rgb,j)=>{
       const target=ink.slice(0,3).map((c,k)=>(c-base[j][k])*alpha),denominator=target.reduce((n,c)=>n+c*c,0);
       if(!denominator)return 0;
@@ -51,6 +51,39 @@ export function assertGhostOutlinePixels(probes,rest,focus,restored,ink,forced=f
   return {profiles:rows.length,minWidth:Math.min(...rows.map(x=>x.thickness)),maxWidth:Math.max(...rows.map(x=>x.thickness)),minContrast:Math.min(...rows.map(x=>x.contrast))};
 }
 
+
+export function assertGhostOutlinePixels(probes,rest,focus,restored,ink,forced=false){
+  return measureGhostOutlinePixels(probes,rest,focus,restored,ink,forced,true);
+}
+
+// The real powered gallery paints an ancestor drop shadow around the same
+// native outline. Check its visible stroke independently, and distinguish
+// ambient paint only via the strict no-spill counterfactual below.
+export function assertGhostPoweredFocusPixels(probes,rest,focus,restored,ink){
+  return measureGhostOutlinePixels(probes,rest,focus,restored,ink,true,false);
+}
+
+function outsideGhostPaintMaximum(probes,rest,focus){
+  return Math.max(...probes.flatMap((g,i)=>g.points.slice(-2).map((_,k)=>{
+    const j=g.points.length-2+k;
+    return Math.max(...rest[i][j].map((c,ch)=>Math.abs(c-focus[i][j][ch])));
+  })));
+}
+
+export function assertGhostFilterControl(natural,isolated,restored){
+  for(const receipt of [natural.owner,isolated.owner,restored]){
+    assert.equal(receipt.same,true,'Ghost native filter control lost its original owner');
+    assert.equal(receipt.filterTransition,false,'Ghost filter control sampled a running transition');
+  }
+  assert.match(natural.owner.filter,/^drop-shadow\(/,'actual forced Ghost effects wrapper has no native drop shadow');
+  assert.equal(isolated.owner.filter,'none','Ghost filter-only control failed to isolate native geometry');
+  const ownerInvariant=o=>Object.fromEntries(Object.entries(o).filter(([key])=>key!=='filter'&&key!=='style'));
+  assert.deepEqual(ownerInvariant(isolated.owner),ownerInvariant(natural.owner),'Ghost filter-only control changed other native owner state');
+  assert.deepEqual(restored,natural.owner,'Ghost native wrapper filter/inline style did not restore exactly');
+  assert.deepEqual(isolated.states,natural.states,'Ghost filter-only control changed actual focus/ink/geometry state');
+  assert.ok(isolated.outsideMax<=2,'Ghost filter-only control has unexpected outside native paint');
+  return {naturalOutsideMax:natural.outsideMax,isolatedOutsideMax:isolated.outsideMax,filter:natural.owner.filter};
+}
 
 // Additional observations are allowed only after the existing strict assertion
 // rejects forced outside paint. A diagnostic can never replace that verdict.
@@ -159,6 +192,22 @@ async function originFocus(evaluate,selector){
   assert.equal(await evaluate(`(() => {const e=document.querySelector(${p});e.focus({preventScroll:true});return document.activeElement===e&&document.hasFocus();})()`),true);
 }
 
+function readGhostFilterOwner(id,rootSelector,childSelector,originSelector){
+  const r=window[id];
+  if(!r)return null;
+  const box=e=>{const q=e.getBoundingClientRect();return [q.left,q.top,q.right,q.bottom];};
+  const same=r.root===document.querySelector(rootSelector)&&r.child===document.querySelector(childSelector)&&
+    r.origin===document.querySelector(originSelector)&&r.owner===r.root.parentElement&&
+    [r.root,r.owner,r.child,r.origin].every(e=>e.isConnected);
+  const style=r.owner.style,computed=getComputedStyle(r.owner);
+  const filterTransition=r.owner.getAnimations().some(a=>a.transitionProperty==='filter'&&(a.pending||a.playState==='running'));
+  return {same,filter:computed.filter,filterTransition,style:r.owner.getAttribute('style'),ownerClass:r.owner.getAttribute('class'),
+    ownerPaint:[computed.backgroundColor,computed.color,computed.outline,computed.boxShadow,computed.opacity,computed.position,computed.transform],
+    otherInline:Array.from(style).filter(k=>k!=='filter').map(k=>[k,style.getPropertyValue(k),style.getPropertyPriority(k)]),
+    ownerBox:box(r.owner),rootBox:box(r.root),childBox:box(r.child),originBox:box(r.origin),
+    viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY]};
+}
+
 export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,viewport,typeField,effectsButton}){
   const type=JSON.stringify(typeField),root=JSON.stringify(galleryRoot),effects=JSON.stringify(effectsButton);
   const initial=await evaluate(`(() => ({type:document.querySelector(${type}).value,effects:document.querySelector(${effects}).getAttribute('aria-pressed'),width:innerWidth,scroll:[scrollX,scrollY],forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches}))()`);
@@ -169,7 +218,7 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
   const sample=(data,probes,p)=>evaluate('('+pixels.toString()+')('+JSON.stringify(data)+','+JSON.stringify(probes)+','+JSON.stringify(p.viewport)+')');
   const take=async(p,probes,keep)=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data);if(keep)keep(data);return sample(data,probes,p);};
   const systemHighlight=()=>evaluate(`(() => {const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d'),p=document.createElement('span');p.style.backgroundColor='Highlight';p.style.forcedColorAdjust='none';p.hidden=true;document.body.append(p);try{x.fillStyle=getComputedStyle(p).backgroundColor;x.fillRect(0,0,1,1);return [...x.getImageData(0,0,1,1).data];}finally{p.remove();}})()`);
-  const check=async(width,forced)=>{
+  const check=async(width,forced,mode='strict')=>{
     await viewport(width);await home();await originFocus(evaluate,effectsButton);await home();await remember(evaluate,galleryRoot,galleryControl,effectsButton);
     try{
       const a=await state();assertCardRoot(a,'SUMMARY');assert.equal(a.dpr,1);assert.equal(a.viewport[0],width);assert.equal(a.forced,forced);
@@ -191,7 +240,14 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
       assert.deepEqual(record.keys,[[true,false,true,false],[false,true,true,true]]);
       assert.deepEqual(record.focus,[[true,false,true,false,true],[false,true,false,true,true]]);
       const cPixels=await take(c,probes,forced?data=>{originalRestored=data;}:null);
-      try{return assertGhostOutlinePixels(probes,aPixels,bPixels,cPixels,b.ink,forced);}
+      try{
+        const physical=mode==='powered'
+          ?assertGhostPoweredFocusPixels(probes,aPixels,bPixels,cPixels,b.ink)
+          :assertGhostOutlinePixels(probes,aPixels,bPixels,cPixels,b.ink,forced);
+        if(mode==='strict')return physical;
+        return {physical,states:[a,b,c],outsideMax:outsideGhostPaintMaximum(probes,aPixels,bPixels),
+          outside:ghostOutsidePaintDiff(probes,aPixels,bPixels)};
+      }
       catch(error){return await diagnoseGhostForcedSpill(error,forced,async()=>{
         const changed=ghostOutsidePaintDiff(probes,aPixels,bPixels).sort((x,y)=>y.maximum-x.maximum||x.profile-y.profile||x.offset-y.offset);
         const centers=[...new Map(changed.map(x=>[x.point.join(','),x.point])).values()].slice(0,4);
@@ -229,8 +285,57 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
     const hovered=await state();affirmative(hovered,'hover');assert.equal(hovered.focusWithin,false);assert.ok(hovered.fill[3]>0&&hovered.border[2][3]>0);assert.ok(quietInk(hovered));await home();
     await setEffects('true');await home();const on=await state();assert.ok(!staticMotion(on),'existing enabled Ghost transition must remain');
     await setMedia(false,true);await home();const reduced=await state();assert.equal(reduced.reduced,true);assert.ok(staticMotion(reduced),'Ghost reduced motion must remain static with effects on');
-    await setMedia(true,true);const forced=await check(320,true);
-    console.log('PASS: actual Ghost native child focus materializes an original Card with verified 2px paint and contrast, quiet rest/hover, FX-off, reduced and forced '+JSON.stringify({wide,narrow,forced}));
+    await setMedia(true,true);await viewport(320);await home();
+    const ownerId='__ariseGhostForcedFilterOwner';
+    const ownerArgs=[ownerId,galleryRoot,galleryControl,effectsButton].map(x=>JSON.stringify(x)).join(',');
+    const readOwner=()=>evaluate('('+readGhostFilterOwner.toString()+')('+ownerArgs+')');
+    const settledOwner=async(label,expected)=>{
+      const settled=value=>Boolean(value?.same&&!value.filterTransition&&expected(value));
+      await poll(label,async()=>settled(await readOwner()));
+      await settleGhost(evaluate);
+      const actual=await readOwner();
+      assert.ok(settled(actual),label);
+      return actual;
+    };
+    const unlockFilter=()=>evaluate(`(() => {
+      const lease=window[${JSON.stringify(ownerId)}];if(!lease||!lease.mutated)return;
+      if(lease.raw===null)lease.owner.removeAttribute('style');else lease.owner.setAttribute('style',lease.raw);
+      lease.mutated=false;
+    })()`);
+    await evaluate(`((id,rootSelector,childSelector,originSelector) => {
+      if(window[id])throw Error('Existing Ghost filter control');
+      const [root,child,origin]=[rootSelector,childSelector,originSelector].map(q=>document.querySelector(q));
+      const owner=root?.parentElement;
+      if(!owner||!child||!origin||!root.contains(child))throw Error('Missing original Ghost filter owner');
+      window[id]={owner,root,child,origin,raw:owner.getAttribute('style'),mutated:false};
+    })(${ownerArgs})`);
+    try{
+      await settledOwner('actual powered Ghost wrapper filter settles',s=>/^drop-shadow\(/.test(s.filter));
+      const natural=await check(320,true,'powered');natural.owner=await readOwner();
+      assert.equal(natural.owner.same,true,'Ghost powered witness replaced its native owner');
+      assert.match(natural.owner.filter,/^drop-shadow\(/,'actual forced Ghost effects wrapper has no native drop shadow');
+      console.log('DIAGNOSTIC: Ghost real powered forced stroke and ambient delta '+JSON.stringify({
+        physical:natural.physical,outsideMax:natural.outsideMax,outside:natural.outside,filter:natural.owner.filter
+      }));
+      await evaluate(`(() => {
+        const lease=window[${JSON.stringify(ownerId)}];
+        if(!lease||lease.mutated||lease.root.parentElement!==lease.owner||lease.owner.getAttribute('style')!==lease.raw)
+          throw Error('Ghost filter control owner or inline style changed');
+        lease.mutated=true;lease.owner.style.setProperty('filter','none','important');
+      })()`);
+      await settledOwner('Ghost effects wrapper filter-only change settles',s=>s.filter==='none');
+      const isolated=await check(320,true,'isolated');isolated.owner=await readOwner();
+      await unlockFilter();
+      const restored=await settledOwner('Ghost effects wrapper native filter/inline style restore settles',s=>
+        s.filter===natural.owner.filter&&s.style===natural.owner.style);
+      const control=assertGhostFilterControl(natural,isolated,restored);
+      console.log('PASS: actual Ghost native child focus materializes an original Card with verified 2px paint and contrast, quiet rest/hover, FX-off, reduced and forced '+JSON.stringify({
+        wide,narrow,forced:{natural:natural.physical,isolated:isolated.physical,...control}
+      }));
+    }finally{
+      await unlockFilter();
+      await evaluate(`delete window[${JSON.stringify(ownerId)}]`);
+    }
   }finally{
     await forget(evaluate);await setMedia(initial.forced,initial.reduced);await viewport(initial.width);await choose(initial.type);await setEffects(initial.effects);
     await evaluate(`window.scrollTo({left:${initial.scroll[0]},top:${initial.scroll[1]},behavior:'instant'})`);
