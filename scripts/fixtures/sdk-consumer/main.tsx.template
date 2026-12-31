@@ -10,6 +10,7 @@ import {
   Progress, Switch, Collapsible,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
+  FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
   Accordion,
@@ -890,6 +891,7 @@ function Consumer() {
 
     <NativeNumberInputCanary />
     <NativeNumberInputBoundsCanary />
+    <NativeFileInputCanary />
     <NativeInputFormCanary />
 
     <AlertDialog version="angular-corner">
@@ -1558,6 +1560,57 @@ function NativeNumberInputCanary() {
       </NumberInput>
     </form>
     <output id="number-input-ref-tags" hidden>{tags}</output>
+  </section>;
+}
+
+function markFilePickerHost(node: HTMLElement | null) {
+  if (node) node.dataset.fileRef = node.tagName;
+}
+
+function NativeFileInputCanary() {
+  const [disabled, setDisabled] = useState(false);
+  const [receipt, setReceipt] = useState('');
+  const [submits, setSubmits] = useState(0);
+  const [rejected, setRejected] = useState('');
+  const [proposals, setProposals] = useState<string[][]>([]);
+  const cancel = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  return <section aria-label="Native local File Input canary" style={{display:'grid',gap:8,minWidth:0}}>
+    <button id="file-input-before" type="button">Before file picker</button>
+    <FileInput id="file-input-sample" className="caller-file-root" style={{paddingInline:9}} ref={markFilePickerHost}
+      name="manifest" form="file-input-request" accept=".txt" minSize={1} maxSize={1024} required disabled={disabled}
+      onValueChange={(files, details) => {
+        const veto = cancel.current;
+        cancel.current = false;
+        if (veto) details.cancel();
+        setProposals(old => [...old, [details.reason, files[0]?.name ?? '', veto ? 'canceled' : 'allowed']]);
+      }}
+      onReject={(records, details) => {
+        const current = form.current && new FormData(form.current).get('manifest');
+        setRejected(JSON.stringify([details.reason, records[0]?.reasons, current instanceof File ? current.name : null]));
+      }}>
+      <FileInputTrigger id="file-input-choose" ref={markFilePickerHost}>Choose a file</FileInputTrigger>
+      <FileInputList aria-label="Selected file" ref={markFilePickerHost}>
+        <FileInputItem ref={markFilePickerHost}>
+          <FileInputItemRemove ref={markFilePickerHost}>Remove</FileInputItemRemove>
+        </FileInputItem>
+      </FileInputList>
+    </FileInput>
+    <form id="file-input-request" ref={form} onSubmit={event => {
+      event.preventDefault();
+      const file = new FormData(event.currentTarget).get('manifest');
+      setSubmits(n => n + 1);
+      setReceipt(file instanceof File ? JSON.stringify([file.name, file.size, file.type]) : '');
+    }} onReset={() => setReceipt('')}>
+      <button type="submit">Record</button>
+      <button type="reset">Reset</button>
+    </form>
+    <button type="button" id="file-input-cancel" onClick={() => {cancel.current = true;}}>Veto next manual proposal</button>
+    <button type="button" id="file-input-toggle-disabled" onClick={() => setDisabled(old => !old)}>Toggle picker disabled</button>
+    <output id="file-input-receipt" style={{overflowWrap:'anywhere'}}>{receipt}</output>
+    <output id="file-input-submits" hidden>{submits}</output>
+    <output id="file-input-reject" hidden>{rejected}</output>
+    <output id="file-input-proposals" hidden>{JSON.stringify(proposals)}</output>
   </section>;
 }
 

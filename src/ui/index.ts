@@ -108,6 +108,8 @@ export { DatePicker } from './components/default/date-picker';
 export { Direction } from './components/default/direction';
 export { Empty } from './components/default/empty';
 export { Field } from './components/default/field';
+export { FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove } from './components/default/file-input';
+export type { FileInputProps, FileInputTriggerProps, FileInputListProps, FileInputItemProps, FileInputItemRemoveProps } from './components/default/file-input';
 export { HoverCard,HoverCardContent,HoverCardTrigger } from './components/default/hover-card';
 export { IconButton } from './components/default/icon-button';
 export { InputGroup } from './components/default/input-group';

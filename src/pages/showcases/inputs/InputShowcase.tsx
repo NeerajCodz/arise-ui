@@ -6,6 +6,7 @@ import Input from '@/ui/handlers/input';
 import type { InputVariant } from '@/ui/types/components/inputs';
 import { ShowcaseTemplate } from '../_components';
 import { NumberInputResourceLab } from './NumberInputResourceLab';
+import { FileInputResourceLab } from './FileInputResourceLab';
 
 const INPUT_TYPES = ['default', 'filled', 'outline', 'underlined'];
 
@@ -41,6 +42,7 @@ export function InputShowcase() {
         )}
       />
       <NumberInputResourceLab />
+      <FileInputResourceLab />
     </>
   );
 }

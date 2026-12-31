@@ -51,6 +51,22 @@ a different accessible value. The root and track/indicator use DIV refs;
 label/value use SPAN refs. This remains a source export for the private
 preview, not a public release or a version-family claim.
 
+### Local file selection
+
+In **Input**, the **Local Manifest Picker** demonstrates default-only
+`FileInput` from the locked Vercel UI SDK. Compose `FileInput.Trigger`,
+`FileInput.List`, `FileInput.Item`, and `FileInput.Remove`. The single real
+file control is owned by the browser; set `name` (and an optional detached
+`form` id) on the root. The named field contributes a native `File` to
+`FormData` when selected; `required` uses browser validity, and native reset
+clears the selection without a cancelable proposal. `accept` and the integer
+byte limits apply to new choices, not previously accepted files.
+`onValueChange` can veto a manual choice or removal, and `onReject` reports a
+failed choice after native state is restored. Give the trigger a useful
+label. The component never reads file contents, handles page drops or paste,
+or uploads; the gallery shows only locally selected metadata. This is a
+default-only source export in the unpublished SDK preview.
+
 ## Verified private web SDK
 
 The showcase uses the `@arise-ui/ui` source alias. Separately, the unpublished
