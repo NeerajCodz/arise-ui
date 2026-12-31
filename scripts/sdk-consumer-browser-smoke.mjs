@@ -502,6 +502,7 @@ async function main() {
     const { assertPackedSpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertPackedSpinnerMotion({ evaluate, poll, health });
     console.log('PASS: packed Spinner explicit animated=false is still and named without changing loading geometry');
+    await (await import('./default-skeleton-motion-browser.mjs')).assertPackedDefaultSkeletonOwnership({send,evaluate,click,poll,health,settle,viewport});
 
     const checkPackedSystem=(selected,changes)=>poll('actual packed System compositions '+selected,async()=>{
       assertPackedSystemCompositions(await evaluate('('+packedSystemSnapshot.toString()+')()'),selected,changes);

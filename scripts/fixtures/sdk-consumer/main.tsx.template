@@ -11,12 +11,45 @@ import {
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
+  Skeleton,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
 const ForwardedButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   (props, ref) => <button ref={ref} {...props} />,
 );
+
+function SkeletonMotionOwnershipCanary() {
+  const [animated, setAnimated] = useState(true);
+  const [effects, setEffects] = useState<'on' | 'off'>('on');
+  const [revision, setRevision] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [completed, setCompleted] = useState(0);
+  const bind = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.dataset.skeletonRef = node.tagName;
+  }, []);
+  // Exercise the existing family type/loaded dispatch without a new public API.
+  const wave = { type: 'wave' } as const;
+  const completion = { loaded };
+  return <section aria-label="Default Skeleton motion ownership" style={{minWidth:0}}>
+    <button id="consumer-skeleton-animated" type="button" aria-pressed={animated}
+      onClick={()=>setAnimated(value=>!value)}>Skeleton animation</button>
+    <button id="consumer-skeleton-effects" type="button" aria-pressed={effects==='on'}
+      onClick={()=>setEffects(value=>value==='on'?'off':'on')}>Skeleton effects</button>
+    <button id="consumer-skeleton-rerender" type="button"
+      onClick={()=>setRevision(value=>value+1)}>Render {revision}</button>
+    <button id="consumer-skeleton-loaded" type="button" aria-pressed={loaded}
+      onClick={()=>setLoaded(value=>!value)}>Toggle completion</button>
+    <Skeleton version="default" id="consumer-skeleton-pulse" className="h-7 w-24" animated={animated} effects={effects} ref={bind}/>
+    <Skeleton {...wave} version="default" id="consumer-skeleton-wave" className="h-7 w-24" animated={animated} effects={effects} ref={bind}/>
+    <Skeleton version="default" id="consumer-skeleton-caller" className="h-7 w-24 animate-bounce" animated={false}/>
+    <Skeleton {...wave} version="default" id="consumer-skeleton-raw" className="h-7 w-24" animated={false}
+      dangerouslySetInnerHTML={{__html:'<span data-skeleton-raw="">Native raw body</span>'}}/>
+    <Skeleton {...completion} version="default" id="consumer-skeleton-completion" className="min-w-0">
+      <button id="consumer-skeleton-complete-child" type="button" onClick={()=>setCompleted(value=>value+1)}>Loaded: {completed}</button>
+    </Skeleton>
+  </section>;
+}
 
 function TacticalSolidButtonCanary() {
   const [clicks,setClicks]=useState(0);
@@ -845,6 +878,7 @@ function Consumer() {
     <RadioGroupSlotCanary />
     <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
     <div id="spinner-static"><Spinner version="default" animated={false} label="Consumer loading (static)" /></div>
+    <SkeletonMotionOwnershipCanary/>
 
     <section id="consumer-command">
       <Command label="Choose command">

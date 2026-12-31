@@ -1944,6 +1944,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
     console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
+    await (await import('./default-skeleton-motion-browser.mjs')).assertGalleryDefaultSkeletonOwnership({evaluate,visit,click,poll,settle,setMedia,viewport});
 
     await delay(200);
     assert.deepEqual(errors, [], 'Unexpected browser errors');

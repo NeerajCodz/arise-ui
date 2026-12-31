@@ -84,3 +84,33 @@ test('actual locked Default pulse CSS keeps normal timing and system-color stati
   assert.match(css, /@media \(forced-colors: active\)\s*\{[\s\S]*?:where\(\.arise-skeleton__default-pulse\)\s*\{\s*animation:\s*none;/);
   assert.match(css, /\.animate-bounce\s*\{\s*animation:\s*var\(--animate-bounce\)/, 'caller utility still compiles in its priority layer');
 });
+
+test('actual browser oracle rejects duplicate motion, replaced scope, and quiet geometry drift', async () => {
+  const { assertDefaultSkeletonReceipt } = await import('../../../../../scripts/default-skeleton-motion-browser.mjs');
+  const a = (name: string, duration: number) => ({ name, duration, state: 'running', infinite: true, ownsTarget: true });
+  const host = (type: 'pulse' | 'wave') => ({
+    tag: 'DIV', type, busy: 'true', live: 'polite', tabIndex: null, leaked: false, box: [96,28], opacity: 1,
+    animations: type === 'pulse' ? [a('pulse', 2000)] : [],
+    wave: type === 'wave' ? { aria: 'true', display: 'block', animations: [a('arise-skeleton-wave',1800)] } : null,
+  });
+  const normal = { pulse: host('pulse'), wave: host('wave'), width: 320, client: 305, scroll: 305, reduced: false, forced: false };
+  assert.equal(assertDefaultSkeletonReceipt(normal, 'normal', 'positive').width,320);
+  assert.throws(()=>assertDefaultSkeletonReceipt({...normal,scroll:318},'normal','clipped'),/viewport overflow/);
+  const dup = structuredClone(normal);
+  dup.pulse.animations.push(a('pulse',2000));
+  assert.throws(()=>assertDefaultSkeletonReceipt(dup,'normal','duplicate'),/one generated native pulse/);
+  const native = structuredClone(normal);
+  native.pulse.animations[0].ownsTarget = false;
+  assert.throws(()=>assertDefaultSkeletonReceipt(native,'normal','wrong target'),/owned by its decoration/);
+  const off = structuredClone(normal);
+  off.pulse.animations = [];
+  off.wave.wave = null;
+  assert.doesNotThrow(()=>assertDefaultSkeletonReceipt(off,'opt-out','quiet',normal));
+  const moved = structuredClone(off);
+  moved.pulse.box[1]++;
+  assert.throws(()=>assertDefaultSkeletonReceipt(moved,'opt-out','changed size',normal),/identical quiet geometry/);
+  const forced = structuredClone(off);
+  forced.wave.wave = {aria:'true',display:'block',animations:[]};
+  forced.forced = true;
+  assert.throws(()=>assertDefaultSkeletonReceipt(forced,'media','visible decoration'),/decoration suppressed/);
+});

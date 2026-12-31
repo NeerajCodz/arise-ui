@@ -6,6 +6,7 @@ import { Skeleton } from '@/ui/handlers/skeleton';
 import { ShowcaseTemplate } from '../_components';
 
 const SKELETON_TYPES = ['default'];
+const DEFAULT_WAVE = { type: 'wave' } as const;
 
 export function SkeletonShowcase() {
   return (
@@ -20,12 +21,15 @@ export function SkeletonShowcase() {
             version={version}
             variant={variant}
             effects={effects}
+            data-skeleton-motion-demo={version === 'default' ? 'pulse' : undefined}
             className="h-12 w-32"
           />
           <Skeleton
             version={version}
             variant={variant}
             effects={effects}
+            {...(version === 'default' ? DEFAULT_WAVE : {})}
+            data-skeleton-motion-demo={version === 'default' ? 'wave' : undefined}
             className="h-4 w-24"
           />
         </div>
