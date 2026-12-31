@@ -22,6 +22,7 @@
 @import "./ui/styles/digital-clock-motion.css";
 @import "./ui/styles/spinner-motion.css";
 @import "./ui/styles/collapsible-motion.css";
+@import "./ui/styles/default-popover-entry.css";
 @import "./ui/compositions/system/system-surfaces.css";
 
 @theme {

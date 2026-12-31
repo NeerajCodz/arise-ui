@@ -1,24 +1,38 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
+import type { BaseUIProps } from '../../types/common';
 import { PopoverArrowBase, PopoverBase, PopoverCloseBase, PopoverContentBase, PopoverTriggerBase } from '../_base/popover';
 
 export const Popover = PopoverBase;
 export const PopoverTrigger = PopoverTriggerBase;
 export const PopoverClose = PopoverCloseBase;
 
-export const PopoverContent = React.forwardRef<React.ComponentRef<typeof PopoverContentBase>, React.ComponentPropsWithoutRef<typeof PopoverContentBase>>(
-  ({ className, align = 'center', sideOffset = 4, ...props }, ref) => (
-    <PopoverContentBase
-      ref={ref}
-      align={align}
-      sideOffset={sideOffset}
-      className={cn(
-        'z-50 w-72 rounded-md border border-[var(--df-border)] bg-[var(--df-surface)] p-4 text-[var(--df-text)] shadow-md outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
-        className
-      )}
-      {...props}
-    />
-  )
+type DefaultPopoverContentProps = React.ComponentPropsWithoutRef<typeof PopoverContentBase> &
+  Pick<BaseUIProps, 'effects' | 'animated' | 'uiType'> & { visualType?: string };
+
+export const PopoverContent = React.forwardRef<React.ComponentRef<typeof PopoverContentBase>, DefaultPopoverContentProps>(
+  ({ className, style, align = 'center', sideOffset = 4, effects, animated, uiType, visualType, ...props }, ref) => {
+    // Only the stock native host owns this decorative layer. Keep the
+    // caller's Slot, raw HTML, retained Content and explicit motion intact.
+    const callerMotion = Object.keys(style ?? {}).some(name => /^(animation|transition)/.test(name)) ||
+      className?.split(/\s+/).some(token => token.includes('after:') || token.includes('::after'));
+    const ownsEntry = !props.asChild && !props.forceMount && !props.dangerouslySetInnerHTML &&
+      props.type !== 'unstyled' && uiType !== 'unstyled' && visualType !== 'unstyled' && !callerMotion;
+    return (
+      <PopoverContentBase
+        ref={ref}
+        align={align}
+        sideOffset={sideOffset}
+        style={style}
+        className={cn(
+          'z-50 w-72 rounded-md border border-[var(--df-border)] bg-[var(--df-surface)] p-4 text-[var(--df-text)] shadow-md outline-none',
+          className
+        )}
+        {...props}
+        {...(ownsEntry ? { 'data-arise-default-popover-entry': effects !== 'off' && animated !== false ? 'on' : 'off' } : {})}
+      />
+    );
+  }
 );
 PopoverContent.displayName = 'PopoverContent';
 

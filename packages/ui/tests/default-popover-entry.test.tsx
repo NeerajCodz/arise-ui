@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as React from 'react';
+import { renderToString } from 'react-dom/server';
+import { compile, optimize } from '@tailwindcss/node';
+import { assertPopoverEntryTrace } from '../../../scripts/default-popover-entry-browser.mjs';
+import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from '../../../src/ui/components/default/popover';
+
+type Specimen = React.ComponentPropsWithoutRef<typeof PopoverContent> & { effects?: string; animated?: boolean; uiType?: string; visualType?: string };
+const html = (props: Specimen = {}, open = true, modal = false) => renderToString(
+  <Popover open={open} modal={modal}>
+    <PopoverTrigger asChild><button data-popover-caller-trigger="yes">Open native overlay</button></PopoverTrigger>
+    <PopoverContent aria-label="Popover specimen" {...props}>
+      {props.dangerouslySetInnerHTML ? undefined : props.asChild
+        ? <article data-popover-slot="caller"><PopoverClose>Done</PopoverClose></article>
+        : <PopoverClose>Done</PopoverClose>}
+    </PopoverContent>
+  </Popover>
+);
+const host = (markup: string) => markup.match(/<(\w+)\s+[^>]*role="dialog"[^>]*>/)?.[0] ?? '';
+const attr = (markup: string, name: string) => markup.match(new RegExp('(?:^|\\s)' + name + '="([^"]*)"'))?.[1] ?? null;
+const marker = 'data-arise-default-popover-entry';
+
+test('ordinary native Default Popover owns one paint gate without an Effects or animation flag DOM leak', () => {
+  const rendered = [
+    html(),
+    html({ effects: 'on', align: 'end', side: 'top', sideOffset: 9, className: 'caller-paint', style: { opacity: 0.74, transform: 'rotate(2deg)', translate: '0 2px' } }),
+    html({ effects: 'off' }),
+    html({ animated: false }),
+  ];
+  for (const markup of rendered) {
+    const dialog = host(markup);
+    assert.match(dialog, /^<div /);
+    assert.equal(attr(dialog, 'aria-label'), 'Popover specimen');
+    assert.equal(attr(markup, 'aria-haspopup'), 'dialog');
+    assert.equal(attr(markup, 'aria-expanded'), 'true');
+    assert.equal(attr(markup, 'aria-controls'), attr(dialog, 'id'));
+    assert.equal(attr(dialog, 'effects'), null, 'existing Effects control is not a DOM attribute');
+    assert.equal(attr(dialog, 'animated'), null, 'existing animation flag is not a DOM attribute');
+    assert.doesNotMatch(dialog, /(?:animate-(?:in|out)|fade-(?:in|out)-0|zoom-(?:in|out)-95|slide-in-from-)/, 'no legacy undefined animation utilities');
+    assert.equal((markup.match(/data-radix-popper-content-wrapper=/g) ?? []).length, 1);
+    assert.match(markup, /<button type="button">Done<\/button><\/div><\/div>$/);
+  }
+  assert.deepEqual(rendered.map(markup => attr(host(markup), marker)), ['on', 'on', 'off', 'off']);
+  const custom = host(rendered[1]);
+  assert.equal(attr(custom, 'data-side'), 'top');
+  assert.equal(attr(custom, 'data-align'), 'end');
+  assert.match(attr(custom, 'class') ?? '', /(?:^|\s)caller-paint(?:\s|$)/);
+  assert.match(attr(custom, 'style') ?? '', /opacity:0\.74;transform:rotate\(2deg\);translate:0 2px/);
+  assert.match(attr(custom, 'style') ?? '', /--radix-popover-content-transform-origin:var\(--radix-popper-transform-origin\)/);
+});
+
+test('caller-owned native Popover paths retain the original single host without an owned decoration', () => {
+  const slot = [html({ asChild: true }), html({ asChild: true }, true, true)];
+  for (const markup of slot) {
+    assert.match(host(markup), /^<article /);
+    assert.equal(attr(host(markup), 'data-popover-slot'), 'caller');
+    assert.equal(attr(markup, 'aria-controls'), attr(host(markup), 'id'));
+    assert.equal((markup.match(/<article\b/g) ?? []).length, 1);
+    assert.equal(attr(host(markup), marker), null);
+  }
+  const raw = html({ dangerouslySetInnerHTML: { __html: '<strong>caller raw</strong>' } });
+  assert.match(raw, /<strong>caller raw<\/strong><\/div><\/div>$/);
+  const retained = html({ forceMount: true }, false);
+  assert.equal(attr(host(retained), 'data-state'), 'closed');
+  const unstyled = [
+    html({ type: 'unstyled' }),
+    html({ uiType: 'unstyled' }),
+    html({ visualType: 'unstyled' }),
+    html({ className: 'sm:after:content-["caller"]' }),
+    html({ className: '[&::after]:opacity-100' }),
+    html({ style: { animationName: 'caller-owned' } }),
+  ];
+  for (const markup of [raw, retained, ...unstyled]) {
+    assert.match(host(markup), /^<div /);
+    assert.equal(attr(host(markup), marker), null);
+  }
+  assert.equal(host(html({}, false)), '', 'native ordinary close remains immediately unmounted in SSR');
+});
+
+test('compiled Default Popover entry keeps one transparent pseudo across Effects/media and changes only its transition', async () => {
+  const cssRoot = new URL('../../../src/index.css', import.meta.url);
+  const build = await compile(readFileSync(cssRoot, 'utf8'), {
+    base: fileURLToPath(new URL('.', cssRoot)),
+    onDependency: () => undefined,
+  });
+  const result = optimize(build.build(['w-72']), { minify: true }).code;
+  assert.match(result, /w-72/, 'positive control uses actual index compilation');
+  const pseudo = /:where\(\[data-arise-default-popover-entry\]\):after\{([^}]+)\}/.exec(result);
+  assert.ok(pseudo, 'an owned Popover entry paint is emitted by production CSS');
+  assert.match(pseudo[1], /content:""/);
+  assert.match(pseudo[1], /(?:^|;)opacity:0(?:;|$)/);
+  assert.match(pseudo[1], /(?:^|;)transition:none(?:;|$)/);
+  assert.match(pseudo[1], /(?:^|;)pointer-events:none(?:;|$)/);
+  const gated = /@media \(prefers-reduced-motion:no-preference\) and \(forced-colors:none\)\{(:where\(\[data-arise-default-popover-entry=on\]\[data-state=open\]\):after\{[^}]+\}@starting-style\{:where\(\[data-arise-default-popover-entry=on\]\[data-state=open\]\):after\{[^}]+\}\})\}/.exec(result);
+  assert.ok(gated, 'new normal native host only; reduced and forced media never activate the starting paint');
+  assert.match(gated[1], /:after\{transition:opacity \.18s cubic-bezier\(\.2,\.7,\.3,1\)\}/);
+  assert.match(gated[1], /@starting-style\{[^}]+\{opacity:\.7\}\}/);
+  assert.doesNotMatch(gated[1], /content:|display:|visibility:|animation:|transform:|translate:/, 'media/FX may not recreate paint or modify native host geometry');
+  const rules = result.match(/:where\(\[data-arise-default-popover-entry[^\{]+\{[^}]+\}/g) ?? [];
+  assert.equal(rules.length, 3, 'one stable pseudo, only timing and the first starting opacity');
+});
+
+// Deliberate false receipts: a live host transition, wrong pseudo, stale
+// remount, missing start, or static-effects pulse cannot pass the oracle.
+test('Popover browser receipt requires one finite trusted own-pseudo entry on the same native host', () => {
+  const activation = { trusted:true, detail:0 };
+  const start = {name:'opacity',pseudo:'::after',trusted:true,node:5,state:'open',duration:'0.18s',shadow:'inset #22d3ee 0 0 0 1px'};
+  const event = (type:string, opacity:number, elapsed=0) => ({...start,type,opacity,elapsed});
+  const trace = [
+    event('transitionrun',.7),
+    event('transitionstart',.65),
+    event('transitionend',0,.18),
+  ];
+  const before = {input:[],trace:[]};
+  const after = {input:[activation],trace,dialog:{node:5,pseudo:{duration:'0.18s'}}};
+  assert.doesNotThrow(()=>assertPopoverEntryTrace(before,after,true));
+  for(const wrong of [
+    {...after, input:[{...activation,trusted:false}]},
+    {...after, trace:[{...trace[0],pseudo:''},...trace.slice(1)]},
+    {...after, trace:[...trace.slice(0,2),{...trace[2],node:6}]},
+    {...after, trace:[...trace.slice(0,2),{...trace[2],elapsed:.36}]},
+    {...after, trace:trace.slice(1)},
+    {...after, trace:trace.map(sample=>({...sample,opacity:0}))},
+    {...after, trace:[...trace,trace[0]]},
+  ]) assert.throws(()=>assertPopoverEntryTrace(before,wrong,true));
+  assert.throws(()=>assertPopoverEntryTrace(before,after,false),'static case must reject an actual pulse');
+  assert.doesNotThrow(()=>assertPopoverEntryTrace(before,{...after,trace:[],dialog:{node:5,pseudo:{duration:'0s'}}},false));
+});
