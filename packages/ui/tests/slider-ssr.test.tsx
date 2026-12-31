@@ -16,6 +16,7 @@ import './progress-ssr.test.tsx';
 import './progress-motion-ssr.test.tsx';
 import './collapsible-motion-ssr.test.tsx';
 import '../../../src/ui/components/default/__tests__/meter.test.tsx';
+import './number-input-native-ssr.test.tsx';
 
 // Actual React server rendering verifies initial structure, not Radix's
 // measured thumb positions or live value/keyboard behavior after hydration.

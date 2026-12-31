@@ -8,6 +8,7 @@ import {
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
   Card, type CardProps, type CardComponentProps, type Version, Input, Switch,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue, type MeterProps, type MeterValueLabelDetails,
+  NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, type ToolbarProps, type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps, type ToolbarLinkProps, type ToolbarSeparatorProps,
 } from '@arise-ui/sdk-preview';
 
@@ -370,3 +371,35 @@ export const toolbarRawLinkedName = <Toolbar {...{'ARIA-LABELLEDBY':'foreign'}}/
 export const toolbarRawHref = <Toolbar.Link href="#ref" HREF="#foreign">Reference</Toolbar.Link>;
 // @ts-expect-error native form value must use its canonical name
 export const toolbarRawValue = <Toolbar.Input value="ordinary" VALUE="foreign"/>;
+
+export type QuantityIsTyped = Assert<Same<NonNullable<ComponentProps<typeof NumberInput>['defaultValue']>, number>>;
+export const quantityTypes = <NumberInput ref={createRef<HTMLDivElement>()} form="allocation" name="qty" defaultValue={1.25}
+  min={0} max={10} step={0.25} locale="de-DE" onValueChange={(next, details)=>{const allowed:number|null=next;void [allowed,details.reason];}}>
+  <NumberInputGroup ref={createRef<HTMLDivElement>()}>
+    <NumberInputDecrement ref={createRef<HTMLButtonElement>()} aria-label="Decrease" disabled>−</NumberInputDecrement>
+    <NumberInputControl ref={createRef<HTMLInputElement>()} aria-labelledby="my-label" className="caller" style={{opacity:0.9}}/>
+    <NumberInputIncrement ref={createRef<HTMLButtonElement>()} aria-label="Increase">+</NumberInputIncrement>
+  </NumberInputGroup>
+</NumberInput>;
+// @ts-expect-error Quantity is a number; localized display is owned by the vendor.
+export const invalidQuantity = <NumberInput value="1,25" />;
+// @ts-expect-error The generated unnamed visible control must not submit display text.
+export const quantityForkName = <NumberInput.Control name="duplicate" />;
+// @ts-expect-error Group-owned generated identity links both step buttons.
+export const quantityForkId = <NumberInputControl id="unrelated" />;
+// @ts-expect-error Detached form ownership is canonical on the root.
+export const quantityForkForm = <NumberInput.Control form="another" />;
+// @ts-expect-error The locale-formatted native host is fixed to text.
+export const quantityForkType = <NumberInputControl type="number" />;
+// @ts-expect-error Native validity and disabled/read-only belong to the root value.
+export const quantityForkRequired = <NumberInputControl required />;
+// @ts-expect-error The control is void and cannot take children.
+export const quantityVoid = <NumberInputControl><b>invalid</b></NumberInputControl>;
+// @ts-expect-error Steps are actual type=button, never implicit submits.
+export const quantitySubmit = <NumberInputIncrement type="submit" />;
+// @ts-expect-error This scope does not expose the vendor wheel mode.
+export const quantityWheel = <NumberInput wheel />;
+// @ts-expect-error The root already renders a vendor-managed hidden input.
+export const quantityRaw = <NumberInput dangerouslySetInnerHTML={{__html:'external'}} />;
+// @ts-expect-error The caller cannot replace the native editable host.
+export const quantityRender = <NumberInputControl render={<div />} />;
