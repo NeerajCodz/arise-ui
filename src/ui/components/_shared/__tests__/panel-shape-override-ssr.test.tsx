@@ -11,6 +11,7 @@ import { Card as CircuitBoardCard } from '../../circuit-board/card';
 import '../../holo-frame/__tests__/card-frame.test.tsx';
 import { Badge as AngularBadge } from '../../angular-corner/badge';
 import { Badge as QuantumBadge } from '../../quantum-gate/badge';
+import '../../compact/__tests__/card-solid-ink.test.tsx';
 import { Badge as HoneyBadge, badgeVariants } from '../../honey-comb/badge';
 import { Alert as AngularAlert } from '../../angular-corner/alert';
 import '../../glass-morphism/__tests__/card-default.test.tsx';
