@@ -1138,6 +1138,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
 
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
+    await visit('/ui/input','!!document.querySelector("#number-input-en [data-slot=number-input-control]")');
+    await (await import('./number-input-browser.mjs')).assertNumberInputBrowser({send,evaluate,click,settle,viewport,poll});
     await visit('/ui/progress','!!document.querySelector("#meter-resource-lab [role=meter]")');
     await assertMeterBrowser({send,evaluate,click,settle,viewport,poll});
 
