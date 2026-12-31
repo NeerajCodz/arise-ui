@@ -209,3 +209,76 @@ export async function assertNumberInputBrowser({ send, evaluate, click, settle, 
     await viewport(1440);
   }
 }
+
+/** Extra installed-SDK fixture: dynamic options must not leave a stale raw form value. */
+export async function assertNumberInputDynamicBoundsBrowser({ send, evaluate, click, settle, poll, health }) {
+  const bounded = 'number-input-bounded', overflow = 'number-input-overflow', controlled = 'number-input-controlled';
+  const field = id => '#' + id + ' [data-slot=number-input-control]';
+  const state = id => evaluate('(' + quantitySnapshot.toString() + ')(' + JSON.stringify(id) + ')');
+  const key = async () => {
+    const packet = {key:'ArrowUp',code:'ArrowUp',windowsVirtualKeyCode:38,nativeVirtualKeyCode:38};
+    await send('Input.dispatchKeyEvent',{type:'keyDown',...packet});
+    await send('Input.dispatchKeyEvent',{type:'keyUp',...packet});
+  };
+  const expect = (id, raw, shown) => poll(id + ' bounded native value ' + raw, async () => {
+    const got = await state(id);
+    if (got?.raw !== raw || (shown !== undefined && got.visible !== shown)) return false;
+    assert.deepEqual(got.submitted, [raw], 'one real native raw value');
+    return got;
+  }, health);
+  const events = () => evaluate('["changes","commits"].map(key=>JSON.parse(document.getElementById("number-input-bound-"+key).textContent))');
+  const arm = await evaluate('(()=>{const root=document.getElementById("number-input-bounded"),form=document.getElementById("number-input-bound-form");'+
+    'const visible=root?.querySelector("[data-slot=number-input-control]"),raw=root?.querySelector("input[type=hidden]");'+
+    'if(root?.dataset.boundRef!=="DIV"||visible?.dataset.boundRef!=="INPUT"||!raw||visible.form!==form||raw.form!==form)return false;'+
+    'const keys=[];const track=e=>keys.push([e.isTrusted,e.target===visible,e.key]);visible.addEventListener("keydown",track);'+
+    'window.__ariseBounds={root,form,visible,raw,keys,stop:()=>visible.removeEventListener("keydown",track)};return true;})()');
+  assert.equal(arm, true, 'real detached form, native host and caller refs');
+  try {
+    assertQuantityHosts(await expect(bounded, '2', '2'), 'Bounded quantity', 'number-input-bound-form');
+    await click('#number-input-cancel-next');
+    await click(field(bounded));
+    await key();
+    await expect(bounded, '2', '2');
+    assert.deepEqual(await events(), [[[3,'step-key',true]],[]], 'caller cancellation keeps the native reading');
+    for (let i=0;i<6;i++) await key();
+    await expect(bounded, '8', '8');
+    const beforeNarrow = await events();
+    assert.deepEqual(beforeNarrow, [
+      [[3,'step-key',true], ...[3,4,5,6,7,8].map(n=>[n,'step-key',false])],
+      [3,4,5,6,7,8].map(n=>[n,'step-key']),
+    ], 'six genuine ArrowUp change+commit details');
+    assert.deepEqual(await evaluate('window.__ariseBounds.keys'),
+      Array.from({length:7},()=>[true,true,'ArrowUp']), 'actual trusted native arrows');
+    await click('#number-input-tighten');
+    const capped=await expect(bounded,'4','4');
+    assert.equal(capped.blocked[1][0], true, 'actual narrowed bound disables the native increment');
+    assert.equal(await evaluate('(()=>{const {root,form,visible,raw}=window.__ariseBounds;return root===document.getElementById("number-input-bounded")&&'+
+      'visible===root.querySelector("[data-slot=number-input-control]")&&raw===root.querySelector("input[type=hidden]")&&visible.form===form&&raw.form===form&&'+
+      'root.dataset.boundRef==="DIV"&&visible.dataset.boundRef==="INPUT";})()'),true,
+      'normalizing changed limits preserves the same native host, refs and raw field');
+    assert.deepEqual(await events(),beforeNarrow,'internal option reconciliation is not caller edit or commit');
+    await click('#number-input-bound-form button[type=submit]');
+    assert.equal(await evaluate('document.getElementById("number-input-bound-receipt").textContent'),'4','trusted submit sends the reconciled finite quantity');
+    await click('#number-input-bound-form button[type=reset]');
+    await expect(bounded,'2','2');
+    assert.deepEqual(await events(),[[...beforeNarrow[0],[2,'reset',false]],beforeNarrow[1]],'native reset keeps the original valid default and callback reason');
+
+    const beforeOverflow=await expect(overflow,'1e+308');
+    assert.equal(beforeOverflow.blocked[1][0],false,'overflow probe reaches a real unbounded step');
+    await click(field(overflow));
+    assert.equal(await evaluate('document.activeElement?.matches("#number-input-overflow [data-slot=number-input-control]")'),true);
+    await key();
+    await settle();
+    await expect(overflow,'1e+308',beforeOverflow.visible);
+    assert.equal(await evaluate('document.querySelector("#number-input-overflow [data-slot=number-input-control]").dataset.proposedChanges'),'0',
+      'nonfinite native proposal does not reach caller callback or raw form state');
+
+    await expect(controlled,'1','1');
+    await click(field(controlled));
+    await key();
+    await expect(controlled,'2','2');
+    console.log('PASS: actual Number Input native live bound reconciliation, same refs and raw form, controlled owner, overflow veto, user cancellation and reset');
+  } finally {
+    await evaluate('window.__ariseBounds.stop();delete window.__ariseBounds');
+  }
+}

@@ -767,6 +767,7 @@ function Consumer() {
     </Card>
 
     <NativeNumberInputCanary />
+    <NativeNumberInputBoundsCanary />
     <NativeInputFormCanary />
 
     <AlertDialog version="angular-corner">
@@ -1268,6 +1269,61 @@ function DefaultCheckboxMarkCanary() {
     <output id="default-checkbox-mark-changes">{JSON.stringify(changes)}</output>
     <output id="default-checkbox-mark-keys">{JSON.stringify(keys)}</output>
   </form>;
+}
+
+function NativeNumberInputBoundsCanary() {
+  const [max,setMax]=useState(10), [controlled,setControlled]=useState<number|null>(1);
+  const [receipt,setReceipt]=useState(''), [changes,setChanges]=useState<Array<[number|null,string,boolean]>>([]);
+  const [commits,setCommits]=useState<Array<[number|null,string]>>([]);
+  const cancelOne=useRef(false), overflowCalls=useRef(0);
+  const rootRef=useCallback((node:HTMLDivElement|null)=>{if(node)node.dataset.boundRef=node.tagName;},[]);
+  const textRef=useCallback((node:HTMLInputElement|null)=>{if(node)node.dataset.boundRef=node.tagName;},[]);
+  return <section aria-label="Number Input range and arithmetic canaries"
+    style={{display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:8,minWidth:0,maxWidth:480,overflowWrap:'anywhere'}}>
+    <button type="button" id="number-input-cancel-next" onClick={()=>{cancelOne.current=true;}}>Reject next edit</button>
+    <button type="button" id="number-input-tighten" onClick={()=>setMax(4)}>Limit quantity to four</button>
+    <NumberInput id="number-input-bounded" ref={rootRef} form="number-input-bound-form" name="bounded"
+      min={0} max={max} step={1} defaultValue={2} locale="en-US" required
+      onValueChange={(next,details)=>{
+        if(cancelOne.current){cancelOne.current=false;details.cancel();}
+        setChanges(current=>[...current,[next,details.reason,details.canceled]]);
+      }}
+      onValueCommit={(next,details)=>setCommits(current=>[...current,[next,details.reason]])}>
+      <NumberInput.Group>
+        <NumberInput.Decrement aria-label="Decrease bounded quantity">−</NumberInput.Decrement>
+        <NumberInput.Control aria-label="Bounded quantity" ref={textRef}/>
+        <NumberInput.Increment aria-label="Increase bounded quantity">+</NumberInput.Increment>
+      </NumberInput.Group>
+    </NumberInput>
+    <form id="number-input-bound-form" onSubmit={e=>{e.preventDefault();setReceipt(String(new FormData(e.currentTarget).get('bounded')??''));}}
+      onReset={()=>setReceipt('')} style={{display:'flex',flexWrap:'wrap',gap:8}}>
+      <button type="submit">Record bounded quantity</button><button type="reset">Reset bounded quantity</button>
+    </form>
+    <output id="number-input-bound-receipt" hidden>{receipt}</output>
+    <output id="number-input-bound-changes" hidden>{JSON.stringify(changes)}</output>
+    <output id="number-input-bound-commits" hidden>{JSON.stringify(commits)}</output>
+    <form id="number-input-overflow-form" onSubmit={e=>e.preventDefault()}>
+      <NumberInput id="number-input-overflow" name="overflow" defaultValue={1e308} step={1e308}
+        locale="en-US" format={{notation:'scientific'}} onValueChange={()=>{overflowCalls.current++;}}>
+        <NumberInput.Group>
+          <NumberInput.Decrement aria-label="Decrease scientific quantity">−</NumberInput.Decrement>
+          <NumberInput.Control aria-label="Scientific quantity"
+            onKeyUp={e=>{e.currentTarget.dataset.proposedChanges=String(overflowCalls.current);}}/>
+          <NumberInput.Increment aria-label="Increase scientific quantity">+</NumberInput.Increment>
+        </NumberInput.Group>
+      </NumberInput>
+    </form>
+    <form id="number-input-controlled-form" onSubmit={e=>e.preventDefault()}>
+      <NumberInput id="number-input-controlled" name="controlled" value={controlled}
+        min={0} max={3} locale="en-US" onValueChange={next=>setControlled(next)}>
+        <NumberInput.Group>
+          <NumberInput.Decrement aria-label="Decrease controlled quantity">−</NumberInput.Decrement>
+          <NumberInput.Control aria-label="Controlled quantity"/>
+          <NumberInput.Increment aria-label="Increase controlled quantity">+</NumberInput.Increment>
+        </NumberInput.Group>
+      </NumberInput>
+    </form>
+  </section>;
 }
 
 function NativeNumberInputCanary() {
