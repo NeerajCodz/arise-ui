@@ -5,11 +5,14 @@ import { CarouselContext } from '../_base/carousel';
 import { cn } from '@/lib/utils';
 import { tacticalHudEffectsClass, type TacticalHudEffects } from './_effects';
 import { Button } from './button';
+import { resolveCarouselMotionOptions, shouldJumpCarousel } from '../_base/carousel-motion';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
 type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
+
+const TacticalHudViewportContext = React.createContext<UseEmblaCarouselType[0] | null>(null);
 
 export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   effects?: TacticalHudEffects;
@@ -17,16 +20,16 @@ export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   plugins?: CarouselPlugin;
   orientation?: 'horizontal' | 'vertical';
   setApi?: (api: CarouselApi) => void;
+  animated?: boolean;
 }
 
-
 const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
-  ({ orientation = 'horizontal', opts, setApi, plugins, className, children, effects = 'on', ...props }, ref) => {
-    const [, api] = useEmblaCarousel(
-      {
+  ({ orientation = 'horizontal', opts, setApi, plugins, animated = true, className, children, effects = 'on', ...props }, ref) => {
+    const [carouselRef, api] = useEmblaCarousel(
+      resolveCarouselMotionOptions({
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
-      },
+      }),
       plugins
     );
     const [canScrollPrev, setCanScrollPrev] = React.useState(false);
@@ -40,20 +43,30 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       setSelectedIndex(api.selectedScrollSnap());
     }, []);
 
+    const jump = React.useCallback(() => shouldJumpCarousel(
+      animated, api?.rootNode().ownerDocument.defaultView,
+    ), [animated, api]);
+
     const scrollTo = React.useCallback((index: number) => {
-      api?.scrollTo(index);
-    }, [api]);
+      api?.scrollTo(index, jump());
+    }, [api, jump]);
 
     const scrollPrev = React.useCallback(() => {
-      api?.scrollPrev();
-    }, [api]);
+      api?.scrollPrev(jump());
+    }, [api, jump]);
 
     const scrollNext = React.useCallback(() => {
-      api?.scrollNext();
-    }, [api]);
+      api?.scrollNext(jump());
+    }, [api, jump]);
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!api || event.defaultPrevented) return;
+        const target = event.target as Element;
+        // Leave slide content, including editable fields and nested Carousels, in control of its keys.
+        if (target !== event.currentTarget &&
+          (!target.closest?.('[data-arise-tactical-carousel-nav]') ||
+            target.closest?.('[data-arise-tactical-carousel-root]') !== event.currentTarget)) return;
         if (event.key === 'ArrowLeft') {
           event.preventDefault();
           scrollPrev();
@@ -62,7 +75,7 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollNext();
         }
       },
-      [scrollPrev, scrollNext]
+      [api, scrollPrev, scrollNext]
     );
 
     React.useEffect(() => {
@@ -77,7 +90,8 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       api.on('select', onSelect);
 
       return () => {
-        api?.off('select', onSelect);
+        api.off('select', onSelect);
+        api.off('reInit', onSelect);
       };
     }, [api, onSelect]);
 
@@ -93,16 +107,19 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollTo,
         }}
       >
-        <div
-          ref={ref}
-          onKeyDown={handleKeyDown}
-          className={cn(tacticalHudEffectsClass(effects), 'relative', className)}
-          role="region"
-          aria-roledescription="carousel"
-          {...props}
-        >
-          {children}
-        </div>
+        <TacticalHudViewportContext.Provider value={carouselRef}>
+          <div
+            ref={ref}
+            onKeyDown={handleKeyDown}
+            className={cn(tacticalHudEffectsClass(effects), 'relative', className)}
+            role="region"
+            aria-roledescription="carousel"
+            data-arise-tactical-carousel-root=""
+            {...props}
+          >
+            {children}
+          </div>
+        </TacticalHudViewportContext.Provider>
       </CarouselContext.Provider>
     );
   }
@@ -112,12 +129,21 @@ Carousel.displayName = 'Carousel';
 const CarouselContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & { effects?: TacticalHudEffects }>(
   ({ className, effects = 'on', ...props }, ref) => {
     const { orientation } = React.useContext(CarouselContext)!;
+    const carouselRef = React.useContext(TacticalHudViewportContext);
+    const viewport = React.useRef<HTMLDivElement>(null);
+
+    // Unlike the other mounted families, Tactical HUD gives the caller the inner track.
+    React.useLayoutEffect(() => {
+      if (!carouselRef) return;
+      carouselRef(viewport.current);
+      return () => carouselRef(null);
+    }, [carouselRef]);
 
     return (
-      <div className="overflow-hidden" style={{ '--corner': '16px' } as React.CSSProperties}>
+      <div ref={viewport} className="overflow-hidden" style={{ '--corner': '16px' } as React.CSSProperties}>
         <div
           ref={ref}
-          className={cn(tacticalHudEffectsClass(effects), 
+          className={cn(tacticalHudEffectsClass(effects),
             'flex',
             orientation === 'horizontal' ? '-ml-4' : '-mt-4 flex-col',
             className
@@ -139,7 +165,7 @@ const CarouselItem = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
         ref={ref}
         role="group"
         aria-roledescription="slide"
-        className={cn(tacticalHudEffectsClass(effects), 
+        className={cn(tacticalHudEffectsClass(effects),
           'min-w-0 shrink-0 grow-0 basis-full',
           orientation === 'horizontal' ? 'pl-4' : 'pt-4',
           className
@@ -161,7 +187,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
         visualType={visualType}
         size={size}
         effects={effects}
-        className={cn(tacticalHudEffectsClass(effects), 
+        className={cn(tacticalHudEffectsClass(effects),
           'absolute h-8 w-8 p-0',
           orientation === 'horizontal'
             ? '-left-12 top-1/2 -translate-y-1/2'
@@ -170,6 +196,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
         )}
         disabled={!canScrollPrev}
         onClick={scrollPrev}
+        data-arise-tactical-carousel-nav="previous"
         {...props}
       >
         <ArrowLeft className="h-4 w-4" />
@@ -190,7 +217,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
         visualType={visualType}
         size={size}
         effects={effects}
-        className={cn(tacticalHudEffectsClass(effects), 
+        className={cn(tacticalHudEffectsClass(effects),
           'absolute h-8 w-8 p-0',
           orientation === 'horizontal'
             ? '-right-12 top-1/2 -translate-y-1/2'
@@ -199,6 +226,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
         )}
         disabled={!canScrollNext}
         onClick={scrollNext}
+        data-arise-tactical-carousel-nav="next"
         {...props}
       >
         <ArrowRight className="h-4 w-4" />
@@ -216,4 +244,3 @@ export {
   CarouselPrevious,
   CarouselNext,
 };
-
