@@ -4,11 +4,15 @@ import * as React from 'react';
 import { CarouselContext, useEmblaCarousel, type UseEmblaCarouselType } from '../_base/carousel';
 import { energyShieldEffectsClass, type EnergyShieldEffects } from './_effects';
 import { Button } from './button';
+import { resolveCarouselMotionOptions, shouldJumpCarousel } from '../_base/carousel-motion';
 
 type CarouselApi = UseEmblaCarouselType[1];
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>;
 type CarouselOptions = UseCarouselParameters[0];
 type CarouselPlugin = UseCarouselParameters[1];
+
+// Bind this family to its original plain outer viewport without changing other contexts.
+const EnergyShieldViewportContext = React.createContext<UseEmblaCarouselType[0] | null>(null);
 
 export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   effects?: EnergyShieldEffects;
@@ -16,16 +20,17 @@ export interface CarouselProps extends React.HTMLAttributes<HTMLDivElement> {
   plugins?: CarouselPlugin;
   orientation?: 'horizontal' | 'vertical';
   setApi?: (api: CarouselApi) => void;
+  animated?: boolean;
 }
 
 
 const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
-  ({ orientation = 'horizontal', opts, setApi, plugins, className, children, effects = 'on', ...props }, ref) => {
-    const [, api] = useEmblaCarousel(
-      {
+  ({ orientation = 'horizontal', opts, setApi, plugins, animated = true, className, children, effects = 'on', ...props }, ref) => {
+    const [carouselRef, api] = useEmblaCarousel(
+      resolveCarouselMotionOptions({
         ...opts,
         axis: orientation === 'horizontal' ? 'x' : 'y',
-      },
+      }),
       plugins
     );
     const [canScrollPrev, setCanScrollPrev] = React.useState(false);
@@ -39,20 +44,30 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       setSelectedIndex(api.selectedScrollSnap());
     }, []);
 
+    const jump = React.useCallback(() => shouldJumpCarousel(
+      animated, api?.rootNode().ownerDocument.defaultView,
+    ), [animated, api]);
+
     const scrollTo = React.useCallback((index: number) => {
-      api?.scrollTo(index);
-    }, [api]);
+      api?.scrollTo(index, jump());
+    }, [api, jump]);
 
     const scrollPrev = React.useCallback(() => {
-      api?.scrollPrev();
-    }, [api]);
+      api?.scrollPrev(jump());
+    }, [api, jump]);
 
     const scrollNext = React.useCallback(() => {
-      api?.scrollNext();
-    }, [api]);
+      api?.scrollNext(jump());
+    }, [api, jump]);
 
     const handleKeyDown = React.useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (!api || event.defaultPrevented) return;
+        const target = event.target as Element;
+        // Editable slides and nested native Carousels retain their own keys.
+        if (target !== event.currentTarget &&
+          (!target.closest?.('[data-arise-energy-carousel-nav]') ||
+            target.closest?.('[data-arise-energy-carousel-root]') !== event.currentTarget)) return;
         if (event.key === 'ArrowLeft') {
           event.preventDefault();
           scrollPrev();
@@ -61,7 +76,7 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollNext();
         }
       },
-      [scrollPrev, scrollNext]
+      [api, scrollPrev, scrollNext]
     );
 
     React.useEffect(() => {
@@ -76,7 +91,8 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
       api.on('select', onSelect);
 
       return () => {
-        api?.off('select', onSelect);
+        api.off('select', onSelect);
+        api.off('reInit', onSelect);
       };
     }, [api, onSelect]);
 
@@ -92,16 +108,19 @@ const Carousel = React.forwardRef<HTMLDivElement, CarouselProps>(
           scrollTo,
         }}
       >
-        <div
-          ref={ref}
-          onKeyDown={handleKeyDown}
-          className={cn(energyShieldEffectsClass(effects), 'relative', className)}
-          role="region"
-          aria-roledescription="carousel"
-          {...props}
-        >
-          {children}
-        </div>
+        <EnergyShieldViewportContext.Provider value={carouselRef}>
+          <div
+            ref={ref}
+            onKeyDown={handleKeyDown}
+            className={cn(energyShieldEffectsClass(effects), 'relative', className)}
+            role="region"
+            aria-roledescription="carousel"
+            data-arise-energy-carousel-root=""
+            {...props}
+          >
+            {children}
+          </div>
+        </EnergyShieldViewportContext.Provider>
       </CarouselContext.Provider>
     );
   }
@@ -111,9 +130,18 @@ Carousel.displayName = 'Carousel';
 const CarouselContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement> & { effects?: EnergyShieldEffects }>(
   ({ className, effects = 'on', ...props }, ref) => {
     const { orientation } = React.useContext(CarouselContext)!;
+    const carouselRef = React.useContext(EnergyShieldViewportContext);
+    const viewport = React.useRef<HTMLDivElement>(null);
+    // The caller's original outer ref stays separate from inner track props.
+    React.useImperativeHandle(ref, () => viewport.current!, []);
+    React.useLayoutEffect(() => {
+      if (!carouselRef || !viewport.current) return;
+      carouselRef(viewport.current);
+      return () => carouselRef(null);
+    }, [carouselRef]);
 
     return (
-      <div ref={ref} className="overflow-hidden" style={{ '--corner': '16px' } as React.CSSProperties}>
+      <div ref={viewport} className="overflow-hidden" style={{ '--corner': '16px' } as React.CSSProperties}>
         <div
           className={cn(energyShieldEffectsClass(effects), 
             'flex',
@@ -167,6 +195,7 @@ const CarouselPrevious = React.forwardRef<HTMLButtonElement, React.ComponentProp
         )}
         disabled={!canScrollPrev}
         onClick={scrollPrev}
+        data-arise-energy-carousel-nav="previous"
         {...props}
       >
         <ArrowLeft className="h-4 w-4" />
@@ -195,6 +224,7 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
         )}
         disabled={!canScrollNext}
         onClick={scrollNext}
+        data-arise-energy-carousel-nav="next"
         {...props}
       >
         <ArrowRight className="h-4 w-4" />
