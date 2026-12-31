@@ -256,3 +256,45 @@ test('Data restoration diagnostic retains exact per-probe coordinates, signed ch
   assert.deepEqual(grids[0].center,probes[edge].points[0]);
   assert.throws(()=>dataHeaderDiagnosticNeighborhoods(probes,diff,[1,1]),/outside/);
 });
+
+test('unconditional narrow Data conditioning preserves both first physical oracles and accepts only the measured fractional slant neighborhood',async()=>{
+  const {dataHeaderProbes,assertDataHeaderNarrowConditioning}=await import('../../../../../scripts/data-panel-header-browser.mjs');
+  // The box is the exact historical 320px Chromium receipt. RGB arrays are
+  // controlled synthetic physical samples, not fabricated browser captures.
+  const {probes}=dataHeaderProbes([53,482.09375,252,562.09375],1),ink=[102,171,255,255],fill=[16,24,40,255],surface=[30,41,59];
+  const quiet=probes.map(p=>p.points.map(()=>p.kind==='cut'?surface.slice():fill.slice(0,3)));
+  const initial=probes.map((p,i)=>p.points.map((_,j)=>p.kind==='clear'||p.kind==='fill'||p.kind==='cut'||(p.kind==='thickness'&&j!==Math.floor(p.points.length/2))?quiet[i][j].slice():ink.slice(0,3)));
+  const firstRestored=structuredClone(initial),join=probes.findIndex(p=>p.kind==='join'&&p.edge===2),point=probes[join].points.find(p=>p[0]===251&&p[1]===561);
+  assert.ok(point,'historical slant/bottom shared endpoint sample must exist');
+  let fromStraight=false;
+  for(const [i,p] of probes.entries())for(const [j,xy] of p.points.entries())if(xy[0]===point[0]&&xy[1]===point[1]){
+    if(p.kind==='edge'&&p.edge===2)fromStraight=true;
+    firstRestored[i][j]=[100,167,248];
+  }
+  assert.equal(fromStraight,true);const result=assertDataHeaderNarrowConditioning(probes,initial,quiet,firstRestored,ink,fill);
+  assert.ok(result.initialPhysical.edgeContrast.every(v=>v>=3)&&result.firstRestoredPhysical.edgeContrast.every(v=>v>=3));
+  assert.ok(result.initialRestoration.changedChannels>0&&result.initialRestoration.maxDelta===7);
+  assert.equal(assertDataHeaderNarrowConditioning(probes,initial,quiet,initial,ink,fill).initialRestoration.changedChannels,0);
+  const clear=probes.findIndex(p=>p.kind==='clear'),wrongQuiet=structuredClone(firstRestored);wrongQuiet[clear][0][0]++;
+  assert.throws(()=>assertDataHeaderNarrowConditioning(probes,initial,quiet,wrongQuiet,ink,fill),/outside measured fractional slant/);
+  const axis=probes.findIndex(p=>p.kind==='edge'&&p.edge===3),wrongAxis=structuredClone(firstRestored);wrongAxis[axis][0][0]--;
+  assert.throws(()=>assertDataHeaderNarrowConditioning(probes,initial,quiet,wrongAxis,ink,fill),/outside measured fractional slant/);
+  const unrelatedBottom=probes.findIndex(p=>p.kind==='edge'&&p.edge===2&&p.points.every(xy=>xy[0]<200)),wrongBottom=structuredClone(firstRestored);wrongBottom[unrelatedBottom][0][0]--;
+  assert.throws(()=>assertDataHeaderNarrowConditioning(probes,initial,quiet,wrongBottom,ink,fill),/outside measured fractional slant/);
+  const slant=probes.findIndex(p=>p.kind==='edge'&&p.edge===1),missing=structuredClone(firstRestored);missing[slant]=quiet[slant].map(v=>v.slice());
+  assert.throws(()=>assertDataHeaderNarrowConditioning(probes,initial,quiet,missing,ink,fill),/gap/);
+  assert.throws(()=>assertDataHeaderNarrowConditioning(probes,missing,quiet,firstRestored,ink,fill),/gap/);
+});
+
+test('narrow Data conditioning and steady primary must keep exact raw original host, viewport, focus and context',async()=>{
+  const {assertDataHeaderNarrowRawContext}=await import('../../../../../scripts/data-panel-header-browser.mjs');
+  const a={type:'default',headerType:'default',pressed:'false',forced:false,reduced:false,dpr:1,viewport:[320,900],scroll:[0,1449,305,6648],
+    box:[53,482.09375,252,562.09375],host:{nodeId:1},body:{nodeId:2},ring:{visibility:'visible',rgba:[102,171,255,255]},fill:{rgba:[16,24,40,255]},
+    focus:{active:3,visible:false,within:false},content:[{nodeId:4,box:[63,488,230,550]}],ancestors:[],motion:{finite:[],fonts:'loaded'}};
+  const hidden=structuredClone(a);hidden.ring.visibility='hidden';
+  assert.doesNotThrow(()=>assertDataHeaderNarrowRawContext(a,a,hidden,a));
+  const stale=structuredClone(a);stale.scroll[3]-=2;assert.throws(()=>assertDataHeaderNarrowRawContext(a,stale,hidden,a),/raw/);
+  const wrong=structuredClone(a);wrong.viewport[0]=1440;assert.throws(()=>assertDataHeaderNarrowRawContext(wrong,wrong,hidden,wrong),/320/);
+  const powered=structuredClone(a);powered.pressed='true';assert.throws(()=>assertDataHeaderNarrowRawContext(powered,powered,hidden,powered),/unpowered/);
+  const moved=structuredClone(a);moved.content[0].box[0]++;assert.throws(()=>assertDataHeaderNarrowRawContext(a,a,hidden,moved),/raw/);
+});
