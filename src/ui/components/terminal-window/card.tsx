@@ -8,8 +8,8 @@ export interface CardProps extends React.ComponentPropsWithoutRef<typeof CardBas
   variant?: 'default' | 'solid' | 'outline' | 'ghost' | 'inverse';
 }
 
-const getVariantStyles = (variant: string = 'default') => {
-  switch (variant) {
+const getVisualTypeStyles = (type: string = 'default') => {
+  switch (type) {
     case 'solid':
       return 'bg-[var(--tm-phosphor)]/10 border-[var(--tm-phosphor)] text-[var(--tm-phosphor)]';
     case 'outline':
@@ -24,12 +24,15 @@ const getVariantStyles = (variant: string = 'default') => {
 };
 
 const Card = React.forwardRef<HTMLDivElement, CardProps>(
-  ({ className, effects = 'on', variant = 'default', ...props }, ref) => (
+  ({ className, effects = 'on', type, variant = 'default', ...props }, ref) => (
     <CardBase
       ref={ref}
+      type={type}
       className={cn(terminalWindowEffectsClass(effects), 
         'rounded-none border-2 shadow-[0_0_10px_rgba(0,0,0,0.5)]',
-        getVariantStyles(variant),
+        // Public Card always supplies its canonical visual type. Keep variant
+        // as a visual fallback only for older direct Card calls without type.
+        getVisualTypeStyles(type ?? variant),
         className
       )}
       {...props}

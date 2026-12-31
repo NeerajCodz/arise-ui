@@ -39,6 +39,21 @@ test('each already migrated panel, item and badge frame respects caller-native s
   assert.match(badge, /export \{ Badge, badgeVariants \}/);
 });
 
+test('Tactical Card ordinary corner/pip layer preserves native host background ownership and legacy caller paths', () => {
+  const text=source('tactical-hud/card.tsx');
+  assert.match(text,/shouldUseShapeFrame\(style, asChild\)/);
+  assert.match(text,/useBrackets && !separateMarks \? \{ \.\.\.bracketsStyle, \.\.\.style \} : style/);
+  assert.match(text,/aria-hidden="true" className="arise-tactical-card-markings"/);
+  assert.match(text,/type === 'default' && pips.map/);
+  assert.match(text,/asChild=\{asChild\}/);
+  const css=source('tactical-hud/card-brackets.css');
+  assert.match(css,/pointer-events:\s*none/);
+  assert.match(css,/border-top-width:\s*2px/);
+  assert.match(css,/border-color:\s*CanvasText/);
+  assert.match(css,/background-color:\s*CanvasText/);
+  assert.doesNotMatch(css,/linear-gradient/);
+});
+
 test('interactive item native fallback does not suppress keyboard focus', () => {
   const text = source('angular-corner/item.tsx');
   assert.match(text, /!shouldUseShapeFrame\(style\).*focus-visible:outline-2/s);

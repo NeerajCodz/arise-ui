@@ -4,11 +4,14 @@
 @import "./ui/components/honey-comb/drawer-frame.css";
 @import "./ui/components/circuit-board/card-frame.css";
 @import "./ui/components/holo-frame/card-frame.css";
+@import "./ui/components/glass-morphism/card-default.css";
 @import "./ui/styles/angular-buttons.css";
+@import "./ui/components/tactical-hud/card-brackets.css";
 @import "./ui/styles/angular-inputs.css";
 @import "./ui/styles/skeleton-motion.css";
 @import "./ui/styles/switch-motion.css";
 @import "./ui/components/default/segmented-control.css";
+@import "./ui/components/default/meter.css";
 @import "./ui/components/default/toolbar.css";
 @import "./ui/styles/handler-loading-motion.css";
 @import "./ui/styles/progress-motion.css";

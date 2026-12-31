@@ -13,11 +13,11 @@ const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = 
   switch (visualType) {
     case 'default':
     case 'solid':
-      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] data-[state=checked]:bg-[var(--df-accent)] data-[state=checked]:border-[var(--df-accent)] data-[state=checked]:text-white hover:border-[var(--df-accent)]/50';
+      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] data-[state=checked]:bg-[var(--df-accent)] data-[state=checked]:border-[var(--df-accent)] data-[state=checked]:text-(color:--df-accent-foreground) hover:border-[var(--df-accent)]/50';
     case 'outline':
       return 'bg-transparent border border-[var(--df-border)] text-[var(--df-text)] data-[state=checked]:border-[var(--df-accent)] data-[state=checked]:text-[var(--df-accent)]';
     case 'tinted':
-        return 'bg-[var(--df-accent)]/10 border-none text-[var(--df-accent)] data-[state=checked]:bg-[var(--df-accent)] data-[state=checked]:text-white';
+        return 'bg-[var(--df-accent)]/10 border-none text-[var(--df-accent)] data-[state=checked]:bg-[var(--df-accent)] data-[state=checked]:text-(color:--df-accent-foreground)';
     case 'soft':
         return 'bg-[var(--df-surface)] border-none text-[var(--df-muted)] data-[state=checked]:bg-[var(--df-accent)]/20 data-[state=checked]:text-[var(--df-accent)]';
     case 'neutral':
@@ -25,7 +25,7 @@ const getVisualTypeStyles = (visualType: string = 'default', invalid: boolean = 
     case 'unstyled':
       return '';
     default:
-      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] data-[state=checked]:bg-[var(--df-accent)] data-[state=checked]:border-[var(--df-accent)] data-[state=checked]:text-white';
+      return 'bg-[var(--df-surface)] border border-[var(--df-border)] text-[var(--df-text)] data-[state=checked]:bg-[var(--df-accent)] data-[state=checked]:border-[var(--df-accent)] data-[state=checked]:text-(color:--df-accent-foreground)';
   }
 };
 
@@ -63,10 +63,10 @@ export const Checkbox = React.forwardRef<React.ComponentRef<typeof CheckboxBase>
         )}
         {...props}
       >
-        {props.asChild ? children : <CheckboxIndicatorBase className={cn("flex items-center justify-center text-current")}>
+        {props.asChild ? children : <CheckboxIndicatorBase className={cn("group/choice-indicator flex items-center justify-center text-current")}>
             {/* Show Check for checked, Minus for mixed/indeterminate */}
-            <Check className={cn(getIconSize(size), "hidden data-[state=checked]:block")} />
-            <Minus className={cn(getIconSize(size), "hidden data-[state=indeterminate]:block")} />
+            <Check className={cn(getIconSize(size), "hidden group-data-[state=checked]/choice-indicator:block")} />
+            <Minus className={cn(getIconSize(size), "hidden group-data-[state=indeterminate]/choice-indicator:block")} />
         </CheckboxIndicatorBase>}
       </CheckboxBase>
     );

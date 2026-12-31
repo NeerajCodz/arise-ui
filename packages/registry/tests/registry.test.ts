@@ -34,6 +34,7 @@ const expected = {
   input: ['Input'],
   label: ['Label'],
   menubar: ['Menubar'],
+  meter: ['Meter', 'MeterIndicator', 'MeterLabel', 'MeterTrack', 'MeterValue'],
   'native-select': ['NativeSelect'],
   'navigation-menu': ['NavigationMenu'],
   pagination: ['Pagination'],
@@ -67,7 +68,7 @@ const expected = {
   tooltip: ['Tooltip', 'TooltipContent', 'TooltipProvider', 'TooltipTrigger'],
   typography: ['Typography'],
 };
-const defaultOnlySlugs = new Set(['chart', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
+const defaultOnlySlugs = new Set(['chart', 'meter', 'native-select', 'resizable', 'segmented-control', 'toast', 'command', 'context-menu', 'hover-card', 'menubar', 'navigation-menu', 'slider', 'switch', 'textarea', 'toggle', 'toggle-group', 'toolbar', 'tooltip']);
 const versions = ['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame','honey-comb','large','matrix-grid','neon','padding','pill','quantum-gate','raised','tactical-hud','tech-panel','terminal-window'];
 const fixture = (slug: string, overrides: Partial<CatalogEntry> = {}): CatalogEntry => ({
   slug, title: slug, category: 'Inputs & Actions', description: 'Fixture', sourcePath: `src/ui/handlers/${slug}.tsx`,
@@ -189,7 +190,7 @@ test('search combines case-insensitive query and category without changing catal
   assert.equal(filterCatalog('  ').length, Object.keys(expected).length);
   assert.equal(CATALOG.length, Object.keys(expected).length);
   assert.equal(CATALOG.filter(item => item.sourceKind === 'default-only').length, defaultOnlySlugs.size);
-  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 18);
+  assert.equal(CATALOG.filter(item => item.category === 'Data Display').length, 19);
 });
 
 test('validator rejects duplicate and unsafe slugs', () => {
@@ -612,7 +613,7 @@ test('source-only entries deliberately omit showcase without inventing routes or
 test('unrouted default public source entries have no invented showcase or handler path', () => {
   const router=readSource('apps/ui/src/router.tsx');
   const nav=readSource('src/pages/showcases/ShowcaseIndex.tsx');
-  const unrouted=['chart','native-select','resizable','segmented-control','toast'];
+  const unrouted=['chart','meter','native-select','resizable','segmented-control','toast'];
   assert.deepEqual(CATALOG.filter(item=>!item.showcase).map(item=>item.slug).sort(),unrouted);
   for(const slug of unrouted) {
     const item=getCatalogEntry(slug)!;

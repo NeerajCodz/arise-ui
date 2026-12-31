@@ -13,8 +13,10 @@ import { VERSIONS } from '../packages/core/src/versions.ts';
 import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
+import { assertMeterBrowser } from './meter-browser-contract.mjs';
 import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
+import { assertCardSequentialTabReceipt, withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
 
 const origin = 'http://127.0.0.1:4173';
 
@@ -354,6 +356,24 @@ test('forced keyboard focus witness rejects wrong system paint and invisible out
 
 
 const legacyPanelShapes = ['v1','v2','v3','v4','v5','v6','v7'];
+
+test('static Card native keyboard witness rejects nonsequential, synthetic, stale and invisible focus receipts',()=>{
+  const good={before:{originalTabIndex:null,tabIndex:0,ordered:true,originActive:true,documentFocused:true},
+    keys:[{origin:true,trusted:true,forward:true}],focusIns:[{target:true,fromOrigin:true,trusted:true}],
+    after:{sameTarget:true,sameOrigin:true,documentFocused:true,activeTarget:true,focusVisible:true}};
+  assert.doesNotThrow(()=>assertCardSequentialTabReceipt(good,'Energy'));
+  for(const mutate of [
+    r=>{r.before.tabIndex=-1;},r=>{r.before.originActive=false;},r=>{r.before.ordered=false;},
+    r=>{r.before.originalTabIndex='0';},r=>{r.before.documentFocused=false;},
+    r=>{r.keys=[];},r=>{r.keys[0].origin=false;},r=>{r.keys[0].trusted=false;},r=>{r.keys[0].forward=false;},
+    r=>{r.focusIns=[];},r=>{r.focusIns[0].target=false;},r=>{r.focusIns[0].fromOrigin=false;},r=>{r.focusIns[0].trusted=false;},
+    r=>{r.focusIns.push({target:true,fromOrigin:true,trusted:true});},r=>{r.after.sameTarget=false;},r=>{r.after.sameOrigin=false;},
+    r=>{r.after.documentFocused=false;},r=>{r.after.activeTarget=false;},r=>{r.after.focusVisible=false;},
+  ]) {
+    const invalid=structuredClone(good);mutate(invalid);
+    assert.throws(()=>assertCardSequentialTabReceipt(invalid,'Energy'));
+  }
+});
 
 // Ideal centered stroke coverage only tests the classifier, not browser paint.
 // Deliberate missing diagonal, concave join and flooded width cannot pass.
@@ -784,7 +804,7 @@ function focusSnapshot(selector, forceRoot, forced) {
   }
 }
 
-test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -1071,11 +1091,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     console.log('PASS: natural paint/peer edge contrast and real keyboard focus for docs nav/header controls; forced-colors system-color cues');
 
     await assertVercelFieldControls({ send, evaluate, visit, viewport, setMedia, tab, click, poll });
+    await visit('/ui/progress','!!document.querySelector("#meter-resource-lab [role=meter]")');
+    await assertMeterBrowser({send,evaluate,click,settle,viewport,poll});
 
     const { assertDefaultFieldPlaceholderPaint } = await import('./default-field-placeholder-browser.mjs');
     const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
     console.log('PASS: Default Input and Textarea native placeholder contrast at 1440px and 320px (min '
       + fieldContrast.toFixed(2) + ':1)');
+    const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
+    await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
+    console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
@@ -1371,22 +1396,16 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
       const forcedEnergy=await energyState();
       assert.equal(forcedEnergy.pressed,'true');assert.equal(forcedEnergy.forced,true);assert.ok(energyQuiet(forcedEnergy));
       energyNativeEdge(forcedEnergy);
-      // The ordinary gallery card is static. Exercise only a caller's opt-in
-      // focus affordance with a temporary root tabindex and existing ring /
-      // forced-outline utilities, preserving the real Card and original content.
-      await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.tabIndex=-1;
-        c.classList.add('arise-forced-focus','focus-visible:ring-2','focus-visible:ring-[var(--es-plasma-1)]');
-        document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
+      // The static Card must itself receive the real native Tab after the
+      // caller opts it into sequential focus. Keep the existing paint oracle.
       try {
-        await tab();
-        await evaluate('document.querySelector('+JSON.stringify(energyCard)+').focus({preventScroll:true})');
-        await assertForcedFocus(evaluate,{selector:energyCard});
-        assert.ok(energyQuiet(await energyState()),'forced focus must not restore plasma decoration');
-      } finally {
-        await evaluate(`(() => {const c=document.querySelector(${JSON.stringify(energyCard)});c.removeAttribute('tabindex');
-          document.querySelector(${JSON.stringify(effectsButton)}).focus({preventScroll:true});})()`);
-        await restoreEnergyAttrs();
-      }
+        await withCardSequentialTab({evaluate,tab,selector:energyCard,effectsButton,
+          focusClasses:['arise-forced-focus','focus-visible:ring-2','focus-visible:ring-[var(--es-plasma-1)]'],
+          verify:async()=>{
+            await assertForcedFocus(evaluate,{selector:energyCard});
+            assert.ok(energyQuiet(await energyState()),'forced focus must not restore plasma decoration');
+          }});
+      } finally {await restoreEnergyAttrs();}
     } finally {
       await setMedia(false,false);
     }
@@ -1443,7 +1462,10 @@ test('built System UI on real Chrome/Chromium', { timeout: 120_000 }, async () =
     // Restore the original route settings before other independent witnesses.
     await chooseCard('outline','default');
     console.log('PASS: selected default/neutral Angular card natural edge contrast and distinct actual Honey card types');
+    await (await import('./terminal-card-type-browser.mjs')).assertTerminalCardTypes({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
+    await (await import('./tactical-card-brackets-browser.mjs')).assertTacticalCardBrackets({send,evaluate,setMedia,click,poll,tab,viewport,typeField,variantField,effectsButton});
     await (await import('./matrix-card-lattice-browser.mjs')).assertMatrixCardLattice({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
+    await (await import('./glass-card-default-browser.mjs')).assertGlassCardDefault({send,evaluate,setMedia,click,poll,viewport,typeField,variantField,effectsButton});
     await (await import('./neon-card-tube-browser.mjs')).assertNeonCardTube({send,evaluate,setMedia,click,poll,settle,typeField,variantField,effectsButton});
     await (await import('./holo-frame-card-browser.mjs')).assertHoloFrameCard({send,evaluate,setMedia,click,poll,settle,tab,viewport,typeField,variantField,effectsButton});
 

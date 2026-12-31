@@ -111,7 +111,7 @@ test('the retained Vercel React adapter requires its exact direct core peer comp
     assert.equal(rootLock.packages['node_modules/'+name].dev, undefined);
   }
   const args = {
-    runtimeImports: ['@ui-sdk/react/segmented-control'],
+    runtimeImports: ['@ui-sdk/react/segmented-control','@ui-sdk/react/meter'],
     declarationImports: ['react'],
     packageJson: root,
     lock: rootLock,
@@ -119,6 +119,9 @@ test('the retained Vercel React adapter requires its exact direct core peer comp
   assert.deepEqual(createPrivateSdkPreviewManifest(args).dependencies, {
     '@ui-sdk/core': '0.1.0-beta.26',
     '@ui-sdk/react': '0.1.0-beta.26',
+  });
+  assert.deepEqual(createPrivateSdkPreviewManifest({...args,runtimeImports:['@ui-sdk/react/meter']}).dependencies, {
+    '@ui-sdk/core':'0.1.0-beta.26','@ui-sdk/react':'0.1.0-beta.26',
   });
   assert.deepEqual(createPrivateSdkPreviewManifest({...args,runtimeImports:[]}).dependencies, {});
   const missingCore = structuredClone(root);

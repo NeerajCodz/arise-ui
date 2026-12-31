@@ -59,6 +59,11 @@ export {
   type SegmentedControlChangeReason, type SegmentedControlChangeDetails,
 } from './components/default/segmented-control';
 export {
+  Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
+  type MeterProps, type MeterIndicatorProps, type MeterLabelProps, type MeterTrackProps,
+  type MeterValueProps, type MeterValueLabelDetails,
+} from './components/default/meter';
+export {
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
   type ToolbarProps, type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps,
   type ToolbarLinkProps, type ToolbarSeparatorProps,

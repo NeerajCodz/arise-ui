@@ -7,6 +7,7 @@ import {
   type ColorContextValue, type SelectItemComponentProps,
   type SelectRootComponentProps, type ThemeMode, type UIProviderProps,
   Card, type CardProps, type CardComponentProps, type Version, Input, Switch,
+  Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue, type MeterProps, type MeterValueLabelDetails,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator, type ToolbarProps, type ToolbarButtonProps, type ToolbarGroupProps, type ToolbarInputProps, type ToolbarLinkProps, type ToolbarSeparatorProps,
 } from '@arise-ui/sdk-preview';
 
@@ -162,6 +163,140 @@ export const invalidSegmentType = <SegmentedControl.Item value="scan" type="subm
 export const invalidSegmentVersion = <SegmentedControl version="quantum-gate" />;
 // @ts-expect-error Visible choices accept a button ref, not a div ref.
 export const invalidSegmentRef = <SegmentedControlItem value="scan" ref={createRef<HTMLDivElement>()} />;
+
+
+// A Meter always has a numeric reading and preserves the actual DOM hosts.
+export type MeterValueIsNumeric = Assert<Same<MeterProps['value'], number>>;
+export type MeterRootIsTyped = Assert<IsAny<typeof Meter> extends false ? true : false>;
+export const measurement = <Meter value={12.5} min={-20} max={45} locale="de-DE" ref={createRef<HTMLDivElement>()}
+  format={{maximumFractionDigits:1}} getValueLabel={(value,detail:MeterValueLabelDetails)=>`${value}: ${detail.formatted}`}>
+  <MeterLabel ref={createRef<HTMLSpanElement>()}>Resource</MeterLabel>
+  <MeterValue ref={createRef<HTMLSpanElement>()} />
+  <MeterTrack ref={createRef<HTMLDivElement>()}><MeterIndicator ref={createRef<HTMLDivElement>()} /></MeterTrack>
+</Meter>;
+export const compoundMeasurement = <Meter aria-label="Charge" value={75}>
+  <Meter.Label>Charge</Meter.Label><Meter.Value />
+  <Meter.Track><Meter.Indicator /></Meter.Track>
+</Meter>;
+export const externallyNamedMeasurement = <Meter value={12} aria-label="Reserve"
+  aria-labelledby="external-name" aria-describedby="external-description" aria-description="Capacity detail" />;
+// @ts-expect-error A reading must be present.
+export const missingReading=<Meter />;
+// @ts-expect-error An indeterminate measurement is not a meter.
+export const invalidReading=<Meter value={null} />;
+// @ts-expect-error A measurement is not a default/uncontrolled input.
+export const invalidMeterDefault=<Meter value={10} defaultValue={20} />;
+// @ts-expect-error The adapter does not claim version-family dispatch.
+export const invalidMeterVersion=<Meter value={10} version="angular-corner" />;
+// @ts-expect-error The vendor owns this read-only value, not arbitrary content.
+export const invalidMeterDisplay=<MeterValue>Fake value</MeterValue>;
+// @ts-expect-error The actual Indicator host is a DIV, not SVG.
+export const invalidMeterRef=<MeterIndicator ref={createRef<SVGSVGElement>()} />;
+// @ts-expect-error The measurement width is vendor-owned.
+export const invalidMeterIndicatorWidth=<MeterIndicator style={{width:'99%'}} />;
+
+// Excess-property checks alone are not a host boundary. All these structural
+// spreads also carry an ordinary valid prop and must be rejected.
+const meterRenderSpread={className:'caller',render:<button type="button" />};
+const meterTabSpread={className:'caller',tabIndex:0};
+const meterChildrenSpread={className:'caller',children:<button>Fake</button>};
+const meterRawSpread={className:'caller',dangerouslySetInnerHTML:{__html:'<button>Fake</button>'}};
+const meterValueTextSpread={className:'caller','aria-valuetext':'forged'};
+const meterLabelIdSpread={className:'caller',id:'forged-label'};
+// @ts-expect-error Meter cannot delegate its actual DIV host.
+export const reservedMeterRender=<Meter {...meterRenderSpread} value={5} />;
+// @ts-expect-error Label cannot delegate its actual SPAN host.
+export const reservedMeterLabelRender=<MeterLabel {...meterRenderSpread}>Label</MeterLabel>;
+// @ts-expect-error Value cannot delegate its actual SPAN host.
+export const reservedMeterValueRender=<MeterValue {...meterRenderSpread} />;
+// @ts-expect-error Track cannot delegate its actual DIV host.
+export const reservedMeterTrackRender=<MeterTrack {...meterRenderSpread} />;
+// @ts-expect-error Indicator cannot delegate its actual DIV host.
+export const reservedMeterIndicatorRender=<MeterIndicator {...meterRenderSpread} />;
+// @ts-expect-error Root is a read-only noninteractive reading.
+export const reservedMeterTab=<Meter {...meterTabSpread} value={5} />;
+// @ts-expect-error Label is not a focusable control.
+export const reservedMeterLabelTab=<MeterLabel {...meterTabSpread}>Label</MeterLabel>;
+// @ts-expect-error The hidden formatted value is not focusable.
+export const reservedMeterValueTab=<MeterValue {...meterTabSpread} />;
+// @ts-expect-error The track is not focusable.
+export const reservedMeterTrackTab=<MeterTrack {...meterTabSpread} />;
+// @ts-expect-error The hidden decorative indicator is not focusable.
+export const reservedMeterIndicatorTab=<MeterIndicator {...meterTabSpread} />;
+// @ts-expect-error Structural fake formatted value content is prohibited.
+export const reservedMeterValueChildren=<MeterValue {...meterChildrenSpread} />;
+// @ts-expect-error Structural decorative descendants are prohibited.
+export const reservedMeterIndicatorChildren=<MeterIndicator {...meterChildrenSpread} />;
+// @ts-expect-error Native raw HTML cannot replace the vendor value.
+export const reservedMeterValueRaw=<MeterValue {...meterRawSpread} />;
+// @ts-expect-error Native raw HTML cannot inject hidden descendants.
+export const reservedMeterIndicatorRaw=<MeterIndicator {...meterRawSpread} />;
+// @ts-expect-error Accessible measurement text is derived from format/getValueLabel.
+export const reservedMeterValueText=<Meter {...meterValueTextSpread} value={5} />;
+// @ts-expect-error The label ID is owned by the vendor's generated linkage.
+export const reservedMeterLabelId=<MeterLabel {...meterLabelIdSpread}>Label</MeterLabel>;
+const meterEditableSpread={className:'caller',contentEditable:true};
+// @ts-expect-error Meter does not accept the native contentEditable focus/editing route.
+export const reservedMeterEditable=<Meter {...meterEditableSpread} value={5} />;
+// @ts-expect-error MeterLabel does not accept the native contentEditable focus/editing route.
+export const reservedMeterLabelEditable=<MeterLabel {...meterEditableSpread} />;
+// @ts-expect-error MeterValue does not accept the native contentEditable focus/editing route.
+export const reservedMeterValueEditable=<MeterValue {...meterEditableSpread} />;
+// @ts-expect-error MeterTrack does not accept the native contentEditable focus/editing route.
+export const reservedMeterTrackEditable=<MeterTrack {...meterEditableSpread} />;
+// @ts-expect-error MeterIndicator does not accept the native contentEditable focus/editing route.
+export const reservedMeterIndicatorEditable=<MeterIndicator {...meterEditableSpread} />;
+const meterTabAttributeSpread={className:'caller',tabindex:0};
+// @ts-expect-error Meter does not accept the native tabindex focus/editing route.
+export const reservedMeterTabAttribute=<Meter {...meterTabAttributeSpread} value={5} />;
+// @ts-expect-error MeterLabel does not accept the native tabindex focus/editing route.
+export const reservedMeterLabelTabAttribute=<MeterLabel {...meterTabAttributeSpread} />;
+// @ts-expect-error MeterValue does not accept the native tabindex focus/editing route.
+export const reservedMeterValueTabAttribute=<MeterValue {...meterTabAttributeSpread} />;
+// @ts-expect-error MeterTrack does not accept the native tabindex focus/editing route.
+export const reservedMeterTrackTabAttribute=<MeterTrack {...meterTabAttributeSpread} />;
+// @ts-expect-error MeterIndicator does not accept the native tabindex focus/editing route.
+export const reservedMeterIndicatorTabAttribute=<MeterIndicator {...meterTabAttributeSpread} />;
+const meterEditableAttributeSpread={className:'caller',contenteditable:'plaintext-only'};
+// @ts-expect-error Meter does not accept the native contenteditable focus/editing route.
+export const reservedMeterEditableAttribute=<Meter {...meterEditableAttributeSpread} value={5} />;
+// @ts-expect-error MeterLabel does not accept the native contenteditable focus/editing route.
+export const reservedMeterLabelEditableAttribute=<MeterLabel {...meterEditableAttributeSpread} />;
+// @ts-expect-error MeterValue does not accept the native contenteditable focus/editing route.
+export const reservedMeterValueEditableAttribute=<MeterValue {...meterEditableAttributeSpread} />;
+// @ts-expect-error MeterTrack does not accept the native contenteditable focus/editing route.
+export const reservedMeterTrackEditableAttribute=<MeterTrack {...meterEditableAttributeSpread} />;
+// @ts-expect-error MeterIndicator does not accept the native contenteditable focus/editing route.
+export const reservedMeterIndicatorEditableAttribute=<MeterIndicator {...meterEditableAttributeSpread} />;
+type MeterNativePartProps = MeterProps | ComponentProps<typeof MeterLabel> | ComponentProps<typeof MeterValue>
+  | ComponentProps<typeof MeterTrack> | ComponentProps<typeof MeterIndicator>;
+export type MeterOwnsNativeIdentity = Assert<Same<Pick<MeterNativePartProps,'role'|'data-slot'|'class'>,
+  {role?:never;'data-slot'?:never;class?:never}>>;
+type MeterOwnsRange = Assert<Same<Pick<MeterProps,'aria-valuemin'|'aria-valuemax'|'aria-valuenow'|'aria-valuetext'|'defaultValue'>,
+  {'aria-valuemin'?:never;'aria-valuemax'?:never;'aria-valuenow'?:never;'aria-valuetext'?:never;defaultValue?:never}>>;
+const forgedMeterRole={className:'caller',role:'slider'};
+const forgedMeterSlot={className:'caller','data-slot':'graphic'};
+const rawMeterClass={className:'caller',class:'foreign'};
+const forgedMeterHidden={className:'caller','aria-hidden':false};
+const forgedMeterIndicatorStyle={className:'caller',style:{display:'none'}};
+// @ts-expect-error Meter owns the read-only role, including typed spreads.
+export const reservedMeterRole=<Meter {...forgedMeterRole} value={5} />;
+// @ts-expect-error Meter owns the actual vendor slot attribute.
+export const reservedMeterSlot=<Meter {...forgedMeterSlot} value={5} />;
+// @ts-expect-error Arise composes className; raw HTML class cannot replace it.
+export const reservedMeterRawClass=<MeterTrack {...rawMeterClass} />;
+// @ts-expect-error The vendor-linked label cannot hide itself.
+export const reservedMeterLabelHidden=<MeterLabel {...forgedMeterHidden}>Label</MeterLabel>;
+// @ts-expect-error The vendor value is explicitly decorative.
+export const reservedMeterValueHidden=<MeterValue {...forgedMeterHidden} />;
+// @ts-expect-error The vendor indicator is explicitly decorative.
+export const reservedMeterIndicatorHidden=<MeterIndicator {...forgedMeterHidden} />;
+// @ts-expect-error The native indicator owns inline fill/style geometry.
+export const reservedMeterIndicatorStyle=<MeterIndicator {...forgedMeterIndicatorStyle} />;
+// Ordinary raw HTML policies for the root, visible label and track remain.
+export const meterRawRoot=<Meter value={5} aria-label="Caller reading" {...meterRawSpread} />;
+export const meterRawLabel=<MeterLabel {...meterRawSpread} />;
+export const meterRawTrack=<MeterTrack {...meterRawSpread} />;
 
 // Actual fixed-native Toolbar declarations and structural negatives.
 export type RealToolbar = Assert<IsAny<typeof Toolbar> extends false ? true : false>;
