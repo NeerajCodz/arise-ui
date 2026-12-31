@@ -845,6 +845,29 @@ function focusSnapshot(selector, forceRoot, forced) {
   }
 }
 
+test('Dossier Tree browser receipt rejects simulated keys, swapped labels and lost ownership', async () => {
+  const { assertDossierTreeReceipt } = await import('./dossier-tree-browser.mjs');
+  const receipt = {
+    root: ['DIV', 'tree', true, true, true], rows: [
+      { id:'surfaces', level:'1', label:'Surface records', linked:true, expanded:'true', tabIndex:-1, selected:false, disabled:false },
+      { id:'perimeter', level:'2', label:'Perimeter geometry', linked:true, expanded:null, tabIndex:0, selected:true, disabled:false },
+      { id:'retired', level:'2', label:'Retired calibration', linked:true, expanded:null, tabIndex:-1, selected:false, disabled:true },
+      { id:'signals', level:'1', label:'Signal records', linked:true, expanded:'false', tabIndex:-1, selected:false, disabled:false },
+    ], groups:1, controls:0, readout:'perimeter', readoutLabel:'Perimeter geometry',
+    focus:['perimeter',true,'2px','solid'], keys:[{ key:'Tab', trusted:true, item:null }],
+  };
+  const expected = { ids:['surfaces','perimeter','retired','signals'], selected:'perimeter',
+    focused:'perimeter', expanded:[true,false], lastKey:'Tab', lastKeyOwner:null };
+  assert.doesNotThrow(() => assertDossierTreeReceipt(receipt, expected));
+  for (const mutant of [
+    { ...receipt, root:['DIV','tree',true,false,true] },
+    { ...receipt, rows:receipt.rows.map(row => row.id==='perimeter'?{...row,linked:false}:row) },
+    { ...receipt, rows:receipt.rows.map(row => row.id==='retired'?{...row,tabIndex:0}:row) },
+    { ...receipt, readout:'surfaces' },
+    { ...receipt, keys:[{ key:'Tab', trusted:false, item:null }] },
+  ]) assert.throws(() => assertDossierTreeReceipt(mutant, expected), { code:'ERR_ASSERTION' });
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -1838,6 +1861,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
     console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
+
+    await (await import('./dossier-tree-browser.mjs')).assertDossierTreeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Dossier Tree, trusted disclosure and manual selection, stable linked native hosts, continuous perimeter, 1440/320 hit targets, reduced and forced');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
