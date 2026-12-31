@@ -18,6 +18,19 @@ test('perimeter opting out retains themed native paint but does not attach a sha
   assert.doesNotMatch(nativeShapeFrameClass, /cyber-shape-frame/);
 });
 
+test('Data Panel ordinary compound header owns only its independent trapezoid paint while explicit caller geometry remains native', () => {
+  const text=source('data-panel/card.tsx');
+  assert.match(text,/shouldUseShapeFrame\(style\)/);
+  assert.match(text,/tab && <span aria-hidden="true" className="arise-data-panel-header-tab__paint"/);
+  assert.match(text,/ref=\{ref\}/);assert.match(text,/style=\{style\}/);
+  assert.match(text,/props.dangerouslySetInnerHTML \? children : <>/);
+  const css=source('data-panel/header-tab.css');
+  assert.match(css,/container-type:\s*size/);assert.match(css,/pointer-events:\s*none/);
+  assert.match(css,/clip-path:\s*polygon\(evenodd/);
+  assert.match(css,/--_dp-tab-edge:\s*CanvasText/);
+  assert.match(css,/--_dp-tab-fill:\s*transparent/);
+});
+
 test('Slot-capable card carriers consult asChild and pass original style to the base', () => {
   for (const family of ['angular-corner','quantum-gate']) {
     const text = source(`${family}/card.tsx`);

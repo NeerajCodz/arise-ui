@@ -1,0 +1,81 @@
+/* The compound header's paint is independent of its native flex container.
+ * Unsupported geometry is a plain native header; caller children are never
+ * clipped, skewed, moved outside the panel, or covered by the paint. */
+.arise-data-panel-header-tab__paint {
+  display: none;
+}
+
+@supports (clip-path: polygon(evenodd, 0 0, 100% 0, 0 100%)) and
+          (container-type: size) and (width: min(16px, 25cqw)) and
+          (width: calc(1px * tan(calc(atan2(100cqh, 16px) / 2)))) and
+          (width: calc(1px / tan(calc(atan2(100cqh, 16px) / 2)))) {
+  .arise-data-panel-header-tab {
+    position: relative;
+    isolation: isolate;
+    min-height: 28px;
+    padding: 6px 22px 6px 10px;
+    color: var(--dp-data);
+    --_dp-tab-fill: var(--dp-header-bg);
+    --_dp-tab-edge: var(--dp-data);
+  }
+
+  .arise-data-panel-header-tab[data-data-panel-header-type="outline"] {
+    --_dp-tab-fill: transparent;
+  }
+
+  .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint {
+    display: block;
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint::before,
+  .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint::after {
+    --_dp-tab-skew: min(16px, 25cqw);
+    --_dp-tab-line: min(1px, 5cqw, 20cqh);
+    --_dp-tab-angle: atan2(max(1px, 100cqh), var(--_dp-tab-skew));
+    --_dp-tab-near: calc(var(--_dp-tab-line) * tan(calc(var(--_dp-tab-angle) / 2)));
+    --_dp-tab-far: calc(var(--_dp-tab-line) / tan(calc(var(--_dp-tab-angle) / 2)));
+    --_dp-tab-bottom: calc(100% - var(--_dp-tab-line));
+    --_dp-tab-outer: 0 0, calc(100% - var(--_dp-tab-skew)) 0, 100% 100%, 0 100%, 0 0;
+    --_dp-tab-inner:
+      var(--_dp-tab-line) var(--_dp-tab-line),
+      var(--_dp-tab-line) var(--_dp-tab-bottom),
+      calc(100% - var(--_dp-tab-far)) var(--_dp-tab-bottom),
+      calc(100% - var(--_dp-tab-skew) - var(--_dp-tab-near)) var(--_dp-tab-line),
+      var(--_dp-tab-line) var(--_dp-tab-line);
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint::before {
+    background-color: var(--_dp-tab-fill);
+    clip-path: polygon(0 0, calc(100% - var(--_dp-tab-skew)) 0, 100% 100%, 0 100%);
+  }
+
+  .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint::after {
+    background-color: var(--_dp-tab-edge);
+    clip-path: polygon(evenodd, var(--_dp-tab-outer), var(--_dp-tab-inner));
+  }
+
+  @media (forced-colors: active) {
+    .arise-data-panel-header-tab {
+      --_dp-tab-fill: Canvas;
+      --_dp-tab-edge: CanvasText;
+    }
+
+    .arise-data-panel-header-tab[data-data-panel-header-type="outline"] {
+      --_dp-tab-fill: transparent;
+    }
+
+    .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint::before,
+    .arise-data-panel-header-tab > .arise-data-panel-header-tab__paint::after {
+      forced-color-adjust: none;
+    }
+  }
+}
