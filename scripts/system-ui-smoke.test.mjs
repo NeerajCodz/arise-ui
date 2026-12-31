@@ -1952,6 +1952,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
 
+    await (await import('./default-tooltip-browser.mjs')).assertGalleryDefaultTooltip({send,evaluate,click,poll,viewport,setMedia,visit});
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
     console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');

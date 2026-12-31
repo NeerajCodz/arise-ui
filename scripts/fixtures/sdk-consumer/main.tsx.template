@@ -12,6 +12,7 @@ import {
   NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
   FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove,
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
+  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
   Accordion,
   Skeleton,
@@ -85,6 +86,36 @@ function TacticalSolidButtonCanary() {
   </form>;
 }
 
+
+function DefaultTooltipMotionCanary() {
+  const [effects, setEffects] = useState<'on' | 'off'>('on');
+  const [open, setOpen] = useState(false);
+  const [initial, setInitial] = useState(false);
+  const bind = useCallback((node: HTMLDivElement | null) => {
+    if (node) {
+      node.dataset.tooltipRef = node.tagName;
+      return () => { delete node.dataset.tooltipRef; };
+    }
+  }, []);
+  return <section aria-label="Default Tooltip motion">
+    <button id="consumer-tooltip-effects" type="button" aria-pressed={effects==='on'}
+      onClick={()=>setEffects(value=>value==='on'?'off':'on')}>Tooltip effects</button>
+    <button id="consumer-tooltip-initial-toggle" type="button" onClick={()=>setInitial(value=>!value)}>Initial Tooltip</button>
+    <TooltipProvider delayDuration={75} skipDelayDuration={0}>
+      <Tooltip effects={effects} open={open} onOpenChange={setOpen} disableHoverableContent>
+        <TooltipTrigger asChild><button id="consumer-tooltip-trigger" type="button">Tooltip command</button></TooltipTrigger>
+        <TooltipContent side="bottom" ref={bind} className="tooltip-consumer-caller"
+          data-caller="owned" id="consumer-tooltip-content" style={{opacity:.72,transform:'scale(1)'}}>
+          Native hint
+        </TooltipContent>
+      </Tooltip>
+      {initial&&<Tooltip open>
+        <TooltipTrigger asChild><button id="consumer-tooltip-initial-trigger" type="button">Initial Tooltip command</button></TooltipTrigger>
+        <TooltipContent id="consumer-tooltip-initial-content">Native initial hint</TooltipContent>
+      </Tooltip>}
+    </TooltipProvider>
+  </section>;
+}
 
 function TacticalInverseCardCanary() {
   // These exact stock opaque role pairs are independently proved with the
@@ -787,6 +818,7 @@ function Consumer() {
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
 
     <TacticalSolidButtonCanary />
+    <DefaultTooltipMotionCanary/>
     <TacticalInverseCardCanary />
 
     <Card id="consumer-angular-frame" version="angular-corner" type="outline"><p>Angular packed frame</p></Card>
