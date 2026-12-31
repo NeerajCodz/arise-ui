@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import * as React from 'react';
+import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
+import { compile } from 'tailwindcss';
+import PublicBadge from '@/ui/handlers/badge';
+import { renderPipeableToString } from '@/ui/core/__tests__/render-pipeable';
+import { VariantStyleProvider, createVariantCssVariables } from '@/ui/core/variant-style-provider';
+import { VARIANTS } from '@/ui/types/common';
+import { Badge } from '../badge';
+
+const marker = 'arise-holo-solid-badge-ink';
+const rules = (names: string[]) => [...new Set(names.filter(Boolean))];
+const classes = (html: string, id: string) => {
+  const host = [...html.matchAll(/<div\b[^>]*>/g)].find(([tag]) => tag.includes('id="'+id+'"'))?.[0];
+  assert.ok(host, 'native badge DIV missing');
+  return (host.match(/\bclass="([^"]*)"/)?.[1] ?? '').replaceAll('&amp;', '&').split(/\s+/);
+};
+const source = () => {
+  try { return readFileSync(new URL('../badge-solid-ink.css', import.meta.url), 'utf8'); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''; throw error; }
+};
+const rgb = (value: string) => {
+  if (/^#[0-9a-f]{6}$/i.test(value)) return [1,3,5].map(i=>parseInt(value.slice(i,i+2),16)/255);
+  const match=/^hsl\(([\d.]+) ([\d.]+)% ([\d.]+)%\)$/.exec(value);
+  assert.ok(match,'expected an authored opaque color');
+  const [h,s,l]=match.slice(1).map(Number);const L=l/100,A=s/100*Math.min(L,1-L);
+  return [0,8,4].map(n=>{const k=(n+h/30)%12;return L-A*Math.max(-1,Math.min(k-3,9-k,1));});
+};
+const luminance=(color:string)=>rgb(color).reduce((s,v,i)=>s+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+const contrast=(a:string,b:string)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+
+test('Holo Frame solid status ink contrasts with the actual opaque scanline fill', async()=>{
+  const html=await renderPipeableToString(<VariantStyleProvider version="holo-frame" variant="default">
+    <PublicBadge id="holo-stock" version="holo-frame" type="solid" variant="default">Ready</PublicBadge>
+  </VariantStyleProvider>,renderToPipeableStream);
+  const names=classes(html,'holo-stock');
+  const css=(await compile(source()+'\n@layer utilities { @tailwind utilities; }')).build(rules(names));
+  assert.match(css,/background-color: var\(--hf-scanline\);/);
+  assert.match(css,/border-color: var\(--hf-border-main\);/);
+  assert.match(css,/border-width: 1px;/);
+  const owned=names.includes(marker)&&css.match(/:where\(\.arise-holo-solid-badge-ink\[data-type="solid"\]\)\s*\{\s*color:\s*(#[\da-f]{6});/i);
+  const previous=names.includes('text-[var(--hf-scanline)]')&&css.includes('color: var(--hf-scanline);');
+  assert.ok(owned||previous,'expected the real stock ink declaration');
+  for(const role of VARIANTS){
+    const tokens=createVariantCssVariables(role,'holo-frame'),fill=tokens['--hf-scanline'];
+    assert.equal(fill,'hsl(193 100% 50%)','the actual authored Holo scanline remains the solid fill');
+    const ink=owned?owned[1]:fill;
+    const value=contrast(ink,fill);
+    assert.ok(value>=4.5,role+' Holo stock solid small text contrast '+value.toFixed(3));
+  }
+  assert.ok(!previous,'stock solid no longer sets text to its own scanline fill');
+  assert.match(css,/@layer components\s*\{\s*:where\(/,'component paint yields before ordinary caller utilities');
+});
+
+test('Holo solid default remains a native removable host with caller ink and geometry intact',()=>{
+  const style={color:'#112233',backgroundColor:'#ddeeff',borderWidth:3};
+  const ref=React.createRef<HTMLDivElement>();
+  const html=renderToStaticMarkup(<Badge id="caller" type="solid" role="status" style={style} ref={ref}
+    className="text-white bg-black text-lg caller-owned" removable>Ready</Badge>);
+  assert.match(html,/role="status" tabindex="0" data-type="solid"/);
+  assert.match(html,/style="color:#112233;background-color:#ddeeff;border-width:3px"/);
+  assert.ok(classes(html,'caller').join(' ').includes('text-white bg-black text-lg caller-owned'));
+  assert.match(html,/<button type="button"[^>]*>[\s\S]*stroke="currentColor"[\s\S]*>Remove<\/span><\/button>/);
+  type Leaf = React.ComponentProps<typeof Badge>;
+  const render=(Badge as unknown as {render(props:Leaf, ref:React.Ref<HTMLDivElement>):React.ReactElement<{style?:React.CSSProperties,ref?:React.Ref<HTMLDivElement>}>}).render;
+  const base=render({type:'solid',style,children:'Ready'},ref);
+  assert.equal(base.props.ref,ref);
+  assert.equal(base.props.style,style);
+});
+
+test('Holo ordinary non-solid and explicit semantic fills do not use stock solid ink',()=>{
+  for(const type of ['default','outline','inverse','disabled','unstyled'] as const){
+    const html=renderToStaticMarkup(<Badge id="other" type={type}>Other</Badge>);
+    assert.ok(!classes(html,'other').includes(marker),type);
+  }
+  for(const variant of ['destructive','success','warning']){
+    const html=renderToStaticMarkup(<Badge id="semantic" type="solid" variant={variant}>Other</Badge>);
+    const names=classes(html,'semantic');
+    assert.ok(!names.includes(marker),variant);
+    assert.ok(names.some(name=>name.startsWith('data-[type=solid]:bg-')),variant);
+  }
+  const raw=renderToStaticMarkup(<Badge id="raw" type="unstyled" style={{color:'#112233'}}>Raw</Badge>);
+  assert.match(raw,/style="color:#112233"/);
+});
+
+test('physical native Holo oracle rejects missing low-contrast glyph, changed fill and stale restoration',async()=>{
+  const {assertHoloBadgeGlyphPixels}=await import('../../../../../scripts/holo-badge-solid-ink-browser.mjs');
+  const fill=[0,200,255],ink=[10,14,20];
+  const quiet=Array.from({length:40},()=>fill.slice());
+  const natural=quiet.map((p,i)=>i<8?ink.slice():p.slice());
+  assert.equal(assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink).contrasting,8);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(quiet,quiet,quiet,fill,ink),/physically contrasting/);
+  const weak=quiet.map((p,i)=>i<8?[3,145,195]:p.slice());
+  assert.throws(()=>assertHoloBadgeGlyphPixels(weak,quiet,structuredClone(weak),fill,ink),/physically contrasting|unrelated paint/);
+  const dirty=structuredClone(quiet);dirty[39]=[33,88,133];
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,dirty,structuredClone(natural),fill,ink),/changed the opaque badge fill/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,quiet,fill,ink),/did not restore/);
+});
