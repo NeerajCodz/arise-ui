@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { CardBase, CardHeaderBase, CardTitleBase, CardDescriptionBase, CardContentBase, CardFooterBase, type CardBaseProps } from '../_base/card';
 import { cn } from '@/lib/utils';
+import { twMerge } from 'tailwind-merge';
 import { tacticalHudEffectsClass, type TacticalHudEffects, bracketsStyle } from './_effects';
 import { shouldUseShapeFrame } from '../_shared/shape-frame';
 
@@ -21,7 +22,7 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
     case 'ghost':
       return 'bg-transparent border-none text-[var(--th-primary)]';
     case 'inverse':
-      return 'bg-[var(--th-primary)] text-[var(--th-bg)]';
+      return ''; // handled by the caller-aware paired paint utilities
     case 'contrast':
       return 'bg-[var(--th-bg)] border border-[var(--th-secondary)] text-[var(--th-secondary)]';
     case 'soft':
@@ -46,6 +47,24 @@ const getVisualTypeStyles = (visualType: string = 'default') => {
       return 'bg-[var(--th-surface)]/80 text-[var(--th-primary)]';
   }
 };
+
+
+const inverseFill = 'bg-[color:var(--th-primary)]';
+const inverseInk = 'text-[color:var(--df-accent-foreground,var(--th-bg))]';
+const inversePaint = `${inverseFill} ${inverseInk}`;
+
+function tacticalInversePaint(className?: string, child?: React.ReactNode) {
+  const childClass = React.isValidElement<{ className?: string }>(child) ? child.props.className : undefined;
+  const caller = [className, childClass].filter((value): value is string => typeof value === 'string')
+    .join(' ').split(/\s+/).filter(Boolean).map(token => token.replace(/^!|!$/g, ''));
+  const surviving = new Set(twMerge(inversePaint, caller.join(' ')).split(/\s+/));
+  // Resolve only our two base color utilities. Never merge or rewrite any
+  // caller geometry, variant utility, or original native Slot child class.
+  return [inverseFill, inverseInk].filter(token => {
+    const arbitrary = token === inverseFill ? /^\[background(?:-color)?:.+\]$/ : /^\[color:.+\]$/;
+    return surviving.has(token) && !caller.some(c => c === token || arbitrary.test(c));
+  }).join(' ');
+}
 
 const getSizeStyles = (size: string = 'md') => {
   switch (size) {
@@ -87,8 +106,13 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         className={cn(tacticalHudEffectsClass(effects),
           'transition-all duration-400 relative font-sans',
           getVisualTypeStyles(type),
+          type === 'inverse' && tacticalInversePaint(className, asChild ? children : undefined),
           getSizeStyles(size),
-          clickable && 'cursor-pointer hover:bg-[var(--th-primary)]/5 active:scale-[0.99]',
+          clickable && (type === 'inverse'
+            // Fading an opaque accent to 5% would unpair the inherited ink.
+            // Keep the native fill and caller hover utilities in control.
+            ? 'cursor-pointer active:scale-[0.99]'
+            : 'cursor-pointer hover:bg-[var(--th-primary)]/5 active:scale-[0.99]'),
           separateMarks && 'arise-tactical-card-brackets motion-reduce:transition-none motion-reduce:active:scale-100',
           className
         )}
