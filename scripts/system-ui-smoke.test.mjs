@@ -1754,13 +1754,15 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
     await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
 
-    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion, assertGalleryTacticalCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertGalleryDefaultCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Default gallery Carousel native controls, keyboard slide geometry, reduced/forced jump and 320px interaction');
     await assertGalleryAngularCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Angular Corner gallery Carousel clipped native viewport/frames, trusted keyboard movement, preferences and 320px native controls');
     await assertGalleryPillCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Pill gallery Carousel rounded native viewport, themed buttons, trusted keyboard movement, preferences and 320px native controls');
+    await assertGalleryTacticalCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
+    console.log('PASS: real Tactical HUD gallery Carousel original unclipped viewport, bracket and scanline controls, trusted movement/preferences and 320px native controls');
 
 
 
