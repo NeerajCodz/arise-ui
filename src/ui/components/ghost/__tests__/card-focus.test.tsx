@@ -86,3 +86,20 @@ test('Ghost actual focus paint oracle rejects missing edges, unrelated paint, an
   const changed=structuredClone(rest);changed[0][0][0]++;
   assert.throws(()=>assertGhostOutlinePixels(probes,rest,focus,changed,ink),/did not restore/);
 });
+
+test('Ghost forced outline measures translucent native Highlight against the actual backing',async()=>{
+  const { ghostOutlineProbes,assertGhostOutlinePixels }=await import('../../../../../scripts/ghost-card-focus-browser.mjs');
+  const probes=ghostOutlineProbes([20,20,120,80]),bg=[255,255,255],systemInk=[0,40,180,204];
+  const rest=probes.map(row=>row.points.map(()=>bg.slice()));
+  const paint=(ink:number[])=>probes.map(row=>row.points.map((_,i)=>i===2||i===3
+    ? ink.slice(0,3).map((c,j)=>Math.round(bg[j]+(c-bg[j])*ink[3]/255)) : bg.slice()));
+  const actual=paint(systemInk);
+  const accepted=assertGhostOutlinePixels(probes,rest,actual,structuredClone(rest),systemInk,true);
+  assert.deepEqual([accepted.profiles,accepted.minWidth,accepted.maxWidth],[12,2,2]);
+  assert.ok(accepted.minContrast>=3);
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,actual,rest,systemInk),/qualified focus paint is opaque/);
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,actual,rest,[0,40,180,0],true),/must have positive alpha/);
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,paint([0,40,180,102]),rest,systemInk,true),/wrong native Ghost outline/);
+  const lowContrast=[210,215,220,204];
+  assert.throws(()=>assertGhostOutlinePixels(probes,rest,paint(lowContrast),rest,lowContrast,true),/below 3:1/);
+});

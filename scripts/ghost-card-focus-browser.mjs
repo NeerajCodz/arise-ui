@@ -21,8 +21,15 @@ export function ghostOutlineProbes([l,t,r,b]){
   }));
 }
 
-export function assertGhostOutlinePixels(probes,rest,focus,restored,ink){
-  assert.equal(ink[3],255,'Ghost native system/qualified focus paint is opaque');
+export function assertGhostOutlinePixels(probes,rest,focus,restored,ink,forced=false){
+  if(forced){
+    assert.ok(ink.length===4&&Number.isInteger(ink[3])&&ink[3]>0&&ink[3]<=255,'Ghost native system focus paint must have positive alpha');
+  }else{
+    assert.equal(ink[3],255,'Ghost qualified focus paint is opaque');
+  }
+  // Forced-colors Highlight is system-defined and can be translucent.
+  // Measure stroke coverage against the native ink composited over each quiet pixel.
+  const alpha=ink[3]/255;
   assert.equal(probes.length,12);assert.equal(rest.length,probes.length);assert.equal(focus.length,probes.length);
   assert.deepEqual(restored,rest,'Ghost native outline/quiet pixels did not restore after real focus left');
   const rows=probes.map((p,i)=>{
@@ -30,7 +37,7 @@ export function assertGhostOutlinePixels(probes,rest,focus,restored,ink){
     const channelDelta=(a,b)=>Math.max(...a.map((v,j)=>Math.abs(v-b[j])));
     assert.ok(base.slice(-2).every((v,j)=>channelDelta(v,paint[j+base.length-2])<=2),'unexpected Ghost paint outside native outline '+p.edge);
     const profile=paint.map((rgb,j)=>{
-      const target=ink.slice(0,3).map((c,k)=>c-base[j][k]),denominator=target.reduce((n,c)=>n+c*c,0);
+      const target=ink.slice(0,3).map((c,k)=>(c-base[j][k])*alpha),denominator=target.reduce((n,c)=>n+c*c,0);
       if(!denominator)return 0;
       return Math.max(0,Math.min(1,rgb.reduce((n,c,k)=>n+(c-base[j][k])*target[k],0)/denominator));
     });
@@ -143,7 +150,7 @@ export async function assertGhostCardFocus({send,evaluate,setMedia,click,poll,vi
       const record=await trace(evaluate);
       assert.deepEqual(record.keys,[[true,false,true,false],[false,true,true,true]]);
       assert.deepEqual(record.focus,[[true,false,true,false,true],[false,true,false,true,true]]);
-      return assertGhostOutlinePixels(probes,aPixels,bPixels,await take(c,probes),b.ink);
+      return assertGhostOutlinePixels(probes,aPixels,bPixels,await take(c,probes),b.ink,forced);
     }finally{await forget(evaluate);}
   };
   try{
