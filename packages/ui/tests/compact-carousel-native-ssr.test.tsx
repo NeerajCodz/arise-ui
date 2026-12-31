@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import {renderToPipeableStream} from 'react-dom/server';
+import {compile} from 'tailwindcss';
+import {Button as CompactButton} from '../../../src/ui/components/compact/button';
 import PublicCarousel from '../../../src/ui/handlers/carousel';
 import {Carousel,CarouselContent,CarouselItem,CarouselPrevious,CarouselNext} from '../../../src/ui/components/compact/carousel';
 import {renderPipeableToString} from '../../../src/ui/core/__tests__/render-pipeable';
@@ -64,4 +66,45 @@ test('direct vertical Compact preserves original track layout and outline native
     for(const name of [position,'rounded-none','border-[var(--cp-accent)]','text-[var(--cp-accent)]'])assert.ok(classes.includes(name));
     assert.equal(attr(button,'data-arise-compact-carousel-nav'),nav);
   }
+});
+
+test('only native Compact Carousel controls beat the rounded-sm utility with square defaults',async()=>{
+  const markup=await render(<>
+    <PublicCarousel version="compact">
+      <PublicCarousel.Content><PublicCarousel.Item>Slide</PublicCarousel.Item></PublicCarousel.Content>
+      <PublicCarousel.Previous id="public-previous" />
+      <PublicCarousel.Next id="public-next" />
+      <PublicCarousel.Next id="caller-next" className="caller-control" style={{borderRadius:9,outlineOffset:2}} aria-label="Caller next" />
+    </PublicCarousel>
+    <Carousel orientation="vertical">
+      <CarouselContent><CarouselItem>Slide</CarouselItem></CarouselContent>
+      <CarouselPrevious id="direct-previous" />
+      <CarouselNext id="direct-next" />
+    </Carousel>
+    <CompactButton id="ordinary">Ordinary Compact Button</CompactButton>
+  </>);
+  const controlIds=['public-previous','public-next','direct-previous','direct-next'];
+  const classesById=new Map([...controlIds,'ordinary','caller-next'].map(id=>{
+    const tag=byId(markup,id);
+    assert.match(tag,/^<button\b/);
+    assert.equal(attr(tag,'type'),'button');
+    return [id,attr(tag,'class')?.replaceAll('&amp;','&').split(/\s+/)??[]];
+  }));
+  const token='[&.rounded-none]:rounded-none';
+  const compiler=await compile('@theme { --radius-sm: .25rem; } @tailwind utilities;');
+  const css=compiler.build([...new Set(Array.from(classesById.values()).flat())]);
+  const ordinaryRule=/\.rounded-none\s*\{\s*border-radius:\s*0;\s*\}/.exec(css);
+  const familyRule=/\.rounded-sm\s*\{\s*border-radius:\s*var\(--radius-sm\);\s*\}/.exec(css);
+  const scopedRule=/\.\\\[\\\&\\\.rounded-none\\\]\\\:rounded-none\s*\{\s*&\.rounded-none\s*\{\s*border-radius:\s*0;\s*\}\s*\}/.exec(css);
+  assert.ok(ordinaryRule&&familyRule&&ordinaryRule.index<familyRule.index,'locked Tailwind puts the generic 4px rule after an ordinary 0px utility');
+  const matchRadius=(classes:string[])=>classes.includes(token)&&classes.includes('rounded-none')&&scopedRule
+    ? '0px' // Compound selector specificity 0,2,0 beats both single-class rules.
+    : classes.includes('rounded-sm') ? '4px' : classes.includes('rounded-none') ? '0px' : undefined;
+  assert.deepEqual(controlIds.map(id=>matchRadius(classesById.get(id)!)),['0px','0px','0px','0px'],
+    'real public and direct native Compact Carousel controls must be square');
+  assert.equal(matchRadius(classesById.get('ordinary')!),'4px','ordinary native Compact Button retains its original rounding');
+  assert.ok(!classesById.get('ordinary')!.includes(token),'no specificity override leaks to other Compact Buttons');
+  assert.ok(classesById.get('caller-next')!.includes('caller-control'));
+  assert.equal(attr(byId(markup,'caller-next'),'aria-label'),'Caller next');
+  assert.equal(attr(byId(markup,'caller-next'),'style'),'border-radius:9px;outline-offset:2px','caller inline geometry still wins');
 });
