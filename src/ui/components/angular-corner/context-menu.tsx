@@ -40,13 +40,18 @@ ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName;
 const ContextMenuSubContent = React.forwardRef<
   React.ComponentRef<typeof ContextMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
+>(({ className, collisionPadding = 4, ...props }, ref) => (
   <ContextMenuPrimitive.SubContent
     ref={ref}
+    collisionPadding={collisionPadding}
     className={cn(
       angularFrame(props, className),
       angularCorners,
-      'z-50 min-w-[8rem] overflow-hidden bg-[var(--ac-surface,var(--color-card))] p-1 text-[var(--text-primary)] shadow-md animate-in fade-in-80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [--corner:8px] motion-reduce:animate-none',
+      'z-50 overflow-hidden bg-[var(--ac-surface,var(--color-card))] p-1 text-[var(--text-primary)] shadow-md animate-in fade-in-80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 [--corner:8px] motion-reduce:animate-none',
+      // Radix measures the actual remaining side; keep caller utilities above these stock constraints.
+      '[:where(&)]:box-border [:where(&)]:whitespace-normal [:where(&)]:wrap-anywhere',
+      '[:where(&)]:[--_arise-angular-submenu-room:max(0px,var(--radix-context-menu-content-available-width,calc(100vw_-_8px)))]',
+      '[:where(&)]:min-w-[min(8rem,var(--_arise-angular-submenu-room))] [:where(&)]:max-w-[var(--_arise-angular-submenu-room)]',
       className
     )}
     {...props}
