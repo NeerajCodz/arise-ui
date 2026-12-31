@@ -1,6 +1,8 @@
 import test from 'node:test';
+import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { SystemInventory, SystemMetricList, SystemNotification, SystemObjectiveList, SystemPanel, SystemQuestPanel } from '../system-surfaces';
 import { getClipPath } from '../../../utils/clip-paths';
 
@@ -193,4 +195,35 @@ test('SystemInventory renders native grouped radios and one supplied detail', ()
   assert.match(empty,/No items provided/);
   const named=renderToStaticMarkup(<SystemInventory label="Grant items" name="grant-choice" items={items} selectedId="merit" onSelectionChange={onSelectionChange} />);
   assert.equal([...named.matchAll(/\sname="grant-choice"/g)].length,2);
+});
+
+test('System gallery exposes static Field status Readiness as Meter and relay completion as Progress', async () => {
+  // Node SSR cannot load this one browser stylesheet; keep the real route entry and components.
+  const galleryStylesheet = new URL('../../../../pages/showcases/compositions/system-showcase.css', import.meta.url).href;
+  const assets = registerHooks({
+    load(url, context, nextLoad) {
+      return url === galleryStylesheet
+        ? { format: 'module', source: 'export {};', shortCircuit: true }
+        : nextLoad(url, context);
+    },
+  });
+  const { SystemShowcase } = await import('../../../../pages/showcases/compositions/SystemShowcase').finally(() => assets.deregister());
+  const markup = renderToStaticMarkup(<MemoryRouter><SystemShowcase /></MemoryRouter>);
+  const root = markup.match(/<div\b(?=[^>]*\brole="meter")[^>]*>/)?.[0];
+  assert.ok(root, 'readiness reading must use the real read-only Meter, not a progressbar');
+  const labelId = root.match(/\baria-labelledby="([^"]+)"/)?.[1];
+  assert.ok(labelId, 'actual vendor Label links to the native measurement');
+  const label = markup.match(/<span\b(?=[^>]*data-slot="meter-label")[^>]*>Readiness<\/span>/)?.[0];
+  assert.ok(label?.includes('id="' + labelId + '"'));
+  for (const [key, value] of [['aria-valuemin', '0'], ['aria-valuemax', '100'], ['aria-valuenow', '72'], ['aria-valuetext', '72%']]) {
+    assert.ok(root.includes(key + '="' + value + '"'), key);
+  }
+  assert.doesNotMatch(root, /\btabindex=/);
+  assert.match(markup, /<span\b(?=[^>]*data-slot="meter-value")(?=[^>]*aria-hidden="true")[^>]*>72%<\/span>/);
+  assert.match(markup, /<div\b(?=[^>]*data-slot="meter-indicator")(?=[^>]*aria-hidden="true")[^>]*width:72%/);
+  assert.equal((markup.match(/\brole="meter"/g) ?? []).length, 1);
+  const bars = markup.match(/<[^>]+\brole="progressbar"[^>]*>/g) ?? [];
+  assert.equal(bars.length, 1, 'only the relay task-completion measurement remains Progress');
+  assert.match(bars[0], /aria-label="Objective completion"/);
+  assert.match(bars[0], /aria-valuetext="2 of 4 tasks complete"/);
 });

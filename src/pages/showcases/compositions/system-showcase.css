@@ -84,6 +84,10 @@
   .arise-system-preview__examples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+.arise-system-preview__readiness {
+  margin-block-start: 0.75rem;
+}
+
 .arise-system-preview__mission {
   display: grid;
   min-width: 0;

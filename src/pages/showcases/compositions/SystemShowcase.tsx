@@ -1,14 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { SystemInventory, SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemInventoryItem, type SystemMetricItem } from '@arise-ui/ui';
+import { Meter, SystemInventory, SystemMetricList, SystemNotification, SystemPanel, SystemQuestPanel, type SystemEffects, type SystemInventoryItem, type SystemMetricItem } from '@arise-ui/ui';
 import { advanceFieldExercise, getFieldExercise, type FieldExerciseStep } from './system-field-exercise';
 import './system-showcase.css';
 
 const fieldMetrics: readonly SystemMetricItem[] = [
   { id: 'tier', label: 'Access tier', kind: 'text', value: '02' },
   { id: 'capacity', label: 'Available capacity', kind: 'ratio', value: 8, max: 12 },
-  { id: 'readiness', label: 'Readiness', kind: 'progress', value: 72 },
 ];
 
 const rewards: readonly SystemInventoryItem[] = [
@@ -76,6 +75,11 @@ export function SystemShowcase() {
           status={<span className="arise-system-preview__tag" data-state="complete">Ready</span>}
         >
           <SystemMetricList aria-label="Field metrics" items={fieldMetrics} />
+          <Meter className="arise-system-preview__readiness" value={72}>
+            <Meter.Label>Readiness</Meter.Label>
+            <Meter.Value />
+            <Meter.Track><Meter.Indicator /></Meter.Track>
+          </Meter>
         </SystemPanel>
 
         <div className="arise-system-preview__mission">

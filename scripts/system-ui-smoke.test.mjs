@@ -85,7 +85,17 @@ function assertSnapshot(state, width) {
     assert.ok(left >= previousRight - 1, 'overlapping navigation targets');
     previousRight = right;
   }
-  assert.deepEqual(state.readiness, { min: '0', max: '100', now: '72' });
+  assert.deepEqual(state.measurementRoles, { meters: 1, progressbars: 1 }, 'readiness is not task progress');
+  assert.ok(state.readiness, 'missing Field status Readiness meter');
+  const { left, right, trackWidth, indicatorWidth, ...reading } = state.readiness;
+  assert.deepEqual(reading, {
+    tag: 'DIV', role: 'meter', tabIndex: -1, name: 'Readiness',
+    min: '0', max: '100', now: '72', text: '72%', visible: '72%', valueHidden: 'true', indicatorHidden: 'true',
+  }, 'missing readable noninteractive readiness measurement');
+  assert.ok([left, right, trackWidth, indicatorWidth].every(Number.isFinite)
+    && left >= -1 && right <= state.clientWidth + 1 && right > left
+    && trackWidth > 0 && Math.abs(indicatorWidth - trackWidth * 0.72) <= 1,
+    'actual 72% readiness fill and track must fit the visible field panel');
   assert.deepEqual(state.objective, { min: '0', max: '100', now: '50', text: '2 of 4 tasks complete' });
 }
 
@@ -480,12 +490,17 @@ function validSnapshot() {
       label, name: label, visible: true, hit: true,
       left: 24 + i * 68, right: 88 + i * 68, top: 24, bottom: 68,
     })),
-    readiness: { min: '0', max: '100', now: '72' },
+    measurementRoles: { meters: 1, progressbars: 1 },
+    readiness: {
+      tag: 'DIV', role: 'meter', tabIndex: -1, name: 'Readiness',
+      min: '0', max: '100', now: '72', text: '72%', visible: '72%', valueHidden: 'true', indicatorHidden: 'true',
+      left: 16, right: 304, trackWidth: 200, indicatorWidth: 144,
+    },
     objective: { min: '0', max: '100', now: '50', text: '2 of 4 tasks complete' },
   };
 }
 
-test('snapshot checks reject overflow and incorrect accessible progress', () => {
+test('snapshot checks reject overflow, forged readiness geometry and incorrect accessible readings', () => {
   const good = validSnapshot();
   assert.doesNotThrow(() => assertSnapshot(good, 320));
   assert.throws(() => assertSnapshot({ ...good, scrollWidth: 380 }, 320), /horizontal document overflow/);
@@ -493,7 +508,13 @@ test('snapshot checks reject overflow and incorrect accessible progress', () => 
   assert.throws(() => assertSnapshot({ ...good, clientWidth: 280, scrollWidth: 280 }, 320), /element outside viewport/);
   assert.throws(() => assertSnapshot({ ...good, navLinks: ['/'] }, 320), /missing or unexpected navigation links/);
   assert.throws(() => assertSnapshot({ ...good, bounds: good.bounds.slice(0, 4) }, 320), /missing showcase or navigation bounds/);
-  assert.throws(() => assertSnapshot({ ...good, readiness: { ...good.readiness, now: '0' } }, 320));
+  assert.throws(() => assertSnapshot({ ...good, measurementRoles: { meters: 0, progressbars: 2 } }, 320), /not task progress/);
+  for (const different of [{ now: '0' }, { name: undefined }, { role: 'progressbar' }, { tabIndex: 0 }, { valueHidden: 'false' }]) {
+    assert.throws(() => assertSnapshot({ ...good, readiness: { ...good.readiness, ...different } }, 320), /noninteractive readiness/);
+  }
+  for (const different of [{ right: 348 }, { trackWidth: 0 }, { indicatorWidth: 100 }]) {
+    assert.throws(() => assertSnapshot({ ...good, readiness: { ...good.readiness, ...different } }, 320), /72% readiness fill/);
+  }
   assert.throws(() => assertSnapshot({ ...good, objective: { ...good.objective, text: '50%' } }, 320));
 });
 
@@ -692,11 +713,14 @@ function pageSnapshot() {
       left, right, top, bottom,
     };
   }
-  function progress(label, text) {
-    const el = preview?.querySelector('[role="progressbar"][aria-label="' + label + '"]');
-    return el && { min: el.getAttribute('aria-valuemin'), max: el.getAttribute('aria-valuemax'),
-      now: el.getAttribute('aria-valuenow'), ...(text ? { text: el.getAttribute('aria-valuetext') } : {}) };
-  }
+  const objective = preview?.querySelector('[role="progressbar"][aria-label="Objective completion"]');
+  const meter = preview?.querySelector('.arise-system-preview__readiness');
+  const value = meter?.querySelector('[data-slot="meter-value"]');
+  const label = meter?.querySelector('[data-slot="meter-label"]');
+  const track = meter?.querySelector('[data-slot="meter-track"]');
+  const indicator = track?.querySelector('[data-slot="meter-indicator"]');
+  const meterLabel = document.getElementById(meter?.getAttribute('aria-labelledby') ?? '');
+  const bounds = meter?.getBoundingClientRect();
   return {
     path: location.pathname, heading: preview?.querySelector('h1')?.textContent, viewport: innerWidth,
     clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
@@ -705,7 +729,24 @@ function pageSnapshot() {
     bounds: [preview, ...links].filter(Boolean).map(el => {
       const { left, right } = el.getBoundingClientRect(); return [left, right];
     }),
-    readiness: progress('Readiness', false), objective: progress('Objective completion', true),
+    measurementRoles: {
+      meters: preview?.querySelectorAll('[role="meter"]').length,
+      progressbars: preview?.querySelectorAll('[role="progressbar"]').length,
+    },
+    readiness: meter && {
+      tag: meter.tagName, role: meter.getAttribute('role'), tabIndex: meter.tabIndex,
+      name: label && meterLabel === label ? label.textContent?.trim() : undefined,
+      min: meter.getAttribute('aria-valuemin'), max: meter.getAttribute('aria-valuemax'),
+      now: meter.getAttribute('aria-valuenow'), text: meter.getAttribute('aria-valuetext'),
+      visible: value?.textContent?.trim(), valueHidden: value?.getAttribute('aria-hidden'),
+      indicatorHidden: indicator?.getAttribute('aria-hidden'),
+      left: bounds?.left, right: bounds?.right,
+      trackWidth: track?.getBoundingClientRect().width, indicatorWidth: indicator?.getBoundingClientRect().width,
+    },
+    objective: objective && {
+      min: objective.getAttribute('aria-valuemin'), max: objective.getAttribute('aria-valuemax'),
+      now: objective.getAttribute('aria-valuenow'), text: objective.getAttribute('aria-valuetext'),
+    },
   };
 }
 
@@ -918,7 +959,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     const { identifier: routeMotionScript } = await send('Page.addScriptToEvaluateOnNewDocument', { source: '(' + recordRouteMotion.toString() + ')()' });
     const navigation = await send('Page.navigate', { url: origin + '/ui/system' });
     assert.ok(!navigation.errorText, navigation.errorText);
-    await poll('System UI and both progress bars', () => evaluate('document.querySelector(".arise-system-preview h1")?.textContent === "System UI" && document.querySelectorAll(".arise-system-preview [role=progressbar]").length === 2'));
+    await poll('System UI field meter and relay progress', () => evaluate(
+      'document.querySelector(".arise-system-preview h1")?.textContent === "System UI" && ' +
+      'document.querySelectorAll(".arise-system-preview [role=meter]").length === 1 && ' +
+      'document.querySelectorAll(".arise-system-preview [role=progressbar]").length === 1',
+    ));
     await delay(400);
     await captureTop(1440);
     await checkFrameState('on', false, false);
@@ -951,7 +996,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     await checkFrameState('on', false, true);
     await setMedia(false, false);
     await checkFrameState('on', false, false);
-    console.log('PASS: 1440px bounds, progress ARIA, dismissal/restore, keyboard focus and computed glow/outline');
+    console.log('PASS: 1440px bounds, actual 72% readiness Meter and relay progress ARIA, dismissal/restore, keyboard focus and computed glow/outline');
 
     const checkInventory = (selected, keyboard = false) => poll('actual inventory '+selected, async () => {
       const state=await evaluate('('+inventorySnapshot.toString()+')()');
@@ -975,7 +1020,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
       await viewport(width);
       await captureTop(width);
       await checkInventory('merit');
-      console.log('PASS: ' + width + 'px viewport, navigation target bounds, labels and hit tests, progress ARIA');
+      console.log('PASS: ' + width + 'px viewport, navigation bounds and hits, actual readiness Meter fill and relay progress ARIA');
     }
 
     for (const [width, forced] of [[1440, false], [320, true]]) {
