@@ -60,14 +60,19 @@ const partOwnedAttributes = {
   indicator: new Set(fixedPartKeys.indicator.map(key => key.toLowerCase())),
 };
 
+const rootCanonicalOnlyAttributes = new Set([
+  'style', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-description',
+]);
+
 function fixedHostProps<T extends object>(rest: T, part: MeterPart): T {
   // HTML takes the first case-insensitive attribute on SSR. Remove conflicting
-  // aliases before the vendor composes native props. A canonical root style
-  // still merges with vendor geometry; an unknown raw Style attribute does not.
+  // aliases before the vendor composes native props. Canonical caller names,
+  // descriptions and root styles remain supported; their raw aliases cannot
+  // shadow either those choices or the vendor's generated label linkage.
   for (const key of Object.keys(rest)) {
     const attribute = key.toLowerCase();
     if (commonOwnedAttributes.has(attribute) || partOwnedAttributes[part].has(attribute) ||
-        (part === 'root' && attribute === 'style' && key !== 'style')) delete rest[key as keyof T];
+        (part === 'root' && key !== attribute && rootCanonicalOnlyAttributes.has(attribute))) delete rest[key as keyof T];
   }
   return rest;
 }

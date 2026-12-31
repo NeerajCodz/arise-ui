@@ -177,6 +177,8 @@ export const compoundMeasurement = <Meter aria-label="Charge" value={75}>
   <Meter.Label>Charge</Meter.Label><Meter.Value />
   <Meter.Track><Meter.Indicator /></Meter.Track>
 </Meter>;
+export const externallyNamedMeasurement = <Meter value={12} aria-label="Reserve"
+  aria-labelledby="external-name" aria-describedby="external-description" aria-description="Capacity detail" />;
 // @ts-expect-error A reading must be present.
 export const missingReading=<Meter />;
 // @ts-expect-error An indeterminate measurement is not a meter.

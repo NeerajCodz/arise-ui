@@ -238,3 +238,39 @@ test('legitimate caller labels, styling and root/Label/Track children or raw HTM
   </Meter>);
   assert.match(rawParts,/aria-labelledby="external"/);assert.match(rawParts,/data-raw-label/);assert.match(rawParts,/data-raw-track/);
 });
+
+test('Meter keeps generated and canonical external names and descriptions without raw alias collisions', () => {
+  const aliases = {
+    'ArIa-LaBeL': 'Forged name',
+    'ARIA-LABELLEDBY': 'missing-label',
+    'ArIa-DeScRiBeDbY': 'missing-description',
+    'ARIA-DESCRIPTION': 'Forged description',
+  };
+  const canonical = {
+    'aria-label': 'Caller fallback',
+    'aria-labelledby': 'external-meter-name',
+    'aria-describedby': 'external-meter-description',
+    'aria-description': 'Caller inline description',
+  };
+  for (const reverse of [false, true]) {
+    const order = (props: BoundaryAttack) => reverse ? Object.fromEntries(Object.entries(props).reverse()) : props;
+    const generated = startTagAttributes(reservedMarkup([order(aliases)]));
+    const root = generated[0];
+    assert.deepEqual(root.duplicates, []);
+    assert.equal(root.attrs.get('aria-labelledby'), generated[1].attrs.get('id'));
+    for (const name of ['aria-label', 'aria-describedby', 'aria-description']) {
+      assert.equal(root.attrs.get(name), undefined);
+    }
+    const external = startTagAttributes(reservedMarkup([order({ ...aliases, ...canonical })]))[0];
+    assert.deepEqual(external.duplicates, []);
+    for (const [name, value] of Object.entries(canonical)) assert.equal(external.attrs.get(name), value);
+    const fallback = startTagAttributes(renderToStaticMarkup(
+      <Meter {...order({ ...aliases, 'aria-label': 'Standalone', 'aria-description': 'Inline description' })} value={5} />,
+    ))[0];
+    assert.deepEqual(fallback.duplicates, []);
+    assert.equal(fallback.attrs.get('aria-label'), 'Standalone');
+    assert.equal(fallback.attrs.get('aria-description'), 'Inline description');
+    assert.equal(fallback.attrs.get('aria-labelledby'), undefined);
+    assert.equal(fallback.attrs.get('aria-describedby'), undefined);
+  }
+});
