@@ -1095,6 +1095,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 180_000 }, async () =
     const { assertDefaultSolidButtonInk } = await import('./default-button-ink-browser.mjs');
     const defaultSolidContrast = await assertDefaultSolidButtonInk({ evaluate, send, poll, settle });
     console.log('PASS: Default solid actual rest/hover/press contrast on four opaque variants (min ' + defaultSolidContrast.toFixed(2) + ':1)');
+    const { assertGalleryTacticalSolidInk } = await import('./tactical-solid-button-browser.mjs');
+    await assertGalleryTacticalSolidInk({ evaluate, send, poll, settle, click });
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
