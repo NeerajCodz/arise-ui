@@ -968,7 +968,7 @@ function AngularAccordionCanary() {
     <Accordion id="angular-accordion-slot-root" version="angular-corner" type="single" collapsible aria-label="Caller disclosure">
       <Accordion.Item asChild value="slot" ref={stamp}><article id="angular-accordion-slot-item">
         <Accordion.Trigger asChild aria-label="Caller disclosure" ref={stamp} style={{marginInlineStart:2}}>
-          <button id="angular-accordion-slot-trigger" type="button" className="caller-angular-disclosure"
+          <button data-angular-accordion-slot-trigger="" type="button" className="caller-angular-disclosure"
             ref={node=>{if(node)node.dataset.accordionChildRef=node.tagName;}}>Caller trigger</button>
         </Accordion.Trigger>
         <Accordion.Content asChild ref={stamp}><section>Caller panel</section></Accordion.Content>

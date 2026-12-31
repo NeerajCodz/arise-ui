@@ -57,6 +57,7 @@ test('Angular public caller-owned Slot and raw native content remain single nati
   assert.match(find(html,'slot-item'),/^<article /);const trigger=find(html,'slot-trigger'),pane=find(html,'slot-panel');
   assert.match(trigger,/^<button /);assert.match(trigger,/caller-native/);assert.match(pane,/^<section /);
   assert.equal(attr(trigger,'aria-controls'),attr(pane,'id'));assert.equal(attr(trigger,'aria-expanded'),'true');
+  assert.ok(attr(trigger,'id'));assert.equal(attr(pane,'aria-labelledby'),attr(trigger,'id'));
   assert.equal((html.match(/<button\b/g)??[]).length,2);assert.equal((html.match(/<h3\b/g)??[]).length,2);
   assert.doesNotMatch(html,/data-angular-accordion-indicator/);
   assert.match(html,/<i data-raw-trigger="">Raw<\/i>/);assert.match(html,/<p data-raw-panel="">Own panel<\/p>/);

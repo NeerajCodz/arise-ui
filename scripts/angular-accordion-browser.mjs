@@ -64,6 +64,14 @@ export function assertAngularAccordionState(s,width,open=-1,focused=-1,{forced=f
   }
 }
 
+export function isAngularAccordionFocusPaintReady(s,index,systemFocus) {
+  const item=s?.items[index];
+  const [style,width,offset,color]=item?.focus??[];
+  return Boolean(s?.documentFocused&&item?.focused&&item.focusVisible&&style&&style!=='none'&&
+    width===2&&offset===-7&&color&&!['transparent','rgba(0, 0, 0, 0)'].includes(color)&&
+    (systemFocus===undefined||color===systemFocus));
+}
+
 function beginNativeTrace(rootSelector,originSelector) {
   const root=document.querySelector(rootSelector),origin=document.querySelector(originSelector);
   if(!root||!origin)throw Error('Accordion root or real keyboard origin missing');
@@ -103,7 +111,7 @@ async function nativeKey(send,key) {
 
 function slotState() {
   const item=document.getElementById('angular-accordion-slot-item');
-  const trigger=document.getElementById('angular-accordion-slot-trigger');
+  const trigger=document.querySelector('[data-angular-accordion-slot-trigger]');
   const panel=trigger&&document.getElementById(trigger.getAttribute('aria-controls'));
   return item&&trigger && {
     tag:item.tagName,owns:item.contains(trigger)&&(!panel||item.contains(panel)),marker:item.querySelectorAll('[data-angular-accordion-indicator]').length,
@@ -124,6 +132,20 @@ export async function assertAngularAccordion({send,evaluate,poll,settle,viewport
   const read=()=>call(captureAccordion,root);
   const readSlot=()=>call(slotState);
   const spin=(label,when)=>poll(label,async()=>{const s=await read();return s&&when(s)?s:null;},health);
+  // transition-all interpolates the native outline width/offset after trusted focus.
+  // Sample the actual focused endpoint; never replace the strict paint check with a delay.
+  const focusPaint=async(label,index,systemFocus)=>{
+    let last;
+    try {
+      return await spin(label,s=>{
+        const item=s.items[index];
+        last={focused:item?.focused,focusVisible:item?.focusVisible,ink:item?.focus,documentFocused:s.documentFocused};
+        return isAngularAccordionFocusPaintReady(s,index,systemFocus);
+      });
+    } catch(error) {
+      throw new Error(label+' did not settle: '+JSON.stringify(last),{cause:error});
+    }
+  };
   const media=setMedia??(async(forced,reduced)=>{
     await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:forced?'active':'none'},{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]});
     await settle();
@@ -142,13 +164,13 @@ export async function assertAngularAccordion({send,evaluate,poll,settle,viewport
       await assertBrowserOutline(send,evaluate,{selector:target,cuts:[8,8,8,8],stroke:2,pseudo:'::after'});
       assert.equal(await call(beginNativeTrace,root,origin),true,'trusted Tab from the actual origin');
       await key('Tab');
-      const first=await spin('first native Angular disclosure focus',s=>s.items[0].focused);
+      const first=await focusPaint('first native Angular disclosure focus',0);
       assertAngularAccordionState(first,width,-1,0,{refs:!gallery});
       await key(' ');
       const openFirst=await spin('first native Angular disclosure open',s=>s.items[0].expanded==='true'&&s.items[0].panel?.[4]===false);
       assertAngularAccordionState(openFirst,width,0,0,{refs:!gallery});
       await key('ArrowDown');
-      const second=await spin('ArrowDown moves actual focus without selection',s=>s.items[1].focused);
+      const second=await focusPaint('ArrowDown moves actual focus without selection',1);
       assertAngularAccordionState(second,width,0,1,{refs:!gallery});
       await key(' ');
       const openSecond=await spin('native single disclosure switches panel',s=>s.items[1].expanded==='true'&&s.items[0].panel?.[4]===true);
@@ -169,8 +191,8 @@ export async function assertAngularAccordion({send,evaluate,poll,settle,viewport
     await media(true,true);
     assert.equal(await call(beginNativeTrace,root,origin),true);
     await key('Tab');
-    const focused=await spin('actual forced-color Angular disclosure focus',s=>s.items[0].focused);
     const highlight=await evaluate('(()=>{const node=document.createElement("span");node.style.color="Highlight";document.body.append(node);const value=getComputedStyle(node).color;node.remove();return value})()');
+    const focused=await focusPaint('actual forced-color Angular disclosure focus',0,highlight);
     assertAngularAccordionState(focused,320,-1,0,{forced:true,systemFocus:highlight,refs:!gallery});
     await call(finishNativeTrace);
 

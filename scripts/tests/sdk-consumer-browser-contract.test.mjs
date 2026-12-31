@@ -531,7 +531,7 @@ test('packed browser cleanup preserves original failure alongside cleanup errors
 });
 
 test('Angular Accordion oracle rejects unresolved native links, false focus, decorative interactivity, and broken geometry',async ()=>{
-  const {assertAngularAccordionState}=await import('../angular-accordion-browser.mjs');
+  const {assertAngularAccordionState,isAngularAccordionFocusPaintReady}=await import('../angular-accordion-browser.mjs');
   const row=(id,open,focused)=>({
     tag:'DIV',header:'H3',buttons:1,button:'BUTTON',type:'button',
     expanded:String(open),state:open?'open':'closed',id,controls:id+'-panel',
@@ -543,6 +543,15 @@ test('Angular Accordion oracle rejects unresolved native links, false focus, dec
   const sample=()=>({width:320,client:305,scroll:305,forced:true,documentFocused:true,items:[row('alpha',true,true),row('beta',false,false)]});
   const scope={forced:true,systemFocus:'rgb(0, 105, 194)',refs:true};
   assertAngularAccordionState(sample(),320,0,0,scope);
+  assert.equal(isAngularAccordionFocusPaintReady(sample(),0,scope.systemFocus),true);
+  for(const partial of [
+    ['solid',1,-3,scope.systemFocus],['solid',2,-6,scope.systemFocus],
+    ['solid',2,-7,'rgb(0, 0, 0)'],['none',2,-7,scope.systemFocus],
+  ]){
+    const active=sample();active.items[0].focus=partial;
+    assert.equal(active.items[0].focused,true,'trusted focus alone does not imply settled ink');
+    assert.equal(isAngularAccordionFocusPaintReady(active,0,scope.systemFocus),false);
+  }
   for(const mutation of [
     s=>s.items[0].panel[2]='wrong',s=>s.items[0].panel[4]=true,s=>s.items[1].controls='alpha-panel',
     s=>s.items[0].buttons=2,s=>s.items[0].marker[0][2]='true',s=>s.items[0].cuts[2]='0px',
