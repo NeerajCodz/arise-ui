@@ -1111,6 +1111,7 @@ async function main() {
       }
       console.log('PASS: actual consumer width '+width);
     }
+    await (await import('./holo-badge-solid-ink-browser.mjs')).assertPackedHoloSolidBadge({send,evaluate,poll,health,settle,viewport});
     await runPackedQuantumIrisCanary({send,evaluate,poll,health,click,key,settle,viewport});
     await runPackedQuantumCallerTabsCanary({send,evaluate,poll,health,click,key,settle});
     await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
