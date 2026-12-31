@@ -10,7 +10,7 @@ import { Checkbox as DefaultCheckbox,type CheckboxProps as DefaultCheckboxProps 
 import { ColorProvider,ColorContext } from '../../providers/ColorProvider';
 import { VariantStyleProvider } from '../variant-style-provider';
 import { renderPipeableToString } from './render-pipeable';
-import { assertDefaultMarkerPixels } from '../../../../scripts/default-checkbox-mark-browser.mjs';
+import { assertDefaultMarkerPixels,assertDefaultMarkerQuietGuard,forcedMixedStrokeClip } from '../../../../scripts/default-checkbox-mark-browser.mjs';
 
 const require=createRequire(import.meta.url);
 const baseTheme=readFileSync(require.resolve('tailwindcss/theme.css'),'utf8');
@@ -157,4 +157,32 @@ test('physical Default mark oracle rejects invisible, transparent, low-contrast 
   assert.throws(()=>assertDefaultMarkerPixels(transparent,background,transparent,2,2,'transparent'));
   assert.throws(()=>assertDefaultMarkerPixels(actual,background,background,2,2,'drift'));
   assert.throws(()=>assertDefaultMarkerPixels(actual,background.slice(4),actual,2,2,'geometry'));
+});
+
+test('forced mixed stroke crop covers transformed round cap plus quiet guard inside the flat native backing',()=>{
+  const state={box:[16,441.59375,32,457.59375],viewport:[320,900],
+    backing:{border:['1px','1px','1px','1px'],radius:['4px','4px','4px','4px']}};
+  const mark={box:[18,443.59375,30,455.59375],strokeGeometry:{
+    box:[20.5,449.59375,27.5,449.59375],matrix:[.5,0,0,.5],width:'2px',cap:'round',vectorEffect:'none'}};
+  assert.deepEqual(forcedMixedStrokeClip(state,mark,'witness'),[19,448,10,4]);
+  assert.throws(()=>forcedMixedStrokeClip(state,{...mark,strokeGeometry:{...mark.strokeGeometry,
+    box:[20.5,445.59375,27.5,445.59375]}},'corner'),/flat host backing/);
+  assert.throws(()=>forcedMixedStrokeClip(state,{...mark,strokeGeometry:{...mark.strokeGeometry,
+    matrix:[0,0,0,0]}},'zero'),/finite painted stroke/);
+  assert.throws(()=>forcedMixedStrokeClip(state,{...mark,strokeGeometry:{...mark.strokeGeometry,
+    cap:'square'}},'unknown cap'),/round-cap/);
+  assert.throws(()=>forcedMixedStrokeClip(state,{...mark,strokeGeometry:{...mark.strokeGeometry,
+    width:'4px',vectorEffect:'non-scaling-stroke'}},'inflated'),/flat host backing/);
+});
+
+test('forced mixed guard rejects altered surrounding pixels and still requires exact restored stroke',()=>{
+  const canvas=Array.from({length:20},()=>[255,255,255,255]).flat();
+  const visible=canvas.slice();
+  for(const i of [6,7,8])visible.splice(i*4,4,0,0,0,255);
+  assert.equal(assertDefaultMarkerPixels(visible,canvas,visible,5,4,'guard').count,3);
+  assert.doesNotThrow(()=>assertDefaultMarkerQuietGuard(visible,canvas,5,4,'guard'));
+  const altered=canvas.slice();altered[0]=254;
+  assert.throws(()=>assertDefaultMarkerQuietGuard(visible,altered,5,4,'edge'),/untouched one-pixel quiet guard/);
+  const drift=visible.slice();drift[6*4]=1;
+  assert.throws(()=>assertDefaultMarkerPixels(visible,canvas,drift,5,4,'restore'),/exact restored physical mark pixels/);
 });

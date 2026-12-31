@@ -4,7 +4,7 @@ import { relativePixelContrast } from './outline-pixel-contract.mjs';
 const opaque=value=>Array.isArray(value)&&value.length===4&&value[3]===255;
 const rgb=value=>value.slice(0,3);
 
-function markerSnapshot(selector) {
+function markerSnapshot(selector,measureStroke) {
   const host=document.querySelector(selector);
   if(!(host instanceof HTMLButtonElement))return null;
   const style=getComputedStyle(host),bounds=host.getBoundingClientRect();
@@ -20,11 +20,17 @@ function markerSnapshot(selector) {
   const markers=[...host.querySelectorAll('svg')].map(svg=>{
     const s=getComputedStyle(svg),path=svg.querySelector('path,polyline,line'),ps=path&&getComputedStyle(path);
     const r=svg.getBoundingClientRect();
+    let strokeGeometry=null;
+    if(measureStroke&&svg.classList.contains('lucide-minus')&&path){
+      const b=path.getBoundingClientRect(),m=path.getScreenCTM();
+      strokeGeometry={box:[b.left,b.top,b.right,b.bottom],matrix:m&&[m.a,m.b,m.c,m.d],
+        width:ps.strokeWidth,cap:ps.strokeLinecap,vectorEffect:ps.vectorEffect};
+    }
     return {kind:svg.classList.contains('lucide-check')?'check':svg.classList.contains('lucide-minus')?'minus':'unexpected',
       hidden:svg.getAttribute('aria-hidden'),selfState:svg.getAttribute('data-state'),display:s.display,visibility:s.visibility,
       visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility==='visible',
       stroke:rgba(ps?.stroke??s.stroke),strokeOpacity:ps?.strokeOpacity??s.strokeOpacity,opacity:s.opacity,
-      box:[r.left,r.top,r.right,r.bottom],styleAttribute:svg.getAttribute('style')};
+      box:[r.left,r.top,r.right,r.bottom],styleAttribute:svg.getAttribute('style'),...(measureStroke?{strokeGeometry}:{})};
   });
   return {tag:host.tagName,type:host.type,role:host.getAttribute('role'),checked:host.getAttribute('aria-checked'),state:host.dataset.state,
     disabled:host.disabled,required:host.getAttribute('aria-required'),ref:host.dataset.defaultMarkRef??null,
@@ -33,7 +39,9 @@ function markerSnapshot(selector) {
     markers,background:rgba(style.backgroundColor),ink:rgba(style.color),selectedFill:token('--df-accent'),selectedInk:token('--df-accent-foreground'),
     opacity:style.opacity,forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     transition:host.getAnimations().some(a=>(a.pending||a.playState==='running')&&Number.isFinite(a.effect?.getComputedTiming().endTime)),
-    box:[bounds.left,bounds.top,bounds.right,bounds.bottom],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio};
+    box:[bounds.left,bounds.top,bounds.right,bounds.bottom],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
+    ...(measureStroke?{backing:{border:[style.borderLeftWidth,style.borderTopWidth,style.borderRightWidth,style.borderBottomWidth],
+      radius:[style.borderTopLeftRadius,style.borderTopRightRadius,style.borderBottomLeftRadius,style.borderBottomRightRadius]}}:{})};
 }
 
 function assertMarker(state,expected,{paired=false,callerInk,disabled=false,ref=false,forced=false,reduced=false}={}) {
@@ -71,10 +79,11 @@ function assertMarker(state,expected,{paired=false,callerInk,disabled=false,ref=
   return mark;
 }
 
-const read=(api,selector)=>api.evaluate('('+markerSnapshot.toString()+')('+JSON.stringify(selector)+')');
+const measureMixedStroke=(expected,options)=>expected==='indeterminate'&&options.forced===true&&options.reduced===true;
+const read=(api,selector,measureStroke=false)=>api.evaluate('('+markerSnapshot.toString()+')('+JSON.stringify(selector)+','+measureStroke+')');
 async function expect(api,selector,expected,options={}){
   return api.poll('settled visible Default Checkbox '+selector+' '+expected,async()=>{
-    await api.settle();const s=await read(api,selector);
+    await api.settle();const s=await read(api,selector,measureMixedStroke(expected,options));
     if(!s||s.transition)return null;
     assertMarker(s,expected,options);return s;
   },api.health??(()=>{}));
@@ -91,32 +100,38 @@ async function cropPng(png,viewport,clip){
   }finally{bitmap.close();}
 }
 
-// Temporary diagnostic: find which physical pixels changed without treating a later capture as acceptance.
-function summarizePixelDrift(a,b,width){
-  let count=0,max=0,left=width,top=Infinity,right=-1,bottom=-1;
-  const examples=[];
-  for(let i=0;i<a.length;i+=4){
-    let delta=0;
-    for(let k=0;k<4;k++)delta=Math.max(delta,Math.abs(a[i+k]-b[i+k]));
-    if(!delta)continue;
-    const x=(i/4)%width,y=Math.floor(i/4/width);
-    count++;max=Math.max(max,delta);
-    left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y);
-    if(examples.length<8)examples.push([x,y,a.slice(i,i+4),b.slice(i,i+4)]);
-  }
-  return {count,max,area:count?[left,top,right,bottom]:null,examples};
+const cssPixels=value=>/^\d+(?:\.\d+)?px$/.test(value)?Number.parseFloat(value):NaN;
+
+// Cover the whole painted round-cap stroke plus a clear one-pixel guard.
+// Geometry comes from the live SVG transform, not screenshot differences.
+export function forcedMixedStrokeClip(state,mark,label){
+  const g=mark.strokeGeometry;
+  assert.ok(g?.matrix?.length===4&&g.matrix.every(Number.isFinite)&&g.cap==='round',label+' native round-cap stroke geometry');
+  const width=cssPixels(g.width);
+  const [a,b,c,d]=g.matrix,[l,t,r,bot]=g.box;
+  const scaleX=g.vectorEffect==='non-scaling-stroke'?1:Math.hypot(a,c);
+  const scaleY=g.vectorEffect==='non-scaling-stroke'?1:Math.hypot(b,d);
+  assert.ok(g.box.every(Number.isFinite)&&r>l&&bot>=t&&width>0&&scaleX>0&&scaleY>0,label+' finite painted stroke bounds');
+  const x=Math.floor(l-width*scaleX/2)-1,y=Math.floor(t-width*scaleY/2)-1;
+  const right=Math.ceil(r+width*scaleX/2)+1,bottom=Math.ceil(bot+width*scaleY/2)+1;
+  const [ml,mt,mr,mb]=mark.box,[hl,ht,hr,hb]=state.box;
+  const border=state.backing.border.map(cssPixels);
+  const corners=state.backing.radius.map(value=>cssPixels(value.trim().split(/\s+/).at(-1)));
+  assert.ok([...border,...corners].every(Number.isFinite)&&
+    x>=Math.ceil(Math.max(0,ml,hl+border[0]))&&right<=Math.floor(Math.min(state.viewport[0],mr,hr-border[2]))&&
+    y>=Math.ceil(Math.max(0,mt,ht+Math.max(border[1],corners[0],corners[1])))&&
+    bottom<=Math.floor(Math.min(state.viewport[1],mb,hb-Math.max(border[3],corners[2],corners[3]))),
+    label+' whole guarded stroke must lie inside flat host backing and native SVG');
+  return [x,y,right-x,bottom-y];
 }
 
-function forcedMixedContext(hostSelector,markSelector){
-  const host=document.querySelector(hostSelector),mark=document.querySelector(markSelector);
-  const paint=node=>{const s=getComputedStyle(node),r=node.getBoundingClientRect();
-    return {rect:[r.left,r.top,r.right,r.bottom],color:s.color,stroke:s.stroke,background:s.backgroundColor,
-      opacity:s.opacity,visibility:s.visibility,forcedAdjust:s.forcedColorAdjust,scheme:s.colorScheme,
-      style:node.getAttribute('style'),transition:node.getAnimations().map(a=>[a.playState,a.pending,a.currentTime])};};
-  return {time:performance.now(),scroll:[scrollX,scrollY],visual:[visualViewport?.pageLeft,visualViewport?.pageTop,visualViewport?.width,visualViewport?.height],
-    media:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches],
-    focus:[document.hasFocus(),document.activeElement?.id],inputHover:host.matches(':hover'),
-    host:paint(host),mark:paint(mark),path:paint(mark.querySelector('path,line,polyline'))};
+export function assertDefaultMarkerQuietGuard(before,hidden,width,height,label){
+  assert.ok(width>2&&height>2&&before.length===width*height*4&&hidden.length===before.length,label+' real guarded stroke crop');
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    if(x!==0&&x!==width-1&&y!==0&&y!==height-1)continue;
+    const i=(y*width+x)*4;
+    assert.deepEqual(before.slice(i,i+4),hidden.slice(i,i+4),label+' untouched one-pixel quiet guard at '+x+','+y);
+  }
 }
 
 // Compare the real unmodified decoration with the same host and the exact
@@ -127,31 +142,29 @@ async function physicalMarker(api,selector,expected,options={}){
   assert.ok(mark);assert.equal(state.dpr,1);
   const [l,t,r,b]=mark.box,x=Math.floor(l),y=Math.floor(t),right=Math.ceil(r),bottom=Math.ceil(b);
   assert.ok(x>=0&&y>=0&&right<=state.viewport[0]&&bottom<=state.viewport[1],selector+' visible marker must fit viewport');
-  const clip=[x,y,right-x,bottom-y],target=selector+' svg.lucide-'+mark.kind;
+  // Chrome's visibility toggle repaints the forced button's unrelated rounded
+  // top corners. A stroke-bounds witness includes the entire minus and the
+  // quiet surround, never those corners. Other native crops remain unchanged.
+  const mixedStroke=measureMixedStroke(expected,options);
+  const clip=mixedStroke?forcedMixedStrokeClip(state,mark,selector):[x,y,right-x,bottom-y];
+  const target=selector+' svg.lucide-'+mark.kind;
   const capture=async()=>{
     const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data,selector+' actual screenshot');
     return api.evaluate('('+cropPng.toString()+')('+JSON.stringify(data)+','+JSON.stringify(state.viewport)+','+JSON.stringify(clip)+')');
   };
   const before=await capture(),old=mark.styleAttribute;
-  const diagnostic=options.forced&&options.reduced&&expected==='indeterminate';
-  const context=()=>api.evaluate('('+forcedMixedContext.toString()+')('+JSON.stringify(selector)+','+JSON.stringify(target)+')');
-  const details=diagnostic?{before:await context()}:null;
-  let unchangedA,hidden;
-  if(details){
-    await api.settle();
-    unchangedA=await capture();
-    details.unchangedA=await context();
-  }
+  let hidden;
   try{
     await api.evaluate('document.querySelector('+JSON.stringify(target)+').style.visibility="hidden"');
     await api.settle();
-    const peer=await read(api,selector),peerMark=peer?.markers.find(m=>m.kind===mark.kind);
+    const peer=await read(api,selector,mixedStroke),peerMark=peer?.markers.find(m=>m.kind===mark.kind);
     assert.ok(peerMark&&!peerMark.visible&&peerMark.visibility==='hidden',selector+' precise hidden peer');
     assert.deepEqual([peer.tag,peer.role,peer.state,peer.checked,peer.box,peerMark.box,peer.background,peer.ink],
       [state.tag,state.role,state.state,state.checked,state.box,mark.box,state.background,state.ink],selector+' hidden mark must not change native state, host geometry or ink');
+    if(mixedStroke)assert.deepEqual([peerMark.strokeGeometry,peer.backing],[mark.strokeGeometry,state.backing],
+      selector+' hidden peer must keep transformed stroke and backing geometry');
     hidden=await capture();
-    if(details)details.hidden=await context();
   }finally{
     await api.evaluate('(()=>{const mark=document.querySelector('+JSON.stringify(target)+'),old='+JSON.stringify(old)+';if(old===null)mark.removeAttribute("style");else mark.setAttribute("style",old);})()');
     await api.settle();
@@ -159,18 +172,9 @@ async function physicalMarker(api,selector,expected,options={}){
   const restored=await expect(api,selector,expected,options);
   assert.deepEqual(restored.markers,state.markers,selector+' original marker restored');
   const after=await capture();
-  if(details){
-    details.restored=await context();
-    await api.settle();
-    const unchangedRestored=await capture();
-    details.unchangedRestored=await context();
-    const compare=(a,b)=>summarizePixelDrift(a,b,clip[2]);
-    console.log('DIAGNOSTIC: forced/reduced mixed actual capture timing and paint '+JSON.stringify({selector,clip,details,
-      firstAA:compare(before,unchangedA),originalToHidden:compare(before,hidden),
-      originalToRestored:compare(before,after),hiddenToRestored:compare(hidden,after),
-      restoreAA:compare(after,unchangedRestored),steadyAtoSteadyRestored:compare(unchangedA,unchangedRestored)}));
-  }
-  return assertDefaultMarkerPixels(before,hidden,after,clip[2],clip[3],selector);
+  const physical=assertDefaultMarkerPixels(before,hidden,after,clip[2],clip[3],selector);
+  if(mixedStroke)assertDefaultMarkerQuietGuard(before,hidden,clip[2],clip[3],selector);
+  return physical;
 }
 
 export function assertDefaultMarkerPixels(before,hidden,after,width,height,label){
@@ -232,7 +236,11 @@ export async function assertPackedDefaultCheckboxMark(api){
     assert.deepEqual(JSON.parse(await text('default-checkbox-mark-changes')),[{name:'mixed',checked:true},{name:'mixed',checked:false}]);
     const keys=JSON.parse(await text('default-checkbox-mark-keys')).filter(event=>event.key===' ');
     assert.deepEqual(keys,[{key:' ',id:'default-checkbox-mark-mixed',trusted:true},{key:' ',id:'default-checkbox-mark-mixed',trusted:true}]);
-    console.log('PASS: physical packed Default check and minus marks '+JSON.stringify(report));
+    console.log('PASS: physical packed Default check and minus marks plus native Space and FormData '+JSON.stringify(report));
+    await api.viewport(320);
+    await api.evaluate('window.scrollTo({left:0,top:0,behavior:"instant"})');
+    await api.settle();
+    await api.assertNarrowTelemetry();
   }finally{
     await mode(false,false);await api.viewport(previous.width);
     await api.evaluate('window.scrollTo({left:'+previous.x+',top:'+previous.y+',behavior:"instant"})');

@@ -1025,7 +1025,12 @@ async function main() {
     await (await import('./terminal-muted-foreground-browser.mjs')).assertPackedTerminalMutedForeground({evaluate,send,poll,settle,click,key,health,viewport});
     await (await import('./neon-choice-ink-browser.mjs')).assertPackedNeonChoiceInk({evaluate,send,poll,settle,click,key,health,viewport});
     const { assertPackedDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
-    await assertPackedDefaultCheckboxMark({evaluate,send,poll,settle,click,key,health,viewport});
+    const defaultCheckboxTelemetry=['default-checkbox-mark-form','default-checkbox-mark-changes','default-checkbox-mark-keys'];
+    const assertNarrowTelemetry=async()=>{
+      assertConsumerWidth(await evaluate('('+widthSnapshot.toString()+')('+JSON.stringify(defaultCheckboxTelemetry)+')'),320,defaultCheckboxTelemetry.length);
+      console.log('PASS: Default Checkbox 320px form and populated telemetry fit the strict consumer width contract');
+    };
+    await assertPackedDefaultCheckboxMark({evaluate,send,poll,settle,click,key,health,viewport,assertNarrowTelemetry});
     console.log('PASS: packed Default Checkbox actual checked/mixed SVG paint, paired checked ink, caller precedence, native Space and forced/reduced markers');
     await checkPackedSystem('markers','1');
     assert.equal(await evaluate('document.body.textContent.includes("Failed to load")'),false,'failed lazy component');
