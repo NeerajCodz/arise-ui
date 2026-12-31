@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {verifyTooltipOwnership} from '../default-tooltip-browser.mjs';
+import {createContext,runInContext} from 'node:vm';
+import {assertPackedDefaultTooltip,verifyTooltipOwnership} from '../default-tooltip-browser.mjs';
 
 const start={type:'animationstart',pseudo:'::after',trusted:true,seconds:0,duration:'0.16s',pointer:'none'};
 const end={...start,type:'animationend',seconds:.16};
@@ -27,4 +28,49 @@ test('quiet Tooltip witness rejects replay, stale ownership and native admission
   for(const x of [{...quiet,owned:false},{...quiet,events:[start]},{...quiet,c:{...quiet.c,marker:true}},{...quiet,c:{...quiet.c,effects:true}},{...quiet,c:{...quiet.c,box:[290,194,77,24]}},{...quiet,c:{...quiet.c,transform:''}},{...quiet,c:{...quiet.c,callerClass:false}}]){
     assert.throws(()=>verifyTooltipOwnership(x,'quiet','bad fixture',opts));
   }
+});
+
+test('native Tooltip keyboard disclosure waits out its own pending ancestor scroll', async()=>{
+  const stop=new Error('settled native Tab boundary');
+  let width=1440, pendingScroll=false, tabs=0, instantCenters=0;
+  const document={activeElement:null, querySelector(selector){
+    if(selector==='#consumer-tooltip-trigger')return trigger;
+    if(selector==='#consumer-tooltip-effects')return effects;
+    throw Error('unexpected selector '+selector);
+  },querySelectorAll(){return [prior,trigger];}};
+  const effects={getAttribute:()=> 'true'};
+  const prior={tabIndex:0,getClientRects:()=>[{}],focus(options){
+    assert.equal(options.preventScroll,true);
+    document.activeElement=prior;
+  }};
+  const trigger={tabIndex:0,getClientRects:()=>[{}],scrollIntoView(options){
+    assert.equal(options.behavior,'instant');assert.equal(options.block,'center');
+    instantCenters++;pendingScroll=true;
+  }};
+  const window={scrollTo(){}};
+  const page=createContext({
+    document, window, scrollX:0, scrollY:0, innerWidth:width,
+    matchMedia:()=>({matches:false}),
+    requestAnimationFrame:callback=>setImmediate(()=>{
+      // Rendering runs queued scroll events before animation frame callbacks.
+      pendingScroll=false;callback();
+    }),
+  });
+  const api={
+    viewport:async next=>{width=next;page.innerWidth=next;},
+    evaluate:async source=>source.startsWith('(function setupTooltipProbe')?true:await runInContext(source,page),
+    send:async (method,params)=>{
+      if(method==='Emulation.setEmulatedMedia')return;
+      assert.equal(method,'Input.dispatchKeyEvent');
+      assert.deepEqual([params.type,params.key,params.windowsVirtualKeyCode],['keyDown','Tab',9]);
+      tabs++;assert.equal(document.activeElement,prior);
+      assert.equal(pendingScroll,false,'trusted Tab must follow the rendering turn that dispatches queued ancestor scroll');
+      throw stop;
+    },
+  };
+  await assert.rejects(assertPackedDefaultTooltip(api),error=>{
+    if(error===stop)return true;
+    throw error;
+  });
+  assert.equal(tabs,1);assert.equal(instantCenters,1);
 });

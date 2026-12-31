@@ -30,6 +30,13 @@ function setupTooltipProbe(triggerSelector,contentSelector,eventName,pauseOnStar
   });
   observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeOldValue:true,
     attributeFilter:[marker,'data-state','aria-describedby']});
+  const onAncestorScroll=e=>{
+    const t=document.querySelector(triggerSelector), c=document.querySelector(contentSelector);
+    if(!t||!e.target?.contains?.(t))return;
+    record({time:performance.now(),kind:'ancestor-scroll',node:hostId(t),target:e.target.nodeName,
+      focused:t===document.activeElement,describedBy:t.getAttribute('aria-describedby'),content:c&&hostId(c),x:scrollX,y:scrollY});
+  };
+  window.addEventListener('scroll',onAncestorScroll,{capture:true,passive:true});
   let pausedEntry;
   const listener=e=>{
     if(!e.target.matches(contentSelector))return;
@@ -76,6 +83,7 @@ function setupTooltipProbe(triggerSelector,contentSelector,eventName,pauseOnStar
   };
   window.__ariseTooltipProbe={read,diagnostic,close:()=>{
     observer.disconnect();
+    window.removeEventListener('scroll',onAncestorScroll,true);
     for(const kind of ['animationstart','animationend','animationcancel'])document.removeEventListener(kind,listener,true);
   }};
   return true;
@@ -126,7 +134,10 @@ async function runTooltip(api, opts) {
   const press=async(name,n)=>{await send('Input.dispatchKeyEvent',{type:'keyDown',...key(name,n)});await send('Input.dispatchKeyEvent',{type:'keyUp',...key(name,n)});};
   const reset=(pause=false)=>evaluate('('+setupTooltipProbe.toString()+')('+JSON.stringify(opts.trigger)+','+JSON.stringify(opts.content)+','+JSON.stringify(animationName)+','+JSON.stringify(pause)+')');
   const enter=async()=>{
-    await evaluate('((selector)=>{const t=document.querySelector(selector);if(!t)throw Error("expected native Tooltip trigger");t.scrollIntoView({block:"center",behavior:"instant"});const tab=[...document.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),[tabindex]")].filter(el=>el.tabIndex>=0&&el.getClientRects().length>0);const before=tab[tab.indexOf(t)-1];if(!before)throw Error("no actual prior focus element");before.focus({preventScroll:true});})( '+JSON.stringify(opts.trigger)+')');
+    await evaluate('((selector)=>{const t=document.querySelector(selector);if(!t)throw Error("expected native Tooltip trigger");t.scrollIntoView({block:"center",behavior:"instant"});})('+JSON.stringify(opts.trigger)+')');
+    // Radix closes on ancestor scroll. Drain this setup scroll before opening.
+    await evaluate(sleepFrames);
+    await evaluate('((selector)=>{const t=document.querySelector(selector);const tab=[...document.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),[tabindex]")].filter(el=>el.tabIndex>=0&&el.getClientRects().length>0);const before=tab[tab.indexOf(t)-1];if(!before)throw Error("no actual prior focus element");before.focus({preventScroll:true});})('+JSON.stringify(opts.trigger)+')');
     await press('Tab',9);
     return wait('actual Tooltip keyboard disclosure',async()=>{const s=await snapshot();return s.t?.focus&&s.owned?s:null;});
   };
