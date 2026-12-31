@@ -1,11 +1,13 @@
 /* Gallery-only feedback and an immediate OS-preference visual guard. */
 .arise-docs-showcase-controls [data-preview-motion-notice] {
-  display: none;
+  /* Keep the wrapped line boxes in flow so changing preferences cannot
+     re-anchor document scroll and dismiss a native disclosure. */
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .arise-docs-showcase-controls [data-preview-motion-notice] {
-    display: block;
+    visibility: visible;
   }
   /* Neutralize an in-flight native animation even before the MediaQueryList
      change event cancels it. This dedicated face has no other transforms. */

@@ -111,7 +111,7 @@ function installPreviewWitness() {
       }),
       focus: document.activeElement?.dataset.previewMotion ?? null,
       enabled: [...document.querySelectorAll('button[data-preview-motion]')].every(button => !button.disabled),
-      preferenceNotice: getComputedStyle(document.querySelector('[data-preview-motion-notice]')).display !== 'none',
+      preferenceNotice: getComputedStyle(document.querySelector('[data-preview-motion-notice]')).visibility === 'visible',
       captures: captures.map(({ direction, rows, durations, frames }) => ({
         direction, counts: rows.map(row => row.length), durations, frames,
         idle: rows.flat().every(animation => animation.playState === 'idle'),
@@ -122,6 +122,20 @@ function installPreviewWitness() {
     read,
     dispose() { observer.disconnect(); delete window.__ariseFamilyPreviewMotion; },
   };
+}
+
+async function assertPreviewNoticeAccessibility(send, visible) {
+  const {root}=await send('DOM.getDocument',{depth:0});
+  const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector:'[data-preview-motion-notice]'});
+  assert.ok(nodeId,'retained native preview preference notice');
+  const {nodes}=await send('Accessibility.getPartialAXTree',{nodeId,fetchRelatives:false});
+  const [notice]=nodes;
+  if(visible){
+    assert.ok(notice&&!notice.ignored,'preference notice is exposed to accessibility in the suppressed mode');
+    assert.equal(notice.role?.value,'paragraph','native preview preference notice semantic paragraph');
+  } else {
+    assert.ok(!notice||notice.ignored,'reserved ordinary notice is hidden from accessibility');
+  }
 }
 
 /**
@@ -190,6 +204,7 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     identity(state, 'entrance');
     assert.equal(state.focus, 'in');
     assert.equal(state.preferenceNotice, false);
+    await assertPreviewNoticeAccessibility(send,false);
     assert.equal(state.captures[0].idle, false);
 
     await click(outButton);
@@ -204,6 +219,7 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     state = await waitRest();
     identity(state, 'live reduced-motion cancellation', false);
     assert.equal(state.preferenceNotice, true);
+    await assertPreviewNoticeAccessibility(send,true);
     assert.equal(state.captures[1].idle, true);
     assert.equal(state.focus, 'out');
     const count = state.captures.length;
@@ -223,6 +239,7 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     state = await waitRest();
     identity(state, 'forced-colors preview', false);
     assert.equal(state.preferenceNotice, true);
+    await assertPreviewNoticeAccessibility(send,true);
     assert.equal(state.captures.length, count);
     assert.equal(state.focus, 'out');
     await setMedia(false, false);

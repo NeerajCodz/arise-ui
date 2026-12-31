@@ -148,9 +148,39 @@ const sleepFrames='new Promise(resolve=>requestAnimationFrame(()=>requestAnimati
 const rest=ms=>'new Promise(resolve=>setTimeout(resolve,'+ms+'))';
 const mediaInfo='(()=>({w:innerWidth,x:scrollX,y:scrollY,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,forced:matchMedia("(forced-colors: active)").matches}))()';
 
+function readTooltipGalleryMediaGeometry(triggerSelector, contentSelector) {
+  const notice=document.querySelector('.arise-docs-showcase-controls [data-preview-motion-notice]');
+  const grid=document.querySelector('[data-showcase-motion-grid]');
+  const box=node=>{
+    if(!node)return null;
+    const {x,y,width,height}=node.getBoundingClientRect();
+    return [x,y,width,height];
+  };
+  return {noticeVisibility:notice&&getComputedStyle(notice).visibility,
+    geometry:{scroll:[scrollX,scrollY],notice:box(notice),grid:box(grid),
+      trigger:box(document.querySelector(triggerSelector)),content:box(document.querySelector(contentSelector))}};
+}
+
+export function verifyTooltipGalleryMediaGeometry(normal, suppressed, restored=normal) {
+  for(const [state,visibility] of [[normal,'hidden'],[suppressed,'visible'],[restored,'hidden']]){
+    assert.equal(state.noticeVisibility,visibility,'native gallery preference notice visibility');
+    const {scroll,...boxes}=state.geometry;
+    assert.ok(scroll.length===2&&scroll.every(Number.isFinite),'native gallery scroll observation');
+    for(const part of ['notice','grid','trigger','content']){
+      const box=boxes[part];
+      assert.ok(box?.length===4&&box.every(Number.isFinite)&&box[2]>0&&box[3]>0,
+        'native gallery preference layout retains the '+part+' box');
+    }
+  }
+  assert.deepEqual(suppressed.geometry,normal.geometry,'native gallery must not move or scroll when suppressing motion');
+  assert.deepEqual(restored.geometry,normal.geometry,'native gallery must not move or scroll when restoring motion');
+}
+
 async function runTooltip(api, opts) {
   const {evaluate,send,poll,viewport}=api;
   const snapshot=()=>evaluate('window.__ariseTooltipProbe.read()');
+  const galleryLayout=opts.surface==='System'?()=>evaluate('('+readTooltipGalleryMediaGeometry.toString()+')('+
+    JSON.stringify(opts.trigger)+','+JSON.stringify(opts.content)+')'):null;
   const wait=(label,fn)=>poll(label,fn,api.health??(()=>{}));
   const setMedia=api.setMedia??(async(forced,reduced)=>{
     await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:forced?'active':'none'},{name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'}]});
@@ -197,19 +227,25 @@ async function runTooltip(api, opts) {
     for(const width of [1440,320]){
       await viewport(width);await reset();await enter();await finish('normal');
       const same=await evaluate('window.__ariseTooltipProbe.pin()');assert.equal(same,true);
-      await setMedia(false,true);await setMedia(false,false);await evaluate(rest(170));
+      const normalLayout=galleryLayout&&await galleryLayout();
+      await setMedia(false,true);
+      const reducedLayout=galleryLayout&&await galleryLayout();
+      await setMedia(false,false);await evaluate(rest(170));
       try {
         assert.equal(await evaluate('window.__ariseTooltipNode===document.querySelector('+JSON.stringify(opts.content)+')'),true,'same open native Tooltip after media restore');
       } catch(error) {
         await report('normal','post-media-restore-identity');
         throw error;
       }
+      if(galleryLayout)verifyTooltipGalleryMediaGeometry(normalLayout,reducedLayout,await galleryLayout());
       assert.equal((await snapshot()).events.filter(e=>e.type==='animationstart').length,1,'restoring media cannot replay a consumed open');
       await close();
       for(const [forced,reduced] of [[false,true],[true,false]]){
         await setMedia(forced,reduced);await reset();await enter();await finish('quiet');
         const actualMedia=await snapshot();assert.deepEqual([actualMedia.forced,actualMedia.reduced],[forced,reduced],'actual browser preference state');
+        const suppressedLayout=galleryLayout&&await galleryLayout();
         await setMedia(false,false);await evaluate(rest(170));await finish('quiet');
+        if(galleryLayout)verifyTooltipGalleryMediaGeometry(await galleryLayout(),suppressedLayout);
         await close();
       }
       await opts.setEffects(false);await reset();await enter();await finish('quiet');await close();await opts.setEffects(true);
