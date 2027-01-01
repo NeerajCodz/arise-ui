@@ -64,6 +64,57 @@ export function assertNeonTooltipPaint(s,p,expected,after){
     edge:+Math.min(...p.quiet.map(x=>ratio(p.edges[0],x))).toFixed(3),fill:s.fill,ink:s.ink,border:s.edge};
 }
 
+
+/** A failed physical edge keeps its original strict result. The only added
+ * evidence uses the same captured PNG samples and passive live layout. */
+export async function assertNeonTooltipPaintWithReceipt(s,p,expected,after,probes,{
+  readLayout,reportFailure=line=>process.stderr.write(line+'\n')
+}={}){
+  try { return assertNeonTooltipPaint(s,p,expected,after); }
+  catch(error) {
+    if(error instanceof assert.AssertionError&&error.code==='ERR_ASSERTION'&&error.operator==='=='&&
+      error.message==='native Neon Tooltip '+JSON.stringify(expected)+' eight physical continuous square edge pixels'){
+      try {
+        let layout;
+        try { layout=await readLayout(); }
+        catch(diagnostic){layout={unavailable:String(diagnostic).slice(0,320)};}
+        const samples=probes.edges.map((point,i)=>({point,rgba:p.edges?.[i]??null}));
+        reportFailure('Neon Tooltip physical edge failure witness: '+JSON.stringify({
+          expected,computedEdge:s.edge,box:s.box,dpr:s.dpr,stroke:{widths:s.border,radii:s.radius},
+          samples,before:s,after,layout
+        }),error);
+      } catch { /* never replace the original strict physical edge failure */ }
+    }
+    throw error;
+  }
+}
+
+function readNeonTooltipEdgeLayout(triggerSelector,contentSelector,samples){
+  const root=document.querySelector(triggerSelector),node=document.querySelector(contentSelector),probe=window.__ariseNeonTooltip;
+  if(!root||!node||!probe)throw Error('missing native Neon Tooltip edge diagnostic host');
+  const rect=e=>{const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];};
+  const identify=e=>[e.tagName,e.id||null,e.getAttribute('data-showcase-family'),e.getAttribute('data-state')];
+  const describe=e=>{
+    const c=getComputedStyle(e);
+    return {host:identify(e),box:rect(e),overflow:[c.overflowX,c.overflowY],clip:c.clipPath,contain:c.contain,
+      filter:c.filter,backdropFilter:c.backdropFilter,opacity:c.opacity,shadow:c.boxShadow,
+      transform:c.transform,position:c.position,zIndex:c.zIndex};
+  };
+  const css=getComputedStyle(node),sides=['Top','Right','Bottom','Left'];
+  const ancestry=[];
+  for(let el=node;el&&ancestry.length<10;el=el.parentElement)ancestry.push(describe(el));
+  return {sameTrigger:root===probe.root,sameContent:node===probe.content&&node.isConnected,
+    focus:root===document.activeElement,focusVisible:root.matches(':focus-visible'),
+    description:root.getAttribute('aria-describedby'),viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY],
+    box:rect(node),triggerBox:rect(root),
+    stroke:sides.map(side=>[css['border'+side+'Width'],css['border'+side+'Style'],css['border'+side+'Color']]),
+    radius:['TopLeft','TopRight','BottomRight','BottomLeft'].map(side=>css['border'+side+'Radius']),
+    shadow:css.boxShadow,filter:css.filter,backdropFilter:css.backdropFilter,opacity:css.opacity,
+    transition:[css.transitionProperty,css.transitionDuration,css.transitionDelay,css.transitionTimingFunction],
+    animations:node.getAnimations({subtree:true}).slice(0,6).map(a=>[a.playState,a.pending,a.transitionProperty??a.animationName??null]),
+    ancestry,hits:samples.map(([x,y])=>({point:[x,y],stack:document.elementsFromPoint(x+.5,y+.5).slice(0,5).map(identify)}))};
+}
+
 function installProbe(triggerSelector,contentSelector){
   const root=document.querySelector(triggerSelector);
   if(!(root instanceof HTMLButtonElement)||window.__ariseNeonTooltip)throw Error('missing or occupied native Neon Tooltip probe');
@@ -154,7 +205,9 @@ export async function assertGalleryNeonTooltip({send,evaluate,click,poll,settle,
     const probes=points(native);const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const after=await read(false);
     const pixels=await evaluate('('+screenshotPixels.toString()+')('+[data,native.width,native.height,probes].map(x=>JSON.stringify(x)).join(',')+')');
-    const receipt=assertNeonTooltipPaint(native,pixels,expected,after);receipts.push({...expected,...receipt});return native;
+    const receipt=await assertNeonTooltipPaintWithReceipt(native,pixels,expected,after,probes,{
+      readLayout:()=>evaluate('('+readNeonTooltipEdgeLayout.toString()+')('+[trigger,content,probes.edges].map(x=>JSON.stringify(x)).join(',')+')')});
+    receipts.push({...expected,...receipt});return native;
   }
   const close=async previousOpen=>{
     await press('Escape',27);

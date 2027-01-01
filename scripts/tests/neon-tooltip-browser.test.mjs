@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {assertNeonTooltipPaint} from '../neon-tooltip-browser.mjs';
+import {assertNeonTooltipPaint, assertNeonTooltipPaintWithReceipt} from '../neon-tooltip-browser.mjs';
 
 function fixture(options={}){
   const expected={width:1440,variant:'default',effects:false,reduced:false,forced:false,entry:false,...options};
@@ -39,5 +39,48 @@ test('Neon stock entry proof rejects extra/replayed motion, untrusted timing and
   }
   for(const apply of [c=>state(c,'motion',[['transitionstart','opacity',true,0]]),c=>state(c,'duration','0.15s'),c=>state(c,'edge',[8,145,178,255]),c=>state(c,'adjust','none')]){
     const c=fixture({width:320,variant:'primary',effects:true,reduced:true,forced:true});apply(c);assert.throws(()=>verify(c),{code:'ERR_ASSERTION'});
+  }
+});
+
+test('Neon physical edge receipt preserves the exact original failure and uses only the existing PNG samples',async()=>{
+  const probes={edges:[[80,190],[160,190],[239,190],[239,206],[239,221],[160,221],[80,221],[80,206]]};
+  const prefix='Neon Tooltip physical edge failure witness: ';
+  const layout={sameTrigger:true,sameContent:true,filter:'none',shadow:'rgb(6, 182, 212) 0px 0px 10px 0px',stroke:[['2px','solid','rgb(8, 145, 178)']]};
+  for(const kind of ['pass','edge','missing-edge','unrelated','layout-fault','reporter-fault']){
+    const c=fixture({variant:'primary',effects:true,entry:true});
+    if(kind==='unrelated')state(c,'ref','SPAN');
+    else if(kind==='missing-edge')c.pixels.edges.pop();
+    else if(kind!=='pass')c.pixels.edges[2]=[6,182,212,255];
+    const events=[],reports=[];let strictError,reportedError;
+    if(kind!=='pass'){
+      try{verify(c);}catch(error){strictError=error;}
+      assert.ok(strictError,'actual strict fixture failure');
+    }
+    const result=assertNeonTooltipPaintWithReceipt(c.state,c.pixels,c.expected,c.after,probes,{
+      readLayout:async()=>{events.push('passive layout');if(kind==='layout-fault')throw Error('closed layout receiver');return layout;},
+      reportFailure:(line,error)=>{events.push('report');reports.push(line);reportedError=error;if(kind==='reporter-fault')throw Error('closed diagnostic receiver');}
+    });
+    if(kind==='pass')assert.deepEqual(await result,verify(c));
+    else await assert.rejects(result,error=>{
+      assert.equal(error.code,strictError.code);
+      assert.equal(error.operator,strictError.operator);
+      assert.equal(error.message,strictError.message);
+      if(!['unrelated'].includes(kind))assert.equal(error,reportedError,'the exact original assertion is reported and rethrown');
+      return true;
+    });
+    if(kind==='pass'||kind==='unrelated'){assert.deepEqual(events,[]);assert.deepEqual(reports,[]);continue;}
+    assert.deepEqual(events,['passive layout','report']);
+    assert.equal(reports.length,1);
+    assert.ok(reports[0].startsWith(prefix));
+    const receipt=JSON.parse(reports[0].slice(prefix.length));
+    assert.deepEqual(receipt.expected,c.expected);
+    assert.deepEqual(receipt.computedEdge,c.state.edge);
+    assert.deepEqual(receipt.box,c.state.box);
+    assert.equal(receipt.dpr,c.state.dpr);
+    assert.deepEqual(receipt.stroke,{widths:c.state.border,radii:c.state.radius});
+    assert.deepEqual(receipt.samples,probes.edges.map((point,i)=>({point,rgba:c.pixels.edges[i]??null})));
+    assert.deepEqual(receipt.before,c.state);
+    assert.deepEqual(receipt.after,c.after);
+    assert.deepEqual(receipt.layout,kind==='layout-fault'?{unavailable:'Error: closed layout receiver'}:layout);
   }
 });
