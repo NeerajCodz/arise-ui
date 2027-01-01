@@ -80,7 +80,11 @@ export function verifyQuantumRadioState(state,{width,selected,focus,forced=false
     assert.match(row.clip,/^polygon\(/,label);
     assert.match(row.ringClip,/^polygon\(evenodd,/,label+' real hollow pseudo');
     assert.deepEqual([row.ringContent,row.ringPointer,row.focusing],['""','none',isFocus?'3px':'1px'],label);
-    assert.ok(row.ring[3]===255,label+' opaque rest/focus paint');
+    // A focused native Highlight may be translucent; its exact system role
+    // is still mandatory, and the forced-only proof checks the actual composite.
+    if(forced&&isFocus)assert.ok(row.ring.length===4&&row.ring.every(n=>Number.isInteger(n)&&n>=0&&n<=255)&&row.ring[3]>0,
+      label+' valid visible native system focus paint');
+    else assert.ok(row.ring[3]===255,label+' opaque rest/focus paint');
     if(forced)assert.deepEqual(row.ring,state.system[isFocus?'Highlight':isDisabled?'GrayText':'CanvasText'],label+' system perimeter role');
     else if(isFocus)assert.deepEqual(row.ring,row.ink,label+' bright iris focus role');
     if(!isChecked){assert.equal(row.mark,null,label+' no false selected paint');continue;}
@@ -167,6 +171,101 @@ async function proveQuantumRadioPaint({send,evaluate,settle},state,row) {
   return verifyQuantumRadioPixels(a,quiet,await shot(),row.ring.slice(0,3),row.mark.paint.slice(0,3));
 }
 
+
+
+export function forcedQuantumRadioPoints(state) {
+  const row=state.rows[2],[l,t,r,b]=row.box,[ml,mt,mr,mb]=row.mark.box;
+  const x=Math.floor((l+r)/2),y=Math.floor((t+b)/2),mx=Math.floor((ml+mr)/2),my=Math.floor((mt+mb)/2);
+  assert.deepEqual([state.width,state.dpr,row.focusing],[320,1,'3px'],'native forced 3px rim at DPR 1');
+  const stroke=3;
+  const points=[
+    [0,1,2].map(i=>[x,Math.floor(t)+i]),[1,2,3].map(i=>[Math.ceil(r)-i,y]),
+    [1,2,3].map(i=>[x,Math.ceil(b)-i]),[0,1,2].map(i=>[Math.floor(l)+i,y]),
+    [-1,0,1].flatMap(dy=>[-1,0,1].map(dx=>[mx+dx,my+dy])),
+  ];
+  // A whole DPR-1 pixel must be inside the straight rim, not a fractional
+  // fringe, an opposite cut, or the mark. Derive these positions before paint.
+  const whole=([px,py],[left,top,right,bottom])=>px>=left&&py>=top&&px+1<=right&&py+1<=bottom;
+  const rim=[[l+3,t,r-3,t+stroke],[r-stroke,t+3,r,b-3],[l+3,b-stroke,r-3,b],[l,t+3,l+stroke,b-3]];
+  const legal=points.slice(0,4).map((edge,i)=>edge.flatMap((p,j)=>whole(p,rim[i])?[j]:[]));
+  assert.ok(legal.every(edge=>edge.length>=2),'each straight rim has at least two whole legal physical pixels');
+  const guards=[[x,Math.floor(t)-1],[Math.ceil(r),y],[x,Math.ceil(b)],[Math.floor(l)-1,y]];
+  for(const [p,gap] of [
+    [[Math.ceil(l+stroke),y],[l+stroke,mt,ml,mb]],[[Math.ceil(mr),y],[mr,mt,r-stroke,mb]],
+    [[x,Math.ceil(t+stroke)],[ml,t+stroke,mr,mt]],[[x,Math.ceil(mb)],[ml,mb,mr,b-stroke]],
+  ])if(whole(p,gap))guards.push(p);
+  points.push(guards);
+  assert.ok(points.flat().every(([px,py])=>Number.isSafeInteger(px)&&Number.isSafeInteger(py)&&
+    px>=0&&py>=0&&px<state.width&&py<state.height),'every actual forced sample stays inside the viewport');
+  return {points,legal};
+}
+
+const quietForcedRadioState=state=>({...state,rows:state.rows.map((row,i)=>i===2?
+  {...row,mark:{...row.mark,visible:'hidden'}}:row)});
+
+export function verifyForcedQuantumRadioPixels(state,frames) {
+  // No other Quantum state may use the special compositor acceptance path.
+  verifyQuantumRadioState(state,{width:320,selected:'option2',focus:'option2',forced:true,reduced:true});
+  const {points,legal}=forcedQuantumRadioPoints(state),row=state.rows[2];
+  const expectedStates=[state,quietForcedRadioState(state),state];
+  assert.equal(frames.length,3,'three original/quiet/restored native frames');
+  for(const [i,frame] of frames.entries()){
+    assert.deepEqual(frame.before,expectedStates[i],'same native forced radio before frame '+i);
+    assert.deepEqual(frame.after,expectedStates[i],'same native forced radio after frame '+i);
+    assert.equal(frame.pixels.length,points.length);
+    for(const [e,pixels] of frame.pixels.entries()){
+      assert.equal(pixels.length,points[e].length,'exact coordinate sample count');
+      assert.ok(pixels.every(rgb=>rgb.length===3&&rgb.every(n=>Number.isInteger(n)&&n>=0&&n<=255)),
+        'actual opaque viewport RGB pixels');
+    }
+  }
+  const [a,quiet,restored]=frames.map(frame=>frame.pixels);
+  assert.deepEqual(a,restored,'all physical Quantum samples return after the exact paint control is removed');
+  assert.deepEqual(a[5],quiet[5],'outside-rim and legal inner-gap guards stay quiet');
+  for(const [edge,indices] of legal.entries())for(const i of indices){
+    const pixel=a[edge][i],peer=quiet[edge][i],alpha=row.ring[3];
+    // Compose the native system source over this very pixel's real quiet RGB,
+    // not a guessed Canvas or a hard-coded palette/alpha.
+    const composited=peer.map((back,j)=>Math.round((row.ring[j]*alpha+back*(255-alpha))/255));
+    const label='Quantum actual forced composited physical edge '+edge+' point '+i;
+    assert.ok(near(pixel,composited,3)&&relativePixelContrast(composited,peer)>=3&&relativePixelContrast(pixel,peer)>=3,label);
+    const vector=composited.map((c,j)=>c-peer[j]),norm=vector.reduce((s,c)=>s+c*c,0);
+    const amount=vector.reduce((s,c,j)=>s+c*(pixel[j]-peer[j]),0)/norm;
+    assert.ok(amount>=.37&&amount<=1.05&&near(pixel,vector.map((c,j)=>peer[j]+amount*c),3),label+' coverage');
+  }
+  const contrasting=a[4].filter((pixel,i)=>near(pixel,row.mark.paint.slice(0,3))&&same(pixel,restored[4][i])&&
+    relativePixelContrast(pixel,quiet[4][i])>=3).length;
+  assert.ok(contrasting>=5,'Quantum native selected mark needs at least five restored contrasting center pixels');
+  return contrasting;
+}
+
+async function proveForcedQuantumRadioPaint({send,evaluate,settle,read},state,row) {
+  verifyQuantumRadioState(state,{width:320,selected:'option2',focus:'option2',forced:true,reduced:true});
+  const {points}=forcedQuantumRadioPoints(state),viewport=[state.width,state.height];
+  const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(value=>JSON.stringify(value)).join(',')+')');
+  const shot=async expected=>{
+    const before=await read();
+    assert.deepEqual(before,expected,'same native forced Quantum radio before actual screenshot');
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    assert.ok(data,'actual forced Quantum radio paint PNG');
+    const pixels=await call(radioPixels,data,viewport,points);
+    const after=await read();
+    assert.deepEqual(after,expected,'same native forced Quantum radio after actual screenshot');
+    return {before,pixels,after};
+  };
+  const frames=[await shot(state)];
+  await call(controlRadioPaint,row.id,witness,true);
+  try{await settle();frames.push(await shot(quietForcedRadioState(state)));}
+  finally{await call(controlRadioPaint,row.id,witness,false);await settle();}
+  frames.push(await shot(state));
+  const count=verifyForcedQuantumRadioPixels(state,frames),{legal}=forcedQuantumRadioPoints(state);
+  const [a,quiet]=frames.map(frame=>frame.pixels);
+  const edges=legal.map((indices,e)=>indices.map(i=>({point:points[e][i],paint:a[e][i],backing:quiet[e][i],
+    contrast:relativePixelContrast(a[e][i],quiet[e][i])})));
+  console.log('PASS: actual Quantum forced system composite '+JSON.stringify({id:row.id,source:row.ring,
+    role:state.system.Highlight,edges,markCount:count,quietGuards:points[5],restored:true,sameNativeState:true}));
+  return count;
+}
 
 // Failure-only evidence: retain the browser's raw CSSOM strings and canvas
 // conversion beside the original strict state. Do not substitute these values
@@ -324,7 +423,7 @@ export async function assertGalleryQuantumRadio({send,evaluate,poll,settle,click
         await setMedia(true,true);
         const forced=await receive(width,'option2','option2',true,true);
         await assertForcedFocus(evaluate,{selector:'#'+ids[2],pseudo:'::before',minWidth:3});
-        const mark=await proveQuantumRadioPaint({send,evaluate,settle},forced,forced.rows[2]);
+        const mark=await proveForcedQuantumRadioPaint({send,evaluate,settle,read},forced,forced.rows[2]);
         receipts.push({width,forced:true,reduced:true,focusMark:mark});
       }
     }
