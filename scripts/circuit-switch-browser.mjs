@@ -78,6 +78,47 @@ async function samplePng(png,width,height,probes) {
   }finally{bitmap.close();}
 }
 
+// Failure-only receipt using the original screenshot. No extra paint cycle or
+// replacement observation can satisfy the strict first-frame edge assertion.
+function readCircuitSwitchEdgeFailureLayout(selector,points) {
+  const root=document.querySelector(selector),pad=root?.querySelector(':scope > [data-state]');
+  if(!root||!pad)return {missing:true};
+  const inspect=node=>{
+    const r=node.getBoundingClientRect(),s=getComputedStyle(node);
+    return {tag:node.tagName,id:node.id||null,box:[r.left,r.top,r.right,r.bottom],
+      overflow:[s.overflowX,s.overflowY],transform:s.transform,translate:s.translate,
+      opacity:s.opacity,position:s.position,clip:s.clipPath,background:s.backgroundColor};
+  };
+  const style=getComputedStyle(root),sides=['Top','Right','Bottom','Left'],ancestors=[];
+  for(let node=root.parentElement;node&&ancestors.length<8;node=node.parentElement)ancestors.push(inspect(node));
+  return {root:inspect(root),pad:inspect(pad),ancestors,active:document.activeElement===root,
+    same:window.__ariseCircuitSwitch?.root===root&&window.__ariseCircuitSwitch?.pad===pad,
+    checked:root.getAttribute('aria-checked'),state:root.dataset.state,padState:pad.dataset.state,
+    viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY],
+    border:sides.map(side=>[style['border'+side+'Color'],style['border'+side+'Style'],style['border'+side+'Width']]),
+    outline:[style.outlineColor,style.outlineStyle,style.outlineWidth,style.outlineOffset],
+    shadow:style.boxShadow,adjust:style.forcedColorAdjust,
+    hits:points.map(([x,y])=>document.elementsFromPoint(x+.5,y+.5).slice(0,4).map(node=>[node.tagName,node.id||null,root.contains(node)]))};
+}
+
+async function reportCircuitSwitchEdgeFailure(evaluate,state,pixels,probes,png) {
+  const failed=probes.edges.flatMap((point,i)=>closeColor(pixels.edges[i],state.edge)?[]:
+    [{side:['top-center','top-offset','right-center','bottom-center','bottom-offset','left-center'][i],
+      point,physical:pixels.edges[i]}]);
+  const neighbors=Object.fromEntries(failed.map(({side,point:[x,y]})=>[side,
+    [-1,0,1].map(d=>side.startsWith('left')||side.startsWith('right')?[x+d,y]:[x,y+d])
+      .filter(([nx,ny])=>nx>=0&&nx<state.width&&ny>=0&&ny<state.height)]));
+  const args=[png,state.width,state.height,neighbors].map(value=>JSON.stringify(value)).join(',');
+  const around=await evaluate('('+samplePng.toString()+')('+args+')');
+  const layout=await evaluate('('+readCircuitSwitchEdgeFailureLayout.toString()+')('+
+    [selector,failed.map(row=>row.point)].map(value=>JSON.stringify(value)).join(',')+')');
+  console.error('Circuit Switch strict edge failure: '+JSON.stringify({
+    measured:state.edge,failed,neighbors,around,track:pixels.track,pad:pixels.pad,layout,
+    reference:{same:state.same,box:state.box,padBox:state.padBox,border:state.border,focus:state.focus,
+      checked:state.checked,forced:state.forced,reduced:state.reduced},
+  }));
+}
+
 export function assertCircuitSwitchPaint(state,pixels,{checked,outline=false,forced=false,reduced=false,focused=false,width}) {
   const name=width+' '+(outline?'outline':'default')+' '+(checked?'on':'off');
   assert.deepEqual([state.same,state.tag,state.type,state.role,state.linked,state.proxy,state.dpr,state.width],
@@ -139,7 +180,14 @@ export async function assertGalleryCircuitSwitch({send,evaluate,poll,settle,setM
     assert.ok(Object.values(probes).flat().every(([x,y])=>x>=0&&x<state.width&&y>=0&&y<state.height),'all physical Circuit Switch samples within viewport');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const pixels=await evaluate('('+samplePng.toString()+')('+[data,state.width,state.height,probes].map(x=>JSON.stringify(x)).join(',')+')');
-    assertCircuitSwitchPaint(state,pixels,settings);
+    try {assertCircuitSwitchPaint(state,pixels,settings);}
+    catch(error) {
+      if(error instanceof assert.AssertionError&&error.message.endsWith('continuous actual ink along the square edges')){
+        try {await reportCircuitSwitchEdgeFailure(evaluate,state,pixels,probes,data);}
+        catch(trace){console.error('Circuit Switch edge diagnostic unavailable: '+String(trace).slice(0,280));}
+      }
+      throw error;
+    }
     return state;
   };
   const pressSpace=()=>key(' ','Space',32,' ');
