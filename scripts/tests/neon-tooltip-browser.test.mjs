@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {assertNeonTooltipPaint, assertNeonTooltipPaintWithReceipt} from '../neon-tooltip-browser.mjs';
+import {assertNeonTooltipPaint, assertNeonTooltipPaintWithReceipt, assertNeonTooltipAmbientPlacement} from '../neon-tooltip-browser.mjs';
 
 function fixture(options={}){
   const expected={width:1440,variant:'default',effects:false,reduced:false,forced:false,entry:false,...options};
@@ -83,4 +83,47 @@ test('Neon physical edge receipt preserves the exact original failure and uses o
     assert.deepEqual(receipt.after,c.after);
     assert.deepEqual(receipt.layout,kind==='layout-fault'?{unavailable:'Error: closed layout receiver'}:layout);
   }
+});
+
+test('Neon ambient placement rejects the exact clipped powered scope and preserves intrinsic plus ambient trigger glow',()=>{
+  const mode={width:1440,variant:'primary',effects:true,reduced:false,forced:false,entry:true};
+  const box=[854.796875,447.5,1001.6875,483.5],tile=[859.796875,405.5,1106.390625,605.5];
+  const hidden={box:tile,filter:'none',backdropFilter:'none',overflow:['hidden','hidden']};
+  // Actual previous Chromium geometry and miss at all three left edge samples.
+  // This unit receipt is not a substitute for the new mounted PNG/browser.
+  const old={sameTrigger:true,sameContent:true,focus:true,focusVisible:true,box,
+    placement:{nativeFixedWrapper:true,triggerOutsidePopup:true,
+      triggerFilter:'drop-shadow(rgb(6, 182, 212) 0px 0px 5px)',
+      ancestors:[{box:[891.796875,487.5,1074.390625,523.5],filter:'drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)',backdropFilter:'none',overflow:['visible','visible']},hidden],
+      reachedDocument:true,hidden,leftNativeHits:[false,false,false]}};
+  assert.throws(()=>assertNeonTooltipAmbientPlacement(old,mode),/no filtered containing ancestor/);
+  const corrected=structuredClone(old);
+  corrected.placement.ancestors[0].filter='none';
+  corrected.placement.triggerFilter+=' drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+  corrected.placement.leftNativeHits=[true,true,true];
+  assert.deepEqual(assertNeonTooltipAmbientPlacement(corrected,mode).leftNativeHits,[true,true,true]);
+  for(const [apply,failure] of [
+    [c=>{c.placement.nativeFixedWrapper=false;},/original native fixed sibling popup/],
+    [c=>{c.placement.triggerOutsidePopup=false;},/original native fixed sibling popup/],
+    [c=>{c.placement.reachedDocument=false;},/no filtered containing ancestor/],
+    [c=>{c.placement.ancestors[0].backdropFilter='blur(2px)';},/no filtered containing ancestor/],
+    [c=>{c.placement.hidden=null;},/original hidden tile spill boundary/],
+    [c=>{c.placement.hidden.overflow=['visible','visible'];},/original hidden tile spill boundary/],
+    [c=>{c.placement.triggerFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';},/original intrinsic plus ambient trigger glow/],
+    [c=>{c.placement.triggerFilter='drop-shadow(rgb(6, 182, 212) 0px 0px 5px)';},/original intrinsic plus ambient trigger glow/],
+    [c=>{c.placement.triggerFilter=c.placement.triggerFilter.replace('12px','8px');},/actual ambient trigger shadow/],
+    [c=>{c.box[0]=860;},/left edge protrudes/],
+    [c=>{c.placement.leftNativeHits[0]=false;},/previously clipped left edge/],
+    [c=>{c.placement.leftNativeHits[1]=false;},/previously clipped left edge/],
+    [c=>{c.placement.leftNativeHits[2]=false;},/previously clipped left edge/],
+  ]){
+    const c=structuredClone(corrected);apply(c);assert.throws(()=>assertNeonTooltipAmbientPlacement(c,mode),failure);
+  }
+  const forced=structuredClone(corrected),forcedMode={...mode,width:320,reduced:true,forced:true,entry:false};
+  assert.throws(()=>assertNeonTooltipAmbientPlacement(forced,forcedMode),/no added ambient glow in forced colors/);
+  forced.placement.triggerFilter='drop-shadow(rgb(6, 182, 212) 0px 0px 5px)';
+  assert.equal(assertNeonTooltipAmbientPlacement(forced,forcedMode).filteredAncestors,0);
+  const off=structuredClone(corrected);
+  off.placement.triggerFilter='none';
+  assert.equal(assertNeonTooltipAmbientPlacement(off,{...mode,effects:false,entry:false}).filteredAncestors,0);
 });

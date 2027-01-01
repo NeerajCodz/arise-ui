@@ -89,6 +89,27 @@ export async function assertNeonTooltipPaintWithReceipt(s,p,expected,after,probe
   }
 }
 
+export function assertNeonTooltipAmbientPlacement(layout,expected){
+  const name='native Neon Tooltip ambient placement '+JSON.stringify(expected),p=layout.placement;
+  assert.deepEqual([layout.sameTrigger,layout.sameContent,layout.focus,layout.focusVisible,p.nativeFixedWrapper,p.triggerOutsidePopup],
+    [true,true,true,true,true,true],name+' original native fixed sibling popup');
+  assert.ok(p.ancestors.length>0&&p.reachedDocument&&p.ancestors.every(row=>row.filter==='none'&&row.backdropFilter==='none'),name+' no filtered containing ancestor for native fixed popup');
+  assert.ok(p.hidden&&p.hidden.overflow[0]==='hidden'&&p.hidden.overflow[1]==='hidden',name+' original hidden tile spill boundary');
+  if(expected.effects&&!expected.forced){
+    assert.equal((p.triggerFilter.match(/drop-shadow\(/g)??[]).length,2,name+' actual original intrinsic plus ambient trigger glow');
+    assert.match(p.triggerFilter,/0px 0px 5px/,name+' actual intrinsic Neon trigger shadow');
+    assert.match(p.triggerFilter,/0px 0px 12px/,name+' actual ambient trigger shadow');
+    assert.match(p.triggerFilter,/rgba\(34,\s*211,\s*238,\s*0\.35\)/,name+' unchanged actual ambient color');
+  }else if(!expected.effects)assert.equal(p.triggerFilter,'none',name+' Effects Off native trigger');
+  else assert.doesNotMatch(p.triggerFilter,/0px 0px 12px/,name+' no added ambient glow in forced colors');
+  if(expected.effects&&!expected.forced&&expected.width===1440&&expected.variant==='primary'){
+    assert.ok(layout.box[0]<p.hidden.box[0],name+' actual left edge protrudes past the original hidden tile');
+    assert.deepEqual(p.leftNativeHits,[true,true,true],name+' actual previously clipped left edge now hits native popup');
+  }
+  return {triggerFilter:p.triggerFilter,filteredAncestors:p.ancestors.filter(row=>row.filter!=='none'||row.backdropFilter!=='none').length,
+    hiddenBox:p.hidden.box,box:layout.box,leftNativeHits:p.leftNativeHits};
+}
+
 function readNeonTooltipEdgeLayout(triggerSelector,contentSelector,samples){
   const root=document.querySelector(triggerSelector),node=document.querySelector(contentSelector),probe=window.__ariseNeonTooltip;
   if(!root||!node||!probe)throw Error('missing native Neon Tooltip edge diagnostic host');
@@ -103,7 +124,18 @@ function readNeonTooltipEdgeLayout(triggerSelector,contentSelector,samples){
   const css=getComputedStyle(node),sides=['Top','Right','Bottom','Left'];
   const ancestry=[];
   for(let el=node;el&&ancestry.length<10;el=el.parentElement)ancestry.push(describe(el));
-  return {sameTrigger:root===probe.root,sameContent:node===probe.content&&node.isConnected,
+  const wrapper=node.parentElement,placementAncestors=[];
+  let ancestor=wrapper?.parentElement;
+  for(;ancestor&&placementAncestors.length<30;ancestor=ancestor.parentElement){
+    const c=getComputedStyle(ancestor);
+    placementAncestors.push({box:rect(ancestor),filter:c.filter,backdropFilter:c.backdropFilter,overflow:[c.overflowX,c.overflowY]});
+  }
+  const placement={nativeFixedWrapper:!!wrapper?.hasAttribute('data-radix-popper-content-wrapper')&&getComputedStyle(wrapper).position==='fixed',
+    triggerOutsidePopup:!!wrapper?.parentElement?.contains(root)&&!root.contains(wrapper)&&!wrapper.contains(root),
+    triggerFilter:getComputedStyle(root).filter,ancestors:placementAncestors,reachedDocument:ancestor===null,
+    hidden:placementAncestors.find(row=>row.overflow[0]==='hidden'&&row.overflow[1]==='hidden')??null,
+    leftNativeHits:[0,6,7].map(i=>{const [x,y]=samples[i];return document.elementsFromPoint(x+.5,y+.5).includes(node);})};
+  return {placement,sameTrigger:root===probe.root,sameContent:node===probe.content&&node.isConnected,
     focus:root===document.activeElement,focusVisible:root.matches(':focus-visible'),
     description:root.getAttribute('aria-describedby'),viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY],
     box:rect(node),triggerBox:rect(root),
@@ -205,9 +237,10 @@ export async function assertGalleryNeonTooltip({send,evaluate,click,poll,settle,
     const probes=points(native);const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const after=await read(false);
     const pixels=await evaluate('('+screenshotPixels.toString()+')('+[data,native.width,native.height,probes].map(x=>JSON.stringify(x)).join(',')+')');
-    const receipt=await assertNeonTooltipPaintWithReceipt(native,pixels,expected,after,probes,{
-      readLayout:()=>evaluate('('+readNeonTooltipEdgeLayout.toString()+')('+[trigger,content,probes.edges].map(x=>JSON.stringify(x)).join(',')+')')});
-    receipts.push({...expected,...receipt});return native;
+    const readLayout=()=>evaluate('('+readNeonTooltipEdgeLayout.toString()+')('+[trigger,content,probes.edges].map(x=>JSON.stringify(x)).join(',')+')');
+    const receipt=await assertNeonTooltipPaintWithReceipt(native,pixels,expected,after,probes,{readLayout});
+    const placement=assertNeonTooltipAmbientPlacement(await readLayout(),expected);
+    receipts.push({...expected,...receipt,placement});return native;
   }
   const close=async previousOpen=>{
     await press('Escape',27);
