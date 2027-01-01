@@ -1,6 +1,8 @@
+import './tests/tactical-badge-ink.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
+import './tests/data-panel-checkbox-appearance.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -1563,6 +1565,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await visit('/ui/badge','!!document.querySelector(\'[data-showcase-family="holo-frame"] [data-holo-badge-visible-label]\')');
     await (await import('./holo-badge-solid-ink-browser.mjs')).assertGalleryHoloSolidBadge({send,evaluate,setMedia,poll,settle,viewport});
+    await (await import('./tactical-badge-ink-browser.mjs')).assertGalleryTacticalBadgeInk({send,evaluate,setMedia,poll,settle,viewport});
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
@@ -1617,6 +1620,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
     await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
+    await (await import('./data-panel-checkbox-browser.mjs')).assertGalleryDataPanelCheckbox({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
 
