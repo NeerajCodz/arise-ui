@@ -1041,7 +1041,7 @@ test('Quantum forced radio verifies captured translucent system role over actual
   assert.throws(()=>verifyForcedQuantumRadioPixels(borderline,weak),/physical edge/);
 });
 
-test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -2092,6 +2092,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
     console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
     const { assertGalleryCircuitSwitch } = await import('./circuit-switch-browser.mjs');
     await assertGalleryCircuitSwitch({send, evaluate, poll, settle, setMedia, viewport});
+    const { assertGalleryNeonSwitch } = await import('./neon-switch-browser.mjs');
+    await assertGalleryNeonSwitch({send, evaluate, poll, settle, setMedia, viewport});
 
     const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
     await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
