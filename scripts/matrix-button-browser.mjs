@@ -154,11 +154,16 @@ async function verifyWidths(api,selector,before) {
   return report;
 }
 
+// Runtime.evaluate requests returnByValue. Store the live native node on the
+// page without attempting to serialize that DOM object across CDP.
+export function rememberMatrixNativeButton(api,selector) {
+  return api.evaluate('void(window.__ariseMatrixNativeButton=document.querySelector('+JSON.stringify(selector)+'))');
+}
 async function verifySweep(api,selector,toggle) {
   await api.viewport(1440);await toggle(true);await scroll(api,selector);await move(api);await blur(api,selector);
   const base={width:1440,enabled:true,focused:false,hover:false,forced:false,reduced:false};
   const before=await settled(api,selector,base);assertMatrixButtonPaint(before,base);
-  await api.evaluate('window.__ariseMatrixNativeButton=document.querySelector('+JSON.stringify(selector)+')');
+  await rememberMatrixNativeButton(api,selector);
   try{
     await move(api,before.point);
     const on={...base,hover:true};

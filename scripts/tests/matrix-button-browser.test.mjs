@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertMatrixButtonPaint, assertMatrixLatticePixels } from '../matrix-button-browser.mjs';
+import { runInNewContext } from 'node:vm';
+import { assertMatrixButtonPaint, assertMatrixLatticePixels, rememberMatrixNativeButton } from '../matrix-button-browser.mjs';
 
 const expected={width:320,forced:false,reduced:false,enabled:false,focused:true,hover:false};
 const ring=[148,163,184,255],fill=[30,41,59,255],ink=[226,232,240,255];
@@ -43,4 +44,19 @@ test('physical Matrix lattice requires both cell axes over a quiet backing',()=>
   assert.throws(()=>assertMatrixLatticePixels({...rows,quiet:[100,200,100]}));
   const unrelated=[40,255,120];
   assert.throws(()=>assertMatrixLatticePixels({...rows,vertical:[unrelated,quiet,quiet]}));
+});
+
+test('Matrix sweep keeps the live native host without serializing a DOM node through CDP',async()=>{
+  const host={tagName:'BUTTON'};host.ownerDocument={activeElement:host};
+  const selector='button[data-caller="native"]';
+  const context={window:{},document:{querySelector(value){assert.equal(value,selector);return host;}}};
+  const api={evaluate(expression){
+    const result=runInNewContext(expression,context);
+    // A Runtime.evaluate(returnByValue:true) result must not be a DOM node.
+    assert.equal(result,undefined);
+    return Promise.resolve(result);
+  }};
+  assert.throws(()=>JSON.stringify(host),/circular structure/);
+  assert.equal(await rememberMatrixNativeButton(api,selector),undefined);
+  assert.equal(context.window.__ariseMatrixNativeButton,host);
 });
