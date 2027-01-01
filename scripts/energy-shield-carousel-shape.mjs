@@ -236,7 +236,8 @@ function energyShieldFailureLayout(selector,points){
     })};
 }
 
-export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused}){
+export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,
+  reportFailure=line=>process.stderr.write(line+'\n')}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
   const marker='data-arise-energy-carousel-paint-probe';
   const snap=scroll=>call(frameSnapshot,selector,scroll);
@@ -281,6 +282,7 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
   try {
     assertEnergyShieldRingPixels(probes,a,quiet,restored,before.ink);
   } catch(error) {
+    let witness;
     try {
       // A second unmodified frame distinguishes post-restoration drift from
       // a stable mismatch. Never use this frame to accept or retry the oracle.
@@ -293,13 +295,16 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
       const index=failed?probes.findIndex(probe=>same(probe,failed)):differing;
       const probe=probes[index];
       const layout=await call(energyShieldFailureLayout,selector,probe?.points??[]);
-      error.message+='\nEnergy Shield physical failure witness: '+JSON.stringify({selector,
+      witness='Energy Shield physical failure witness: '+JSON.stringify({selector,
         box:before.box,viewport:before.viewport,forced:before.forced,focused,ink:before.ink,probe,
         a:a[index],quiet:quiet[index],restored:restored[index],repeat:repeat[index],
         unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout});
     } catch(trace) {
-      error.message+='\nEnergy Shield physical failure witness unavailable: '+String(trace).slice(0,320);
+      witness='Energy Shield physical failure witness unavailable: '+String(trace).slice(0,320);
     }
+    // Node AssertionError may cache its rendered stack before message edits.
+    // A separate stderr line reaches both CLI reporters without changing the error.
+    try { reportFailure(witness); } catch { /* never replace the original failure */ }
     throw error;
   }
 }

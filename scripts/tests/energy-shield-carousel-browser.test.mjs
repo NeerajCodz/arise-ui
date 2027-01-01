@@ -112,18 +112,23 @@ test('Energy Shield strictly decodes Chromium nested CSSOM sums and products wit
   }
 });
 
-test('Energy Shield physical failure reports bounded repeated paint and live clipping without accepting the error',async()=>{
-  for(const kind of ['pass','restoration','gap']){
+test('Energy Shield emits a separate physical diagnostic without replacing the original strict error',async()=>{
+  for(const kind of ['pass','restoration','gap','reporter-fault']){
     const selector='#energy-original',box={left:32.25,top:20.5,width:32,height:32},viewport=[1440,900],ink=[80,180,255,255];
     const probes=energyShieldRingProbes(box,1),edge=probes.findIndex(p=>p.painted);
     const paint=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
     const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
-    if(kind==='gap')paint[edge]=quiet[edge];
+    if(kind==='gap'||kind==='reporter-fault')paint[edge]=quiet[edge];
     const restored=paint.map((row,i)=>kind==='restoration'&&i===edge?quiet[edge]:row),captureRows=[paint,quiet,restored,restored];
     const state={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
     let screenshots=0,hidden=false,cleanups=0,layoutReads=0;
     let options;
+    const messages=[];
     const witness=assertEnergyShieldPointedOutline({selector,focused:false,settle:async()=>{},
+      reportFailure:message=>{
+        messages.push(message);
+        if(kind==='reporter-fault')throw new Error('artificial closed diagnostic stream');
+      },
       send:async(method,args)=>{
         if(method==='Input.dispatchMouseEvent')return {};
         assert.equal(method,'Page.captureScreenshot');
@@ -145,13 +150,29 @@ test('Energy Shield physical failure reports bounded repeated paint and live cli
         assert.fail('unexpected diagnostic evaluator call');
       }});
     if(kind==='pass')await witness;
-    else await assert.rejects(witness,error=>error.code==='ERR_ASSERTION'&&
-      (kind==='gap'?/perimeter gap/:/restores pixel-for-pixel/).test(error.message)&&
-      /Energy Shield physical failure witness:/.test(error.message)&&
-      error.message.includes('"hit":"BUTTON"')&&error.message.includes('"unchangedRepeat":true'));
+    else {
+      let strictError;
+      try { assertEnergyShieldRingPixels(probes,paint,quiet,restored,ink); }
+      catch(error) { strictError=error; }
+      assert.ok(strictError,'fixture must hit the original strict oracle');
+      await assert.rejects(witness,error=>{
+        assert.equal(error.code,strictError.code);
+        assert.equal(error.message,strictError.message,'reporting must not change or replace the assertion');
+        return true;
+      });
+    }
     assert.equal(cleanups,1);
     assert.equal(screenshots,kind==='pass'?3:4);
     assert.equal(layoutReads,kind==='pass'?0:1);
-    if(kind!=='pass')assert.deepEqual(options,probes[edge].points);
+    assert.equal(messages.length,kind==='pass'?0:1,'one separate report only on original strict failure');
+    if(kind!=='pass'){
+      assert.deepEqual(options,probes[edge].points);
+      const prefix='Energy Shield physical failure witness: ';
+      assert.ok(messages[0].startsWith(prefix));
+      const diagnostic=JSON.parse(messages[0].slice(prefix.length));
+      assert.deepEqual(diagnostic.layout,{hit:'BUTTON',clip:'hidden'});
+      assert.deepEqual(diagnostic.probe,probes[edge]);
+      assert.equal(diagnostic.unchangedRepeat,true);
+    }
   }
 });
