@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {verifyHoloCheckboxState,holoCheckboxPoints,verifyHoloCheckboxPixels,holoGlyphClip,verifyHoloGlyphPixels} from '../holo-checkbox-browser.mjs';
+
+const ids=['checkbox-holo-frame','checkbox-holo-frame-mixed'];
+const fill=[0,221,255,255],ink=[10,14,20,255],white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204];
+function fixture(forced=false,mixed=false){
+  const states=['checked','indeterminate'],sprite=mixed?'minus':'check',visible=kind=>kind===sprite,stroke=forced?black:ink;
+  const marks=['check','minus'].map(kind=>({kind,decoration:'true',state:null,
+    display:visible(kind)?'block':'none',visibility:'visible',stroke,opacity:['1','1'],
+    box:visible(kind)?[42,202,58,218]:[0,0,0,0],path:visible(kind)?kind==='check'?[44.5,206,55.5,214]:[45,210,55,210]:[0,0,0,0],
+    matrix:visible(kind)?[2/3,0,0,2/3]:null,width:'3px',cap:'round',vectorEffect:'none',ownStyle:null}));
+  const s={same:true,id:ids[mixed?1:0],variant:'primary',width:320,height:900,page:320,dpr:1,box:[40,200,60,220],hit:true,focus:true,
+    rows:states.map(state=>({native:['BUTTON','button','checkbox','BUTTON',true,true],state,aria:state==='checked'?'true':'mixed',proxy:true,checked:state==='checked',mixed:state==='indeterminate'})),
+    data:[['holo-check','yes']],events:[],state:mixed?'indeterminate':'checked',indicator:mixed?'indeterminate':'checked',group:true,type:'default',size:'md',markers:marks,
+    track:forced?white:fill,ink:stroke,edge:forced?black:fill,focusInk:forced?highlight:fill,
+    border:Array(4).fill(['1px','solid',forced?black:fill]),radii:Array(4).fill('0px'),outline:['solid','2px','2px'],
+    adjust:'auto',fill,dim:[0,119,199,255],system:{ButtonFace:white,ButtonText:black,Highlight:highlight},
+    forced,reduced:true,transition:'none',pending:false};
+  return [s,{width:320,variant:'primary',states,id:s.id,forced,reduced:true}];
+}
+function paint(s){
+  const groups=holoCheckboxPoints(s),back=s.forced?white:[25,49,59,255],focus=s.forced?[55,51,109,255]:fill;
+  return Object.fromEntries(Object.entries(groups).map(([k,coords])=>[k,k.startsWith('focus')?
+    [focus,focus,back,back,back,back,s.edge].map(c=>c.slice()):
+    coords.map((_,i)=>(i===coords.length-1?back:s.edge).slice())]));
+}
+test('native Holo tri-state paint receipt requires real proxy/marker ownership, physical edges and two measured focus pixels',()=>{
+  for(const forced of [false,true])for(const mixed of [false,true]){
+    const [s,options]=fixture(forced,mixed);
+    const mark=verifyHoloCheckboxState(s,options);
+    assert.equal(mark.kind,mixed?'minus':'check');
+    const actual=verifyHoloCheckboxPixels(s,paint(s));
+    assert.equal(actual.edgeRatios.length,4);assert.ok(actual.edgeRatios.every(v=>v>=3));assert.ok(actual.focusRatio>=3);
+    if(forced)assert.ok(actual.focusRatio>11.3);
+  }
+  const [good,options]=fixture(true,true);
+  for(const corrupt of [
+    s=>s.same=false,s=>s.rows[1].mixed=false,s=>s.rows[1].checked=true,s=>s.rows[0].native[3]='DIV',
+    s=>s.rows[1].aria='true',s=>s.rows[1].proxy=false,s=>s.data.push(['holo-mixed','yes']),
+    s=>s.markers[0].display='block',s=>s.markers[1].decoration=null,s=>s.markers[1].stroke=[255,255,255,255],
+    s=>s.focus=false,s=>s.pending=true,s=>s.border[0]=['0px','none',black],s=>s.radii[0]='3px',
+    s=>s.focusInk=[10,14,20,255],s=>s.adjust='none',s=>s.transition='color',s=>s.page=321,
+  ]){
+    const s=structuredClone(good);corrupt(s);assert.throws(()=>verifyHoloCheckboxState(s,options));
+  }
+  for(const side of ['top','right','bottom','left']){
+    const px=paint(good);px[side].fill(white);assert.throws(()=>verifyHoloCheckboxPixels(good,px),/physical|continuous/);
+  }
+  for(const corrupt of [
+    p=>p.focus0[0]=white,p=>p.focus0[1]=white,p=>p.focus0[2]=black,p=>p.focus0[4]=black,p=>p.focus0[6]=white,
+  ]){
+    const p=paint(good);corrupt(p);assert.throws(()=>verifyHoloCheckboxPixels(good,p),/focus/);
+  }
+  const [ordinary]=fixture(false,false),pixels=paint(ordinary);pixels.focus0[2]=[21,37,47,255];
+  assert.ok(verifyHoloCheckboxPixels(ordinary,pixels).focusRatio>=3,'ordinary opaque native ring tolerates measured backing variation');
+});
+
+test('Holo native SVG witness covers complete measured path and guard, requires physical glyph and exact restoration',()=>{
+  const [s,options]=fixture(false,false),mark=verifyHoloCheckboxState(s,options);
+  assert.deepEqual(holoGlyphClip(s,mark),[42,204,16,12]);
+  for(const mutation of [
+    m=>m.path=[40,202,55,214],m=>m.width='invalid',m=>m.cap='square',m=>m.matrix=[0,0,0,0],
+  ]){
+    const m=structuredClone(mark);mutation(m);assert.throws(()=>holoGlyphClip(s,m));
+  }
+  const w=5,h=5,quiet=Array.from({length:w*h},()=>fill.slice()),before=quiet.map((p,i)=>[6,7,8,12].includes(i)?ink.slice():p.slice());
+  assert.equal(verifyHoloGlyphPixels(before,quiet,structuredClone(before),w,h,fill,ink).glyphPixels,4);
+  const guard=structuredClone(before);guard[0]=ink.slice();
+  const unrelated=structuredClone(before);unrelated[12]=[255,0,0,255];
+  const restored=structuredClone(before);restored[12]=fill.slice();
+  const dirty=structuredClone(quiet);dirty[12]=white.slice();
+  const transparent=structuredClone(before);transparent[12][3]=0;
+  assert.throws(()=>verifyHoloGlyphPixels(quiet,quiet,quiet,w,h,fill,ink),/contrasting/);
+  assert.throws(()=>verifyHoloGlyphPixels(guard,quiet,guard,w,h,fill,ink),/guard/);
+  assert.throws(()=>verifyHoloGlyphPixels(unrelated,quiet,unrelated,w,h,fill,ink),/unrelated/);
+  assert.throws(()=>verifyHoloGlyphPixels(before,quiet,restored,w,h,fill,ink),/restored/);
+  assert.throws(()=>verifyHoloGlyphPixels(before,dirty,before,w,h,fill,ink),/quiet/);
+  assert.throws(()=>verifyHoloGlyphPixels(transparent,quiet,transparent,w,h,fill,ink),/opaque/);
+});
