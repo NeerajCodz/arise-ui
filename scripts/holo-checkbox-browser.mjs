@@ -39,7 +39,8 @@ function readHoloCheckbox(formId,ids,key,id,install=false){
       decoration:svg.getAttribute('aria-hidden'),state:svg.getAttribute('data-state'),display:style.display,
       visibility:style.visibility,stroke:rgba(ps?.stroke??style.stroke),opacity:[style.opacity,ps?.strokeOpacity??style.strokeOpacity],
       box:r,path:glyph&&box(glyph),matrix:matrix&&[matrix.a,matrix.b,matrix.c,matrix.d],
-      width:ps?.strokeWidth,cap:ps?.strokeLinecap,vectorEffect:ps?.vectorEffect,
+      origin:matrix&&[matrix.e,matrix.f],viewBox:svg.getAttribute('viewBox'),
+      width:ps?.strokeWidth,cap:ps?.strokeLinecap,join:ps?.strokeLinejoin,vectorEffect:ps?.vectorEffect,
       ownStyle:svg.getAttribute('style')};
   });
   const rows=hosts.map((node,i)=>{
@@ -163,15 +164,29 @@ export function verifyHoloCheckboxPixels(s,pixels){
 }
 
 export function holoGlyphClip(s,mark){
-  assert.ok(mark.matrix?.length===4&&mark.matrix.every(Number.isFinite)&&mark.cap==='round'&&mark.path?.length===4);
-  const width=pixel(mark.width),[a,b,c,d]=mark.matrix,[l,t,r,bot]=mark.path;
-  const sx=mark.vectorEffect==='non-scaling-stroke'?1:Math.hypot(a,c),sy=mark.vectorEffect==='non-scaling-stroke'?1:Math.hypot(b,d);
-  assert.ok(width>0&&sx>0&&sy>0&&r>l&&bot>=t&&mark.path.every(Number.isFinite),'measured native stroke');
-  const x=Math.floor(l-width*sx/2)-1,y=Math.floor(t-width*sy/2)-1,right=Math.ceil(r+width*sx/2)+1,bottom=Math.ceil(bot+width*sy/2)+1;
+  assert.equal(s.dpr,1,'actual DPR1 native PNG geometry');
+  assert.ok(mark.matrix?.length===4&&mark.matrix.every(Number.isFinite)&&
+    mark.origin?.length===2&&mark.origin.every(Number.isFinite)&&
+    mark.cap==='round'&&mark.join==='round'&&mark.viewBox==='0 0 24 24'&&mark.path?.length===4,
+    'measured native SVG viewport and round stroke');
+  const width=pixel(mark.width),[a,b,c,d]=mark.matrix,[l,t,r,bot]=mark.path,[ox,oy]=mark.origin;
   const [ml,mt,mr,mb]=mark.box,[hl,ht,hr,hb]=s.box;
-  assert.ok(x>=Math.ceil(Math.max(ml,hl+1))&&y>=Math.ceil(Math.max(mt,ht+1))&&right<=Math.floor(Math.min(mr,hr-1))&&bottom<=Math.floor(Math.min(mb,hb-1)),
-    'whole native glyph and one-pixel guard inside flat backing');
-  return [x,y,right-x,bottom-y];
+  assert.ok([ml,mt,mr,mb,hl,ht,hr,hb].every(Number.isFinite)&&a>0&&d>0&&b===0&&c===0&&
+    mark.vectorEffect==='none'&&width>0&&r>l&&bot>=t&&mark.path.every(Number.isFinite),
+    'axis-aligned native stroke transform');
+  assert.ok(ox===ml&&oy===mt&&Math.abs(a*24-(mr-ml))<.001&&Math.abs(d*24-(mb-mt))<.001,
+    'native CTM origin and scale agree with measured SVG viewport');
+  const [left,top,right,bottom]=[l-width*a/2,t-width*d/2,r+width*a/2,bot+width*d/2];
+  assert.ok(left>=ml&&top>=mt&&right<=mr&&bottom<=mb,'complete round stroke inside native SVG viewport');
+  // Chrome can rasterize this fractional SVG viewport at an adjacent
+  // integral origin even though the DOM path BBox and CTM stay fractional.
+  // Bound every floor/ceil viewport translation before adding the same one
+  // full quiet guard cell, independent of any captured color.
+  const x=Math.floor(left+Math.floor(ox)-ox)-1,y=Math.floor(top+Math.floor(oy)-oy)-1;
+  const rightGuard=Math.ceil(right+Math.ceil(ox)-ox)+1,bottomGuard=Math.ceil(bottom+Math.ceil(oy)-oy)+1;
+  assert.ok(x>=Math.ceil(hl+1)&&y>=Math.ceil(ht+1)&&rightGuard<=Math.floor(hr-1)&&bottomGuard<=Math.floor(hb-1),
+    'whole native raster stroke envelope and one-pixel guard inside flat backing');
+  return [x,y,rightGuard-x,bottomGuard-y];
 }
 
 export function verifyHoloGlyphPixels(before,quiet,restored,w,h,fill,ink){
