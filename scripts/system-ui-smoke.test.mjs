@@ -2071,6 +2071,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
+    await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
