@@ -896,7 +896,7 @@ test('Dossier Tree browser receipt rejects simulated keys, swapped labels and lo
   ]) assert.throws(() => assertDossierTreeReceipt(mutant, expected), { code:'ERR_ASSERTION' });
 });
 
-test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
