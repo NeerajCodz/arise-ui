@@ -1,3 +1,4 @@
+import './data-panel-checkbox-ssr.test.tsx';
 import './holo-frame-checkbox-ssr.test.tsx';
 import assert from 'node:assert/strict';
 import test from 'node:test';

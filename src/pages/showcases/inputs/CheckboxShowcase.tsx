@@ -2,10 +2,33 @@
  * Checkbox Showcase
  */
 
+import { useState, type ComponentProps } from 'react';
 import { Checkbox } from '@/ui/handlers/checkbox';
 import { ShowcaseTemplate } from '../_components';
 
 const CHECKBOX_TYPES = ['default'];
+const dataPanelRef = (node: HTMLButtonElement | null) => {
+  if (node) node.dataset.dataPanelCheckboxRef = node.tagName;
+};
+
+function DataPanelCheckboxPreview({ variant, effects }: Pick<ComponentProps<typeof Checkbox>, 'variant' | 'effects'>) {
+  const [checked, setChecked] = useState<boolean | 'indeterminate'>(false);
+  return (
+    <form data-data-panel-checkbox-demo="" aria-label="Data Panel checkbox telemetry" className="w-full min-w-0 space-y-2">
+      <button type="button" data-data-panel-set-mixed="" className="arise-docs-showcase-field px-2 py-1 text-xs" onClick={() => setChecked('indeterminate')}>Set mixed</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox version="data-panel" variant={variant} effects={effects} id="checkbox-data-panel" ref={dataPanelRef}
+          checked={checked} onCheckedChange={setChecked} name="data-panel-signal" value="ready" required />
+        <label htmlFor="checkbox-data-panel" className="text-sm">Check me</label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox version="data-panel" variant={variant} effects={effects} id="checkbox-data-panel-locked" name="data-panel-locked" value="locked" disabled />
+        <label htmlFor="checkbox-data-panel-locked" className="text-xs">Locked</label>
+      </div>
+      <button type="reset" data-data-panel-reset="" className="arise-docs-showcase-field px-2 py-1 text-xs">Reset</button>
+    </form>
+  );
+}
 
 export function CheckboxShowcase() {
   return (
@@ -15,7 +38,9 @@ export function CheckboxShowcase() {
       defaultType="default"
       typeNotice="The shared checkbox preview does not expose the outline choice."
       columns={5}
-      renderComponent={({ version, variant, effects }) => version === 'holo-frame' ? (
+      renderComponent={({ version, variant, effects }) => version === 'data-panel' ? (
+        <DataPanelCheckboxPreview variant={variant} effects={effects} />
+      ) : version === 'holo-frame' ? (
         <form id="holo-checkbox-form" className="flex flex-col items-start gap-3">
           <button id="holo-checkbox-reset" type="reset" className="border border-[var(--hf-border-main)] px-2 py-1 text-xs">Reset</button>
           <div className="flex items-center gap-2">
