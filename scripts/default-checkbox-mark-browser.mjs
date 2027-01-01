@@ -247,6 +247,53 @@ export async function assertPackedDefaultCheckboxMark(api){
   }
 }
 
+function galleryCheckboxMarkerLayout(selector) {
+  const host=document.querySelector(selector);
+  if(!(host instanceof HTMLButtonElement))return null;
+  const read=el=>{
+    if(!el)return null;
+    const {left,top,right,bottom}=el.getBoundingClientRect(),s=getComputedStyle(el);
+    return {tag:el.tagName,id:el.id||null,className:el.getAttribute('class'),rect:[left,top,right,bottom],
+      width:s.width,minWidth:s.minWidth,maxWidth:s.maxWidth,height:s.height,inlineSize:s.inlineSize,
+      display:s.display,position:s.position,flex:[s.flexGrow,s.flexShrink,s.flexBasis,s.flexDirection],
+      align:[s.alignItems,s.alignSelf,s.justifyContent],overflow:[s.overflowX,s.overflowY],contain:s.contain,
+      transform:s.transform,boxSizing:s.boxSizing,padding:[s.paddingLeft,s.paddingRight]};
+  };
+  const indicator=host.querySelector('span[data-state]'),marks=[...host.querySelectorAll('svg')].map(svg=>({
+    ...read(svg),declared:[svg.getAttribute('width'),svg.getAttribute('height'),svg.getAttribute('viewBox')],
+  }));
+  const ancestors=[];
+  for(let node=host.parentElement;node&&ancestors.length<5;node=node.parentElement)ancestors.push(read(node));
+  const subjects={host,indicator,check:host.querySelector('svg.lucide-check')},sizingRules=[];
+  const layoutProperties=/^(display|position|width|min-width|max-width|height|min-height|max-height|inline-size|flex(?:-.*)?|align.*|justify.*|overflow.*|padding.*|contain|transform)$/;
+  const inspect=(rules,parent='')=>{
+    for(const rule of rules){
+      if(sizingRules.length>=24)return;
+      if(rule.media&&!matchMedia(rule.conditionText).matches)continue;
+      if(rule.constructor?.name==='CSSSupportsRule'&&!CSS.supports(rule.conditionText))continue;
+      let scope=parent;
+      if(rule.selectorText){
+        const own=rule.selectorText;
+        scope=parent?(own.includes('&')?own.replaceAll('&',()=>':is('+parent+')'):':is('+parent+') '+own):own;
+        const properties=Array.from(rule.style??[]).filter(key=>layoutProperties.test(key));
+        if(properties.length){
+          try {
+            const names=Object.entries(subjects).filter(([,el])=>el?.matches(scope)).map(([key])=>key);
+            if(names.length)sizingRules.push({names,selector:scope.slice(0,220),properties:properties.map(key=>
+              [key,rule.style.getPropertyValue(key),rule.style.getPropertyPriority(key)])});
+          } catch {}
+        }
+      }
+      if(rule.cssRules)inspect(rule.cssRules,scope);
+    }
+  };
+  for(const sheet of document.styleSheets){try{inspect(sheet.cssRules);}catch{}}
+  // CSSOM rule candidates accompany computed data, not a cascade substitute.
+  return {host:read(host),indicator:read(indicator),marks,ancestors,sizingRules,scroll:[scrollX,scrollY],viewport:[innerWidth,innerHeight],
+    family:host.closest('[data-showcase-family]')?.getAttribute('data-showcase-family'),
+    notice:!!host.closest('[data-reserve-preview-motion-notice]'),activeHost:document.activeElement===host};
+}
+
 export async function assertGalleryDefaultCheckboxMark(api){
   const selector='[data-showcase-family="default"] #checkbox-default',report=[];
   const space={key:' ',code:'Space',windowsVirtualKeyCode:32,nativeVirtualKeyCode:32};
@@ -268,5 +315,13 @@ export async function assertGalleryDefaultCheckboxMark(api){
       }
     }
     console.log('PASS: physical Default gallery marker '+JSON.stringify(report));
+  }catch(error){
+    if(String(error?.message).includes('settled visible Default Checkbox')){
+      try {
+        const layout=await api.evaluate('('+galleryCheckboxMarkerLayout.toString()+')('+JSON.stringify(selector)+')');
+        console.error('Default gallery Checkbox marker layout',JSON.stringify(layout));
+      } catch(diagnosticError) {console.error('Default gallery Checkbox layout diagnostic unavailable',String(diagnosticError));}
+    }
+    throw error;
   }finally{await api.setMedia(false,false);await api.viewport(1440);}
 }
