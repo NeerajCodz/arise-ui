@@ -29,7 +29,7 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
   assert.equal(canonical.length, 48, 'no new directory route or card');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/navigation-menu', '/ui/progress'];
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/navigation-menu', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -40,6 +40,8 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Local Manifest Picker', '/ui/input'],
     ['Vercel File Input', '/ui/input'],
     ['Resource Meter Lab', '/ui/progress'],
+    ['Resonance Range Lab', '/ui/slider'],
+    ['Vercel Slider', '/ui/slider'],
     ['Dossier Tree Lab', '/ui/navigation-menu'],
     ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
@@ -896,6 +898,29 @@ test('Dossier Tree browser receipt rejects simulated keys, swapped labels and lo
   ]) assert.throws(() => assertDossierTreeReceipt(mutant, expected), { code:'ERR_ASSERTION' });
 });
 
+
+test('Resonance browser receipt rejects duplicate native fields, swapped bounds, and detached or clipped thumbs', async () => {
+  const { assertResonanceReceipt } = await import('./resonance-range-browser.mjs');
+  const state = {
+    viewport:320, noOverflow:true, panel:[8,200,312,560], routeSliders:21, group:['DIV',true,true], stable:true,
+    inputs:[
+      {tag:'INPUT',type:'range',label:'Minimum resonance',linked:true,value:25,bounds:[0,50,5],text:'25%',box:[76,251,120,295],hit:true,transition:'0s'},
+      {tag:'INPUT',type:'range',label:'Maximum resonance',linked:true,value:70,bounds:[45,100,5],text:'70%',box:[184,251,228,295],hit:true,transition:'0s'},
+    ],
+    value:['OUTPUT','low high','low high','25% – 70%'], field:['hidden','resonance',true,[['resonance','25/70']]],
+    track:[38,269,278,277], indicator:[98,269,206,277],
+  };
+  assert.doesNotThrow(()=>assertResonanceReceipt(state,320,25,70));
+  for(const mutant of [
+    {...state,stable:false},
+    {...state,noOverflow:false},
+    {...state,indicator:[98,269,202,277]},
+    {...state,field:['hidden','resonance',true,[['resonance','25'],['resonance','70']]]},
+    {...state,inputs:[{...state.inputs[0],bounds:[0,70,5]},state.inputs[1]]},
+    {...state,inputs:[state.inputs[0],{...state.inputs[1],hit:false}]},
+  ]) assert.throws(()=>assertResonanceReceipt(mutant,320,25,70),{code:'ERR_ASSERTION'});
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -1729,13 +1754,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // The six Vercel labs use five existing canonical links: both Input
-      // labs share Input, and the gallery-only Dossier stays on Navigation Menu.
+      // Seven Vercel labs use six existing links: both Input labs share Input,
+      // while the gallery-only Range and Dossier keep their original routes.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/navigation-menu','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/navigation-menu','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
-      await checkSearch(indexPath,genericAlias,5,genericRoutes);
+      await checkSearch(indexPath,genericAlias,6,genericRoutes);
 
       await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
       await tab();
@@ -1751,11 +1776,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
           '/ui/button-group':['Operations Toolbar'],
           '/ui/toggle-group':['Field Controls Lab'],
           '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
+          '/ui/slider':['Resonance Range Lab','Vercel Slider'],
           '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes five canonical usable routes and all six labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes six canonical usable routes and all seven labs');
 
       // A named Dossier search resolves to one existing route; the later
       // actual Dossier browser witness covers its mounted interaction.
@@ -1954,6 +1980,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
 
     await (await import('./dossier-tree-browser.mjs')).assertDossierTreeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Dossier Tree, trusted disclosure and manual selection, stable linked native hosts, continuous perimeter, 1440/320 hit targets, reduced and forced');
+
+    await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
