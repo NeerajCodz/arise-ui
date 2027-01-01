@@ -922,6 +922,92 @@ test('Resonance browser receipt rejects duplicate native fields, swapped bounds,
   ]) assert.throws(()=>assertResonanceReceipt(mutant,320,25,70),{code:'ERR_ASSERTION'});
 });
 
+test('Quantum forced radio verifies captured translucent system role over actual same-host backing', async () => {
+  const {verifyQuantumRadioState,verifyForcedQuantumRadioPixels,forcedQuantumRadioPoints}=await import('./quantum-radio-browser.mjs');
+  const black=[0,0,0,255],white=[255,255,255],ink=[0,204,255,255],nativeHighlight=[5,0,72,204];
+  // Native Chrome run 53083434985, actual 320px forced/reduced geometry and paints.
+  const system={ButtonText:black,CanvasText:black,Highlight:nativeHighlight,GrayText:[96,0,0,255]};
+  const state={
+    width:320,height:900,dpr:1,scrollWidth:305,orientation:'vertical',label:'quantum-gate preview choices',
+    required:'true',valid:true,data:{aperture:'option2'},forced:true,reduced:true,system,
+    keys:[['ArrowDown','r1-quantum-gate',true],['ArrowDown','r1-quantum-gate',true]],
+    rows:['option1','locked','option2'].map((value,i)=>{
+      const checked=i===2,disabled=i===1,y=513.59375+28*i;
+      return {id:['r1-quantum-gate','locked-quantum-gate','r2-quantum-gate'][i],role:'radio',type:'button',ref:'BUTTON',
+        value,checked:String(checked),state:checked?'checked':'unchecked',disabled,labelled:true,group:true,form:true,
+        focused:checked,focusVisible:checked,hit:true,same:true,box:[28,y,44,y+16],clip:'polygon(0 0)',cuts:[3,0,3,0],
+        ink,focusing:checked?'3px':'1px',ring:system[checked?'Highlight':disabled?'GrayText':'CanvasText'],
+        ringClip:'polygon(evenodd, 0 0)',ringContent:'""',ringPointer:'none',pending:false,
+        mark:checked?{box:[32,y+4,40,y+12],clip:'polygon(0 0)',paint:black,visible:'visible',hidden:'true'}:null,
+        proxy:{type:'radio',name:'aperture',required:true,disabled,checked,associated:true,hidden:'true'}};
+    }),
+  };
+  const expected={width:320,selected:'option2',focus:'option2',forced:true,reduced:true};
+  assert.doesNotThrow(()=>verifyQuantumRadioState(state,expected));
+  const g=forcedQuantumRadioPoints(state);
+  assert.deepEqual(g.points.slice(0,5),[
+    [[36,569],[36,570],[36,571]],[[43,577],[42,577],[41,577]],
+    [[36,585],[36,584],[36,583]],[[28,577],[29,577],[30,577]],
+    [[35,576],[36,576],[37,576],[35,577],[36,577],[37,577],[35,578],[36,578],[37,578]],
+  ]);
+  assert.deepEqual(g.legal,[[1,2],[0,1,2],[1,2],[0,1,2]],'geometry, not observed color, determines required rim pixels');
+  const composed=[55,51,109];
+  // First five sample groups are the exact captured A/quiet/A′ values.
+  // Extra no-spill guards are synthetic fixture controls; live Chrome must capture them.
+  const guards=g.points[5].map(()=>white);
+  const a=[[white,composed,composed],Array(3).fill(composed),[[205,204,218],composed,composed],
+    Array(3).fill(composed),Array(9).fill([0,0,0]),guards];
+  const quiet=g.points.map(group=>group.map(()=>white));
+  const hidden=structuredClone(state);hidden.rows[2].mark.visible='hidden';
+  const frames=[{before:state,after:state,pixels:a},{before:hidden,after:hidden,pixels:quiet},
+    {before:state,after:state,pixels:structuredClone(a)}];
+  assert.equal(verifyForcedQuantumRadioPixels(state,frames),9);
+  const normal=structuredClone(state);normal.forced=false;
+  normal.rows.forEach(row=>{row.ring=row.ink;if(row.mark)row.mark.paint=row.ink;});
+  assert.doesNotThrow(()=>verifyQuantumRadioState(normal,{...expected,forced:false}));
+  normal.rows[2].ring=[0,204,255,204];
+  assert.throws(()=>verifyQuantumRadioState(normal,{...expected,forced:false}),/opaque rest\/focus paint/);
+  for(const mutate of [
+    x=>{x.rows[2].ring=[5,0,73,204];},
+    x=>{x.rows[2].ring=[5,0,72,0];x.system.Highlight=[5,0,72,0];},
+    x=>{x.rows[0].ring=[0,0,0,204];x.system.CanvasText=[0,0,0,204];},
+  ]) {
+    const wrong=structuredClone(state);mutate(wrong);
+    assert.throws(()=>verifyQuantumRadioState(wrong,expected),{code:'ERR_ASSERTION'});
+  }
+  for(const mutate of [
+    f=>{f[0].after.rows[2].same=false;},
+    f=>{f[1].before.rows[2].box[0]+=1;},
+    f=>{f[1].pixels[0][1]=[24,24,24];},
+    f=>{for(const i of g.legal[0])f[0].pixels[0][i]=f[2].pixels[0][i]=white;},
+    f=>{f[0].pixels[4].splice(0,5,...Array(5).fill(white));f[2].pixels[4].splice(0,5,...Array(5).fill(white));},
+    f=>{f[2].pixels[2][1]=white;},
+    f=>{f[0].pixels[5][0]=f[2].pixels[5][0]=composed;},
+    f=>{f[0].pixels[1].pop();},
+  ]) {
+    const wrong=structuredClone(frames);mutate(wrong);
+    assert.throws(()=>verifyForcedQuantumRadioPixels(state,wrong),{code:'ERR_ASSERTION'});
+  }
+  // Alternate backing and valid native alpha are not tied to today's white palette.
+  const alternate=structuredClone(state);alternate.rows[2].ring=alternate.system.Highlight=[0,0,0,192];
+  const other=structuredClone(frames);other[0].before=other[0].after=other[2].before=other[2].after=alternate;
+  const quietState=structuredClone(alternate);quietState.rows[2].mark.visible='hidden';
+  other[1].before=other[1].after=quietState;
+  for(let e=0;e<4;e++)for(const i of g.legal[e]){
+    other[1].pixels[e][i]=[180,230,180];
+    other[0].pixels[e][i]=other[2].pixels[e][i]=[44,57,44];
+  }
+  assert.equal(verifyForcedQuantumRadioPixels(alternate,other),9);
+  // Predicted paint alone can exceed 3:1 while the actual pixel falls below it.
+  const borderline=structuredClone(state);borderline.rows[2].ring=borderline.system.Highlight=[148,148,148,255];
+  const weak=structuredClone(frames);weak[0].before=weak[0].after=weak[2].before=weak[2].after=borderline;
+  const weakQuiet=structuredClone(borderline);weakQuiet.rows[2].mark.visible='hidden';
+  weak[1].before=weak[1].after=weakQuiet;
+  for(let e=0;e<4;e++)for(const i of g.legal[e])
+    weak[0].pixels[e][i]=weak[2].pixels[e][i]=[149,149,149];
+  assert.throws(()=>verifyForcedQuantumRadioPixels(borderline,weak),/physical edge/);
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -1233,6 +1319,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
     const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
     await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
+    await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
