@@ -15,7 +15,10 @@ export const PopoverContent = React.forwardRef<React.ComponentRef<typeof Popover
     // Only the stock native host owns this decorative layer. Keep the
     // caller's Slot, raw HTML, retained Content and explicit motion intact.
     const callerMotion = Object.keys(style ?? {}).some(name => /^(animation|transition)/.test(name)) ||
-      className?.split(/\s+/).some(token => token.includes('after:') || token.includes('::after'));
+      className?.split(/\s+/).some(token =>
+        token.includes('after:') || token.includes('::after') ||
+        /(?:^|:)\[&(?:\[[^\]]*\]|[^"'[\]])*:after(?![\w-])[^\]]*\]:/i.test(token)
+      );
     const ownsEntry = !props.asChild && !props.forceMount && !props.dangerouslySetInnerHTML &&
       props.type !== 'unstyled' && uiType !== 'unstyled' && visualType !== 'unstyled' && !callerMotion;
     return (

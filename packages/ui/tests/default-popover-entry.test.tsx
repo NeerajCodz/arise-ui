@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import { compile, optimize } from '@tailwindcss/node';
-import { assertPopoverEntryTrace } from '../../../scripts/default-popover-entry-browser.mjs';
+import { assertPopoverEntryTrace, dispatchPopoverEntryKey } from '../../../scripts/default-popover-entry-browser.mjs';
 import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from '../../../src/ui/components/default/popover';
 
 type Specimen = React.ComponentPropsWithoutRef<typeof PopoverContent> & { effects?: string; animated?: boolean; uiType?: string; visualType?: string };
@@ -80,6 +80,31 @@ test('caller-owned native Popover paths retain the original single host without 
   assert.equal(host(html({}, false)), '', 'native ordinary close remains immediately unmounted in SSR');
 });
 
+test('legacy single-colon caller after selectors retain their native pseudo', async () => {
+  const primary = "[&:after]:content-['guest']";
+  const color = '[&:after]:bg-red-500';
+  const nested = "sm:[&[data-kind]:after]:content-['guest']";
+  for (const className of [primary + ' ' + color, nested]) {
+    const dialog = host(html({ className }));
+    assert.match(dialog, /^<div /);
+    assert.equal(attr(dialog, 'aria-label'), 'Popover specimen');
+    assert.equal(attr(dialog, marker), null, 'caller after pseudo must not acquire the owned entry paint');
+    assert.equal((attr(dialog, 'class') ?? '').replaceAll('&amp;', '&').replaceAll('&#x27;', "'").includes(className), true);
+  }
+  for (const className of ["before:content-['guest']", "[&:before]:content-['guest']", "[&[data-kind=':after']]:ring-1"]) {
+    assert.equal(attr(host(html({ className })), marker), 'on', 'unrelated before and attribute classes keep the stock entry');
+  }
+  const build = await compile('@import "tailwindcss";', {
+    base: fileURLToPath(new URL('../../../', import.meta.url)),
+    onDependency: () => undefined,
+  });
+  const result = optimize(build.build([primary, color, nested]), { minify: true }).code;
+  const rules = result.match(/[^{}]+:after\{[^{}]+\}/g) ?? [];
+  assert.equal(rules.filter(rule => /--tw-content:"guest";content:var\(--tw-content\)/.test(rule)).length, 2,
+    'real locked CSS emits both caller-owned single-colon pseudo contents');
+  assert.ok(rules.some(rule => /background-color:var\(--color-red-500\)/.test(rule)), 'native caller pseudo paint compiles');
+});
+
 test('compiled Default Popover entry keeps one transparent pseudo across Effects/media and changes only its transition', async () => {
   const cssRoot = new URL('../../../src/index.css', import.meta.url);
   const build = await compile(readFileSync(cssRoot, 'utf8'), {
@@ -101,6 +126,39 @@ test('compiled Default Popover entry keeps one transparent pseudo across Effects
   assert.doesNotMatch(gated[1], /content:|display:|visibility:|animation:|transform:|translate:/, 'media/FX may not recreate paint or modify native host geometry');
   const rules = result.match(/:where\(\[data-arise-default-popover-entry[^\{]+\{[^}]+\}/g) ?? [];
   assert.equal(rules.length, 3, 'one stable pseudo, only timing and the first starting opacity');
+});
+
+test('native Popover Enter uses actual CDP carriage-return input in gallery and installed consumers', async () => {
+  const channel = 'Input.dispatchKeyEvent';
+  const params = {key:'Enter',code:'Enter',windowsVirtualKeyCode:13,nativeVirtualKeyCode:13};
+  const expected = [
+    [channel,{type:'keyDown',...params,text:'\r',unmodifiedText:'\r'}],
+    [channel,{type:'keyUp',...params}],
+  ];
+  for (const installed of [false,true]) {
+    const packets: Array<[string, Record<string, unknown>]> = [];
+    const forwarded: Array<[string, string, number]> = [];
+    const send = async (command:string, event:Record<string, unknown>) => { packets.push([command,event]); };
+    const api = {
+      send,
+      ...(installed ? {key:async (key:string, code:string, number:number) => { forwarded.push([key,code,number]); }} : {}),
+    };
+    await dispatchPopoverEntryKey(api,'Enter','Enter',13);
+    assert.deepEqual(packets, expected, installed ? 'installed native Enter fidelity' : 'System native Enter fidelity');
+    assert.deepEqual(forwarded, [], 'Enter does not use the generic textless keyboard helper');
+    packets.length=0;
+    await dispatchPopoverEntryKey(api,'Tab','Tab',9);
+    await dispatchPopoverEntryKey(api,'Escape','Escape',27);
+    if (installed) {
+      assert.deepEqual(forwarded,[['Tab','Tab',9],['Escape','Escape',27]],'other keys still use the existing helper');
+      assert.deepEqual(packets,[]);
+    } else {
+      assert.deepEqual(packets.map(([command,event])=>[command,event.type,event.key,'text' in event,'unmodifiedText' in event]),[
+        [channel,'keyDown','Tab',false,false],[channel,'keyUp','Tab',false,false],
+        [channel,'keyDown','Escape',false,false],[channel,'keyUp','Escape',false,false],
+      ],'native Tab and Escape do not acquire a character event');
+    }
+  }
 });
 
 // Deliberate false receipts: a live host transition, wrong pseudo, stale

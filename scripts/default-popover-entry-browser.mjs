@@ -143,11 +143,15 @@ export function assertPopoverEntryTrace(before, after, expectsPulse) {
 const call = (fn,args=[]) => '('+fn.toString()+')('+args.map(v=>JSON.stringify(v)).join(',')+')';
 const observe = api => () => api.evaluate(call(popoverEntrySnapshot));
 const key = async (api,name,code,native) => {
-  if (api.key) return api.key(name,code,native);
+  if (api.key && name !== 'Enter') return api.key(name,code,native);
   const params = {key:name,code,windowsVirtualKeyCode:native,nativeVirtualKeyCode:native};
-  await api.send('Input.dispatchKeyEvent',{type:'keyDown',...params});
+  // Match native button activation: Enter keyDown needs the character event.
+  // Keep the existing trusted CDP path and do not attach text to keyUp.
+  const text = name === 'Enter' ? {text:'\r',unmodifiedText:'\r'} : {};
+  await api.send('Input.dispatchKeyEvent',{type:'keyDown',...params,...text});
   await api.send('Input.dispatchKeyEvent',{type:'keyUp',...params});
 };
+export { key as dispatchPopoverEntryKey };
 const waitQuiet = api => api.evaluate('new Promise(resolve => { const start=performance.now();const frame=()=>performance.now()-start>=220?resolve(true):requestAnimationFrame(frame);requestAnimationFrame(frame);})');
 const media = async (api,forced,reduced) => {
   if (api.setMedia) return api.setMedia(forced,reduced);
