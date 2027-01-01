@@ -90,11 +90,51 @@ test('physical native Holo oracle rejects missing low-contrast glyph, changed fi
   const fill=[0,200,255],ink=[10,14,20];
   const quiet=Array.from({length:40},()=>fill.slice());
   const natural=quiet.map((p,i)=>i<8?ink.slice():p.slice());
-  assert.equal(assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink).contrasting,8);
-  assert.throws(()=>assertHoloBadgeGlyphPixels(quiet,quiet,quiet,fill,ink),/physically contrasting/);
+  assert.equal(assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink,quiet).contrasting,8);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(quiet,quiet,quiet,fill,ink,quiet),/physically contrasting/);
   const weak=quiet.map((p,i)=>i<8?[3,145,195]:p.slice());
-  assert.throws(()=>assertHoloBadgeGlyphPixels(weak,quiet,structuredClone(weak),fill,ink),/physically contrasting|unrelated paint/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(weak,quiet,structuredClone(weak),fill,ink,quiet),/physically contrasting/);
   const dirty=structuredClone(quiet);dirty[39]=[33,88,133];
-  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,dirty,structuredClone(natural),fill,ink),/changed the opaque badge fill/);
-  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,quiet,fill,ink),/did not restore/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,dirty,structuredClone(natural),fill,ink,dirty),/changed the opaque badge fill/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,quiet,fill,ink,quiet),/did not restore/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,natural,fill,fill,quiet),/do not contrast/);
+});
+
+test('physical native Holo oracle accepts actual channel-dependent edge colors, not unrelated paint',async()=>{
+  const {assertHoloBadgeGlyphPixels}=await import('../../../../../scripts/holo-badge-solid-ink-browser.mjs');
+  const fill=[0,200,255],ink=[10,14,20];
+  const quiet=Array.from({length:40},()=>fill.slice());
+  // First twelve divergent LCD-edge RGB samples from the real 1440px
+  // System New badge on the opaque fill (normal PR CI). Five of these
+  // pixels physically meet 4.5:1. Fill-only padding is a unit fixture,
+  // not a substitute for the complete original browser crop.
+  const fringe=[[0,200,225],[3,72,34],[9,48,122],[0,194,218],[4,60,34],[9,66,166],
+    [0,182,188],[6,37,20],[7,118,218],[0,153,115],[7,112,210],[0,200,232]];
+  const natural=quiet.map((p,i)=>fringe[i]?.slice()??p.slice());
+  assert.equal(assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink,quiet).contrasting,5);
+  const outside=structuredClone(natural);outside[1]=[40,72,34];
+  assert.throws(()=>assertHoloBadgeGlyphPixels(outside,quiet,structuredClone(outside),fill,ink,quiet),/unrelated paint/);
+});
+
+test('physical native Holo oracle requires independent ink-only quiet, including same-gamut decoration',async()=>{
+  const {assertHoloBadgeGlyphPixels}=await import('../../../../../scripts/holo-badge-solid-ink-browser.mjs');
+  const fill=[0,200,255],ink=[10,14,20];
+  const quiet=Array.from({length:40},()=>fill.slice());
+  const natural=quiet.map((p,i)=>i<8?ink.slice():p.slice());
+  // An in-gamut decoration that disappears on whole-span hide but
+  // persists when only text fill is made transparent must still fail.
+  const decorated=structuredClone(quiet);decorated[1]=ink.slice();
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink,decorated),/ink-only quiet/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink,quiet.slice(1)),/ink-only quiet/);
+  assert.throws(()=>assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink),/ink-only quiet/);
+});
+
+test('physical native Holo oracle retains actual contrast on a forced system black/white pair',async()=>{
+  const {assertHoloBadgeGlyphPixels}=await import('../../../../../scripts/holo-badge-solid-ink-browser.mjs');
+  const fill=[255,255,255],ink=[0,0,0];
+  const quiet=Array.from({length:40},()=>fill.slice());
+  const natural=quiet.map((p,i)=>i<6?[12,45,80]:p.slice());
+  assert.equal(assertHoloBadgeGlyphPixels(natural,quiet,structuredClone(natural),fill,ink,quiet).contrasting,6);
+  const weak=quiet.map((p,i)=>i<8?[170,190,220]:p.slice());
+  assert.throws(()=>assertHoloBadgeGlyphPixels(weak,quiet,structuredClone(weak),fill,ink,quiet),/physically contrasting/);
 });

@@ -7,21 +7,26 @@ const label='[data-holo-badge-visible-label]';
 const paint=[0,200,255], ink=[10,14,20];
 const far=(a,b)=>Math.max(...a.map((value,index)=>Math.abs(value-b[index])));
 
-// The peer hides only the visibly mounted label. Every sampled pixel was
-// originally inside the same actual opaque fill, never the border or page.
-export function assertHoloBadgeGlyphPixels(natural, quiet, restored, fill, foreground) {
+// LCD text antialiasing can cover RGB subpixels independently. Each
+// channel still lies between the actual opaque backing and its ink endpoint
+// (the existing two-level pixel quantization allowance), not arbitrary paint.
+const endpointDelta=(pixel,backing,foreground)=>Math.max(0,...pixel.map((value,c)=>
+  Math.max(Math.min(backing[c],foreground[c])-value,value-Math.max(backing[c],foreground[c]))));
+
+// Every sampled pixel sits within the same actual opaque fill. Hiding the
+// whole label must agree exactly with hiding only the native text's fill,
+// so an in-gamut decoration cannot be admitted by the channel envelope alone.
+export function assertHoloBadgeGlyphPixels(natural, quiet, restored, fill, foreground, inkOnlyQuiet) {
   assert.ok(natural.length>=24&&natural.length===quiet.length,'native glyph crop is missing');
   assert.deepEqual(restored,natural,'native glyph paint did not restore');
+  assert.deepEqual(inkOnlyQuiet,quiet,'ink-only quiet differs from whole-label quiet: non-ink paint was hidden');
   assert.ok(relativePixelContrast(foreground,fill)>=4.5,'native stock ink and opaque fill do not contrast');
   assert.ok(quiet.every(pixel=>far(pixel,fill)<=2),'glyph-only hide changed the opaque badge fill');
-  const axis=foreground.map((value,index)=>value-fill[index]), energy=axis.reduce((sum,value)=>sum+value*value,0);
   let contrasting=0,maxContrast=1;
   for(let i=0;i<natural.length;i++){
     const pixel=natural[i];
     if(far(pixel,quiet[i])<=2)continue;
-    const coverage=pixel.reduce((sum,value,c)=>sum+(value-fill[c])*axis[c],0)/energy;
-    assert.ok(coverage>=-.04&&coverage<=1.05&&far(pixel,fill.map((value,c)=>value+coverage*axis[c]))<=8,
-      'unrelated paint changed inside the native glyph crop');
+    assert.ok(endpointDelta(pixel,quiet[i],foreground)<=2,'unrelated paint changed inside the native glyph crop');
     const contrast=relativePixelContrast(pixel,quiet[i]);
     if(contrast>=4.5)contrasting++;
     maxContrast=Math.max(maxContrast,contrast);
@@ -30,33 +35,35 @@ export function assertHoloBadgeGlyphPixels(natural, quiet, restored, fill, foreg
   return {contrasting,maxContrast};
 }
 
-// Only inspect residuals after the original strict acceptance throws.
-// This receipt reports the already-captured A/hidden/A′ pixels; it does not
-// ask the browser for another frame or admit a different blend model.
-function describeHoloBadgeGlyphFailure(selector,expected,normal,[x,y,w,h],natural,quiet,restored,fill,foreground) {
-  const axis=foreground.map((value,index)=>value-fill[index]);
-  const energy=axis.reduce((sum,value)=>sum+value*value,0);
+// Failure-only bounded receipt of already-captured RGB values. The diagnostics
+// never ask for extra frames, repaint the badge, or alter acceptance.
+function describeHoloBadgeGlyphFailure(selector,expected,normal,[x,y,w,h],natural,quiet,restored,fill,foreground,inkOnlyQuiet) {
   const samples=[];
-  let changed=0, outside=0, contrasting=0, restoredDrift=0, quietDelta=0, maxResidual=0;
+  let changed=0,outside=0,contrasting=0,restoredDrift=0,quietDelta=0,inkOnlyDrift=0,maxEndpointDelta=0;
   for(let i=0;i<natural.length;i++){
-    const pixel=natural[i], hidden=quiet[i], final=restored[i];
-    if(!hidden||!final)continue;
-    quietDelta=Math.max(quietDelta,far(hidden,fill));
-    if(far(pixel,final)>0)restoredDrift++;
-    if(far(pixel,hidden)<=2)continue;
-    changed++;
-    const projection=energy?pixel.reduce((sum,value,c)=>sum+(value-fill[c])*axis[c],0)/energy:null;
-    const residual=projection===null?null:far(pixel,fill.map((value,c)=>value+projection*axis[c]));
-    const contrast=relativePixelContrast(pixel,hidden);
-    if(contrast>=4.5)contrasting++;
-    if(residual!==null)maxResidual=Math.max(maxResidual,residual);
-    if(projection===null||projection<-.04||projection>1.05||residual>8){
-      outside++;
-      if(samples.length<12)samples.push({x:x+i%w,y:y+Math.floor(i/w),natural:pixel,hidden,restored:final,
-        projection,residual,contrast,channelCoverage:axis.map((value,c)=>value?(pixel[c]-fill[c])/value:null)});
+    const pixel=natural[i],hidden=quiet[i],final=restored[i],transparent=inkOnlyQuiet[i];
+    if(!hidden||!final||!transparent)continue;
+    const backingDelta=far(hidden,fill),restoreDelta=far(pixel,final),blankDelta=far(transparent,hidden);
+    quietDelta=Math.max(quietDelta,backingDelta);
+    if(restoreDelta>0)restoredDrift++;
+    if(blankDelta>0)inkOnlyDrift++;
+    const painted=far(pixel,hidden)>2;
+    const delta=painted?endpointDelta(pixel,hidden,foreground):0,contrast=relativePixelContrast(pixel,hidden);
+    if(painted){
+      changed++;
+      if(contrast>=4.5)contrasting++;
+      if(delta>2)outside++;
+      maxEndpointDelta=Math.max(maxEndpointDelta,delta);
+    }
+    if((delta>2||backingDelta>2||restoreDelta>0||blankDelta>0)&&samples.length<12){
+      samples.push({x:x+i%w,y:y+Math.floor(i/w),natural:pixel,hidden,transparent,restored:final,
+        endpointDelta:delta,contrast,channelCoverage:foreground.map((value,c)=>
+          value===hidden[c]?null:(pixel[c]-hidden[c])/(value-hidden[c]))});
     }
   }
-  return {selector,expected,normal,crop:[x,y,w,h],fill,foreground,changed,outside,contrasting,restoredDrift,quietDelta,maxResidual,samples};
+  return {selector,expected,normal,crop:[x,y,w,h],fill,foreground,changed,outside,contrasting,
+    restoredDrift,quietDelta,inkOnlyDrift,maxEndpointDelta,
+    lengths:[natural.length,quiet.length,restored.length,inkOnlyQuiet.length],samples};
 }
 
 function state(selector,labelSelector) {
@@ -83,7 +90,11 @@ function state(selector,labelSelector) {
   swatch.remove();
   const t=document.createRange();t.selectNodeContents(text);
   const glyph=t.getBoundingClientRect(),box=rect(host),target=document.elementFromPoint((box[0]+box[2])/2,(box[1]+box[3])/2);
-  const backing=rgba(s.backgroundColor),foreground=rgba(l.color);
+  const backing=rgba(s.backgroundColor),foreground=rgba(l.color),textFill=rgba(l.getPropertyValue('-webkit-text-fill-color'));
+  const glyphSource={plainText:text.childNodes.length===1&&text.firstChild.nodeType===Node.TEXT_NODE,
+    pseudos:['::before','::after'].map(pseudo=>getComputedStyle(text,pseudo).content),
+    shadow:l.textShadow,stroke:l.getPropertyValue('-webkit-text-stroke-width'),
+    opacity:l.opacity,filter:l.filter,blend:l.mixBlendMode};
   const ancestors=[];for(let node=host;node&&ancestors.length<20;node=node.parentElement){
     const c=getComputedStyle(node);
     ancestors.push([c.opacity,c.filter,c.mixBlendMode,c.visibility,c.transform]);
@@ -91,7 +102,7 @@ function state(selector,labelSelector) {
   return {host:id(host),text:id(text),tag:host.tagName,role:host.getAttribute('role'),kind:host.dataset.type,
     label:text.textContent,visibility:l.visibility,display:s.display,bgImage:s.backgroundImage,clip:s.clipPath,
     widths:['Top','Right','Bottom','Left'].map(edge=>s['border'+edge+'Width']),radius:s.borderTopLeftRadius,
-    box,glyph:[glyph.left,glyph.top,glyph.right,glyph.bottom],fill:backing,ink:foreground,system,ancestors,
+    box,glyph:[glyph.left,glyph.top,glyph.right,glyph.bottom],fill:backing,ink:foreground,textFill,glyphSource,system,ancestors,
     viewport:[innerWidth,innerHeight],width:document.documentElement.scrollWidth,dpr:devicePixelRatio,hit:!!target&&host.contains(target),
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     pending:host.getAnimations({subtree:true}).some(a=>a.pending||a.playState==='running'),ref:host.dataset.holoBadgeRef??null};
@@ -116,6 +127,15 @@ const setHidden=(selector,labelSelector,hidden)=>{
     if(text.style.getPropertyValue('visibility'))throw Error('unexpected caller-owned label visibility');
     text.style.setProperty('visibility','hidden','important');
   } else text.style.removeProperty('visibility');
+};
+const setInkTransparent=(selector,labelSelector,hidden)=>{
+  const text=document.querySelector(selector)?.querySelector(labelSelector);
+  if(!text)throw Error('actual Holo status label missing');
+  const property='-webkit-text-fill-color';
+  if(hidden){
+    if(text.style.getPropertyValue(property))throw Error('unexpected caller-owned label text fill');
+    text.style.setProperty(property,'transparent','important');
+  } else text.style.removeProperty(property);
 };
 const scrollSelector=selector=>{
   const host=document.querySelector(selector);
@@ -147,11 +167,18 @@ async function observe(api,selector,expected,forInstalled=false) {
     'Holo physical text proof requires unfiltered opaque capture context '+JSON.stringify(normal.ancestors));
   assert.deepEqual([normal.fill,normal.ink],expected.forced?normal.system:[[...paint,255],[...ink,255]],
     'actual native Holo scanline and private ink or forced system roles');
+  assert.deepEqual(normal.textFill,normal.ink,'native label physically uses its measured ink');
+  assert.equal(normal.glyphSource.plainText,true,'ink-only proof requires the actual plain text label');
+  assert.ok(normal.glyphSource.pseudos.every(content=>content==='none'||content==='normal'),
+    'ink-only proof must not include generated pseudo-content');
+  const {shadow,stroke,opacity,filter,blend}=normal.glyphSource;
+  assert.deepEqual([shadow,stroke,opacity,filter,blend],['none','0px','1','none','normal'],
+    'ink-only proof requires unfiltered, unadorned native text');
   const [l,t,r,b]=normal.glyph,x=Math.floor(l),y=Math.floor(t),w=Math.ceil(r)-x,h=Math.ceil(b)-y;
   assert.ok(w>0&&h>0&&x>normal.box[0]+1&&x+w<normal.box[2]-1&&y>normal.box[1]+1&&y+h<normal.box[3]-1,
     'native label crop must sit within the opaque badge, not cross its border '+JSON.stringify(normal));
-  const shot=async(visibility)=>{
-    const expectedState={...normal,visibility};
+  const shot=async(visibility,textFill=normal.textFill)=>{
+    const expectedState={...normal,visibility,textFill};
     assert.deepEqual(await evaluate(expression),expectedState,'badge host or layout changed before actual glyph capture');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data);
@@ -159,18 +186,28 @@ async function observe(api,selector,expected,forInstalled=false) {
     return evaluate('('+extractPng.toString()+')('+JSON.stringify(data)+','+JSON.stringify(normal.viewport)+','+JSON.stringify([x,y,w,h])+')');
   };
   const a=await shot('visible');
-  let quiet;
+  let inkOnlyQuiet,quiet;
+  await evaluate('('+setInkTransparent.toString()+')('+args+',true)');
+  try {
+    await (settle?.()??evaluate(raf));
+    // The same visible label remains positioned and hittable. Only its
+    // actual text-fill becomes transparent; no ancestor/fill/layout change.
+    inkOnlyQuiet=await shot('visible',[0,0,0,0]);
+  } finally {
+    await evaluate('('+setInkTransparent.toString()+')('+args+',false)');
+    await (settle?.()??evaluate(raf));
+  }
   await evaluate('('+setHidden.toString()+')('+args+',true)');
   try {await (settle?.()??evaluate(raf));quiet=await shot('hidden');}
   finally {await evaluate('('+setHidden.toString()+')('+args+',false)');await (settle?.()??evaluate(raf));}
   const restored=await shot('visible');
   const fill=normal.fill.slice(0,3), foreground=normal.ink.slice(0,3);
   try {
-    return assertHoloBadgeGlyphPixels(a,quiet,restored,fill,foreground);
+    return assertHoloBadgeGlyphPixels(a,quiet,restored,fill,foreground,inkOnlyQuiet);
   } catch(error) {
     try {
       console.error('Holo Badge glyph failure: '+JSON.stringify(describeHoloBadgeGlyphFailure(
-        selector,expected,normal,[x,y,w,h],a,quiet,restored,fill,foreground)));
+        selector,expected,normal,[x,y,w,h],a,quiet,restored,fill,foreground,inkOnlyQuiet)));
     } catch {}
     throw error;
   }
@@ -195,7 +232,7 @@ async function run(api,selector,installed) {
 }
 export async function assertGalleryHoloSolidBadge(api){
   const receipts=await run(api,galleryBadge,false);
-  console.log('PASS: actual Holo Frame stock solid Badge native ink, opaque cyan, glyph-only A/hidden/A′, 1440/320 reduced and forced '+JSON.stringify(receipts));
+  console.log('PASS: actual Holo Frame stock solid Badge native ink, opaque cyan, ink-only and whole-label quiet A/hidden/A′, 1440/320 reduced and forced '+JSON.stringify(receipts));
 }
 
 const callerCss=()=>['consumer-holo-badge-class','consumer-holo-badge-inline'].map(id=>{
