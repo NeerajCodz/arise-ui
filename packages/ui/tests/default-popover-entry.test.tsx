@@ -137,7 +137,7 @@ test('Default Popover distinguishes host after from descendant paint and selecto
     onDependency: () => undefined,
   });
   const result = optimize(build.build([ancestor, nestedAncestor, escaped, stacked, child]), { minify: true }).code;
-  const rules = result.match(/[^{}]+:after\{[^{}]+\}/g) ?? [];
+  const rules: string[] = result.match(/[^{}]+:after\{[^{}]+\}/g) ?? [];
   for (const text of ['ancestor-ink', 'escaped-ink', 'stacked-ink', 'child-ink']) {
     assert.ok(rules.some(rule => rule.includes('content:var(--tw-content)') && rule.includes('--tw-content:"' + text + '"')), text);
   }
