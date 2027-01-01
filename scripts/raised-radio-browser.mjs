@@ -67,10 +67,12 @@ function readRaised(formSelector,ids,install=false) {
     form:[...new FormData(form)],valid:form.checkValidity(),system,rows,keys:held?.keys??[]};
 }
 
-function probesFor(row){
+export function probesFor(row){
   const [l,t,r,b]=row.box,[x,y]=center(row.box),p=(x,y)=>[Math.floor(x),Math.floor(y)];
   return {edges:[p(l+1,y),p(x,t+1),p(r-1,y),p(x,b-1)],
-    adjacent:[p(l-1,y),p(x,t-1),p(r,y),p(x,b)],
+    // Right/bottom start at the first whole exterior pixel cell, not a
+    // fractional cell that still intersects the native host's rim.
+    adjacent:[p(l-1,y),p(x,t-1),p(Math.ceil(r),y),p(x,Math.ceil(b))],
     quiet:[p(l-6,y),p(l-7,y),p(l-5,y)],gap:[p(l-1,y),p(l-2,y)],
     focus:[p(l-3,y),p(l-4,y)],mark:[p(x,y)],face:[p(x+6,y)]};
 }

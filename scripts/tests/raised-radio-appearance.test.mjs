@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertRaisedRadioPaint, assertRaisedPress, assertRaisedRadioPaintWithRimReceipt } from '../raised-radio-browser.mjs';
+import { assertRaisedRadioPaint, assertRaisedPress, assertRaisedRadioPaintWithRimReceipt, probesFor } from '../raised-radio-browser.mjs';
 
 const blue=[6,182,212,255],grey=[100,116,139,255],rim=[148,163,184,255],cyanRim=[8,145,178,255];
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
@@ -86,4 +86,39 @@ test('Raised failure-only rim receipt preserves the original assertion and origi
   const bad=fixture();bad.s.rows[0].same=false;
   assert.throws(()=>assertRaisedRadioPaintWithRimReceipt(bad.s,bad.pixels,bad.settings,copy(bad.s),requests,line=>logs.push(line)),/native host/);
   assert.equal(logs.length,1,'other strict assertions do not produce a rim failure receipt');
+});
+
+test('Raised rim backing samples use the closest fully exterior pixel cells without changing rim or focus probes',()=>{
+  // The first two are the actual failed reduced-primary 320px native boxes.
+  // Their old bottom samples overlapped the host by 0.59375px and read rim ink.
+  for(const [box,expectedAdjacent] of [
+    [[28,483.59375,48,503.59375],[[27,493],[38,482],[48,493],[38,504]]],
+    [[28,539.59375,48,559.59375],[[27,549],[38,538],[48,549],[38,560]]],
+    [[40.25,90.5,60.25,110.5],[[39,100],[50,89],[61,100],[50,111]]],
+    [[40,90,60,110],[[39,100],[50,89],[60,100],[50,110]]],
+  ]){
+    const [l,t,r,b]=box,x=(l+r)/2,y=(t+b)/2,p=(x,y)=>[Math.floor(x),Math.floor(y)];
+    const actual=probesFor({box});
+    assert.deepEqual(actual.adjacent,expectedAdjacent,'nearest fully exterior adjacent backing on all four sides');
+    for(const [k,point] of actual.adjacent.entries()){
+      const axis=k%2,v=point[axis],low=box[axis],high=box[axis+2];
+      assert.equal(Math.max(0,Math.min(high,v+1)-Math.max(low,v)),0,'backing cell never overlaps host');
+    }
+    assert.deepEqual({...actual,adjacent:undefined},{edges:[p(l+1,y),p(x,t+1),p(r-1,y),p(x,b-1)],
+      adjacent:undefined,quiet:[p(l-6,y),p(l-7,y),p(l-5,y)],gap:[p(l-1,y),p(l-2,y)],
+      focus:[p(l-3,y),p(l-4,y)],mark:[p(x,y)],face:[p(x+6,y)]},'all original rim, focus, mark and quiet coordinates unchanged');
+  }
+  // Synthetic adversarial receipts still exercise the same unchanged strict oracle;
+  // no corrected real exterior RGB is known from the previous failed PNG.
+  for(const [mutate,message] of [
+    [f=>f.pixels[0].edges.pop(),/four actual native rim strokes/],
+    [f=>{f.pixels[0].edges[0]=back;},/four actual native rim strokes/],
+    [f=>{f.pixels[0].adjacent[3]=cyanRim;},/actual rim\/backing contrast/],
+  ]){
+    const f=fixture({width:320,variant:'primary',selected:'option2',reduced:true});
+    f.s.rows[0].box=[28,483.59375,48,503.59375];
+    f.s.rows[2].box=[28,539.59375,48,559.59375];f.s.rows[2].markBox=[33,544.59375,43,554.59375];
+    mutate(f);
+    assert.throws(()=>assertRaisedRadioPaint(f.s,f.pixels,f.settings,copy(f.s)),message);
+  }
 });
