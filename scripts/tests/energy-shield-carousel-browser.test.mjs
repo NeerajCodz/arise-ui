@@ -648,32 +648,53 @@ test('fresh Energy Shield failure evidence distinguishes pixel drift, actual con
 // original strict pixel oracle; this is test-only modeled paint, not Chrome.
 const singleOuterRing='polygon(evenodd, 0px 0px, 100% 0px, 100% 100%, 0px 100%, 0px 0px, '+shape.ring.slice(shape.ring.indexOf('calc(5% + 1px)')) ;
 test('single-outer Energy Shield treatment changes only the pseudo outer geometry, with matched insertion and cleanup',async()=>{
-  for(const kind of ['control','treatment','wrong-inner','wrong-parent','wrong-hit','remounted','capture-error']){
-    const mode=kind==='control'?'control':'treatment',selector='#native-energy-previous',box={left:16,top:432,width:32,height:32};
+  for(const kind of ['control','treatment','wrong-inner','wrong-parent','wrong-hit','remounted','capture-error',
+    'position-control','position-treatment','position-wrong-top','position-wrong-bounds','position-wrong-parent',
+    'position-still-translated','position-nonstock']){
+    const positionExperiment=kind.startsWith('position-'),mode=kind==='control'||kind==='position-control'?'control':'treatment';
+    const selector='#native-energy-previous',box={left:16,top:positionExperiment?432.125:432,width:32,height:positionExperiment?36:32};
+    const stock=positionExperiment?{...shape,height:36}:shape;
     const viewport=[320,900],ink=[80,180,255,255],probes=energyShieldRingProbes(box,1);
     const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
     const natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
     const edge=probes.findIndex(p=>p.painted),drift=natural.map((row,i)=>i===edge?row.map(()=>[79,179,254]):row);
     const marker='data-arise-energy-carousel-fresh-probe',outerMarker=marker+'-outer',styles=new Map(),win={},attrs=new Set(),frames=[],actions=[];
+    const parent={tagName:'DIV',id:'native-energy-root',getBoundingClientRect:()=>({left:64,top:412.125,right:241,bottom:488.125})};
+    const replacementParent={...parent};
     class NativeButton {
       tagName='BUTTON';type='button';name='';value='';disabled=false;tabIndex=0;form=null;labels=[];isConnected=true;
+      classList={contains:token=>kind!=='position-nonstock'&&['top-1/2','-translate-y-1/2'].includes(token)};
+      get offsetParent(){return kind==='position-wrong-parent'&&styles.has(outerMarker)?replacementParent:parent;}
       getAttribute(name){return name==='aria-label'?'Previous':null;}
       hasAttribute(key){return attrs.has(key);}setAttribute(key){attrs.add(key);}removeAttribute(key){attrs.delete(key);}
-      getBoundingClientRect(){return {left:16,top:432,right:48,bottom:464};}
+      getBoundingClientRect(){
+        const delta=kind==='position-wrong-bounds'&&styles.has(outerMarker) ? .125 : 0;
+        return {left:box.left,top:box.top+delta,right:box.left+box.width,bottom:box.top+box.height+delta};
+      }
       getAnimations(){return [];}contains(node){return node===this;}
     }
     const button=new NativeButton(),replacement=new NativeButton();let current=button,cycled=false;
-    const css=(el,pseudo)=>{assert.equal(el,current);assert.equal(pseudo,'::before');return {visibility:'visible',pointerEvents:'none'};};
+    const css=(el,pseudo)=>{
+      assert.equal(el,current);
+      if(pseudo==='::before')return {visibility:'visible',pointerEvents:'none'};
+      assert.equal(positionExperiment,true);assert.equal(pseudo,undefined);
+      const treated=styles.has(outerMarker)&&mode==='treatment';
+      return {position:'absolute',top:treated?(kind==='position-wrong-top'?'20.125px':'20px'):'38px',
+        translate:treated&&kind!=='position-still-translated'?'none':'0px -50%',transform:'none'};
+    };
     const doc={querySelector:s=>{assert.equal(s,selector);return current;},getElementById:id=>styles.get(id),
       createElement:()=>({remove(){styles.delete(this.id);}}),
       elementFromPoint:(x,y)=>{
         if(kind==='wrong-hit'&&styles.has(outerMarker))return null;
-        return x===32&&y===448?current:null;
+        const rect=current.getBoundingClientRect();
+        return x===(rect.left+rect.right)/2&&y===(rect.top+rect.bottom)/2?current:null;
       },
       head:{append(style){
         if(style.id===outerMarker){
           const outer=mode==='control'?'var(--_cyber-ring-outer)':'0 0, 100% 0, 100% 100%, 0 100%, 0 0';
-          assert.equal(style.textContent,'['+outerMarker+']::before { clip-path: polygon(evenodd, '+outer+', var(--_cyber-ring-inner)) !important; }');
+          const positioning=positionExperiment?' ['+outerMarker+'] { top: '+(mode==='control'?'50%':'calc(50% - 18px)')+
+            ' !important; translate: '+(mode==='control'?'0px -50%':'none')+' !important; }':'';
+          assert.equal(style.textContent,'['+outerMarker+']::before { clip-path: polygon(evenodd, '+outer+', var(--_cyber-ring-inner)) !important; }'+positioning);
         }else{
           assert.equal(style.id,marker);assert.equal(style.textContent,'['+marker+']::before { background-color: transparent !important; }');
           cycled=true;
@@ -681,16 +702,17 @@ test('single-outer Energy Shield treatment changes only the pseudo outer geometr
         styles.set(style.id,style);
         if(kind==='remounted'&&style.id===outerMarker){button.isConnected=false;current=replacement;}
       }}};
-    const baseState={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
+    const baseState={box,viewport,dpr:1,ink,forced:false,focus:false,control:stock};
     const baseTiming={scroll:[0,13210],fill:'rgb(30, 41, 59)',ink:'rgb(80, 180, 255)',opacity:['1','1'],animations:[]};
     const host={origin:20,preferences:[false,false],button:['BUTTON','button',null,'Previous',false,false,false,'previous','default','Previous']};
-    const result=captureEnergyShieldFreshCycle({selector,focused:false,method:'transparent',outerClip:mode,previousOrigin:10,
+    const result=captureEnergyShieldFreshCycle({selector,focused:false,method:'transparent',outerClip:mode,positionExperiment,previousOrigin:10,
       settle:async()=>{},reportFailure:()=>assert.fail('no precondition report expected'),
       evaluate:async exp=>{
         if(exp.startsWith('(async function waitEnergyShieldFreshNativeAnimations'))return Function('document','return '+exp)(doc);
         if(exp.startsWith('(function energyShieldOuterClipAction')){
-          const op=/(,"(start|inspect|finish)","(?:control|treatment)"\))$/.exec(exp)[2];
-          actions.push('outer:'+op);
+          const ending=/(,"(start|inspect|finish)","(?:control|treatment)"(,true)?\))$/.exec(exp);
+          assert.equal(!!ending[3],positionExperiment,'only opted-in installed diagnostic arms change position');
+          const op=ending[2];actions.push('outer:'+op);
           return Function('window','document','getComputedStyle','HTMLButtonElement','return '+exp)(win,doc,css,NativeButton);
         }
         if(exp.startsWith('(function energyShieldVisibilityAction')){
@@ -722,21 +744,33 @@ test('single-outer Energy Shield treatment changes only the pseudo outer geometr
         frames.push(styles.has(marker)?quiet:cycled&&mode==='control'?drift:natural);
         return {data:String(frames.length-1)};
       }});
-    if(['control','treatment'].includes(kind)){
+    const success=['control','treatment','position-control','position-treatment'].includes(kind);
+    if(success){
       const receipt=await result;
       assert.equal(receipt.outerClip.mode,mode);
-      assert.equal(receipt.outerClip.originalRing,shape.ring);
+      assert.equal(receipt.outerClip.originalRing,stock.ring);
       assert.deepEqual(receipt.outerClip.native.hit,[true,false,false,false,false]);
-      assert.equal(receipt.start.control.clipPath,shape.clipPath);
-      assert.equal(receipt.start.control.ring,mode==='control'?shape.ring:singleOuterRing);
+      assert.equal(receipt.start.control.clipPath,stock.clipPath);
+      assert.equal(receipt.start.control.ring,mode==='control'?stock.ring:singleOuterRing);
       assert.equal(receipt.oracleError,mode==='control'?'actual Energy Shield natural ring restores pixel-for-pixel':null);
       assert.equal(frames.length,4);
+      if(positionExperiment){
+        const {before,after}=receipt.outerClip.position;
+        assert.deepEqual(before.bounds,after.bounds);
+        assert.deepEqual([before.top,before.translate,after.top,after.translate],
+          ['38px','0px -50%',mode==='control'?'38px':'20px',mode==='control'?'0px -50%':'none']);
+      }else assert.equal(receipt.outerClip.position,undefined);
     }else await assert.rejects(result,{
       'wrong-inner':/exact original resolved inner contour/,'wrong-parent':/only the outer pseudo clipping contour/,
       'wrong-hit':/native hit and input semantics/,'remounted':/native owner changed/,'capture-error':/actual masked capture failed/,
+      'position-wrong-top':/actual used layout offset/,'position-wrong-bounds':/exact native bbox/,
+      'position-wrong-parent':/native owner changed/,'position-still-translated':/only matched percent translation is removed/,
+      'position-nonstock':/actual stock top-half percent translate/,
     }[kind]);
-    assert.equal(actions[0],'outer:start');assert.equal(actions.at(-1),'outer:finish');
-    if(!['control','treatment','capture-error'].includes(kind))assert.equal(frames.length,0,'invalid intervention rejected before any paint');
+    assert.equal(actions[0],'outer:start');
+    if(kind==='position-nonstock')assert.equal(actions.length,1,'reject unverified stock positioning before installing a rule');
+    else assert.equal(actions.at(-1),'outer:finish');
+    if(!success&&kind!=='capture-error')assert.equal(frames.length,0,'invalid intervention rejected before any paint');
     assert.deepEqual([...styles],[]);assert.deepEqual([...attrs],[]);assert.deepEqual(Object.keys(win),[]);
   }
 });
@@ -779,6 +813,60 @@ test('single-outer causal verdict requires a reproducing matched control, exact 
     assert.equal(verdict.verdict,'inconclusive');assert.equal(verdict.originalReleaseAccepted,false);}
   assert.throws(()=>describeEnergyShieldOuterClipExperiment(a,v,{...treated,host:{...treated.host,origin:3}}),/three distinct native documents/);
   assert.throws(()=>describeEnergyShieldOuterClipExperiment(a,v,{...treated,method:'visibility'}));
+});
+
+test('installed compound causal verdict requires exact used positioning and reports actual cross-arm quiet RGB drift',()=>{
+  const box={left:16,top:432.125,width:32,height:36},ink=[80,180,255,255],probes=energyShieldRingProbes(box,1);
+  const stock={...shape,height:36};
+  const quiet=probes.map(p=>p.points.map(()=>[25,30,40])),natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+  const edge=probes.findIndex(p=>p.painted),guard=probes.findIndex(p=>!p.painted),drift=structuredClone(natural);
+  drift[edge]=drift[edge].map(()=>[79,179,254]);
+  const fail='actual Energy Shield natural ring restores pixel-for-pixel';
+  const native={tag:'BUTTON',pseudoPointer:'none',hit:[true,false,false,false,false],role:null};
+  const position={bounds:[16,432.125,48,468.125],parent:['DIV','native-energy-root',[64,412.125,241,488.125]],
+    position:'absolute',top:'38px',translate:'0px -50%',transform:'none',stockUtilities:[true,true]};
+  const a={method:'transparent',previousOrigin:1,host:{origin:2,preferences:[false,false]},start:{ink,box,control:stock},
+    probes,natural,quiet,restored:drift,oracleError:fail,timing:{scroll:[0,10],animations:[]},
+    outerClip:{mode:'control',originalRing:stock.ring,native,position:{before:position,after:position}}};
+  const {outerClip,...rest}=a,v={...rest,method:'visibility',previousOrigin:2,host:{...a.host,origin:3}};
+  const t={...a,previousOrigin:3,host:{...a.host,origin:4},start:{...a.start,control:{...stock,ring:singleOuterRing}},
+    restored:natural,oracleError:null,outerClip:{...a.outerClip,mode:'treatment',
+      position:{before:position,after:{...position,top:'20px',translate:'none'}}}};
+  const result=describeEnergyShieldOuterClipExperiment(a,v,t,true);
+  assert.equal(result.verdict,'combined-outer-and-stock-offset-supported');
+  assert.equal(result.originalReleaseAccepted,false);
+  assert.deepEqual(result.installedPosition.treatment.after.bounds,position.bounds);
+  assert.equal(result.quietEvidence.differing,0);
+  assert.equal(describeEnergyShieldOuterClipExperiment(a,v,{...t,restored:drift,oracleError:fail},true).verdict,
+    'combined-outer-and-stock-offset-not-sufficient');
+  const dirty=structuredClone(quiet);
+  dirty[guard][0]=[24,30,43];dirty[edge][0]=[25,32,39];
+  const mismatch=describeEnergyShieldOuterClipExperiment(a,v,{...t,quiet:dirty},true);
+  assert.equal(mismatch.verdict,'inconclusive');assert.equal(mismatch.quiet,false);
+  assert.equal(mismatch.quietEvidence.differing,2);assert.equal(mismatch.quietEvidence.differingGuard,1);
+  assert.deepEqual(mismatch.quietEvidence.firstGuardDifferences[0].point,probes[guard].points[0]);
+  assert.deepEqual([mismatch.quietEvidence.firstGuardDifferences[0].before,mismatch.quietEvidence.firstGuardDifferences[0].after,
+    mismatch.quietEvidence.firstGuardDifferences[0].delta,mismatch.quietEvidence.maxGuardDelta],
+    [[25,30,40],[24,30,43],[-1,0,3],3]);
+  const changedEdge=mismatch.quietEvidence.firstDifferences.find(row=>!row.guard);
+  assert.deepEqual([changedEdge.point,changedEdge.before,changedEdge.after,changedEdge.delta],
+    [probes[edge].points[0],[25,30,40],[25,32,39],[0,2,-1]]);
+  for(const mutate of [
+    pair=>delete pair[0].outerClip.position,pair=>delete pair[1].outerClip.position,
+    pair=>{delete pair[0].outerClip.position;delete pair[1].outerClip.position;},
+    pair=>{pair[1].outerClip.position.after.top='20.125px';},
+    pair=>{pair[1].outerClip.position.after.translate='0px -50%';},
+    pair=>{pair[1].outerClip.position.after.bounds[1]+=.125;},
+    pair=>{pair[1].outerClip.position.after.parent[2][1]+=.125;},
+    pair=>{pair[1].outerClip.position.after.transform='matrix(1,0,0,1,0,0)';},
+    pair=>{pair[1].outerClip.position.before.top='38.125px';},
+  ]){
+    const pair=[structuredClone(a),structuredClone(t)];mutate(pair);
+    const invalid=describeEnergyShieldOuterClipExperiment(pair[0],v,pair[1],true);
+    assert.equal(invalid.verdict,'inconclusive');assert.equal(invalid.originalReleaseAccepted,false);
+  }
+  const moved=describeEnergyShieldOuterClipExperiment(a,v,{...t,start:{...t.start,box:{...box,left:16.125}}},true);
+  assert.equal(moved.geometry,false);assert.equal(moved.quietEvidence,null,'never compare quiet RGB across different physical coordinates');
 });
 
 test('fresh Energy Shield replay occurs only after exact original failing witness and can never accept it',async t=>{
@@ -856,4 +944,45 @@ test('controlled single-outer experiment only runs after reproducing strict orig
   assert.equal(messages.filter(line=>line.includes('single-outer clip experiment inconclusive:')).length,2);
   assert.ok(messages.some(line=>/single-outer clip experiment unavailable: .*replay budget elapsed/.test(line)));
   assert.ok(messages.some(line=>line.endsWith('treatment native frame unavailable')));
+});
+
+test('installed-only positioning arms stay inside the matched three-replay budget and original error',async t=>{
+  const output=t.mock.method(console,'error',()=>{});
+  for(const kind of ['supported','missing-position-control','budget','geometry-mismatch']){
+    const original=Error('unchanged original installed strict error'),calls=[];let origin=1,clock=0,reloads=0;
+    const box={left:16,top:432.125,width:32,height:36},ink=[80,180,255,255],probes=energyShieldRingProbes(box,1),stock={...shape,height:36};
+    const quiet=probes.map(p=>p.points.map(()=>[25,30,40])),natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+    const drift=structuredClone(natural),edge=probes.findIndex(p=>p.painted);drift[edge]=drift[edge].map(()=>[79,179,254]);
+    const native={tag:'BUTTON',pseudoPointer:'none',hit:[true,false,false,false,false]};
+    const position={bounds:[16,432.125,48,468.125],parent:['DIV','root',[64,412.125,241,488.125]],
+      position:'absolute',top:'38px',translate:'0px -50%',transform:'none',stockUtilities:[true,true]};
+    const fail='actual Energy Shield natural ring restores pixel-for-pixel';
+    await assert.rejects(compareEnergyShieldAfterOriginalFailure(async mode=>{
+      if(!mode.fresh){calls.push('original');mode.originalRestoreError(original);throw original;}
+      const {method,previousOrigin,outerClip,positionExperiment}=mode.fresh;
+      assert.equal(!!positionExperiment,!!outerClip,'untouched visibility never receives a position override');
+      calls.push(outerClip??method);
+      const treated=outerClip==='treatment';
+      const receipt=outerClip?{mode:outerClip,originalRing:stock.ring,native,
+        ...(kind==='missing-position-control'&&outerClip==='control'?{}:{position:{before:position,
+          after:treated?{...position,top:'20px',translate:'none'}:position}})}:null;
+      return {method,previousOrigin,host:{origin,preferences:[false,false]},start:{ink,box:
+        kind==='geometry-mismatch'&&method==='visibility'?{...box,left:16.125}:box,control:treated?{...stock,ring:singleOuterRing}:stock},
+        timing:{scroll:[0,10],animations:[]},probes,natural,quiet,restored:treated?natural:drift,oracleError:treated?null:fail,
+        ...(receipt?{outerClip:receipt}:{})};
+    },{
+      evaluate:async()=>origin,viewport:async()=>{calls.push('viewport');},
+      reload:async()=>{calls.push('reload');origin++;reloads++;if(kind==='budget'&&reloads===3)clock=30_000;},
+      now:()=>clock,installedPositionExperiment:true,
+    }),error=>error===original);
+    const first=['original','viewport','reload','control','viewport','reload','visibility'];
+    const rest=['missing-position-control','geometry-mismatch'].includes(kind)?[]:
+      kind==='budget'?['viewport','reload']:['viewport','reload','treatment'];
+    assert.deepEqual(calls,[...first,...rest],kind);
+  }
+  const messages=output.mock.calls.map(row=>row.arguments[0]);
+  assert.ok(messages.some(line=>line.includes('matched-no-op-outer-and-stock-position-control')));
+  assert.ok(messages.some(line=>line.includes('"verdict":"combined-outer-and-stock-offset-supported"')));
+  assert.ok(messages.some(line=>line.includes('comparison replay budget elapsed')));
+  assert.equal(messages.filter(line=>line.includes('single-outer clip experiment inconclusive:')).length,2);
 });

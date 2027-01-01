@@ -317,7 +317,7 @@ async function waitEnergyShieldFreshNativeAnimations(selector){
 // Controlled failure-only experiment: identical scoped rule insertion for
 // both arms. Only the pseudo's outer contour changes; the native pointed
 // host still clips its descendants and owns all pointer/input semantics.
-function energyShieldOuterClipAction(selector,key,action,mode){
+function energyShieldOuterClipAction(selector,key,action,mode,positionExperiment=false){
   const host=document.querySelector(selector),entry=window[key];
   const snapshot=()=>{
     const {left,top,right,bottom}=host.getBoundingClientRect();
@@ -330,6 +330,14 @@ function energyShieldOuterClipAction(selector,key,action,mode){
       hit:[hit((left+right)/2,(top+bottom)/2),hit(left+.5,top+.5),hit(right-.5,top+.5),
         hit(right-.5,bottom-.5),hit(left+.5,bottom-.5)]};
   };
+  const positionSnapshot=()=>{
+    const css=getComputedStyle(host),parent=host.offsetParent;
+    if(!parent)throw Error('Energy Shield installed position experiment has no offset parent');
+    const bounds=node=>{const {left,top,right,bottom}=node.getBoundingClientRect();return [left,top,right,bottom];};
+    return {bounds:bounds(host),parent:[parent.tagName,parent.id,bounds(parent)],
+      position:css.position,top:css.top,translate:css.translate,transform:css.transform,
+      stockUtilities:['top-1/2','-translate-y-1/2'].map(token=>host.classList.contains(token))};
+  };
   if(action==='start'){
     if(!(host instanceof HTMLButtonElement)||!host.isConnected||key in window||host.hasAttribute(key)||document.getElementById(key))
       throw Error('Energy Shield outer clip experiment collision or missing native host');
@@ -338,18 +346,50 @@ function energyShieldOuterClipAction(selector,key,action,mode){
     style.id=key;
     const outer=mode==='control'?'var(--_cyber-ring-outer)':'0 0, 100% 0, 100% 100%, 0 100%, 0 0';
     style.textContent='['+key+']::before { clip-path: polygon(evenodd, '+outer+', var(--_cyber-ring-inner)) !important; }';
-    window[key]={host,style,mode};host.setAttribute(key,'');
+    const position=positionExperiment?positionSnapshot():null;
+    if(positionExperiment){
+      const height=position.bounds[3]-position.bounds[1];
+      if(position.position!=='absolute'||position.translate!=='0px -50%'||position.transform!=='none'||
+        !position.stockUtilities.every(Boolean)||!/^\d+(?:\.\d+)?px$/.test(position.top)||!Number.isFinite(height)||height<=0)
+        throw Error('Energy Shield installed experiment requires the actual stock top-half percent translate');
+      // Equivalent used position: translateY(-50%) resolves against the
+      // measured own height. Matched control repeats the existing utilities,
+      // while treatment moves that same offset into top. Native layout is
+      // independently re-read and must stay pixel-coordinate exact.
+      const top=mode==='control'?'50%':'calc(50% - '+height/2+'px)';
+      const translate=mode==='control'?'0px -50%':'none';
+      style.textContent+=' ['+key+'] { top: '+top+' !important; translate: '+translate+' !important; }';
+    }
+    window[key]={host,style,mode,positionExperiment,parent:positionExperiment?host.offsetParent:null};host.setAttribute(key,'');
     try {document.head.append(style);}
     catch(error){style.remove();host.removeAttribute(key);delete window[key];throw error;}
-    return before;
+    return positionExperiment?{native:before,position}:before;
   }
   if(action==='finish'){
     if(entry){entry.style.remove();entry.host.removeAttribute(key);delete window[key];}
     return;
   }
-  if(!entry||entry.host!==host||!host.isConnected||entry.mode!==mode||!host.hasAttribute(key)||document.getElementById(key)!==entry.style)
+  if(!entry||entry.host!==host||!host.isConnected||entry.mode!==mode||entry.positionExperiment!==positionExperiment||
+    positionExperiment&&entry.parent!==host.offsetParent||!host.hasAttribute(key)||document.getElementById(key)!==entry.style)
     throw Error('Energy Shield outer clip experiment native owner changed');
-  return snapshot();
+  return positionExperiment?{native:snapshot(),position:positionSnapshot()}:snapshot();
+}
+
+// Independent post-insertion used-position receipt. Scope stays native and
+// exact; a browser rounding/containing-block difference is inconclusive.
+function assertEnergyShieldEquivalentPosition(before,after,mode){
+  assert.deepEqual([before.position,before.translate,before.transform,before.stockUtilities],
+    ['absolute','0px -50%','none',[true,true]],'actual stock installed positioning');
+  const px=value=>{
+    assert.match(value,/^-?\d+(?:\.\d+)?px$/,'actual used top coordinate in pixels');
+    return Number.parseFloat(value);
+  };
+  const height=before.bounds[3]-before.bounds[1];
+  assert.ok(Number.isFinite(height)&&height>0,'measured native own height');
+  const {top,translate,...others}=after,{top:oldTop,translate:oldTranslate,...oldOthers}=before;
+  assert.deepEqual(others,oldOthers,'equivalent position keeps exact native bbox, containing block and transform');
+  assert.equal(px(top),px(oldTop)-(mode==='treatment'?height/2:0),'actual used layout offset equals measured own half-height');
+  assert.equal(translate,mode==='treatment'?'none':oldTranslate,'only matched percent translation is removed');
 }
 
 function assertEnergyShieldOuterClipTreatment(stock,current,mode){
@@ -370,17 +410,18 @@ function assertEnergyShieldOuterClipTreatment(stock,current,mode){
   assertVertices(candidate.slice(5),innerDesign(w,h,1),'independent unchanged diagnostic inner contour');
 }
 
-export async function captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,method,previousOrigin,outerClip,check=()=>{},
+export async function captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,method,previousOrigin,outerClip,positionExperiment=false,check=()=>{},
   reportFailure=line=>process.stderr.write(line+'\n')}){
   assert.ok(['transparent','visibility'].includes(method),'known comparison mask');
   if(outerClip)assert.ok(method==='transparent'&&['control','treatment'].includes(outerClip),'only transparent outer clip experiment arms');
+  if(positionExperiment)assert.ok(outerClip&&method==='transparent','installed position experiment requires the matched transparent arm');
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
   const readHost=()=>call(energyShieldFreshHost,selector);
   const readState=scroll=>call(frameSnapshot,selector,scroll);
   const readTiming=()=>call(energyShieldPaintTiming,selector);
   const marker='data-arise-energy-carousel-fresh-probe';
   const mask=action=>call(energyShieldVisibilityAction,selector,marker,action);
-  const outer=action=>call(energyShieldOuterClipAction,selector,marker+'-outer',action,outerClip);
+  const outer=action=>call(energyShieldOuterClipAction,selector,marker+'-outer',action,outerClip,...(positionExperiment?[true]:[]));
   const capture=async(probes,viewport)=>{
     check();
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
@@ -419,7 +460,8 @@ export async function captureEnergyShieldFreshCycle({send,evaluate,settle,select
   let owned=false,outerOwned=false,outerReceipt;
   try {
     if(outerClip){
-      check();const original=start,native=await outer('start');outerOwned=true;
+      check();const original=start,initial=await outer('start');outerOwned=true;
+      const native=positionExperiment?initial.native:initial;
       await settle();check();
       const treated=await readState(false);
       const {control:treatedControl,...treatedState}=treated,{control:originalControl,...originalState}=original;
@@ -427,10 +469,13 @@ export async function captureEnergyShieldFreshCycle({send,evaluate,settle,select
       assertEnergyShieldOuterClipTreatment(originalControl,treatedControl,outerClip);
       assert.deepEqual(await readHost(),host,'outer clip experiment keeps actual document and native owner');
       assert.deepEqual(await readTiming(),timing,'outer clip experiment keeps actual timing and fill');
-      assert.deepEqual(await outer('inspect'),native,'outer clip experiment keeps native hit and input semantics');
+      const inspected=await outer('inspect');
+      assert.deepEqual(positionExperiment?inspected.native:inspected,native,'outer clip experiment keeps native hit and input semantics');
+      if(positionExperiment)assertEnergyShieldEquivalentPosition(initial.position,inspected.position,outerClip);
       assert.deepEqual([native.tag,native.pseudoPointer,native.hit],['BUTTON','none',[true,false,false,false,false]],
         'actual native pointed host still owns input only inside the shape');
-      start=treated;outerReceipt={mode:outerClip,originalRing:originalControl.ring,native};
+      start=treated;outerReceipt={mode:outerClip,originalRing:originalControl.ring,native,
+        ...(positionExperiment?{position:{before:initial.position,after:inspected.position}}:{})};
     }
     const visibility=await mask('start');owned=true;
     assert.equal(visibility,'visible','fresh first frame has its actual stock pseudo');
@@ -451,7 +496,9 @@ export async function captureEnergyShieldFreshCycle({send,evaluate,settle,select
       assert.deepEqual(layout,start,'fresh mask preserves native focus, contour and frame geometry');
       assert.deepEqual(await readHost(),host,'same mounted document, native button and roles');
       assert.deepEqual(now,timing,'only the selected pseudo paint property is masked');
-      if(outerReceipt)assert.deepEqual(await outer('inspect'),outerReceipt.native,'outer clip experiment stays on the same native hit/role');
+      if(outerReceipt)assert.deepEqual(await outer('inspect'),positionExperiment?
+        {native:outerReceipt.native,position:outerReceipt.position.after}:outerReceipt.native,
+        'outer clip experiment stays on the same native hit/role and exact used position');
     };
     await stable(false);
     const natural=await capture(probes,start.viewport);await stable(false);
@@ -571,7 +618,7 @@ export function describeEnergyShieldFreshPair(transparent,visibility){
 
 // Never use a treatment to accept the original browser gate. Classify only
 // geometry-matched, same-mask cycles with a reproducing matched control.
-export function describeEnergyShieldOuterClipExperiment(control,visibility,treatment){
+export function describeEnergyShieldOuterClipExperiment(control,visibility,treatment,installedPositionExperiment=false){
   const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   assert.deepEqual([control.method,visibility.method,treatment.method],['transparent','visibility','transparent']);
   assert.deepEqual([control.outerClip?.mode,treatment.outerClip?.mode],['control','treatment']);
@@ -586,12 +633,20 @@ export function describeEnergyShieldOuterClipExperiment(control,visibility,treat
     same(control.probes,treatment.probes)&&same(control.timing,treatment.timing)&&
     same(control.outerClip.native,treatment.outerClip.native)&&
     control.outerClip.originalRing===treatment.outerClip.originalRing;
+  const installedPosition=installedPositionExperiment||!!(control.outerClip.position||treatment.outerClip.position);
   let structure=false;
   if(geometry)try {
     assert.equal(control.start.control.ring,control.outerClip.originalRing,'matched control retains original computed ring');
     assertEnergyShieldOuterClipTreatment(control.start.control,treatment.start.control,'treatment');
     assert.deepEqual([control.outerClip.native.tag,control.outerClip.native.pseudoPointer,control.outerClip.native.hit],
       ['BUTTON','none',[true,false,false,false,false]],'actual native host hit/clip');
+    if(installedPosition){
+      const c=control.outerClip.position,t=treatment.outerClip.position;
+      assert.ok(c&&t,'both installed arms must report actual positioning');
+      assert.deepEqual(c.before,t.before,'matched control and treatment share actual stock position');
+      assertEnergyShieldEquivalentPosition(c.before,c.after,'control');
+      assertEnergyShieldEquivalentPosition(t.before,t.after,'treatment');
+    }
     structure=true;
   }catch { /* a changed geometric treatment is inconclusive */ }
   const quiet=geometry&&same(control.quiet,treatment.quiet);
@@ -604,12 +659,17 @@ export function describeEnergyShieldOuterClipExperiment(control,visibility,treat
     continuous(arms.control)&&continuous(arms.visibility);
   let verdict='inconclusive';
   if(reproduces&&geometry&&structure&&quiet&&continuous(arms.treatment)){
-    if(arms.treatment.exactRestore&&arms.treatment.oracleError===null)verdict='redundant-outer-clip-supported';
-    else if(strictFailure(arms.treatment))verdict='redundant-outer-clip-not-necessary';
+    if(arms.treatment.exactRestore&&arms.treatment.oracleError===null)
+      verdict=installedPosition?'combined-outer-and-stock-offset-supported':'redundant-outer-clip-supported';
+    else if(strictFailure(arms.treatment))
+      verdict=installedPosition?'combined-outer-and-stock-offset-not-sufficient':'redundant-outer-clip-not-necessary';
   }
   const narrow=arm=>({exactRestore:arm.exactRestore,oracleError:arm.oracleError,contour:arm.contour,
     drift:{differing:arm.drift.differing,differingGuard:arm.drift.differingGuard,maxDelta:arm.drift.maxDelta}});
   return {verdict,geometry,structure,quiet,reproduces,originalReleaseAccepted:false,
+    ...(installedPosition?{installedPosition:{control:control.outerClip.position??null,treatment:treatment.outerClip.position??null},
+      // Never compare RGB coordinates across mismatched native geometry.
+      quietEvidence:geometry?energyShieldPixelDrift(control.probes,control.quiet,treatment.quiet):null}:{}),
     control:narrow(arms.control),visibility:narrow(arms.visibility),treatment:narrow(arms.treatment)};
 }
 

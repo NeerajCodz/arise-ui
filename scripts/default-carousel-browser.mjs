@@ -390,7 +390,7 @@ async function assertEnergyShieldGalleryNavFit(evaluate,rootSelector,width){
 
 // Preserve the actual strict result. An additional, diagnostic-only replay
 // starts only after that exact error has already left the original path.
-export async function compareEnergyShieldAfterOriginalFailure(run,{evaluate,viewport,reload,now=()=>Date.now()}){
+export async function compareEnergyShieldAfterOriginalFailure(run,{evaluate,viewport,reload,now=()=>Date.now(),installedPositionExperiment=false}){
   let original;
   try {return await run({originalRestoreError:error=>{original=error;}});}
   catch(error){
@@ -404,7 +404,7 @@ export async function compareEnergyShieldAfterOriginalFailure(run,{evaluate,view
           await viewport(1440);check();
           if(reload)await reload(previousOrigin,check);
           check();
-          return run({fresh:{method,previousOrigin,check,...(outerClip?{outerClip}:{})}});
+          return run({fresh:{method,previousOrigin,check,...(outerClip?{outerClip,...(installedPositionExperiment?{positionExperiment:true}:{})}:{})}});
         };
         // The first fresh transparent capture is explicitly the matched
         // no-op insertion control; visibility stays untouched. The live
@@ -412,15 +412,16 @@ export async function compareEnergyShieldAfterOriginalFailure(run,{evaluate,view
         const transparent=await fresh('transparent','control'),visibility=await fresh('visibility');
         const pair=describeEnergyShieldFreshPair(transparent,visibility);
         report('Energy Shield fresh independent paint comparison: '+JSON.stringify({...pair,
-          outerClipArms:{transparent:'matched-no-op-control',visibility:'untouched'}}));
-        const eligible=transparent.outerClip?.mode==='control'&&pair.compared&&pair.quietMatches&&
+          outerClipArms:{transparent:installedPositionExperiment?'matched-no-op-outer-and-stock-position-control':'matched-no-op-control',visibility:'untouched'}}));
+        const eligible=transparent.outerClip?.mode==='control'&&(!installedPositionExperiment||!!transparent.outerClip.position)&&
+          pair.compared&&pair.quietMatches&&
           Object.values(pair.masks).every(arm=>!arm.exactRestore&&
             arm.oracleError==='actual Energy Shield natural ring restores pixel-for-pixel'&&
             arm.restorationEvidence.contour.initial.pass&&arm.restorationEvidence.contour.restored.pass);
         if(eligible){
           try{
             check();const treatment=await fresh('transparent','treatment');check();
-            report('Energy Shield single-outer clip experiment: '+JSON.stringify(describeEnergyShieldOuterClipExperiment(transparent,visibility,treatment)));
+            report('Energy Shield single-outer clip experiment: '+JSON.stringify(describeEnergyShieldOuterClipExperiment(transparent,visibility,treatment,installedPositionExperiment)));
           }catch(diagnostic){
             report('Energy Shield single-outer clip experiment unavailable: '+String(diagnostic.message??diagnostic).split('\n',1)[0].slice(0,320));
           }
@@ -760,5 +761,5 @@ export function assertPackedCompactCarouselMotion(args){
 export function assertPackedEnergyShieldCarouselMotion(args){
   const config={marker:'energy',prefix:'carousel-energy-motion'};
   if(!args.reloadEnergyComparison)return assertPackedCarouselMotion(args,config);
-  return compareEnergyShieldAfterOriginalFailure(mode=>assertPackedCarouselMotion(args,{...config,...mode}),{...args,reload:args.reloadEnergyComparison});
+  return compareEnergyShieldAfterOriginalFailure(mode=>assertPackedCarouselMotion(args,{...config,...mode}),{...args,reload:args.reloadEnergyComparison,installedPositionExperiment:true});
 }
