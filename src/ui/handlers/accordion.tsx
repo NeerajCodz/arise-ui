@@ -80,8 +80,9 @@ const TechContent = React.lazy(() => import('../components/tech-panel/accordion'
 type CallerOwnedPart = Pick<React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>,
   'asChild' | 'dangerouslySetInnerHTML'>;
 function useOrdinaryFamily(props: CallerOwnedPart) {
-  const { version, effects } = React.useContext(AccordionContext);
-  return { version: !props.asChild && props.dangerouslySetInnerHTML == null ? version : undefined,
+  const { version, effects, uiType } = React.useContext(AccordionContext);
+  const raw = props.asChild || props.dangerouslySetInnerHTML != null || (version === 'tech-panel' && uiType === 'unstyled');
+  return { version: raw ? undefined : version,
     leafEffects: effects === 'off' ? 'off' as const : undefined };
 }
 

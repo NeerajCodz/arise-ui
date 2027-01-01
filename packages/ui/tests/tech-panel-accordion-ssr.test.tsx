@@ -123,3 +123,60 @@ test('Tech Panel keeps raw public and direct leaf native Slot hosts with no gene
     assert.equal(attr(part(text,region),'aria-labelledby'),attr(part(text,kind),'id'));
   }
 });
+
+test('explicit Tech trigger and content utilities win over stock gallery defaults',async()=>{
+  const markup=await render(<Public version="tech-panel" defaultValue="owned" collapsible>
+    <Public.Item value="owned">
+      <Public.Trigger data-tech-accordion-probe="owner-trigger"
+        className="px-1 py-1 normal-case font-normal focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-none"
+        style={{color:'rebeccapurple'}}>Caller channel</Public.Trigger>
+      <Public.Content data-tech-accordion-probe="owner-region" className="text-lg"
+        style={{paddingBlockStart:3}}><p>Caller body</p></Public.Content>
+    </Public.Item>
+  </Public>);
+  const trigger=part(markup,'owner-trigger'),region=part(markup,'owner-region');
+  const triggerClasses=classes(trigger),regionClasses=classes(region);
+  assert.match(trigger,/color:rebeccapurple/);
+  assert.match(region,/padding-block-start:3px/);
+  for(const candidate of ['px-1','py-1','normal-case','font-normal','focus-visible:outline-1','focus-visible:outline-offset-0','focus-visible:outline-none'])
+    assert.ok(triggerClasses.has(candidate),'caller utility '+candidate+' remains native');
+  assert.ok(regionClasses.has('text-lg'));
+  assert.ok(marker(markup),'ordinary stock indicator remains separately owned');
+  const compiled=(await compile('@theme { --spacing: .25rem; --font-weight-bold: 700; --font-weight-normal: 400; --text-sm: .875rem; --text-lg: 1.125rem; --text-sm--line-height: 1.3; --text-lg--line-height: 1.4; } @tailwind utilities;')).build(
+    [...new Set([...triggerClasses,...regionClasses])],
+  );
+  // CSS order is determined by the compiler, not the caller's class string order.
+  // The ordinary caller utility has greater specificity than our stock :where defaults.
+  for(const conflict of ['px-4','py-4','uppercase','font-bold','focus-visible:outline-2','focus-visible:outline-offset-[-4px]','focus-visible:outline-solid'])
+    assert.ok(!triggerClasses.has(conflict),'stock '+conflict+' must not clobber explicit caller utilities');
+  assert.ok(!regionClasses.has('text-sm'),'stock content type must not clobber caller text sizing');
+  assert.match(compiled,/:where\(&\)\s*\{[^}]*padding-inline:\s*calc\(var\(--spacing\)\s*\*\s*4\)/s);
+  assert.match(compiled,/:where\(&\)\s*\{[^}]*padding-block:\s*calc\(var\(--spacing\)\s*\*\s*4\)/s);
+  assert.match(compiled,/:where\(&\)\s*\{[^}]*text-transform:\s*uppercase/s);
+  assert.match(compiled,/:where\(&:focus-visible\)\s*\{[^}]*outline-width:\s*2px/s);
+  assert.match(compiled,/:where\(&:focus-visible\)\s*\{[^}]*outline-offset:\s*-4px/s);
+  assert.match(compiled,/:where\(&\)\s*\{[^}]*font-size:\s*var\(--text-sm\)/s);
+  for(const fragment of ['padding-inline: calc(var(--spacing) * 1)','padding-block: calc(var(--spacing) * 1)','text-transform: none','outline-width: 1px','outline-style: none','font-size: var(--text-lg)'])
+    assert.ok(compiled.includes(fragment),'locked compiler emitted explicit caller '+fragment);
+});
+
+test('explicit public Tech unstyled mode retains raw native compound ownership',async()=>{
+  const markup=await render(<Public version="tech-panel" uiType="unstyled" defaultValue="raw" collapsible>
+    <Public.Item value="raw" data-tech-accordion-probe="unstyled-item" className="caller-item" style={{borderWidth:3}}>
+      <Public.Trigger data-tech-accordion-probe="unstyled-trigger" className="caller-trigger" style={{paddingInline:5}}>Raw channel</Public.Trigger>
+      <Public.Content data-tech-accordion-probe="unstyled-region" className="caller-region"><p data-caller-body="">Raw body</p></Public.Content>
+    </Public.Item>
+  </Public>);
+  const item=part(markup,'unstyled-item'),trigger=part(markup,'unstyled-trigger'),region=part(markup,'unstyled-region');
+  assert.deepEqual([...classes(item)],['caller-item']);
+  assert.deepEqual([...classes(trigger)],['caller-trigger']);
+  assert.deepEqual([...classes(region)],['caller-region']);
+  assert.match(item,/border-width:3px/);
+  assert.match(trigger,/padding-inline:5px/);
+  assert.match(markup,/<p data-caller-body="">Raw body<\/p>/);
+  assert.doesNotMatch(markup,/data-tech-accordion-(?:item|indicator)=/,'explicit unstyled leaves never gain stock decoration');
+  assert.equal(attr(trigger,'aria-controls'),attr(region,'id'));
+  assert.equal(attr(region,'aria-labelledby'),attr(trigger,'id'));
+  assert.equal(attr(trigger,'aria-expanded'),'true');
+  assert.equal(attr(region,'role'),'region');
+});

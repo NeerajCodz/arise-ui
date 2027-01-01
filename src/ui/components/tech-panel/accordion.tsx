@@ -49,10 +49,11 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
         <AccordionTriggerBase
           ref={ref}
           className={cn(
-            'flex min-w-0 flex-1 items-center justify-between gap-2 px-4 py-4 font-display font-bold uppercase tracking-wider',
-            'text-[var(--df-foreground)] hover:text-[var(--tp-accent)] disabled:cursor-not-allowed',
-            'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-[-4px]',
-            'focus-visible:outline-[var(--tp-accent)] forced-colors:focus-visible:outline-[Highlight]',
+            '[:where(&)]:flex [:where(&)]:min-w-0 [:where(&)]:flex-1 [:where(&)]:items-center [:where(&)]:justify-between [:where(&)]:gap-2 [:where(&)]:px-4 [:where(&)]:py-4',
+            '[:where(&)]:font-display [:where(&)]:font-bold [:where(&)]:uppercase [:where(&)]:tracking-wider',
+            '[:where(&)]:text-[var(--df-foreground)] [@media(hover:hover)]:[:where(&:hover)]:text-[var(--tp-accent)] [:where(&:disabled)]:cursor-not-allowed',
+            '[:where(&:focus-visible)]:outline-solid [:where(&:focus-visible)]:outline-2 [:where(&:focus-visible)]:outline-offset-[-4px]',
+            '[:where(&:focus-visible)]:outline-[var(--tp-accent)] forced-colors:[:where(&:focus-visible)]:outline-[Highlight]',
             '[&[data-state=open]>[data-tech-accordion-indicator]]:rotate-180',
             className
           )}
@@ -79,7 +80,7 @@ const AccordionContent = React.forwardRef<React.ComponentRef<typeof AccordionPri
       return <AccordionContentBase ref={ref} className={className} {...props}>{children}</AccordionContentBase>;
     }
     return (
-      <AccordionContentBase ref={ref} className={cn('text-sm', className)} {...props}>
+      <AccordionContentBase ref={ref} className={cn('[:where(&)]:text-sm', className)} {...props}>
         <div className="border-t border-[var(--tp-border-inner)]/50 bg-[var(--tp-inset)]/20 px-4 py-4 font-mono text-[var(--text-secondary)]">
           {children}
         </div>
