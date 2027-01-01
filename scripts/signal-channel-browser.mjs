@@ -79,6 +79,39 @@ function signalProbe(scopeSelector) {
         receipt:scope.querySelector('output')?.textContent.trim(),events:[...events],system:forced?system():null,
       };
     },
+    focusDiagnostic() {
+      const identify = node => node && [node.tagName,node.id,node.getAttribute('data-slot'),node.getAttribute('role')];
+      const style = getComputedStyle(input);
+      const active = document.getElementById(input.getAttribute('aria-activedescendant') || '');
+      const ancestors = [];
+      for (let node=input; node; node=node.parentElement) {
+        const css=getComputedStyle(node);
+        ancestors.push([identify(node),rect(node),css.overflowX,css.overflowY,css.clipPath,css.opacity,css.transform]);
+      }
+      return {
+        same:scope.querySelector('input[role="combobox"]')===input && form.elements.namedItem('channel')===field,
+        input:identify(input), focused:document.activeElement===input, focusVisible:input.matches(':focus-visible'),
+        forced:matchMedia('(forced-colors: active)').matches, viewport:[innerWidth,innerHeight,devicePixelRatio],
+        inputBox:rect(input), expanded:input.getAttribute('aria-expanded'),
+        outline:[style.outlineStyle,style.outlineWidth,style.outlineOffset,style.outlineColor,rgb(style.outlineColor)],
+        fill:[style.backgroundColor,rgb(style.backgroundColor)], forcedColorAdjust:style.forcedColorAdjust,
+        active:active && {node:identify(active), box:rect(active), background:getComputedStyle(active).backgroundColor,
+          color:getComputedStyle(active).color, forcedColorAdjust:getComputedStyle(active).forcedColorAdjust},
+        ancestors,
+      };
+    },
+    diagnosticSwatches() {
+      const sample = document.createElement('span');
+      sample.style.cssText = 'position:fixed;visibility:hidden;forced-color-adjust:none';
+      scope.append(sample);
+      try {
+        return Object.fromEntries(['Highlight','HighlightText','Canvas','CanvasText'].map(token=>{
+          sample.style.color = token;
+          const value=getComputedStyle(sample).color;
+          return [token,[value,rgb(value)]];
+        }));
+      } finally { sample.remove(); }
+    },
     cleanup() {
       for (const type of ['keydown','input','submit','reset']) scope.removeEventListener(type, listen, true);
       delete window.__ariseSignal;
@@ -124,6 +157,98 @@ function physicalContrast(a,b) {
 
 function fits([l,t,r,b],state) {
   return [l,t,r,b].every(Number.isFinite) && l>=0 && t>=0 && r<=state.width+.5 && b<=state.height+.5 && r>l && b>t;
+}
+
+
+function forceFocusSamplePoints(frame) {
+  if(!frame) return [];
+  const [width,height,dpr]=frame.viewport;
+  const [l,t,r,b]=frame.inputBox;
+  if (!frame.same || !frame.focused || !frame.focusVisible || !frame.forced || dpr!==1 ||
+      JSON.stringify(frame.outline.slice(0,3))!==JSON.stringify(['solid','2px','-2px']) ||
+      !fits(frame.inputBox,{width,height})) return [];
+  const cx=Math.floor((l+r)/2),cy=Math.floor((t+b)/2);
+  const axis=(side,edge,inward,point)=>{
+    const stroke=[];
+    for (let p=Math.floor(edge)-2; p<=Math.floor(edge)+2; p++) {
+      const depth=(p+.5-edge)*inward;
+      if(depth>=.5 && depth<=1.5) stroke.push(point(p));
+    }
+    const backing=[6,8].map(depth=>point(Math.floor(edge+inward*depth)));
+    return {side,stroke,backing};
+  };
+  return [
+    axis('top',t,1,y=>[cx,y]),axis('right',r,-1,x=>[x,cy]),
+    axis('bottom',b,-1,y=>[cx,y]),axis('left',l,1,x=>[x,cy]),
+  ].filter(({stroke,backing})=>stroke.length>0 &&
+    [...stroke,...backing].every(([x,y])=>x>=0&&y>=0&&x<width&&y<height));
+}
+
+async function decodeForceFocusSamples(png,width,height,probes,selector) {
+  const bytes=Uint8Array.from(atob(png),c=>c.charCodeAt(0));
+  const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+  try {
+    if(image.width!==width || image.height!==height) throw Error('unexpected native Signal focus PNG dimensions');
+    if(!probes.length) return {dimensions:[image.width,image.height],edges:[]};
+    const points=probes.flatMap(({stroke,backing})=>[...stroke,...backing]);
+    const l=Math.min(...points.map(p=>p[0])),t=Math.min(...points.map(p=>p[1]));
+    const w=Math.max(...points.map(p=>p[0]))-l+1,h=Math.max(...points.map(p=>p[1]))-t+1;
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(image,-l,-t);
+    const rgba=ctx.getImageData(0,0,w,h).data;
+    const input=document.querySelector(selector);
+    const sample=([x,y])=>{
+      const i=4*((y-t)*w+x-l);
+      const hit=document.elementFromPoint(x+.5,y+.5);
+      return {point:[x,y],rgba:Array.from(rgba.slice(i,i+4)),onInput:!!input && (hit===input || input.contains(hit))};
+    };
+    return {dimensions:[image.width,image.height],edges:probes.map(({side,stroke,backing})=>
+      ({side,stroke:stroke.map(sample),backing:backing.map(sample)}))};
+  } finally { image.close(); }
+}
+
+async function reportForcedFocusFailure(api,state,error) {
+  const alpha=state?.outline?.[2]?.[3];
+  if(error?.code!=='ERR_ASSERTION'||error.message.split('\n',1)[0]!=='actual foreground paint is opaque'||
+    error.expected!==255||!Number.isInteger(alpha)||alpha===255||error.actual!==alpha) return;
+  const read=()=>api.evaluate('window.__ariseSignal?.focusDiagnostic()');
+  const diagnostic={original:{actual:error.actual,expected:error.expected},
+    cssom:{outline:state.outline,fill:state.inputFill,active:state.active?.slice(4),system:state.system}};
+  try {
+    diagnostic.before=await read();
+    const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    diagnostic.after=await read();
+    diagnostic.sameFrame=JSON.stringify(diagnostic.before)===JSON.stringify(diagnostic.after) &&
+      diagnostic.before?.same && diagnostic.before?.focused && diagnostic.before?.focusVisible &&
+      diagnostic.before?.forced && diagnostic.before?.expanded==='true' &&
+      JSON.stringify(diagnostic.before?.inputBox)===JSON.stringify(state.inputBox) &&
+      JSON.stringify(diagnostic.before?.outline[4])===JSON.stringify(state.outline[2]) &&
+      JSON.stringify(diagnostic.before?.fill[1])===JSON.stringify(state.inputFill);
+    diagnostic.swatches=await api.evaluate('window.__ariseSignal?.diagnosticSwatches()');
+    const equals=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    diagnostic.systemRole={focus:equals(state.outline[2],diagnostic.swatches.Highlight[1]),
+      activeBackground:equals(state.active?.[4],diagnostic.swatches.Highlight[1]),
+      activeText:equals(state.active?.[5],diagnostic.swatches.HighlightText[1])};
+    const points=forceFocusSamplePoints(diagnostic.before);
+    const [width,height]=diagnostic.before.viewport;
+    const png=await api.evaluate(call(decodeForceFocusSamples,data,width,height,points,inputSelector));
+    diagnostic.png={dimensions:png.dimensions,edges:png.edges.map(edge=>({...edge,
+      comparisons:edge.stroke.flatMap(stroke=>edge.backing.map(backing=>{
+        if(!diagnostic.sameFrame || !stroke.onInput || !backing.onInput ||
+          stroke.rgba[3]!==255 || backing.rgba[3]!==255) return null;
+        const recorded=backing.rgba.slice(0,3), ink=state.outline[2];
+        const expected=recorded.map((channel,i)=>Math.round((ink[i]*alpha+channel*(255-alpha))/255));
+        return {actualContrast:relativePixelContrast(stroke.rgba.slice(0,3),recorded),expectedComposite:expected,
+          compositeDelta:Math.max(...recorded.map((_,i)=>Math.abs(stroke.rgba[i]-expected[i]))),
+          backingMatchesFill:equals(backing.rgba,state.inputFill)};
+      }))
+    }))};
+  } catch (cause) {
+    diagnostic.diagnosticError=String(cause);
+  }
+  console.error('[signal-channel forced focus diagnostic] '+JSON.stringify(diagnostic));
 }
 
 export async function assertSignalChannelBrowser(api) {
@@ -203,7 +328,12 @@ export async function assertSignalChannelBrowser(api) {
         await api.evaluate(call(selector=>document.querySelector(selector).focus({preventScroll:true}),inputSelector));
         await key('ArrowDown',40);
         const forcedOpen=await readUntil('actual forced native popup highlights enabled channel',state=>state.popup&&state.active);
-        assertSignalChannelFrame(forcedOpen,{...initial,focused:true,forced:true,open:true,active:forcedOpen.active[0]});
+        try {
+          assertSignalChannelFrame(forcedOpen,{...initial,focused:true,forced:true,open:true,active:forcedOpen.active[0]});
+        } catch (error) {
+          await reportForcedFocusFailure(api,forcedOpen,error).catch(()=>{});
+          throw error;
+        }
         await key('Escape',27);
         assertSignalChannelFrame(await readUntil('forced native Escape closes the linked popup',state=>state.expanded==='false'),{...initial,focused:true,forced:true});
       }
