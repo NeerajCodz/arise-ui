@@ -174,6 +174,30 @@ export function assertTerminalFieldPaint(s,p,{width,focused=false,typed='',force
   return {underline:+borderMin.toFixed(3),glyph:+minGlyph.toFixed(3),glyphSamples:count,focus:focusMin===null?null:+focusMin.toFixed(3),focusSource:focused?s.focusInk:null,actualFocus:focused?p.focus.map(row=>row.ink):null};
 }
 
+// The exact first narrow forced underside failure needs the original PNG
+// depth profile to distinguish missing paint from a shifted raster sample.
+// This path can never accept a different pixel or replace the original error.
+export async function rethrowTerminalUnderlineFailure(error,s,p,settings,points,readDepth,report){
+  const target='Terminal native 320 focus placeholder actual 2px original source-over underline';
+  if(error instanceof Error&&error.message===target&&settings.width===320&&settings.focused===true&&settings.forced===true&&settings.reduced===true&&(settings.typed??'')===''){
+    try{
+      assert.ok(points.columns.length===3&&points.columns.every(column=>column.length===4),'original Terminal underside coordinate shape');
+      const bottom=Math.floor(s.box[3]);
+      const profile=points.columns.map(column=>Array.from({length:11},(_,i)=>[column[0][0],bottom-5+i]));
+      assert.ok(profile.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'Terminal diagnostic depth points inside original PNG');
+      const depth=await readDepth(profile);
+      assert.ok(depth.columns.length===3&&depth.columns.every(column=>column.length===11&&column.every(rgba)),'complete original Terminal PNG depth profile');
+      report({settings,box:s.box,dpr:s.dpr,scroll:s.scroll,border:s.border,underline:s.underline,background:s.background,
+        outline:s.outline,focusInk:s.focusInk,palette:s.palette,system:s.system,
+        originalColumns:points.columns.map((coordinates,i)=>({coordinates,pixels:p.columns[i]})),
+        depthColumns:profile.map((coordinates,i)=>({coordinates,pixels:depth.columns[i]}))});
+    }catch(traceError){
+      try{report({unavailable:String(traceError)});}catch{/* the diagnostic must not mask the original assertion */}
+    }
+  }
+  throw error;
+}
+
 export async function assertGalleryTerminalInput({send,evaluate,poll,settle,click,visit,viewport,setMedia}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const read=(install=false)=>call(readTerminal,selector,formSelector,install);
@@ -197,7 +221,13 @@ export async function assertGalleryTerminalInput({send,evaluate,poll,settle,clic
     assert.ok(all.every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height),'actual Terminal original PNG sample coordinates');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const pixels=await call(readOriginalPNG,data,s.width,s.height,points);
-    results.push({...settings,...assertTerminalFieldPaint(s,pixels,settings,await read())});return s;
+    try{
+      results.push({...settings,...assertTerminalFieldPaint(s,pixels,settings,await read())});return s;
+    }catch(error){
+      await rethrowTerminalUnderlineFailure(error,s,pixels,settings,points,
+        profile=>call(readOriginalPNG,data,s.width,s.height,{columns:profile,focus:[],rows:[]}),
+        receipt=>console.log('Terminal forced underside original PNG diagnostic '+JSON.stringify(receipt)));
+    }
   };
   let priorVisual,priorEffects;
   try{

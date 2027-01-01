@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertTerminalFieldPaint, assertTerminalHostEffects } from '../terminal-window-input-browser.mjs';
+import { assertTerminalFieldPaint, assertTerminalHostEffects, rethrowTerminalUnderlineFailure } from '../terminal-window-input-browser.mjs';
 
 const green=[51,255,102,255],muted=[81,246,138,255],dim=[13,69,32,255],black=[0,0,0,255],white=[255,255,255,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
 const over=(s,b)=>[...b.slice(0,3).map((n,i)=>Math.round((s[i]*s[3]+n*(255-s[3]))/255)),255];
@@ -52,4 +52,52 @@ test('Terminal enabled native ordinary glow stays exact and reduced/forced disab
     assert.doesNotThrow(()=>assertTerminalHostEffects(quiet));
   for(const wrong of [{...base,reduced:true},{...base,forced:true},{...base,effects:false},{...base,after:'""'},{...base,pending:true},{...base,shadow:'none'},{...base,shadow:'rgba(51, 255, 102, 0.1) 0px 0px 12px 0px'}])
     assert.throws(()=>assertTerminalHostEffects(wrong));
+});
+
+test('Terminal failed forced underside traces the same original PNG without accepting shifted or missing physical paint',async()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true});
+  // Exact original source-over contract fails at the first of two bottom
+  // samples. An additional black pixel one row below must not turn it green.
+  f.p.columns[1][0]=white;
+  let original;
+  try{assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s));}catch(error){original=error;}
+  assert.equal(original?.message,'Terminal native 320 focus placeholder actual 2px original source-over underline');
+  const originalStack=original.stack,originalMessage=original.message;
+  const points={columns:[48,140,232].map(x=>[138,139,137,141].map(y=>[x,y]))};
+  const expectedDepth=[48,140,232].map(x=>Array.from({length:11},(_,i)=>[x,135+i]));
+  const before=structuredClone(f.p),reports=[];let reads=0;
+  const readDepth=async profile=>{
+    reads++;assert.deepEqual(profile,expectedDepth);
+    return {columns:profile.map((positions,column)=>positions.map(([x,y])=>{
+      const originalIndex=points.columns[column].findIndex(([px,py])=>px===x&&py===y);
+      if(originalIndex>=0)return f.p.columns[column][originalIndex];
+      return column===1&&y===140?black:white;
+    }))};
+  };
+  await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,readDepth,receipt=>reports.push(receipt)),
+    caught=>caught===original&&caught.stack===originalStack&&caught.message===originalMessage);
+  assert.equal(reads,1);assert.equal(reports.length,1);
+  const receipt=reports[0];
+  assert.deepEqual(receipt.box,f.s.box);assert.deepEqual(receipt.underline,f.s.underline);
+  assert.deepEqual(receipt.background,f.s.background);assert.deepEqual(receipt.system,f.s.system);
+  assert.deepEqual(receipt.originalColumns,points.columns.map((coordinates,i)=>({coordinates,pixels:f.p.columns[i]})));
+  assert.deepEqual(receipt.depthColumns.map(row=>row.coordinates),expectedDepth);
+  assert.deepEqual(receipt.depthColumns[1].pixels[3],white); // y138: original failed
+  assert.deepEqual(receipt.depthColumns[1].pixels[4],black); // y139: original passed
+  assert.deepEqual(receipt.depthColumns[1].pixels[5],black); // y140: new diagnosis only
+  assert.deepEqual(f.p,before,'original receipt remained unchanged');
+});
+test('Terminal underline diagnostic ignores other failures and cannot replace the exact original failure',async()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true}),points={columns:[48,140,232].map(x=>[138,139,137,141].map(y=>[x,y]))};
+  f.p.columns[1][0]=white;
+  let original;try{assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s));}catch(error){original=error;}
+  assert.ok(original);
+  for(const [error,settings] of [[new Error('different physical assertion'),f.settings],[original,{...f.settings,forced:false}],[original,{...f.settings,width:1440}],[original,{...f.settings,typed:'A'}]]){
+    let calls=0;await assert.rejects(rethrowTerminalUnderlineFailure(error,f.s,f.p,settings,points,async()=>{calls++;},()=>{calls++;}),caught=>caught===error);
+    assert.equal(calls,0,'unrelated witness should not be sampled or reported');
+  }
+  const reports=[];
+  await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,async()=>{throw Error('fixture decoder absent');},receipt=>reports.push(receipt)),caught=>caught===original);
+  assert.equal(reports.length,1);assert.match(reports[0].unavailable,/fixture decoder absent/);
+  await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,async()=>({columns:[]}),()=>{throw Error('fixture logger absent');}),caught=>caught===original);
 });
