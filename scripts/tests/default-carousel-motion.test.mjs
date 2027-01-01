@@ -23,7 +23,8 @@ test('actual Default Carousel binds Embla to the outer native viewport while pre
   assert.match(source,/onKeyDown=\{handleKeyDown\}[\s\S]*?\{\.\.\.props\}/,'caller root props remain last');
   const gallery=read('src/pages/showcases/data-display/CarouselShowcase.tsx');
   assert.match(gallery,/const usesNativeControls = version === 'default' \|\| version === 'angular-corner' \|\| version === 'pill' \|\| version === 'tactical-hud' \|\| version === 'compact' \|\| version === 'data-panel' \|\| version === 'energy-shield';/,'only the seven native families covered by the gallery contract receive the gallery layout');
-  assert.match(gallery,/usesNativeControls \? 'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]' : 'w-full max-w-xs'/,'those native gallery families reserve the wide nav overhang');
+  assert.match(gallery,/className=\{usesNativeControls\s*\?\s*'w-full max-w-xs sm:w-\[calc\(100%_-_6rem\)\]'\s*\+\s*\(version === 'energy-shield' \? ' sm:mx-auto' : ''\)\s*:\s*'w-full max-w-xs'\}/,'seven native gallery families retain the static wide reserve token; only Energy Shield centers');
+  assert.equal((gallery.match(/\bsm:mx-auto\b/g) ?? []).length,1,'the wide centering class is scoped to Energy Shield');
   assert.match(gallery,/usesNativeControls \? \([\s\S]*?className="mt-2 flex justify-center gap-4 sm:contents"[\s\S]*?<CarouselPrevious className="max-sm:static max-sm:translate-y-0" \/>[\s\S]*?<CarouselNext className="max-sm:static max-sm:translate-y-0" \/>/,'those narrow native previews use real in-flow navigation controls');
   assert.match(source,/animated = true/);
   assert.match(source,/resolveDefaultCarouselMotionOptions\(\{[\s\S]*?\},?\s*\)/);
