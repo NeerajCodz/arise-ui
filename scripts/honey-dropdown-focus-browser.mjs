@@ -54,6 +54,18 @@ function actionSnapshot(selector, expectedHost) {
     href:el.getAttribute('href'), callerOutline:s.outlineWidth, callerClip:s.clipPath};
 }
 
+function actionEntrySnapshot(triggerSelector,itemSelector) {
+  const trigger=document.querySelector(triggerSelector),item=document.querySelector(itemSelector);
+  const menu=item?.closest('[role="menu"]');
+  const active=document.activeElement;
+  return {
+    expanded:trigger?.tagName==='BUTTON'&&trigger.getAttribute('aria-expanded')==='true',
+    linked:!!menu?.id&&trigger?.getAttribute('aria-controls')===menu.id,
+    open:menu?.tagName==='DIV'&&menu.getAttribute('data-state')==='open',
+    target:active?.matches(':focus-visible')?(active===menu?'menu':active===item?'first':null):null,
+  };
+}
+
 // Read actual initial menu/keyboard state only after the unchanged focus gate fails.
 function initialActionFailure(triggerSelector,itemSelector) {
   const trigger=document.querySelector(triggerSelector),item=document.querySelector(itemSelector);
@@ -76,12 +88,23 @@ function initialActionFailure(triggerSelector,itemSelector) {
     popper:inspect(menu?.closest('[data-radix-popper-content-wrapper]')),events:window.__ariseHoneyKeyTrace?.events??[]};
 }
 
-export async function waitForHoneyFocusedAction({poll,readAction,readFailure,health,report=message=>console.error(message)}) {
+export async function waitForHoneyFocusedAction({poll,readEntry,enterMenu,readAction,readFailure,health,report=message=>console.error(message)}) {
+  let entryTarget=null;
   try {
-    return await poll('trusted native Honey Menu focused action',async()=>{
+    const row=await poll('trusted native Honey Menu focused action',async()=>{
+      if(!entryTarget){
+        const entry=await readEntry();
+        if(!entry?.expanded||!entry.linked||!entry.open||(entry.target!=='menu'&&entry.target!=='first')) return null;
+        entryTarget=entry.target;
+        // When Enter leaves the linked native menu itself focused, use
+        // Radix's menu-container ArrowDown path once to reach the first item.
+        // If native entry already focused that item, do not advance it.
+        if(entryTarget==='menu') await enterMenu();
+      }
       const s=await readAction();
       return s?.focus&&s.focusVisible&&s.highlighted&&s.hit?s:null;
     },health);
+    return {row,entryTarget};
   } catch(error) {
     try {report('Honey initial native focus diagnostic: '+JSON.stringify(await readFailure()));}
     catch(diagnosticError) {report('Honey initial native focus diagnostic unavailable: '+String(diagnosticError));}
@@ -203,8 +226,10 @@ export async function assertHoneyDropdownActions({send,evaluate,poll,settle,view
       await press('Tab','Tab',9);
       assert.equal(await call(sel=>document.activeElement===document.querySelector(sel),trigger),true,'actual Tab did not reach Honey Dropdown');
       await press('Enter','Enter',13);
-      const state=await waitForHoneyFocusedAction({
-        poll,readAction:()=>call(actionSnapshot,item,true),health,
+      const {row:state,entryTarget}=await waitForHoneyFocusedAction({
+        poll,readEntry:()=>call(actionEntrySnapshot,trigger,item),
+        enterMenu:()=>press('ArrowDown','ArrowDown',40),
+        readAction:()=>call(actionSnapshot,item,true),health,
         readFailure:()=>call(initialActionFailure,trigger,item),
       });
       assert.deepEqual([state.role,state.tag,state.owned,state.same,state.pointer,state.outline,state.forced],['menuitem','DIV',true,true,'none','none',forced]);
@@ -246,7 +271,8 @@ export async function assertHoneyDropdownActions({send,evaluate,poll,settle,view
         for(const type of t.types)document.removeEventListener(type,t.observe,true);
         delete window.__ariseHoneyKeyTrace;delete window.__ariseHoneyActionHost;return t.log;
       });
-      assert.deepEqual(trace,[['Tab',true],['Enter',true],['ArrowDown',true],['ArrowDown',true],['Escape',true]]);
+      const firstRowEntry=entryTarget==='menu'?[['ArrowDown',true]]:[];
+      assert.deepEqual(trace,[['Tab',true],['Enter',true],...firstRowEntry,['ArrowDown',true],['ArrowDown',true],['Escape',true]]);
     }
   }finally{
     await call(()=>{

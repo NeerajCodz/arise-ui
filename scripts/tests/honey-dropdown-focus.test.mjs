@@ -57,13 +57,60 @@ test('initial Honey focus diagnostics retain the same strict native gate and onl
   const checkHealth=()=>{};
   const readFailure=()=>{diagnostics++;return {trigger:{expanded:'true'},item:{focus:true,hit:false}};};
   const assertState=(row,read=readFailure)=>waitForHoneyFocusedAction({
-    poll,readAction:()=>row,readFailure:read,health:checkHealth,report:message=>reports.push(message),
+    poll,readEntry:()=>({expanded:true,linked:true,open:true,target:'first'}),
+    enterMenu:()=>assert.fail('direct native first row should not send a navigation key'),
+    readAction:()=>row,readFailure:read,health:checkHealth,report:message=>reports.push(message),
   });
-  assert.equal(await assertState(good),good);
+  assert.deepEqual(await assertState(good),{row:good,entryTarget:'first'});
   assert.deepEqual([diagnostics,reports.length],[0,0]);
   for(const key of Object.keys(good))await assert.rejects(assertState({...good,[key]:false}),err=>err===error);
   assert.equal(diagnostics,4);
   assert.ok(reports.every(message=>message.startsWith('Honey initial native focus diagnostic: ')&&message.includes('"expanded":"true"')));
   await assert.rejects(assertState(null,()=>{throw new Error('trace failed');}),err=>err===error);
   assert.match(reports.at(-1),/diagnostic unavailable: Error: trace failed/);
+});
+
+test('verified native menu focus gets one row-navigation key, without bypassing the focused row gate',async()=>{
+  const actualEntry={expanded:true,linked:true,open:true,target:'menu'};
+  const failed={focus:false,focusVisible:false,highlighted:false,hit:true};
+  const good={focus:true,focusVisible:true,highlighted:true,hit:true};
+  const route=[
+    {...actualEntry,expanded:false},
+    {...actualEntry,linked:false},
+    {...actualEntry,open:false},
+    {...actualEntry,target:null},
+    actualEntry,
+  ];
+  let entered=0,reads=0;
+  const state=await waitForHoneyFocusedAction({
+    poll:async(label,read)=>{
+      assert.equal(label,'trusted native Honey Menu focused action');
+      const attempts=route.length+2;
+      for(let i=0;i<attempts;i++){
+        const row=await read();
+        if(row)return row;
+      }
+      throw Error('no strictly focused row after verified native entry');
+    },
+    readEntry:()=>route.shift(),
+    enterMenu:()=>{assert.equal(route.length,0);entered++;},
+    readAction:()=>entered===1&&reads++>0?good:failed,
+    readFailure:()=>null,
+    report:()=>{},
+  });
+  assert.equal(entered,1);
+  assert.equal(reads,2);
+  assert.deepEqual(state,{row:good,entryTarget:'menu'});
+});
+
+test('Enter already on the linked first row requires no extra navigation key',async()=>{
+  const good={focus:true,focusVisible:true,highlighted:true,hit:true};
+  const state=await waitForHoneyFocusedAction({
+    poll:async(_label,read)=>await read(),
+    readEntry:()=>({expanded:true,linked:true,open:true,target:'first'}),
+    enterMenu:()=>assert.fail('ArrowDown from the first row would skip it'),
+    readAction:()=>good,
+    readFailure:()=>null,
+  });
+  assert.deepEqual(state,{row:good,entryTarget:'first'});
 });
