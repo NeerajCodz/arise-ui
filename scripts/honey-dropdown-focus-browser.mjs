@@ -41,6 +41,10 @@ function actionSnapshot(selector, expectedHost) {
   document.body.append(system);
   const highlight=getComputedStyle(system).color;
   system.remove();
+  const transitions=el.getAnimations().filter(animation=>
+    (animation.transitionProperty==='background-color'||animation.transitionProperty==='color')&&
+    (animation.pending||animation.playState==='running'||animation.playState==='paused')
+  ).map(animation=>animation.transitionProperty).sort();
   const restore=window.__ariseHoneyActionHost;
   if(expectedHost && !restore) window.__ariseHoneyActionHost=el;
   return {box:{left:r.left,top:r.top,width:r.width,height:r.height},viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
@@ -49,6 +53,7 @@ function actionSnapshot(selector, expectedHost) {
     owned:el.classList.contains('arise-honey-dropdown-action'), same:!restore||restore===el,
     clip:s.clipPath, ring:p.clipPath, content:p.content, pointer:p.pointerEvents, outline:s.outlineStyle,
     color:p.backgroundColor,rgba,highlight,forced:matchMedia('(forced-colors: active)').matches,
+    focusPaint:{fill:s.backgroundColor,ink:s.color,transitions},
     hit:el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
     menuId:el.closest('[role="menu"]')?.id??null,ref:el.dataset.honeyActionRef??null,
     href:el.getAttribute('href'), callerOutline:s.outlineWidth, callerClip:s.clipPath};
@@ -88,7 +93,12 @@ function initialActionFailure(triggerSelector,itemSelector) {
     popper:inspect(menu?.closest('[data-radix-popper-content-wrapper]')),events:window.__ariseHoneyKeyTrace?.events??[]};
 }
 
-export async function waitForHoneyFocusedAction({poll,readEntry,enterMenu,readAction,readFailure,health,report=message=>console.error(message)}) {
+function hasStableNativeAction(s) {
+  return s?.same&&s.focus&&s.focusVisible&&s.highlighted&&s.hit&&
+    !!s.focusPaint?.fill&&!!s.focusPaint.ink&&s.focusPaint.transitions.length===0;
+}
+
+export async function waitForHoneyFocusedAction({poll,readEntry,enterMenu,readAction,settle,readFailure,health,report=message=>console.error(message)}) {
   let entryTarget=null;
   try {
     const row=await poll('trusted native Honey Menu focused action',async()=>{
@@ -101,8 +111,14 @@ export async function waitForHoneyFocusedAction({poll,readEntry,enterMenu,readAc
         // If native entry already focused that item, do not advance it.
         if(entryTarget==='menu') await enterMenu();
       }
-      const s=await readAction();
-      return s?.focus&&s.focusVisible&&s.highlighted&&s.hit?s:null;
+      const before=await readAction();
+      if(!hasStableNativeAction(before)) return null;
+      // The native focus fill and ink can still be transitioning when focus
+      // arrives. Compare two painted frames without changing native styling.
+      await settle();
+      const after=await readAction();
+      return hasStableNativeAction(after)&&before.focusPaint.fill===after.focusPaint.fill&&
+        before.focusPaint.ink===after.focusPaint.ink?after:null;
     },health);
     return {row,entryTarget};
   } catch(error) {
@@ -158,6 +174,8 @@ async function drawAction({send,evaluate,settle},selector,before) {
   assert.ok(samples.every(s=>s.points.length&&s.points.every(([x,y])=>x>=0&&y>=0&&x<before.viewport[0]&&y<before.viewport[1])),label+' offscreen samples');
   const capture=async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data,label);return data;};
   const args=JSON.stringify(selector), attr=JSON.stringify(peer);
+  const baseline=await evaluate('('+actionSnapshot.toString()+')('+args+',true)');
+  assert.deepEqual(baseline,before,label+' native focus fill changed before original capture');
   const first=await capture();
   let hidden,restored;
   try{
@@ -167,6 +185,7 @@ async function drawAction({send,evaluate,settle},selector,before) {
     assert.deepEqual(state.box,before.box,label+' hidden paint shifted row');
     assert.equal(state.rgba[3],0,label+' peer did not isolate the pseudo');
     assert.equal(state.ring,before.ring,label+' peer changed focus geometry');
+    assert.deepEqual(state.focusPaint,before.focusPaint,label+' peer changed native fill/ink');
     assert.ok(state.same&&state.focus&&state.hit,label+' hidden peer changed native focus/hit');
     hidden=await capture();
   }finally{
@@ -227,7 +246,7 @@ export async function assertHoneyDropdownActions({send,evaluate,poll,settle,view
       assert.equal(await call(sel=>document.activeElement===document.querySelector(sel),trigger),true,'actual Tab did not reach Honey Dropdown');
       await press('Enter','Enter',13);
       const {row:state,entryTarget}=await waitForHoneyFocusedAction({
-        poll,readEntry:()=>call(actionEntrySnapshot,trigger,item),
+        poll,settle,readEntry:()=>call(actionEntrySnapshot,trigger,item),
         enterMenu:()=>press('ArrowDown','ArrowDown',40),
         readAction:()=>call(actionSnapshot,item,true),health,
         readFailure:()=>call(initialActionFailure,trigger,item),
