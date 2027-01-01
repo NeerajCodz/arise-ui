@@ -2,11 +2,38 @@
  * RadioGroup Showcase
  */
 
+import type { ComponentProps } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/ui/handlers/radio-group';
 import { ShowcaseTemplate } from '../_components';
 
 const RADIO_TYPES = ['default', 'outline'];
 const OUTLINE_FAMILIES = new Set(['border','circuit-board']);
+
+const quantumNativeRef = (node: HTMLButtonElement | null) => {
+  if (node) node.dataset.quantumRadioRef = node.tagName;
+};
+
+function QuantumRadioPreview({ variant, effects }: Pick<ComponentProps<typeof RadioGroup>, 'variant' | 'effects'>) {
+  return (
+    <form data-quantum-radio-form="">
+      <RadioGroup version="quantum-gate" variant={variant} effects={effects} orientation="vertical"
+        aria-label="quantum-gate preview choices" name="aperture" required defaultValue="option1">
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="option1" id="r1-quantum-gate" ref={quantumNativeRef} />
+          <label htmlFor="r1-quantum-gate" className="text-sm">Option 1</label>
+        </div>
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="locked" id="locked-quantum-gate" ref={quantumNativeRef} disabled />
+          <label htmlFor="locked-quantum-gate" className="text-sm">Locked channel</label>
+        </div>
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="option2" id="r2-quantum-gate" ref={quantumNativeRef} />
+          <label htmlFor="r2-quantum-gate" className="text-sm">Option 2</label>
+        </div>
+      </RadioGroup>
+    </form>
+  );
+}
 
 export function RadioGroupShowcase() {
   return (
@@ -15,18 +42,20 @@ export function RadioGroupShowcase() {
       availableTypes={RADIO_TYPES}
       defaultType="default"
       typeNotice="Outline is available in Border and Circuit Board; other families keep their default style."
-      renderComponent={({ version, type, variant, effects }) => (
-        <RadioGroup version={version} variant={variant} effects={effects} defaultValue="option1" aria-label={`${version} preview choices`}>
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'} value="option1" id={`r1-${version}`} />
-            <label htmlFor={`r1-${version}`} className="text-sm">Option 1</label>
-          </div>
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'} value="option2" id={`r2-${version}`} />
-            <label htmlFor={`r2-${version}`} className="text-sm">Option 2</label>
-          </div>
-        </RadioGroup>
-      )}
+      renderComponent={({ version, type, variant, effects }) => version === 'quantum-gate'
+        ? <QuantumRadioPreview variant={variant} effects={effects} />
+        : (
+          <RadioGroup version={version} variant={variant} effects={effects} defaultValue="option1" aria-label={`${version} preview choices`}>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'} value="option1" id={`r1-${version}`} />
+              <label htmlFor={`r1-${version}`} className="text-sm">Option 1</label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <RadioGroupItem uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'} value="option2" id={`r2-${version}`} />
+              <label htmlFor={`r2-${version}`} className="text-sm">Option 2</label>
+            </div>
+          </RadioGroup>
+        )}
     />
   );
 }
