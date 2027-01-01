@@ -7,7 +7,7 @@ import {
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
   SystemQuestPanel, SystemMetricList, SystemInventory, type SystemObjectiveItem, type SystemMetricItem, type SystemInventoryItem,
-  Progress, Switch, Collapsible,
+  Progress, Switch, Collapsible, Popover,
   Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue,
   NumberInput, NumberInputControl, NumberInputGroup, NumberInputIncrement, NumberInputDecrement,
   FileInput, FileInputTrigger, FileInputList, FileInputItem, FileInputItemRemove,
@@ -48,6 +48,53 @@ function HoneyDropdownActionCanary() {
       </DropdownMenu.Content>
     </DropdownMenu>
     <p id="honey-action-reference">Honey action reference</p>
+  </section>;
+}
+
+function DefaultPopoverEntryFixture() {
+  const [effects,setEffects]=useState<'on'|'off'>('on');
+  const receipt=useRef<HTMLOutputElement>(null);
+  const counts=useRef({attached:0,cleaned:0});
+  const hosts=useRef(new WeakMap<HTMLDivElement,number>());
+  const nextHost=useRef(0);
+  const nextBinding=useRef(0);
+  const recent=useRef<Array<{seq:number;kind:'attached'|'cleaned';host:number;binding:number;
+    connected:boolean;state:string|null;expanded:string|null;linked:boolean;focused:boolean}>>([]);
+  const record=useCallback((kind:'attached'|'cleaned',node:HTMLDivElement,host:number,binding:number)=>{
+    const next=++counts.current[kind];
+    const output=receipt.current;
+    if(!output)return;
+    output.dataset[kind]=String(next);
+    const trigger=document.getElementById('popover-entry-packed-trigger');
+    recent.current.push({seq:counts.current.attached+counts.current.cleaned,kind,host,binding,
+      connected:node.isConnected,state:node.getAttribute('data-state'),
+      expanded:trigger?.getAttribute('aria-expanded')??null,
+      linked:!!node.id&&trigger?.getAttribute('aria-controls')===node.id,
+      focused:node.contains(document.activeElement)});
+    if(recent.current.length>64)recent.current.shift();
+    output.dataset.refHistory=JSON.stringify(recent.current);
+  },[]);
+  const contentRef=useCallback((node:HTMLDivElement|null)=>{
+    if(!node)return;
+    let host=hosts.current.get(node);
+    if(host===undefined){host=++nextHost.current;hosts.current.set(node,host);}
+    const binding=++nextBinding.current;
+    node.dataset.popoverEntryHostRef=node.tagName;
+    node.dataset.popoverEntryRefHost=String(host);
+    record('attached',node,host,binding);
+    return ()=>record('cleaned',node,host,binding);
+  },[record]);
+  const toggle=()=>setEffects(value=>value==='on'?'off':'on');
+  return <section aria-label="Packed native Default Popover" style={{minWidth:0,textAlign:'center'}}>
+    <button id="popover-entry-packed-effects" type="button" aria-pressed={effects==='on'} onClick={toggle}>Popover Effects</button>{' '}
+    <Popover version="default" effects={effects}>
+      <Popover.Trigger asChild><ForwardedButton id="popover-entry-packed-trigger">Open motion panel</ForwardedButton></Popover.Trigger>
+      <Popover.Content ref={contentRef} aria-label="Installed motion panel" sideOffset={9}
+        style={{opacity:.91,transform:'translateY(1px)',translate:'1px 0px'}}>
+        <button id="popover-entry-packed-inside" type="button" aria-pressed={effects==='on'} onClick={toggle}>Panel Effects</button>
+      </Popover.Content>
+    </Popover>
+    <output ref={receipt} id="popover-entry-ref" data-attached="0" data-cleaned="0" aria-label="Popover content ref receipt" />
   </section>;
 }
 
@@ -1157,6 +1204,7 @@ function Consumer() {
     <SwitchMotionFixture />
 
     <CollapsibleMotionFixture />
+    <DefaultPopoverEntryFixture />
 
     <Typography.H2 version="border" id="named-typography">Named border part</Typography.H2>
     <Typography.H2 version="angular-corner" id="fallback-typography">Semantic fallback</Typography.H2>

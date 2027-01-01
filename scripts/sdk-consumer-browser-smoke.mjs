@@ -971,6 +971,8 @@ async function main() {
     await assertPackedCollapsibleMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed native Collapsible one-shot measured entry, focus/media cancellation, immediate close and caller ownership');
 
+    await (await import('./default-popover-entry-browser.mjs')).assertPackedDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,key,health});
+
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{
       const state=await leaseSnapshot();
