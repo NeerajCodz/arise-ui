@@ -1083,6 +1083,42 @@ test('Relay Channels receipts distinguish manual focus from selection and prove 
   ]) {const wrong=structuredClone(receipt);mutate(wrong);assert.throws(()=>assertRelayPaint(wrong),{code:'ERR_ASSERTION'});}
 });
 
+test('Relay forced paint failure reports the original captured pixels without replacing strict acceptance', async () => {
+  const { assertRelayPaintWithDiagnostic } = await import('./relay-channels-browser.mjs');
+  const white=[255,255,255,255],ink=[5,0,72,204],paint=[55,51,109,255];
+  const before={same:true,forced:true,focus:'locked',selected:'core',box:[100,100,176,144],rail:[20,141,96,144],
+    viewport:[320,900,1],focusState:['locked',true,'solid','2px','-2px'],railState:[true,false],focusInk:ink,railInk:ink,systemInk:ink};
+  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,paint,paint,white,white],
+    railPeer:white,railPixel:paint};
+  const paintCSS={focus:{background:'rgb(255, 255, 255)',borderTop:['1px','solid','rgb(0, 0, 0)'],
+    outline:['2px','solid','-2px','rgba(5, 0, 73, 0.8)'],forcedColorAdjust:'auto',opacity:'1'}};
+  const system={highlight:'rgba(5, 0, 73, 0.8)',ink,text:'rgb(0, 0, 0)',canvas:'rgb(255, 255, 255)',canvasInk:white,textInk:[0,0,0,255]};
+  const detail={coordinates:{focusPeer:[138,105],focusStrip:[99,100,101,102,103].map(y=>[138,y]),railPeer:[58,137],railPixel:[58,142]},
+    beforeCSS:paintCSS,afterCSS:structuredClone(paintCSS),beforeSystem:system,afterSystem:structuredClone(system)};
+  assert.ok(assertRelayPaintWithDiagnostic(receipt,detail,()=>assert.fail('healthy paint must not report')).focus>=3);
+  const bad=structuredClone(receipt);bad.focusStrip[2]=white;
+  let original,observed;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(bad,detail,(line,error)=>{
+    original=error;observed=JSON.parse(line.slice('Relay forced native paint failure '.length));
+    throw Error('diagnostic receiver failed');
+  }),error=>error===original&&error.code==='ERR_ASSERTION'&&error.message.includes('exact two-pixel native focused outline'));
+  assert.equal(observed.assertion.actual,1);assert.equal(observed.assertion.expected,2);
+  assert.deepEqual(observed.coordinates,detail.coordinates);
+  assert.deepEqual(observed.before,bad.before);assert.deepEqual(observed.after,bad.after);
+  assert.deepEqual([observed.focusPeer,observed.focusStrip,observed.railPeer,observed.railPixel],
+    [bad.focusPeer,bad.focusStrip,bad.railPeer,bad.railPixel]);
+  assert.deepEqual([observed.beforeCSS,observed.afterCSS,observed.beforeSystem,observed.afterSystem],
+    [detail.beforeCSS,detail.afterCSS,detail.beforeSystem,detail.afterSystem]);
+  assert.deepEqual(observed.expectedFocus,[55,51,109]);assert.deepEqual(observed.focusMatches,[false,true,false,false,false]);
+  const ordinary=structuredClone(bad);ordinary.before.forced=ordinary.after.forced=false;
+  let reports=0;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(ordinary,detail,()=>{reports++;}),{code:'ERR_ASSERTION'});
+  assert.equal(reports,0,'ordinary failure remains strict without forced-paint diagnostics');
+  const cyclic={};cyclic.self=cyclic;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(bad,{...detail,beforeCSS:cyclic},()=>{reports++;}),/exact two-pixel native focused outline/);
+  assert.equal(reports,0,'unserializable diagnostic cannot replace strict failure');
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']

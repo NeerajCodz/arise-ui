@@ -57,6 +57,27 @@ export function assertRelayPaint(receipt) {
   return {focus:Math.min(...hi),rail};
 }
 
+// Failure-only receipt around the original physical oracle; never changes acceptance.
+export function assertRelayPaintWithDiagnostic(receipt, details, report=message=>console.error(message)) {
+  try { return assertRelayPaint(receipt); }
+  catch(error) {
+    if(receipt.before?.forced===true) {
+      try {
+        const {before,after,focusPeer,focusStrip,railPeer,railPixel}=receipt;
+        const expectedFocus=before.focusInk.slice(0,3).map((c,i)=>Math.round((c*before.focusInk[3]+focusPeer[i]*(255-before.focusInk[3]))/255));
+        const focusMatches=focusStrip.map(pixel=>pixel.slice(0,3).every((value,i)=>Math.abs(value-expectedFocus[i])<=3));
+        report('Relay forced native paint failure '+JSON.stringify({
+          assertion:{name:error.name,message:error.message,actual:error.actual,expected:error.expected},
+          coordinates:details.coordinates,before,after,beforeCSS:details.beforeCSS,afterCSS:details.afterCSS,
+          beforeSystem:details.beforeSystem,afterSystem:details.afterSystem,
+          focusPeer,focusStrip,railPeer,railPixel,expectedFocus,focusMatches,
+        }),error);
+      } catch { /* Diagnostic faults must not replace the original strict assertion. */ }
+    }
+    throw error;
+  }
+}
+
 function observeRelay(selector) {
   const section=document.querySelector(selector),root=section?.querySelector('[data-slot="tabs"]');
   const list=root?.querySelector('[role="tablist"]');
@@ -84,9 +105,15 @@ function observeRelay(selector) {
   function system(){
     const probe=document.createElement('i');probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;forced-color-adjust:none;';
     section.append(probe);try{probe.style.color='Highlight';const highlight=getComputedStyle(probe).color;
-      probe.style.color='CanvasText';return {highlight,text:getComputedStyle(probe).color,ink:color(highlight)};
+      probe.style.color='CanvasText';const text=getComputedStyle(probe).color;
+      probe.style.color='Canvas';const canvas=getComputedStyle(probe).color;
+      return {highlight,text,ink:color(highlight),canvas,canvasInk:color(canvas),textInk:color(text)};
     }finally{probe.remove();}
   }
+  const paintCSS=style=>({background:style.backgroundColor,
+    borderTop:[style.borderTopWidth,style.borderTopStyle,style.borderTopColor],
+    outline:[style.outlineWidth,style.outlineStyle,style.outlineOffset,style.outlineColor],
+    forcedColorAdjust:style.forcedColorAdjust,opacity:style.opacity});
   const snapshot=()=>{
     const focused=tabs.find(node=>document.activeElement===node),selected=tabs.find(node=>node.getAttribute('aria-selected')==='true');
     const style=getComputedStyle(indicator),sys=system();
@@ -117,6 +144,8 @@ function observeRelay(selector) {
       reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,system:sys,
       focusInk:focused&&color(focusStyle.outlineColor),railInk:color(style.backgroundColor),
       selectedEdge:selected&&getComputedStyle(selected).borderTopColor,
+      paintCSS:{focus:focusStyle&&paintCSS(focusStyle),rail:paintCSS(style),
+        selected:selected&&paintCSS(getComputedStyle(selected)),list:paintCSS(getComputedStyle(list))},
     };
   };
   window.__ariseRelayObservation={snapshot,stop:()=>section.removeEventListener('keydown',onKey,true)};
@@ -161,16 +190,19 @@ export async function assertRelayChannelsBrowser({send,evaluate,poll,settle,view
     focusState:s.focus,railState:[s.indicator.visible,s.indicator.pending],
     focusInk:s.focusInk,railInk:s.railInk,systemInk:s.system.ink});
   async function provePaint(state) {
-    const before=evidence(await read());
+    const beforeState=await read(),before=evidence(beforeState);
     assert.deepEqual(before,evidence(state),'same settled native focus and selected rail');
     const [l,t,r]=before.box,[il,it,ir,ib]=before.rail;
     const x=Math.floor((l+r)/2),y=Math.floor(t),rx=Math.floor((il+ir)/2);
     const pos=[[x,y+5],...[0,1,2,3,4].map(i=>[x,y-1+i]),[rx,Math.floor(it)-4],[rx,Math.floor((it+ib)/2)]];
     assert.ok(pos.every(([a,b])=>a>=0&&b>=0&&a<state.width&&b<state.height),'all real probes within viewport');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
-    const after=evidence(await read());
+    const afterState=await read(),after=evidence(afterState);
     const [focusPeer,...pixels]=await evaluate('('+relayPixels.toString()+')('+[data,state.width,state.height,pos].map(v=>JSON.stringify(v)).join(',')+')');
-    const result=assertRelayPaint({before,after,focusPeer,focusStrip:pixels.slice(0,5),railPeer:pixels[5],railPixel:pixels[6]});
+    const result=assertRelayPaintWithDiagnostic({before,after,focusPeer,focusStrip:pixels.slice(0,5),railPeer:pixels[5],railPixel:pixels[6]},{
+      coordinates:{focusPeer:pos[0],focusStrip:pos.slice(1,6),railPeer:pos[6],railPixel:pos[7]},
+      beforeCSS:beforeState.paintCSS,afterCSS:afterState.paintCSS,beforeSystem:beforeState.system,afterSystem:afterState.system,
+    });
     console.log('Relay Channels '+state.width+'px '+(state.forced?'forced':state.reduced?'reduced':'ordinary')+' native physical focus '+result.focus.toFixed(2)+':1, selected rail '+result.rail.toFixed(2)+':1');
   }
   const check=(focus,selected,key,owner)=>spin({focus,selected,key,owner});
