@@ -1174,6 +1174,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     const { assertGalleryTacticalSolidInk } = await import('./tactical-solid-button-browser.mjs');
     await assertGalleryTacticalSolidInk({ evaluate, send, poll, settle, click });
 
+    await visit('/ui/badge','!!document.querySelector(\'[data-showcase-family="holo-frame"] [data-holo-badge-visible-label]\')');
+    await (await import('./holo-badge-solid-ink-browser.mjs')).assertGalleryHoloSolidBadge({send,evaluate,setMedia,poll,settle,viewport});
+
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
     console.log('PASS: input showcase header perimeter');

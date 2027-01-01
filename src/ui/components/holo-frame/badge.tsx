@@ -8,12 +8,15 @@ export interface BadgeProps extends BadgeBaseProps {
   effects?: HoloFrameEffects;
 }
 
-const getVisualTypeStyles = (type: string = 'default') => {
+const getVisualTypeStyles = (type: string = 'default', variant?: string) => {
   switch (type) {
     case 'default':
       return 'bg-[var(--hf-surface)] border border-[var(--hf-border-dim)] text-[var(--hf-text)]';
-    case 'solid':
-      return 'bg-[var(--hf-scanline)] border border-[var(--hf-border-main)] text-[var(--hf-scanline)] font-bold';
+    case 'solid': {
+      const semantic = variant === 'destructive' || variant === 'success' || variant === 'warning';
+      const ink = semantic ? 'text-[var(--hf-scanline)]' : 'arise-holo-solid-badge-ink';
+      return `bg-[var(--hf-scanline)] border border-[var(--hf-border-main)] ${ink} font-bold`;
+    }
     case 'outline':
       return 'bg-transparent border border-[var(--hf-border-main)] text-[var(--hf-border-main)]';
     case 'ghost':
@@ -84,7 +87,7 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         style={style}
         className={cn(holoFrameEffectsClass(effects), 
           'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-all duration-200',
-          getVisualTypeStyles(type),
+          getVisualTypeStyles(type, variant),
           getVariantStyles(variant),
           getSizeStyles(size),
           className
