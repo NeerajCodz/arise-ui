@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import './select-trigger-slot-ssr.test.tsx';
+import './signal-channel-lab-ssr.test.tsx';
 import './radio-group-slot-ssr.test.tsx';
 import './textarea-autogrow.test.tsx';
 import type { CSSProperties } from 'react';
