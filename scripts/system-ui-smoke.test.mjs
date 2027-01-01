@@ -33,7 +33,7 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
   assert.equal(canonical.length, 48, 'no new directory route or card');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/select', '/ui/navigation-menu', '/ui/progress'];
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/select', '/ui/tabs', '/ui/navigation-menu', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -48,6 +48,8 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Vercel Slider', '/ui/slider'],
     ['Signal Channel Lab', '/ui/select'],
     ['Vercel Combobox', '/ui/select'],
+    ['Relay Channels Lab', '/ui/tabs'],
+    ['Vercel Tabs', '/ui/tabs'],
     ['Dossier Tree Lab', '/ui/navigation-menu'],
     ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
@@ -1170,6 +1172,142 @@ test('Quantum forced radio verifies captured translucent system role over actual
   assert.throws(()=>verifyForcedQuantumRadioPixels(borderline,weak),/physical edge/);
 });
 
+test('Relay Channels receipts distinguish manual focus from selection and prove measured outline/rail paint', async () => {
+  const { assertRelayReceipt, assertRelayPaint } = await import('./relay-channels-browser.mjs');
+  const tabs = ['core','locked','log'].map((id,i) => ({
+    id, tag:'BUTTON', type:'button', selected:i===0, disabled:i===1, nativeDisabled:false,
+    tabIndex:i===1?0:-1, linked:true, label:['Core','Locked','Log'][i],
+    box:[20+i*80,100,96+i*80,144], hit:true,
+  }));
+  const state = {
+    same:true, native:['DIV','tablist','DIV','tabs',true], tabs,
+    panels:['core','locked','log'].map((id,i)=>({id, tag:'DIV', role:'tabpanel', linked:true, hidden:i!==0, shown:i===0})),
+    indicator:{tag:'SPAN',role:'presentation',hidden:true,visible:true,box:[20,141,96,144],pending:false},
+    focus:['locked',true,'solid','2px','-2px'], keys:[{key:'Enter',owner:'locked',trusted:true}],
+  };
+  assert.doesNotThrow(()=>assertRelayReceipt(state,{focus:'locked',selected:'core',key:'Enter',owner:'locked'}));
+  for(const mutate of [
+    s=>{s.tabs[0].selected=false;s.tabs[1].selected=true;},
+    s=>{s.tabs[1].nativeDisabled=true;},
+    s=>{s.tabs[1].tabIndex=-1;},
+    s=>{s.tabs[1].linked=false;},
+    s=>{s.panels[2].shown=true;},
+    s=>{s.indicator.box[0]+=80;s.indicator.box[2]+=80;},
+    s=>{s.focus[1]=false;},
+    s=>{s.keys[0].trusted=false;},
+    s=>{s.same=false;},
+  ]) { const wrong=structuredClone(state); mutate(wrong); assert.throws(()=>assertRelayReceipt(wrong,{focus:'locked',selected:'core',key:'Enter',owner:'locked'}),{code:'ERR_ASSERTION'}); }
+  const white=[255,255,255,255],ink=[5,0,72,204],paint=[55,51,109,255];
+  const before={same:true,forced:true,focus:'locked',selected:'core',box:[100,100,176,144],rail:[20,141,96,144],
+    viewport:[320,900,1],focusState:['locked',true,'solid','2px','-2px'],railState:[true,false],focusInk:ink,railInk:ink,systemInk:ink};
+  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,[15,10,79,255],paint,white,white],
+    railPeer:white,railPixel:paint};
+  const paintCSS={focus:{background:'rgb(255, 255, 255)',borderTop:['1px','solid','rgba(5, 0, 73, 0.8)'],
+    outline:['2px','solid','-2px','rgba(5, 0, 73, 0.8)'],forcedColorAdjust:'auto',opacity:'1'},
+    rail:{background:'rgba(5, 0, 73, 0.8)',forcedColorAdjust:'none',opacity:'1'}};
+  const system={highlight:'rgba(5, 0, 73, 0.8)',ink,text:'rgb(0, 0, 0)',canvas:'rgb(255, 255, 255)',canvasInk:white,textInk:[0,0,0,255]};
+  const detail={coordinates:{focusPeer:[138,105],focusStrip:[99,100,101,102,103].map(y=>[138,y]),railPeer:[58,137],railPixel:[58,142]},
+    beforeCSS:paintCSS,afterCSS:structuredClone(paintCSS),beforeSystem:system,afterSystem:structuredClone(system)};
+  assert.ok(assertRelayPaint(receipt,detail).focus>=3);
+  for(const mutate of [
+    r=>{r.after.box[0]+=1;},r=>{r.before.same=r.after.same=false;},
+    r=>{r.before.focusState[1]=r.after.focusState[1]=false;},r=>{r.before.railState[1]=r.after.railState[1]=true;},
+    r=>{r.before.focusInk=r.after.focusInk=[0,0,0,255];},
+    r=>{r.focusStrip[1]=white;},r=>{r.focusStrip[3]=paint;},r=>{r.focusStrip[2]=white;r.focusStrip[3]=paint;},
+    r=>{r.focusStrip[0]=[248,255,255,255];},r=>{r.railPixel=white;},r=>{r.railPeer=[255,255,255,0];},
+  ]) {const wrong=structuredClone(receipt);mutate(wrong);assert.throws(()=>assertRelayPaint(wrong,detail),{code:'ERR_ASSERTION'});}
+});
+
+test('Relay forced paint failure reports the original captured pixels without replacing strict acceptance', async () => {
+  const { assertRelayPaintWithDiagnostic } = await import('./relay-channels-browser.mjs');
+  const white=[255,255,255,255],ink=[5,0,72,204],paint=[55,51,109,255];
+  const before={same:true,forced:true,focus:'locked',selected:'core',box:[100,100,176,144],rail:[20,141,96,144],
+    viewport:[320,900,1],focusState:['locked',true,'solid','2px','-2px'],railState:[true,false],focusInk:ink,railInk:ink,systemInk:ink};
+  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,[15,10,79,255],paint,white,white],
+    railPeer:white,railPixel:paint};
+  const paintCSS={focus:{background:'rgb(255, 255, 255)',borderTop:['1px','solid','rgba(5, 0, 73, 0.8)'],
+    outline:['2px','solid','-2px','rgba(5, 0, 73, 0.8)'],forcedColorAdjust:'auto',opacity:'1'},
+    rail:{background:'rgba(5, 0, 73, 0.8)',forcedColorAdjust:'none',opacity:'1'}};
+  const system={highlight:'rgba(5, 0, 73, 0.8)',ink,text:'rgb(0, 0, 0)',canvas:'rgb(255, 255, 255)',canvasInk:white,textInk:[0,0,0,255]};
+  const detail={coordinates:{focusPeer:[138,105],focusStrip:[99,100,101,102,103].map(y=>[138,y]),railPeer:[58,137],railPixel:[58,142]},
+    beforeCSS:paintCSS,afterCSS:structuredClone(paintCSS),beforeSystem:system,afterSystem:structuredClone(system)};
+  assert.ok(assertRelayPaintWithDiagnostic(receipt,detail,()=>assert.fail('healthy paint must not report')).focus>=3);
+  const bad=structuredClone(receipt);bad.focusStrip[2]=white;
+  let original,observed;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(bad,detail,(line,error)=>{
+    original=error;observed=JSON.parse(line.slice('Relay forced native paint failure '.length));
+    throw Error('diagnostic receiver failed');
+  }),error=>error===original&&error.code==='ERR_ASSERTION'&&error.message.includes('exact two-pixel native focused outline'));
+  assert.equal(observed.assertion.actual,1);assert.equal(observed.assertion.expected,2);
+  assert.deepEqual(observed.coordinates,detail.coordinates);
+  assert.deepEqual(observed.before,bad.before);assert.deepEqual(observed.after,bad.after);
+  assert.deepEqual([observed.focusPeer,observed.focusStrip,observed.railPeer,observed.railPixel],
+    [bad.focusPeer,bad.focusStrip,bad.railPeer,bad.railPixel]);
+  assert.deepEqual([observed.beforeCSS,observed.afterCSS,observed.beforeSystem,observed.afterSystem],
+    [detail.beforeCSS,detail.afterCSS,detail.beforeSystem,detail.afterSystem]);
+  assert.deepEqual(observed.expectedFocus,[55,51,109]);assert.deepEqual(observed.focusMatches,[false,false,false,false,false]);
+  assert.deepEqual(observed.depthMatches,[false,true,false,false,false]);
+  assert.deepEqual(observed.expectedBorderFocus,[15,10,79]);
+  const ordinary=structuredClone(bad);ordinary.before.forced=ordinary.after.forced=false;
+  let reports=0;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(ordinary,detail,()=>{reports++;}),{code:'ERR_ASSERTION'});
+  assert.equal(reports,0,'ordinary failure remains strict without forced-paint diagnostics');
+  const cyclic={...detail.beforeCSS};cyclic.self=cyclic;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(bad,{...detail,beforeCSS:cyclic,afterCSS:cyclic},()=>{reports++;}),/exact two-pixel native focused outline/);
+  assert.equal(reports,0,'unserializable diagnostic cannot replace strict failure');
+});
+
+test('Relay forced actual border and interior depths prove both composited physical focus pixels', async () => {
+  const { assertRelayPaint } = await import('./relay-channels-browser.mjs');
+  // Recorded original PNG samples, native role and CSSOM from ordinary PR run 53093028180.
+  const captured={"coordinates":{"focusPeer":[152,618],"focusStrip":[[152,612],[152,613],[152,614],[152,615],[152,616]],"railPeer":[229,664],"railPixel":[229,670]},"before":{"same":true,"forced":true,"focus":"locked","selected":"log","box":[116,613.59375,189,671.59375],"rail":[193,668.59375,266,671.59375],"viewport":[320,900,1],"focusState":["locked",true,"solid","2px","-2px"],"railState":[true,false],"focusInk":[5,0,72,204],"railInk":[5,0,72,204],"systemInk":[5,0,72,204]},"after":{"same":true,"forced":true,"focus":"locked","selected":"log","box":[116,613.59375,189,671.59375],"rail":[193,668.59375,266,671.59375],"viewport":[320,900,1],"focusState":["locked",true,"solid","2px","-2px"],"railState":[true,false],"focusInk":[5,0,72,204],"railInk":[5,0,72,204],"systemInk":[5,0,72,204]},"beforeCSS":{"focus":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["2px","solid","-2px","rgba(5, 0, 73, 0.8)"],"forcedColorAdjust":"auto","opacity":"1"},"rail":{"background":"rgba(5, 0, 73, 0.8)","borderTop":["0px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"none","opacity":"1"},"selected":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"},"list":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"}},"afterCSS":{"focus":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["2px","solid","-2px","rgba(5, 0, 73, 0.8)"],"forcedColorAdjust":"auto","opacity":"1"},"rail":{"background":"rgba(5, 0, 73, 0.8)","borderTop":["0px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"none","opacity":"1"},"selected":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"},"list":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"}},"beforeSystem":{"highlight":"rgba(5, 0, 73, 0.8)","text":"rgb(0, 0, 0)","ink":[5,0,72,204],"canvas":"rgb(255, 255, 255)","canvasInk":[255,255,255,255],"textInk":[0,0,0,255]},"afterSystem":{"highlight":"rgba(5, 0, 73, 0.8)","text":"rgb(0, 0, 0)","ink":[5,0,72,204],"canvas":"rgb(255, 255, 255)","canvasInk":[255,255,255,255],"textInk":[0,0,0,255]},"focusPeer":[255,255,255,255],"focusStrip":[[255,255,255,255],[255,255,255,255],[15,10,80,255],[55,51,109,255],[255,255,255,255]],"railPeer":[255,255,255,255],"railPixel":[55,51,109,255]};
+  const {before,after,focusPeer,focusStrip,railPeer,railPixel,coordinates,beforeCSS,afterCSS,beforeSystem,afterSystem}=captured;
+  const receipt={before,after,focusPeer,focusStrip,railPeer,railPixel};
+  const detail={coordinates,beforeCSS,afterCSS,beforeSystem,afterSystem};
+  const actual=assertRelayPaint(receipt,detail);
+  assert.ok(Math.abs(actual.focus-11.309774587047812)<1e-9&&Math.abs(actual.rail-11.309774587047812)<1e-9);
+  assert.throws(()=>assertRelayPaint(receipt),/forced Relay paint requires/);
+  for(const mutate of [
+    (r,d)=>{d.afterCSS.focus.opacity='0.9';},
+    (r,d)=>{d.afterSystem.highlight='rgba(1, 1, 1, 0.8)';},
+    (r,d)=>{d.beforeCSS.focus.borderTop[0]=d.afterCSS.focus.borderTop[0]='2px';},
+    (r,d)=>{d.beforeCSS.focus.borderTop[1]=d.afterCSS.focus.borderTop[1]='dotted';},
+    (r,d)=>{d.beforeCSS.focus.borderTop[2]=d.afterCSS.focus.borderTop[2]=d.beforeSystem.text;},
+    (r,d)=>{d.beforeCSS.focus.outline[3]=d.afterCSS.focus.outline[3]=d.beforeSystem.text;},
+    (r,d)=>{d.beforeCSS.focus.background=d.afterCSS.focus.background=d.beforeSystem.text;},
+    (r,d)=>{d.beforeCSS.focus.forcedColorAdjust=d.afterCSS.focus.forcedColorAdjust='none';},
+    (r,d)=>{d.beforeCSS.rail.background=d.afterCSS.rail.background=d.beforeSystem.canvas;},
+    (r,d)=>{d.beforeSystem.ink[3]=d.afterSystem.ink[3]=255;},
+    (r,d)=>{d.coordinates.focusStrip[2][1]--;},
+    (r,d)=>{d.coordinates.railPixel[0]++;},
+    (r,d)=>{r.before.box[1]=r.after.box[1]=r.before.box[1]+1;},
+    (r,d)=>{r.before.viewport[2]=r.after.viewport[2]=2;},
+    r=>{r.focusStrip[2]=r.focusStrip[3];},
+    r=>{r.focusStrip[3]=r.focusPeer;},
+    r=>{r.focusStrip[0]=r.focusStrip[2];},
+    r=>{r.focusStrip[1]=[254,255,255,255];},
+    r=>{r.focusPeer=[254,255,255,255];},
+    r=>{r.railPeer=[254,255,255,255];},
+    r=>{r.railPixel=r.railPeer;},
+    r=>{r.focusStrip[2][3]=254;},
+    (r,d)=>{r.before.same=r.after.same=false;},
+  ]) {const wrong=structuredClone({receipt,detail});mutate(wrong.receipt,wrong.detail);
+    assert.throws(()=>assertRelayPaint(wrong.receipt,wrong.detail),{code:'ERR_ASSERTION'});}
+  const weak=structuredClone({receipt,detail}),light=[240,240,240,204],lightCSS='rgba(240, 240, 240, 0.8)';
+  for(const s of [weak.receipt.before,weak.receipt.after])s.focusInk=s.railInk=s.systemInk=light;
+  for(const s of [weak.detail.beforeSystem,weak.detail.afterSystem]){s.highlight=lightCSS;s.ink=light;}
+  for(const s of [weak.detail.beforeCSS,weak.detail.afterCSS]){
+    s.focus.borderTop[2]=s.focus.outline[3]=s.rail.background=lightCSS;
+  }
+  weak.receipt.focusStrip[2]=[241,241,241,255];weak.receipt.focusStrip[3]=weak.receipt.railPixel=[243,243,243,255];
+  assert.throws(()=>assertRelayPaint(weak.receipt,weak.detail),/actual focus paint contrasts/);
+  const ordinary=structuredClone(receipt),opaque=[0,0,0,255];
+  ordinary.before.forced=ordinary.after.forced=false;
+  ordinary.before.focusInk=ordinary.after.focusInk=ordinary.before.railInk=ordinary.after.railInk=opaque;
+  ordinary.focusStrip[2]=ordinary.focusStrip[3]=ordinary.railPixel=opaque;
+  assert.deepEqual(assertRelayPaint(ordinary),{focus:21,rail:21},'ordinary opaque path retains original proof');
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -2009,9 +2147,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Eight Vercel labs use seven original links; Input hosts two labs.
+      // Nine Vercel labs use eight original links; Input hosts two labs.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/select','/ui/navigation-menu','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/select','/ui/tabs','/ui/navigation-menu','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
       await checkSearch(indexPath,genericAlias,genericRoutes.length,genericRoutes);
@@ -2032,11 +2170,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
           '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
           '/ui/slider':['Resonance Range Lab','Vercel Slider'],
           '/ui/select':['Signal Channel Lab','Vercel Combobox'],
+          '/ui/tabs':['Relay Channels Lab','Vercel Tabs'],
           '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes seven canonical usable routes and all eight labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes eight canonical usable routes and all nine labs');
 
       // A named Dossier search resolves to one existing route; the later
       // actual Dossier browser witness covers its mounted interaction.
@@ -2248,6 +2387,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await (await import('./signal-channel-browser.mjs')).assertSignalChannelBrowser({send,evaluate,poll,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Signal Channel, trusted editable combobox, local form/reset, popup focus and forced/reduced at 1440/320');
+
+    await (await import('./relay-channels-browser.mjs')).assertRelayChannelsBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Relay Channels, trusted manual focus and selection, linked tabs and panels, measured indicator at 1440/320 and forced/reduced');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);

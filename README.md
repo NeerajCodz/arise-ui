@@ -29,8 +29,8 @@ Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
 
 ### Vercel UI SDK in Arise
 
-In the running gallery, search for `Vercel` to find seven existing showcase
-routes for eight labs; Input contains two labs. Search for a lab's name to find its route.
+In the running gallery, search for `Vercel` to find eight existing showcase
+routes for nine labs; Input contains two labs. Search for a lab's name to find its route.
 While its server is running, you can also open the [filtered local gallery](http://localhost:3000/ui?q=Vercel)
 or the [filtered production preview](http://127.0.0.1:4173/ui?q=Vercel).
 The examples use the unstyled Vercel UI SDK React primitives
@@ -46,8 +46,9 @@ a model/provider integration.
 | Input | [Local Manifest Picker](http://localhost:3000/ui/input#file-input-resource-lab) | `FileInput` |
 | Slider | [Resonance Range Lab](http://localhost:3000/ui/slider#resonance-range-lab) | `Slider` (gallery-only Vercel range; distinct from the Arise Slider export) |
 | Select | [Signal Channel Lab](http://localhost:3000/ui/select#signal-channel-lab) | Vercel `Combobox` (gallery-only; not re-exported) |
-| Progress | [Resource Meter Lab](http://localhost:3000/ui/progress#meter-resource-lab) | `Meter` |
+| Tabs | [Relay Channels Lab](http://localhost:3000/ui/tabs#relay-channels-lab) | `Tabs` (gallery-only Vercel tabs; distinct from the Arise Tabs export) |
 | Navigation Menu | [Dossier Tree Lab](http://localhost:3000/ui/navigation-menu#dossier-tree-lab) | `Tree` (gallery-only; not an Arise SDK export) |
+| Progress | [Resource Meter Lab](http://localhost:3000/ui/progress#meter-resource-lab) | `Meter` |
 
 These links are for the running local checkout; on the production preview,
 use the same paths on port 4173. If the page has not scrolled to a
@@ -63,7 +64,9 @@ is a gallery-only composition, not a private SDK `Tree` export. The Resonance
 Range Lab likewise uses the Vercel Slider only in the gallery; it does not
 replace or extend the separate Arise Slider. Signal Channel Lab keeps the
 existing themed Select previews intact and records only the selected local
-channel ID, never the editable search query.
+channel ID, never the editable search query. The Relay Channels Lab uses the
+Vercel Tabs only in the gallery, with manual activation and native indicator
+geometry; it does not replace or extend the separate Arise Tabs.
 
 ### Resource measurements
 
