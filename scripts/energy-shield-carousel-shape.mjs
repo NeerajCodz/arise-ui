@@ -236,8 +236,32 @@ function energyShieldFailureLayout(selector,points){
     })};
 }
 
+function energyShieldPaintTiming(selector){
+  const host=document.querySelector(selector);
+  if(!host)throw Error('Energy Shield paint timing host disappeared');
+  const style=getComputedStyle(host),pseudo=getComputedStyle(host,'::before');
+  return {scroll:[scrollX,scrollY],fill:style.backgroundColor,ink:pseudo.backgroundColor,opacity:[style.opacity,pseudo.opacity],
+    animations:host.getAnimations({subtree:true}).slice(0,6).map(a=>[a.playState,a.pending,
+      a.transitionProperty??a.animationName??null,a.effect?.pseudoElement??null])};
+}
+
+function setEnergyShieldSameInkProbe(selector,marker){
+  const host=document.querySelector(selector);
+  if(!host||host.hasAttribute(marker)||document.getElementById(marker))throw Error('Energy Shield same-ink marker collision');
+  const style=document.createElement('style');style.id=marker;
+  style.textContent='['+marker+']::before { background-color: var(--_cyber-render-color) !important; }';
+  host.setAttribute(marker,'');
+  try { document.head.append(style); }
+  catch(error) { host.removeAttribute(marker);throw error; }
+}
+
+function clearEnergyShieldSameInkProbe(selector,marker){
+  document.getElementById(marker)?.remove();
+  document.querySelector(selector)?.removeAttribute(marker);
+}
+
 export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,
-  reportFailure=line=>process.stderr.write(line+'\n')}){
+  reportFailure=line=>process.stderr.write(line+'\n'),diagnoseNarrowRestoration=false}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
   const marker='data-arise-energy-carousel-paint-probe';
   const snap=scroll=>call(frameSnapshot,selector,scroll);
@@ -261,7 +285,13 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
   const probes=energyShieldRingProbes(before.box,focused?3:1);
   assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<before.viewport[0]&&y<before.viewport[1])),
     'Energy Shield actual six-edge samples must all be visible '+JSON.stringify(before.box));
+  const traceNarrow=diagnoseNarrowRestoration&&before.viewport[0]===320&&!before.forced&&!focused;
+  const paintTiming=()=>call(energyShieldPaintTiming,selector);
   const a=await capture(probes,before.viewport);
+  let unmodifiedPeer;
+  if(traceNarrow)try {
+    unmodifiedPeer={pixels:await capture(probes,before.viewport),timing:await paintTiming()};
+  }catch(trace){unmodifiedPeer={unavailable:String(trace).slice(0,160)};}
   let quiet;
   try{
     await call((selector,marker)=>{
@@ -295,10 +325,38 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
       const index=failed?probes.findIndex(probe=>same(probe,failed)):differing;
       const probe=probes[index];
       const layout=await call(energyShieldFailureLayout,selector,probe?.points??[]);
+      let raster;
+      if(traceNarrow&&differing>=0){
+        raster={beforeRepeat:unmodifiedPeer&&{timing:unmodifiedPeer.timing,
+          unchangedFromA:unmodifiedPeer.pixels&&same(unmodifiedPeer.pixels,a),
+          matchesRestored:unmodifiedPeer.pixels&&same(unmodifiedPeer.pixels,restored),
+          row:unmodifiedPeer.pixels?.[index],unavailable:unmodifiedPeer.unavailable}};
+        try {
+          const sameInkMarker=marker+'-same-ink';
+          const paintState=await paintTiming();
+          let during,withoutOverride;
+          let applied=false;
+          try {
+            await call(setEnergyShieldSameInkProbe,selector,sameInkMarker);applied=true;
+            await settle();
+            assert.deepEqual(await snap(false),after,'same-ink probe must not alter the original native surface');
+            assert.deepEqual(await paintTiming(),paintState,'same-ink probe preserves computed paint and timing');
+            during=await capture(probes,before.viewport);
+          }finally{
+            if(applied)await call(clearEnergyShieldSameInkProbe,selector,sameInkMarker);
+          }
+          await settle();
+          assert.deepEqual(await snap(false),after,'same-ink probe must restore native geometry and color');
+          assert.deepEqual(await paintTiming(),paintState,'same-ink probe restores original computed paint and timing');
+          withoutOverride=await capture(probes,before.viewport);
+          raster.sameInk={paintState,unchangedDuring:same(during,repeat),unchangedAfter:same(withoutOverride,repeat),
+            during:during[index],after:withoutOverride[index]};
+        }catch(trace){raster.sameInk={unavailable:String(trace).slice(0,320)};}
+      }
       witness='Energy Shield physical failure witness: '+JSON.stringify({selector,
         box:before.box,viewport:before.viewport,forced:before.forced,focused,ink:before.ink,probe,
         a:a[index],quiet:quiet[index],restored:restored[index],repeat:repeat[index],
-        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout});
+        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout,raster});
     } catch(trace) {
       witness='Energy Shield physical failure witness unavailable: '+String(trace).slice(0,320);
     }

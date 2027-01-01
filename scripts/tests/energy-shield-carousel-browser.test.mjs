@@ -176,3 +176,68 @@ test('Energy Shield emits a separate physical diagnostic without replacing the o
     }
   }
 });
+
+
+test('installed narrow Energy Shield same-ink control never replaces the initial strict capture',async()=>{
+  for(const kind of ['stable','pre-hide-drift','same-ink-drift','same-ink-fault','narrow-pass','gallery-pass']){
+    const narrow=kind!=='gallery-pass';
+    const selector='#energy-diagnostic',box={left:16,top:431.9375,width:32,height:32},viewport=[narrow?320:1440,900];
+    const ink=[14,112,167,255],probes=energyShieldRingProbes(box,1),edge=probes.findIndex(p=>p.painted);
+    const quiet=probes.map(p=>p.points.map(()=>[21,29,41]));
+    const a=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[21,29,41]));
+    const pass=kind.endsWith('-pass'),post=a.map((row,i)=>!pass&&i===edge?row.map(()=>[15,110,165]):row);
+    const beforeAgain=kind==='pre-hide-drift'?post:a;
+    const noOp=kind==='same-ink-drift'?a:post;
+    const samples=[];
+    const state={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
+    const stableTiming={scroll:[0,13095],fill:'rgb(18, 24, 33)',ink:'color(srgb 0.0529412 0.43902 0.654118)',
+      opacity:['1','1'],animations:[]};
+    let hidden=false,noOpActive=false,screenshots=0,clears=0,sets=0,beforeCaptures=0,sawHidden=false;
+    const messages=[];
+    const witness=assertEnergyShieldPointedOutline({selector,focused:false,settle:async()=>{},
+      diagnoseNarrowRestoration:narrow,reportFailure:line=>messages.push(line),
+      send:async(method)=>{
+        if(method==='Input.dispatchMouseEvent')return {};
+        assert.equal(method,'Page.captureScreenshot');
+        samples.push(hidden?quiet:noOpActive?noOp:sawHidden?post:beforeCaptures++?beforeAgain:a);
+        if(hidden)sawHidden=true;
+        return {data:String(screenshots++)};
+      },
+      evaluate:async expression=>{
+        if(expression.startsWith('(function frameSnapshot'))return hidden?{...state,ink:[0,0,0,0]}:
+          noOpActive&&kind==='same-ink-fault'?{...state,ink:[0,0,0,255]}:state;
+        if(expression.startsWith('(async function screenshotSamples'))return samples[Number(/\)\("(\d+)"/.exec(expression)[1])];
+        if(expression.startsWith('(function energyShieldPaintTiming'))return stableTiming;
+        if(expression.startsWith('(function energyShieldFailureLayout'))return {hit:'BUTTON'};
+        if(expression.startsWith('(function setEnergyShieldSameInkProbe')){
+          assert.equal(hidden,false);assert.equal(noOpActive,false);noOpActive=true;sets++;return;
+        }
+        if(expression.startsWith('(function clearEnergyShieldSameInkProbe')){
+          assert.equal(noOpActive,true);noOpActive=false;clears++;return;
+        }
+        if(expression.includes('document.head.append(style)')){hidden=true;return;}
+        if(expression.includes('document.getElementById(marker)?.remove()')){hidden=false;return;}
+        if(expression.includes('node.getAnimations()'))return;
+        assert.fail('unexpected paint timing evaluator call');
+      }});
+    if(pass)await witness;
+    else {
+      let original;
+      try { assertEnergyShieldRingPixels(probes,a,quiet,post,ink); }
+      catch(e) { original=e; }
+      assert.ok(original);
+      await assert.rejects(witness,e=>{assert.equal(e.message,original.message);return e.code===original.code;});
+      assert.equal(messages.length,1);
+      const raster=JSON.parse(messages[0].slice('Energy Shield physical failure witness: '.length)).raster;
+      assert.ok(raster,'320 installed restoration failure has bounded raster diagnostics');
+      assert.equal(raster.beforeRepeat.unchangedFromA,kind!=='pre-hide-drift');
+      assert.equal(raster.beforeRepeat.matchesRestored,kind==='pre-hide-drift');
+      if(kind==='same-ink-fault')assert.match(raster.sameInk.unavailable,/must not alter/);
+      else assert.deepEqual([raster.sameInk.unchangedDuring,raster.sameInk.unchangedAfter],[kind!=='same-ink-drift',true]);
+    }
+    assert.equal(sets,pass?0:1);assert.equal(clears,sets);
+    assert.equal(hidden,false);assert.equal(noOpActive,false);
+    assert.equal(screenshots,kind==='gallery-pass'?3:kind==='narrow-pass'?4:kind==='same-ink-fault'?5:7);
+    if(pass)assert.equal(messages.length,0);
+  }
+});
