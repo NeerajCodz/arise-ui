@@ -19,6 +19,7 @@ import { Textarea as HoneyTextarea } from '../../../src/ui/components/honey-comb
 import { NativeSelect as HoneySelect } from '../../../src/ui/components/honey-comb/native-select';
 import { Input as QuantumInput } from '../../../src/ui/components/quantum-gate/input';
 import './input-native-rendering.test.tsx';
+import './tech-panel-accordion-ssr.test.tsx';
 import './quantum-radio-ssr.test.tsx';
 
 const fields = [
