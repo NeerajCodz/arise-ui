@@ -46,7 +46,7 @@ function DefaultPopoverEntryFixture() {
         <button id="popover-entry-packed-inside" type="button" aria-pressed={effects==='on'} onClick={toggle}>Panel Effects</button>
       </Popover.Content>
     </Popover>
-    <output id="popover-entry-ref" data-attached="0" data-cleaned="0" aria-label="Popover content ref receipt" />
+    <output ref={receipt} id="popover-entry-ref" data-attached="0" data-cleaned="0" aria-label="Popover content ref receipt" />
   </section>;
 }
 
