@@ -85,7 +85,8 @@ function popoverEntrySnapshot() {
       !!host.getPropertyValue('--radix-popover-content-transform-origin').trim(),
     side:dialog.dataset.side, hostOpacity:host.opacity, hostTransform:host.transform,
     inlineOpacity:dialog.style.opacity, inlineTransform:dialog.style.transform,
-    inlineTranslate:dialog.style.translate, nativeRef:dialog.dataset.popoverEntryHostRef, animation:host.animationName,
+    inlineTranslate:dialog.style.translate, nativeRef:dialog.dataset.popoverEntryHostRef,
+    nativeRefHost:dialog.dataset.popoverEntryRefHost, animation:host.animationName,
     pseudo:{content:pseudo.content, opacity:+pseudo.opacity, duration:pseudo.transitionDuration,
       pointer:pseudo.pointerEvents, shadow:pseudo.boxShadow},
     text:dialog.textContent?.trim(), children:dialog.childElementCount,
@@ -213,8 +214,20 @@ async function close(api, opened, installed) {
   await api.poll('native Popover Escape focus return',async()=> (await snapshot()).trigger.focused,api.health);
   const after=await snapshot();
   assert.equal(after.trace.length,opened.trace.length,'no close animation or same-open replay');
-  if(installed) assert.deepEqual([after.ref.attached,after.ref.cleaned],[opened.ref.attached,opened.ref.attached],
-    'native Content React19 callback cleanup happened once');
+  if(installed) {
+    try {
+      assert.deepEqual([after.ref.attached,after.ref.cleaned],[opened.ref.attached,opened.ref.attached],
+        'native Content React19 callback cleanup happened once');
+    } catch(error) {
+      const history=await api.evaluate('JSON.parse(document.querySelector("#popover-entry-ref")?.dataset.refHistory??"[]")').catch(()=>null);
+      const before=Number(opened.ref.attached)+Number(opened.ref.cleaned);
+      console.error('Default installed Popover native ref sequence: '+JSON.stringify({
+        before:opened.ref,after:after.ref,browserNode:opened.dialog.node,fixtureHost:opened.dialog.nativeRefHost,
+        callbacks:Array.isArray(history)?history.filter(sample=>sample.seq>=before-7):null,
+      }));
+      throw error;
+    }
+  }
 }
 
 async function sameOpenQuiet(api, before, label) {
