@@ -5,6 +5,7 @@
 import { Button } from '@/ui/handlers/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/handlers/tooltip';
 import { ShowcaseTemplate } from '../_components';
+import { resolveTooltipAmbientEffectsClassName } from '../_components/showcase-ambient-effects';
 
 const TOOLTIP_TYPES = ['default'];
 const markNeonTooltip = (node: HTMLDivElement | null) => { if (node) node.dataset.neonTooltipRef = node.tagName; };
@@ -15,6 +16,7 @@ export function TooltipShowcase() {
       <ShowcaseTemplate
         componentName="Tooltip"
         reservePreviewMotionNotice
+        ambientEffectsClassName={resolveTooltipAmbientEffectsClassName}
         availableTypes={TOOLTIP_TYPES}
         defaultType="default"
         columns={5}

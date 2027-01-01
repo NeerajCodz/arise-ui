@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { VERSIONS } from '../../../src/ui/types/common';
+import { resolveShowcaseAmbientEffects, resolveTooltipAmbientEffectsClassName } from '../../../src/pages/showcases/_components/showcase-ambient-effects';
 import test from 'node:test';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -97,4 +100,41 @@ test('Neon Tooltip stock defaults remain weak and caller utility/inline paint is
   assert.match(host(html),/background-color:#abcdef;color:#123456/);
   const css=(await compile('@theme { --spacing: 0.25rem; --color-blue-500: #3b82f6; --color-red-500: #ef4444; } @tailwind utilities;')).build(root);
   for(const pattern of [/:where\(/,/border-width:\s*4px/,/background-color:\s*var\(--color-blue-500\)/,/color:\s*var\(--color-red-500\)/])assert.match(css,pattern);
+});
+
+test('ambient effects keep every original showcase default and scope only powered Neon Tooltip to its trigger',()=>{
+  const original='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+  for(const version of VERSIONS){
+    assert.equal(resolveShowcaseAmbientEffects(version,false),'');
+    assert.equal(resolveShowcaseAmbientEffects(version,true),original);
+    assert.equal(resolveShowcaseAmbientEffects(version,false,resolveTooltipAmbientEffectsClassName),'');
+    const powered=resolveShowcaseAmbientEffects(version,true,resolveTooltipAmbientEffectsClassName);
+    if(version==='neon'){
+      assert.ok(powered!==original,'native fixed Tooltip must not have an ambient filtered ancestor');
+      assert.ok(powered.includes('[&_[data-neon-tooltip-trigger]]:'),'actual existing trigger receives ambient paint');
+    }else assert.equal(powered,original,'all other powered Tooltip families retain exact original wrapper '+version);
+  }
+});
+
+test('locked Core emits the Neon ambient filter only on its trigger and retains the intrinsic filter chain',async()=>{
+  const classes=resolveShowcaseAmbientEffects('neon',true,resolveTooltipAmbientEffectsClassName).split(/\s+/);
+  const compiler=await compile('@theme { --spacing: 0.25rem; } @tailwind utilities;');
+  const ambient=compiler.build(classes);
+  assert.equal([...ambient.matchAll(/^\s*filter:/gm)].length,1,'no independent root filter rule');
+  assert.match(ambient,/@media \(forced-colors:none\)\s*\{\s*& \[data-neon-tooltip-trigger\]\s*\{\s*filter:/,'no ambient filter on popup ancestor or under forced colors');
+  assert.match(ambient,/filter:\s*var\(--tw-blur,\) var\(--tw-brightness,\) var\(--tw-contrast,\) var\(--tw-grayscale,\) var\(--tw-hue-rotate,\) var\(--tw-invert,\) var\(--tw-saturate,\) var\(--tw-sepia,\) var\(--tw-drop-shadow,\) drop-shadow\(0 0 12px rgba\(34,211,238,0\.35\)\);/);
+  assert.doesNotMatch(ambient,/--tw-drop-shadow(?:-size)?:\s*drop-shadow\(/,'ambient must not replace native shadow variables');
+  const native=compiler.build([...classes,'drop-shadow-[0_0_5px_var(--ne-primary)]']);
+  assert.match(native,/--tw-drop-shadow-size:\s*drop-shadow\(0 0 5px var\(--tw-drop-shadow-color, var\(--ne-primary\)\)\);/,'existing intrinsic Neon trigger utility');
+  assert.match(native,/--tw-drop-shadow:\s*var\(--tw-drop-shadow-size\);/);
+
+  const template=readFileSync('src/pages/showcases/_components/ShowcaseTemplate.tsx','utf8');
+  const route=readFileSync('src/pages/showcases/overlays/TooltipShowcase.tsx','utf8');
+  const grid=readFileSync('src/pages/showcases/_components/VersionGrid.tsx','utf8');
+  assert.match(template,/const effectClass = resolveShowcaseAmbientEffects\(version, effectsEnabled, ambientEffectsClassName\);/);
+  assert.match(template,/<div className=\{effectClass\}>\{component\}<\/div>/);
+  assert.match(template,/\[renderComponent, selectedType, selectedVariant, effectsEnabled, ambientEffectsClassName\]/,'actual scoped resolver changes with gallery state');
+  assert.match(route,/ambientEffectsClassName=\{resolveTooltipAmbientEffectsClassName\}/);
+  assert.match(route,/data-neon-tooltip-trigger=\{version==='neon'\?'':undefined\}/);
+  assert.match(grid,/min-h-\[200px\][^"\n]*overflow-hidden/,'original hidden tile boundary remains');
 });
