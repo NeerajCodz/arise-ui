@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertRaisedRadioPaint, assertRaisedPress } from '../raised-radio-browser.mjs';
+import { assertRaisedRadioPaint, assertRaisedPress, assertRaisedRadioPaintWithRimReceipt } from '../raised-radio-browser.mjs';
 
 const blue=[6,182,212,255],grey=[100,116,139,255],rim=[148,163,184,255],cyanRim=[8,145,178,255];
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
@@ -60,4 +60,30 @@ test('Raised held ordinary native press requires exact 1px depth, reduced and fo
     assert.throws(()=>assertRaisedPress(before,wrong,{}));
   assert.throws(()=>assertRaisedPress(before,held,{reduced:true}));
   assert.throws(()=>assertRaisedPress(forced,held,{forced:true,reduced:true}));
+});
+
+test('Raised failure-only rim receipt preserves the original assertion and original fractional PNG geometry',()=>{
+  const f=fixture({width:320,variant:'primary',selected:'option2',reduced:true});
+  f.s.rows[2].box=[40.25,90.5,60.25,110.5];
+  f.s.rows[2].markBox=[45.25,95.5,55.25,105.5];
+  f.pixels[1].adjacent[2]=cyanRim;
+  const requests=[f.s.rows[0],f.s.rows[2]].map(row=>{
+    const [l,t,r,b]=row.box,x=(l+r)/2,y=(t+b)/2,p=(x,y)=>[Math.floor(x),Math.floor(y)];
+    return {edges:[p(l+1,y),p(x,t+1),p(r-1,y),p(x,b-1)],adjacent:[p(l-1,y),p(x,t-1),p(r,y),p(x,b)]};
+  });
+  const logs=[];
+  assert.throws(()=>assertRaisedRadioPaintWithRimReceipt(f.s,f.pixels,f.settings,copy(f.s),requests,line=>logs.push(line)),
+    error=>error.code==='ERR_ASSERTION'&&error.message.includes(' actual rim/backing contrast')&&error.stack.includes('assertRaisedRadioPaint'));
+  assert.equal(logs.length,1);
+  const receipt=JSON.parse(logs[0].slice('FAILURE RECEIPT: original Raised rim/backing '.length));
+  assert.deepEqual([receipt.settings,receipt.before,receipt.after,receipt.requests,receipt.pixels],[f.settings,f.s,f.s,requests,f.pixels]);
+  const right=receipt.rows[1].side[2];
+  assert.deepEqual(right,{side:'right',edge:{rgba:cyanRim,point:[59,100],normalAxis:'x',pixelInterval:[59,60],hostInterval:[40.25,60.25],hostOverlap:1,fullyExterior:false},
+    adjacent:{rgba:cyanRim,point:[60,100],normalAxis:'x',pixelInterval:[60,61],hostInterval:[40.25,60.25],hostOverlap:.25,fullyExterior:false},contrast:1});
+  assert.deepEqual(receipt.rows[1].side.map(side=>side.side),['left','top','right','bottom']);
+  assert.ok(receipt.rows[1].side[0].adjacent.fullyExterior);
+  assert.throws(()=>assertRaisedRadioPaintWithRimReceipt(f.s,f.pixels,f.settings,copy(f.s),requests,()=>{throw Error('logger fault');}),/actual rim\/backing contrast/);
+  const bad=fixture();bad.s.rows[0].same=false;
+  assert.throws(()=>assertRaisedRadioPaintWithRimReceipt(bad.s,bad.pixels,bad.settings,copy(bad.s),requests,line=>logs.push(line)),/native host/);
+  assert.equal(logs.length,1,'other strict assertions do not produce a rim failure receipt');
 });

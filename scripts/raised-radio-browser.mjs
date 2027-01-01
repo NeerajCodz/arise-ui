@@ -148,6 +148,35 @@ export function assertRaisedRadioPaint(s,p,{width,selected,variant='default',red
   return receipts;
 }
 
+// This receipt never substitutes pixels or accepts another backing. It reports
+// the original PNG and passive native snapshot only if the strict rim oracle
+// throws, including pixel-cell geometry on the normal axis of all four sides.
+export function assertRaisedRadioPaintWithRimReceipt(s,p,settings,after,requests,emit=console.log){
+  try{return assertRaisedRadioPaint(s,p,settings,after);}
+  catch(error){
+    if(error?.code==='ERR_ASSERTION'&&String(error.message).includes(' actual rim/backing contrast')){
+      try{
+        const sides=['left','top','right','bottom'];
+        const rows=[0,2].map((index,j)=>{
+          const row=s.rows[index],pixels=p[j],coords=requests[j];
+          const geometry=(point,k)=>{
+            const axis=k%2,v=point[axis],low=row.box[axis],high=row.box[axis+2];
+            const overlap=Math.max(0,Math.min(high,v+1)-Math.max(low,v));
+            return {point,normalAxis:axis===0?'x':'y',pixelInterval:[v,v+1],hostInterval:[low,high],hostOverlap:overlap,fullyExterior:overlap===0};
+          };
+          return {id:row.id,role:row.edges,side:sides.map((side,k)=>({
+            side,edge:{rgba:pixels.edges[k],...geometry(coords.edges[k],k)},
+            adjacent:{rgba:pixels.adjacent[k],...geometry(coords.adjacent[k],k)},
+            contrast:contrast(pixels.edges[k],pixels.adjacent[k]),
+          }))};
+        });
+        emit('FAILURE RECEIPT: original Raised rim/backing '+JSON.stringify({settings,before:s,after,requests,pixels:p,rows}));
+      }catch{/* The original strict assertion remains authoritative even if logging fails. */}
+    }
+    throw error;
+  }
+}
+
 export function assertRaisedPress(before,pressed,{reduced=false,forced=false}){
   assert.ok(pressed.same&&pressed.active&&pressed.checked===before.checked,'actual same held pressed native radio');
   const moving=!reduced&&!forced;
@@ -182,7 +211,7 @@ export async function assertGalleryRaisedRadio({send,evaluate,poll,settle,click,
     assert.ok(requests.flatMap(row=>Object.values(row).flat()).every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height),'original Raised actual screenshot probes in viewport');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const pixels=await call(readPNG,data,s.width,s.height,requests);
-    receipts.push({...settings,physical:assertRaisedRadioPaint(s,pixels,settings,await read())});return s;
+    receipts.push({...settings,physical:assertRaisedRadioPaintWithRimReceipt(s,pixels,settings,await read(),requests)});return s;
   };
   const press=async(settings)=>{
     const before=selectedRow(await wait(settings)),[x,y]=center(before.box);
