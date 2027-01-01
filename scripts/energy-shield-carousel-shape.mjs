@@ -276,13 +276,130 @@ function energyShieldVisibilityAction(selector,key,action){
     return;
   }
   if(!entry||entry.host!==host||!host.isConnected)throw Error('Energy Shield visibility probe native host changed');
-  if(action==='hide'){
+  if(action==='hide'||action==='hide-transparent'){
     const style=document.createElement('style');style.id=key;
-    style.textContent='['+key+']::before { visibility: hidden !important; }';
+    style.textContent='['+key+']::before { '+(action==='hide'?'visibility: hidden':'background-color: transparent')+' !important; }';
     entry.style=style;host.setAttribute(key,'');document.head.append(style);
   }
   if(action==='show'){entry.style?.remove();entry.style=null;host.removeAttribute(key);}
   return getComputedStyle(host,'::before').visibility;
+}
+
+// Diagnostic-only first paint cycle in a newly mounted document. The caller
+// must stop this replay at the same narrow case without applying another mask.
+function energyShieldFreshHost(selector){
+  const button=document.querySelector(selector);
+  if(!(button instanceof HTMLButtonElement)||!button.isConnected)throw Error('fresh Energy Shield native button missing');
+  const style=getComputedStyle(button),active=document.activeElement;
+  const own=button.closest('[data-arise-energy-carousel-root]');
+  if(!own)throw Error('fresh Energy Shield native Carousel missing');
+  const bounds=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  return {origin:performance.timeOrigin,href:location.href,
+    viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY],
+    button:[button.tagName,button.type,button.getAttribute('role'),button.getAttribute('aria-label'),
+      button.disabled,button.matches(':focus-visible'),button===active,button.getAttribute('data-arise-energy-carousel-nav'),
+      button.getAttribute('data-type'),button.textContent.trim()],
+    owner:[own.tagName,own.getAttribute('role'),own.getAttribute('aria-roledescription'),bounds(own)],
+    active:active&&[active.tagName,active.id||null,own.contains(active)],
+    preferences:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches],
+    background:style.backgroundColor,page:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};
+}
+
+export async function captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,method,previousOrigin,check=()=>{}}){
+  assert.ok(['transparent','visibility'].includes(method),'known comparison mask');
+  const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
+  const readHost=()=>call(energyShieldFreshHost,selector);
+  const readState=scroll=>call(frameSnapshot,selector,scroll);
+  const readTiming=()=>call(energyShieldPaintTiming,selector);
+  const marker='data-arise-energy-carousel-fresh-probe';
+  const mask=action=>call(energyShieldVisibilityAction,selector,marker,action);
+  const capture=async(probes,viewport)=>{
+    check();
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    assert.ok(data,'actual fresh browser screenshot');
+    return call(screenshotSamples,data,probes,viewport);
+  };
+
+  check();await readState(true);
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+  await settle();
+  const start=await readState(false),host=await readHost(),timing=await readTiming();
+  assert.ok(Number.isFinite(host.origin)&&Number.isFinite(previousOrigin)&&host.origin!==previousOrigin,
+    'comparison requires a newly mounted document');
+  assert.deepEqual([start.viewport[0],start.dpr,start.focus,focused,start.forced,host.preferences,
+    timing.animations.some(([state,pending])=>state==='running'||pending),start.control.filter],
+    [320,1,false,false,false,[false,false],false,'none'],'same settled narrow ordinary native case');
+  assertEnergyShieldControlShape(start.control,false);
+  const probes=energyShieldRingProbes(start.box,1);
+  assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<start.viewport[0]&&y<start.viewport[1])),
+    'fresh native samples are inside the viewport');
+
+  let owned=false;
+  try {
+    const visibility=await mask('start');owned=true;
+    assert.equal(visibility,'visible','fresh first frame has its actual stock pseudo');
+    const stable=async masked=>{
+      check();
+      const transparent=masked&&method==='transparent',hidden=masked&&method==='visibility';
+      assert.equal(await mask('inspect'),hidden?'hidden':'visible','fresh mask affects only its intended pseudo property');
+      const layout=await readState(false),now=await readTiming();
+      if(transparent){
+        assert.equal(layout.ink[3],0,'transparent comparator actually suppresses pseudo ink');
+        assert.equal(layout.control.ringAlpha,0);
+        assert.notEqual(now.ink,timing.ink);
+        layout.ink=start.ink;
+        layout.control.ringAlpha=start.control.ringAlpha;
+        layout.control.ringPaint=start.control.ringPaint;
+        now.ink=timing.ink;
+      }
+      assert.deepEqual(layout,start,'fresh mask preserves native focus, contour and frame geometry');
+      assert.deepEqual(await readHost(),host,'same mounted document, native button and roles');
+      assert.deepEqual(now,timing,'only the selected pseudo paint property is masked');
+    };
+    await stable(false);
+    const natural=await capture(probes,start.viewport);await stable(false);
+    const beforeMask=await capture(probes,start.viewport);await stable(false);
+    assert.deepEqual(beforeMask,natural,'fresh untouched first paint is stable before masking');
+    await mask(method==='transparent'?'hide-transparent':'hide');await settle();await stable(true);
+    const quiet=await capture(probes,start.viewport);await stable(true);
+    await mask('show');await settle();await stable(false);
+    const restored=await capture(probes,start.viewport);await stable(false);
+    let oracleError=null;
+    try {assertEnergyShieldRingPixels(probes,natural,quiet,restored,start.ink);}
+    catch(error){oracleError=String(error.message).split('\n',1)[0].slice(0,240);}
+    return {method,previousOrigin,host,start,timing,probes,natural,quiet,restored,oracleError};
+  }finally{if(owned)await mask('finish');}
+}
+
+export function describeEnergyShieldFreshPair(transparent,visibility){
+  const same=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
+  assert.deepEqual([transparent.method,visibility.method],['transparent','visibility']);
+  const {origin:transparentOrigin,...transparentHost}=transparent.host;
+  const {origin:visibilityOrigin,...visibilityHost}=visibility.host;
+  assert.notEqual(transparentOrigin,visibilityOrigin,'fresh masks require distinct mounted documents');
+  assert.equal(visibility.previousOrigin,transparentOrigin,'visibility document follows the completed transparent control');
+  const geometry=same(transparent.start,visibility.start)&&same(transparent.probes,visibility.probes)&&
+    same(transparentHost,visibilityHost)&&same(transparent.timing,visibility.timing);
+  const naturalMatches=geometry&&same(transparent.natural,visibility.natural);
+  const masks={
+    transparent:{exactRestore:same(transparent.natural,transparent.restored),oracleError:transparent.oracleError},
+    visibility:{exactRestore:same(visibility.natural,visibility.restored),oracleError:visibility.oracleError},
+  };
+  if(!naturalMatches)return {compared:false,geometry,naturalMatches,masks};
+
+  const differing=new Map();
+  for(const [i,probe] of transparent.probes.entries())for(const [j,point] of probe.points.entries()){
+    const t=transparent.quiet[i][j],v=visibility.quiet[i][j];
+    if(same(t,v))continue;
+    const key=point.join(',');
+    if(!differing.has(key))differing.set(key,{point,edge:probe.edge,guard:!probe.painted,natural:transparent.natural[i][j],
+      transparent:t,visibility:v,maxDelta:Math.max(...t.map((n,c)=>Math.abs(n-v[c])))});
+    else if(!probe.painted)differing.get(key).guard=true;
+  }
+  const rows=[...differing.values()],guards=rows.filter(x=>x.guard);
+  return {compared:true,geometry,naturalMatches,quietMatches:rows.length===0,quietGuardMatches:guards.length===0,
+    differingQuiet:rows.length,differingGuard:guards.length,maxQuietDelta:Math.max(0,...rows.map(x=>x.maxDelta)),
+    firstQuietDifferences:rows.slice(0,8),firstGuardDifferences:guards.slice(0,4),masks};
 }
 
 export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,
