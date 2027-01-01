@@ -1,3 +1,4 @@
+import './tests/honey-dropdown-focus.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -18,7 +19,34 @@ import { assertShowcasePreviewMotion, assertUnreservedGalleryPreviewNotice } fro
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 import { assertCardSequentialTabReceipt, withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
 
+import { categories, showcaseSearchAliases, filterShowcaseCategories } from '../src/pages/showcases/showcase-index-filter.ts';
+
 const origin = 'http://127.0.0.1:4173';
+
+test('Vercel discovery returns only existing canonical lab directories', () => {
+  const routes = query => filterShowcaseCategories(categories, query, showcaseSearchAliases)
+    .flatMap(category => category.components.map(component => '/ui/' + component.slug));
+  const canonical = routes('');
+  assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
+  assert.equal(canonical.length, 48, 'no new directory route or card');
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/navigation-menu', '/ui/progress'];
+  for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
+  assert.deepEqual(routes('Vercel'), vercelRoutes);
+  assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
+  for (const [query, route] of [
+    ['Operations Toolbar', '/ui/button-group'],
+    ['Resource Quantity Lab', '/ui/input'],
+    ['Number Input', '/ui/input'],
+    ['Local Manifest Picker', '/ui/input'],
+    ['Vercel File Input', '/ui/input'],
+    ['Resource Meter Lab', '/ui/progress'],
+    ['Dossier Tree Lab', '/ui/navigation-menu'],
+    ['Vercel Tree', '/ui/navigation-menu'],
+    ['Field Controls Lab', '/ui/toggle-group'],
+    ['Field Controls', '/ui/toggle-group'],
+    ['System', '/ui/system'],
+  ]) assert.deepEqual(routes(query), [route], query);
+});
 
 // The strict-port preview's own stdout must announce this exact origin before
 // any readiness request. Never mistake an existing process for our test server.
@@ -845,6 +873,29 @@ function focusSnapshot(selector, forceRoot, forced) {
   }
 }
 
+test('Dossier Tree browser receipt rejects simulated keys, swapped labels and lost ownership', async () => {
+  const { assertDossierTreeReceipt } = await import('./dossier-tree-browser.mjs');
+  const receipt = {
+    root: ['DIV', 'tree', true, true, true], rows: [
+      { id:'surfaces', level:'1', label:'Surface records', linked:true, expanded:'true', tabIndex:-1, selected:false, disabled:false },
+      { id:'perimeter', level:'2', label:'Perimeter geometry', linked:true, expanded:null, tabIndex:0, selected:true, disabled:false },
+      { id:'retired', level:'2', label:'Retired calibration', linked:true, expanded:null, tabIndex:-1, selected:false, disabled:true },
+      { id:'signals', level:'1', label:'Signal records', linked:true, expanded:'false', tabIndex:-1, selected:false, disabled:false },
+    ], groups:1, controls:0, readout:'perimeter', readoutLabel:'Perimeter geometry',
+    focus:['perimeter',true,'2px','solid'], keys:[{ key:'Tab', trusted:true, item:null }],
+  };
+  const expected = { ids:['surfaces','perimeter','retired','signals'], selected:'perimeter',
+    focused:'perimeter', expanded:[true,false], lastKey:'Tab', lastKeyOwner:null };
+  assert.doesNotThrow(() => assertDossierTreeReceipt(receipt, expected));
+  for (const mutant of [
+    { ...receipt, root:['DIV','tree',true,false,true] },
+    { ...receipt, rows:receipt.rows.map(row => row.id==='perimeter'?{...row,linked:false}:row) },
+    { ...receipt, rows:receipt.rows.map(row => row.id==='retired'?{...row,tabIndex:0}:row) },
+    { ...receipt, readout:'surfaces' },
+    { ...receipt, keys:[{ key:'Tab', trusted:false, item:null }] },
+  ]) assert.throws(() => assertDossierTreeReceipt(mutant, expected), { code:'ERR_ASSERTION' });
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -1098,6 +1149,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     console.log('PASS: Default solid actual rest/hover/press contrast on four opaque variants (min ' + defaultSolidContrast.toFixed(2) + ':1)');
     const { assertGalleryTacticalSolidInk } = await import('./tactical-solid-button-browser.mjs');
     await assertGalleryTacticalSolidInk({ evaluate, send, poll, settle, click });
+
+    await visit('/ui/badge','!!document.querySelector(\'[data-showcase-family="holo-frame"] [data-holo-badge-visible-label]\')');
+    await (await import('./holo-badge-solid-ink-browser.mjs')).assertGalleryHoloSolidBadge({send,evaluate,setMedia,poll,settle,viewport});
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
@@ -1617,6 +1671,21 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       // Reuse the characterized native Enter keydown/keypress protocol.
       for (const event of nativeButtonKeyEvents('Enter')) await send('Input.dispatchKeyEvent',event);
     }
+    async function focusedAliasTarget(route) {
+      assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),route);
+      await evaluate('document.activeElement.scrollIntoView({block:"center",behavior:"instant"})');
+      await settle();
+      const target=await evaluate(`(() => {
+        const link=document.activeElement, r=link.getBoundingClientRect(), note=link.querySelector('span span');
+        const caption=note.getBoundingClientRect();
+        return {label:note.textContent,focus:link.matches(':focus-visible'), hit:link.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
+          fits:r.left>=-1&&r.right<=document.documentElement.clientWidth+1&&r.height>=44&&
+            caption.left>=r.left-1&&caption.right<=r.right+1&&caption.top>=r.top-1&&caption.bottom<=r.bottom+1};
+      })()`);
+      const {label,...usable}=target;
+      assert.deepEqual(usable,{focus:true,hit:true,fits:true},route+' explanatory alias must fit and keep its native link usable');
+      return label;
+    }
     for(const [width,forced,indexPath] of [[1440,false,'/ui'],[320,true,'/showcases']]) {
       await viewport(width);
       await setMedia(forced,forced);
@@ -1662,9 +1731,55 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Discover the integrated lab through its existing Toggle Group entry
-      // on both index aliases. A search alias does not add a catalog route.
-      const alias=forced?'Field Controls':'Vercel';
+      // The six Vercel labs use five existing canonical links: both Input
+      // labs share Input, and the gallery-only Dossier stays on Navigation Menu.
+      const genericAlias='Vercel';
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/navigation-menu','/ui/progress'];
+      const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
+      assert.ok(!generic.errorText,generic.errorText);
+      await checkSearch(indexPath,genericAlias,5,genericRoutes);
+
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'generic search input did not receive native keyboard focus');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      for(const route of genericRoutes){
+        await tab();
+        const label=await focusedAliasTarget(route);
+        assert.match(label,/Includes Vercel UI SDK/);
+        for(const lab of ({
+          '/ui/button-group':['Operations Toolbar'],
+          '/ui/toggle-group':['Field Controls Lab'],
+          '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
+          '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
+          '/ui/progress':['Resource Meter Lab'],
+        })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
+      }
+      console.log('PASS: '+width+'px Vercel discovery exposes five canonical usable routes and all six labs');
+
+      // A named Dossier search resolves to one existing route; the later
+      // actual Dossier browser witness covers its mounted interaction.
+      const dossierAlias='Dossier Tree Lab';
+      const openedDossierAlias=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(dossierAlias)+'&keep=1#catalog'});
+      assert.ok(!openedDossierAlias.errorText,openedDossierAlias.errorText);
+      await checkSearch(indexPath,dossierAlias,1,['/ui/navigation-menu']);
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'Dossier search input did not receive native keyboard focus');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      await tab();
+      const dossierLabel=await focusedAliasTarget('/ui/navigation-menu');
+      assert.match(await evaluate('document.activeElement?.textContent'), /^Navigation Menu/);
+      assert.match(dossierLabel,/Dossier Tree Lab/);
+      console.log('PASS: '+width+'px Dossier Tree discovery uses the original Navigation Menu link');
+
+      // Narrow Field Controls remains a sole original Toggle Group link,
+      // with the same trusted-key/route/return-focus witness.
+      const alias='Field Controls';
       const openedLabAlias=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(alias)+'&keep=1#catalog'});
       assert.ok(!openedLabAlias.errorText,openedLabAlias.errorText);
       await checkSearch(indexPath,alias,1,['/ui/toggle-group']);
@@ -1679,17 +1794,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       await tab();
       assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
       await tab();
-      assert.equal(await evaluate('document.activeElement?.getAttribute("href")'),'/ui/toggle-group');
-      await evaluate('document.activeElement.scrollIntoView({block:"center",behavior:"instant"})');
-      await settle();
-      const aliasTarget=await evaluate(`(() => {
-        const link=document.activeElement, r=link.getBoundingClientRect();
-        const caption=link.querySelector('span span').getBoundingClientRect();
-        return {focus:link.matches(':focus-visible'), hit:link.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
-          fits:r.left>=-1&&r.right<=document.documentElement.clientWidth+1&&r.height>=44&&
-            caption.left>=r.left-1&&caption.right<=r.right+1&&caption.top>=r.top-1&&caption.bottom<=r.bottom+1};
-      })()`);
-      assert.deepEqual(aliasTarget,{focus:true,hit:true,fits:true},'the explanatory alias must fit and leave its one native link usable');
+      await focusedAliasTarget('/ui/toggle-group');
 
       if(!forced) {
         // Start from the actual result route, then use the page's in-document
@@ -1759,15 +1864,20 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     const { runFocusRingCanary } = await import('./focus-ring-browser-contract.mjs');
     await runFocusRingCanary({ visit, send, evaluate, poll, settle, tab, setMedia });
 
-    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion, assertGalleryTacticalCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertGalleryDefaultCarouselMotion, assertGalleryAngularCarouselMotion, assertGalleryPillCarouselMotion, assertGalleryTacticalCarouselMotion, assertGalleryCompactCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertGalleryDefaultCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Default gallery Carousel native controls, keyboard slide geometry, reduced/forced jump and 320px interaction');
     await assertGalleryAngularCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Angular Corner gallery Carousel clipped native viewport/frames, trusted keyboard movement, preferences and 320px native controls');
     await assertGalleryPillCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Pill gallery Carousel rounded native viewport, themed buttons, trusted keyboard movement, preferences and 320px native controls');
+    const { assertGalleryDataPanelCarouselMotion } = await import('./default-carousel-browser.mjs');
+    await assertGalleryDataPanelCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
+    console.log('PASS: real Data Panel gallery Carousel native square controls and viewport, trusted motion, reduced/forced jump and 320px interaction');
     await assertGalleryTacticalCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
     console.log('PASS: real Tactical HUD gallery Carousel original unclipped viewport, bracket and scanline controls, trusted movement/preferences and 320px native controls');
+    await assertGalleryCompactCarouselMotion({ send, evaluate, click, poll, settle, setMedia, visit, viewport });
+    console.log('PASS: real Compact gallery Carousel plain viewport, square native 1px controls, trusted movement/preferences and 320px native controls');
 
 
 
@@ -1824,6 +1934,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     await setMedia(false,false);
     console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
 
+    await (await import('./context-menu-submenu-browser.mjs')).assertGalleryContextSubmenu({ send, evaluate, poll, settle, viewport, setMedia, visit });
+    console.log('PASS: actual Angular Context Menu submenu native keys, portals, continuous cut perimeter and forced/reduced paint at 1440/320');
+    await (await import('./honey-dropdown-focus-browser.mjs')).assertHoneyDropdownActions({send,evaluate,poll,settle,viewport,setMedia,visit});
+    console.log('PASS: Honey native Dropdown action five-edge focus paint, trusted roving and forced colors at 1440/320');
+
     const { assertGallerySwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertGallerySwitchMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
     console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
@@ -1833,9 +1948,14 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     console.log('PASS: real native gallery Collapsible measured entry, immediate close and preference/cancellation lifecycle');
     await (await import('./angular-accordion-browser.mjs')).assertNativeAccordionFamilies({send,evaluate,poll,settle,viewport,setMedia,visit});
     console.log('PASS: actual Angular and Quantum Gate Accordion native disclosures, continuous 8px/2px and 12px/1px mixed cut rings, trusted focus and forced colors at 1440/320');
+    await (await import('./pill-accordion-browser.mjs')).assertPillAccordion({send,evaluate,poll,settle,viewport,setMedia,visit});
+    console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
     console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
+
+    await (await import('./dossier-tree-browser.mjs')).assertDossierTreeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Dossier Tree, trusted disclosure and manual selection, stable linked native hosts, continuous perimeter, 1440/320 hit targets, reduced and forced');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);

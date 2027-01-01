@@ -297,3 +297,135 @@ test('powered Tactical color peer changes only actual mark RGB with identical al
   const wrongHidden=structuredClone(hidden);wrongHidden.host.nodeId=999;
   assert.throws(()=>assertTacticalPoweredPeerState(a,color,wrongHidden,a,replacement),/other local|raw/);
 });
+
+function stockDefaultClasses(markup:string) {
+  const tags: string[] = markup.match(/<(?:div|section)\b[^>]*>/g) ?? [];
+  const hosts=tags.filter(tag=>tag.includes('data-default-ink-case='));
+  assert.equal(hosts.length,1,'one actual native default Card host');
+  const classes=hosts[0].match(/\bclass="([^"]*)"/)?.[1];assert.ok(classes);
+  return {host:hosts[0],list:classes.split(/\s+/)};
+}
+const defaultBackings=['#0a0e14','#1c1c22','#19313b'];
+const defaultRgb=(hex:string):number[]=>{
+  assert.match(hex,/^#[\da-f]{6}$/i);
+  return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+};
+const defaultLum=(rgb:number[])=>rgb.reduce((sum,v,i)=>sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4),0);
+const defaultRatio=(a:number[],b:number[])=>{const x=defaultLum(a),y=defaultLum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+
+test('stock Tactical default Card pairs inherited ink and the actual four L/pip paints on known opaque dark composites', {timeout:30_000},async()=>{
+  const {VariantStyleProvider}=await import('../../../core/variant-style-provider');
+  const {VARIANT_OPTIONS}=await import('../../../config/variants');
+  let emitted:string[]|undefined;const failures:string[]=[],soft:string[]=[];
+  for(const variant of VARIANT_OPTIONS){
+    const html=await renderPipeableToString(<VariantStyleProvider version="tactical-hud" variant={variant}>
+      <PublicCard data-default-ink-case={variant} version="tactical-hud" type="default" variant={variant} effects="off" clickable><h3>Telemetry</h3><p>Caller content</p></PublicCard>
+    </VariantStyleProvider>,renderToPipeableStream);
+    const {host,list}=stockDefaultClasses(html);emitted??=list;assert.deepEqual(list,emitted);
+    assert.match(host,/role="button" tabindex="0"/);assert.match(html,/<h3>Telemetry<\/h3><p>Caller content<\/p>/);
+    assert.equal((html.match(/data-tactical-corner=/g)||[]).length,4);assert.equal((html.match(/data-tactical-pip=/g)||[]).length,4);
+    const vars=createVariantCssVariables(variant,'tactical-hud'),surface=vars['--th-surface'];
+    const inkToken=vars['--th-card-default-foreground'],cornerToken=vars['--th-card-default-bracket'],pipToken=vars['--th-card-default-pip'];
+    const actualInk=list.some(c=>c.includes('--th-card-default-foreground'))&&inkToken!=='initial'?inkToken:vars['--th-primary'];
+    const greenL=defaultRgb('#00ffaa'),greenPip=defaultRgb('#00cc88');
+    assert.equal(vars['--th-bracket'],'hsl(160 100% 50%)');assert.equal(vars['--th-pip'],'hsl(160 100% 40%)');
+    const actualCorner=html.includes('arise-tactical-card-default-bracket')&&cornerToken!=='initial'?defaultRgb(cornerToken):greenL;
+    const actualPip=html.includes('arise-tactical-card-default-pip')&&pipToken!=='initial'?defaultRgb(pipToken):greenPip;
+    if(!/^#[\da-f]{6}$/i.test(surface)){
+      assert.match(surface,/^rgba\(/);soft.push(variant);
+      assert.equal(actualInk,vars['--th-primary']);assert.deepEqual(actualCorner,greenL);assert.deepEqual(actualPip,greenPip);
+      continue;
+    }
+    const fills=defaultBackings.map(back=>defaultRgb(surface).map((v,i)=>v*.8+defaultRgb(back)[i]*.2));
+    const hovers=list.includes('hover:bg-[var(--th-primary)]/5')?defaultBackings.map(back=>defaultRgb(vars['--th-primary']).map((v,i)=>v*.05+defaultRgb(back)[i]*.95)):fills;
+    for(const [label,paint,threshold] of [['ink',defaultRgb(actualInk),4.5],['L',actualCorner,3],['pip',actualPip,3]] as const){
+      const min=Math.min(...fills.concat(hovers).map(back=>defaultRatio(paint,back)));
+      if(min<threshold)failures.push(variant+'/'+label+' '+min.toFixed(3));
+    }
+    if(Math.min(...fills.map(b=>defaultRatio(greenL,b)))>=3)assert.deepEqual(actualCorner,greenL,variant+' preserve readable authored L');
+    if(Math.min(...fills.map(b=>defaultRatio(greenPip,b)))>=3)assert.deepEqual(actualPip,greenPip,variant+' preserve readable authored pip');
+    const installed:Record<string,[string,string,string,string,string]>={default:['#1e293b','#64748b','#e2e8f0','#00ffaa','#00cc88'],primary:['#06b6d4','#06b6d4','#000000','#000000','#000000'],accent:['#8b5cf6','#8b5cf6','#ffffff','#00ffaa','#ffffff'],inverse:['#f8fafc','#f8fafc','#0f172a','#0f172a','#0f172a']};
+    if(Object.hasOwn(installed,variant)) {
+      const toHex=(rgb:number[])=>'#'+rgb.map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+      // Pair table independently seeds the installed screenshot fixture below.
+      if(!failures.some(x=>x.startsWith(variant+'/')))assert.deepEqual([surface,vars['--th-primary'],actualInk,toHex(actualCorner),toHex(actualPip)],installed[variant],variant);
+    }
+  }
+  assert.deepEqual(soft,['danger-soft','warning-soft','success-soft']);
+  assert.deepEqual(failures,[],'stock default inherited text and physical L/pips must be visible at rest and hover');
+  assert.ok(emitted);
+  const css=(await compile(readFileSync(new URL('../card-brackets.css',import.meta.url),'utf8')+'\n@tailwind utilities;')).build(emitted);
+  assert.match(css,/background-color:\s*color-mix\(in oklab,\s*var\(--th-surface\) 80%, transparent\)/);
+  assert.match(css,/color:\s*var\(--th-card-default-foreground,var\(--th-primary\)\)/);
+  assert.match(css,/border-color:\s*var\(--th-card-default-bracket,\s*var\(--th-bracket\)\)/);
+  assert.match(css,/background-color:\s*var\(--th-card-default-pip,\s*var\(--th-pip\)\)/);
+  assert.ok(!emitted.includes('hover:bg-[var(--th-primary)]/5'));
+  assert.ok(emitted.includes('cursor-pointer')&&emitted.includes('active:scale-[0.99]'));
+});
+
+test('Tactical default Card retains native caller and Slot ink/fill/hover ownership without claiming either marker token',()=>{
+  const native=stockDefaultClasses(renderToStaticMarkup(<Card data-default-ink-case="classes" clickable className="text-[#123456] bg-[#abcdef] hover:bg-[#fedcba] text-lg">{child}</Card>));
+  assert.ok(native.list.includes('text-[#123456]')&&native.list.includes('bg-[#abcdef]')&&native.list.includes('hover:bg-[#fedcba]')&&native.list.includes('text-lg'));
+  assert.ok(!native.list.some(t=>t.includes('--th-card-default-foreground')||t.includes('--th-surface')||t==='hover:bg-[var(--th-primary)]/5'));
+  const inline=renderToStaticMarkup(<Card data-default-ink-case="inline" style={{'--th-bracket':'#123456',backgroundColor:'#ddeeff',color:'#012345'} as React.CSSProperties}>{child}</Card>);
+  assert.match(inline,/--th-bracket:#123456;background-color:#ddeeff;color:#012345/);
+  assert.doesNotMatch(inline,/arise-tactical-card-default-bracket/);assert.match(inline,/arise-tactical-card-default-pip/);
+  const pipOverride=renderToStaticMarkup(<Card style={{'--th-pip':'#654321'} as React.CSSProperties}>{child}</Card>);
+  assert.match(pipOverride,/arise-tactical-card-default-bracket/);assert.doesNotMatch(pipOverride,/arise-tactical-card-default-pip/);
+  const slot=renderToStaticMarkup(<Card asChild className="font-bold text-lg" style={{backgroundColor:'#112233',borderWidth:3}}><section data-default-ink-case="slot" className="text-[#253746] bg-[#abcdef]" style={{color:'#334455'}}>{child}</section></Card>);
+  const sl=stockDefaultClasses(slot);assert.ok(slot.startsWith('<section'));assert.ok(slot.endsWith('</button></section>'));
+  assert.match(sl.host,/color:#334455/);assert.match(sl.host,/border-width:3px/);
+  assert.ok(sl.list.includes('text-[#253746]')&&sl.list.includes('font-bold')&&sl.list.includes('text-lg'));
+  assert.ok(!sl.list.some(t=>t.includes('--th-card-default-foreground')||t.includes('--th-surface')));assert.doesNotMatch(slot,/arise-tactical-card-markings/);
+  const outline=renderToStaticMarkup(<Card type="outline">{child}</Card>);
+  assert.doesNotMatch(outline,/arise-tactical-card-default-(?:bracket|pip)|--th-card-default-foreground/);
+  assert.equal((outline.match(/data-tactical-corner=/g)||[]).length,4);assert.equal((outline.match(/data-tactical-pip=/g)||[]).length,0);
+});
+
+test('new Tactical default provider paint aliases do not rewrite authored family marks, other families or translucent roles',()=>{
+  for(const variant of ['default','primary','accent','inverse','success-soft'] as const){
+    const vars=createVariantCssVariables(variant,'tactical-hud');
+    assert.equal(vars['--th-bracket'],'hsl(160 100% 50%)');assert.equal(vars['--th-pip'],'hsl(160 100% 40%)');
+    assert.equal(vars['--_arise-tactical-stock-bracket'],vars['--th-bracket']);
+    assert.equal(vars['--_arise-tactical-stock-pip'],vars['--th-pip']);
+    for(const version of ['default','angular-corner','neon','honey-comb'] as const)assert.ok(!Object.keys(createVariantCssVariables(variant,version)).some(k=>k.startsWith('--th-card-default-')||k.startsWith('--_arise-tactical-stock-')));
+  }
+  const t=createVariantCssVariables('success-soft','tactical-hud');
+  assert.deepEqual([t['--th-card-default-foreground'],t['--th-card-default-bracket'],t['--th-card-default-pip']],['initial','initial','initial']);
+});
+
+test('only stock raw marks enter the independent adaptive scopes; legacy raw and forced colors survive without style queries',async()=>{
+  const input=readFileSync(new URL('../card-brackets.css',import.meta.url),'utf8');
+  const css=(await compile(input+'\n@tailwind utilities;')).build([]);
+  const scopes=[...css.matchAll(/@container style\((--th-(?:bracket|pip)):\s*var\((--_arise-tactical-stock-(?:bracket|pip))\)\)\s*\{\s*([^{}]+\S)\s*\{\s*([^{}]+)\}\s*\}/g)];
+  assert.deepEqual(scopes.map(([,raw,stock,selector,paint])=>[raw,stock,selector.trim(),paint.trim()]),[
+    ['--th-bracket','--_arise-tactical-stock-bracket','.arise-tactical-card-default-bracket > [data-tactical-corner]',
+      'border-color: var(--th-card-default-bracket, var(--th-bracket));'],
+    ['--th-pip','--_arise-tactical-stock-pip','.arise-tactical-card-default-pip > [data-tactical-pip]',
+      'background-color: var(--th-card-default-pip, var(--th-pip));'],
+  ]);
+  const legacy=scopes.reduce((rest,[scope])=>rest.replace(scope,''),css);
+  assert.doesNotMatch(legacy,/--th-card-default-(?:bracket|pip)/);
+  assert.match(legacy,/border: 0 solid var\(--th-bracket\)/);
+  assert.match(legacy,/background-color: var\(--th-pip\)/);
+  const forced=legacy.slice(legacy.indexOf('@media (forced-colors: active)'));
+  assert.match(forced,/border-color: CanvasText/);
+  assert.match(forced,/background-color: CanvasText/);
+});
+
+test('default browser state oracle rejects faded fill, nonnative owner, and missing or low-contrast mark roles',async()=>{
+  const {assertTacticalDefaultNativeState}=await import('../../../../../scripts/tactical-default-card-browser.mjs');
+  const surface=[6,182,212],ink=[0,0,0],rgba=[0,0,0,255];
+  const widths=[['2px','0px','0px','2px'],['2px','2px','0px','0px'],['0px','0px','2px','2px'],['0px','2px','2px','0px']];
+  const marks=[...['tl','tr','bl','br'].map((part,i)=>({kind:'corner',part,pointer:'none',paint:rgba,widths:widths[i]})),
+    ...['top','right','bottom','left'].map(part=>({kind:'pip',part,pointer:'none',paint:rgba}))];
+  const box=[20,30,276,130];
+  const valid={tag:'DIV',role:'button',tabIndex:'0',type:'default',variant:'primary',ref:'DIV',connected:true,filter:'none',opacity:'1',clip:'none',
+    forced:false,layerPointer:'none',hidden:'true',ink:rgba,glyphInk:rgba,back:[10,14,20,255],fill:[...surface,204],marks,box,layerBox:box};
+  const verify=(state:typeof valid)=>assertTacticalDefaultNativeState(state,'primary',surface,ink,ink,ink,'synthetic controlled state');
+  assert.ok(verify(valid).contrast>=4.5);
+  for(const mutation of [{tag:'BUTTON'},{fill:[...surface,13]},{glyphInk:[6,182,212,255]},
+    {marks:marks.slice(0,-1)},{marks:marks.map(m=>m.kind==='pip'?{...m,paint:[0,204,136,255]}:m)},
+    {marks:marks.map((m,i)=>i===0?{...m,widths:['0px','0px','0px','2px']}:m)}])
+    assert.throws(()=>verify({...valid,...mutation}),/native|physical|ink|surface|paint|dimensions/);
+});

@@ -10,7 +10,12 @@ import { SliderThumbs } from '../../../src/ui/components/_shared/slider-thumbs';
 import './default-carousel-native-ssr.test.tsx';
 import './angular-carousel-native-ssr.test.tsx';
 import './pill-carousel-native-ssr.test.tsx';
+import './data-panel-carousel-native-ssr.test.tsx';
 import './tactical-carousel-native-ssr.test.tsx';
+import './compact-carousel-native-ssr.test.tsx';
+import './context-menu-submenu-ssr.test.tsx';
+
+import './dossier-tree-lab-ssr.test.tsx';
 
 // The normal contour/range SSR suite also exercises Progress's normalized
 // values, native and opaque Slot hosts, and generated motion-marker policy.

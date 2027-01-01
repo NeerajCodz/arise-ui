@@ -18,7 +18,7 @@ const ContextMenuGroupHandler = createHandler<React.ComponentPropsWithoutRef<typ
 const ContextMenuPortalHandler = createHandler<React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Portal> & BaseUIProps>({ componentName: "context-menu", exportName: "ContextMenuPortal" });
 const ContextMenuSubHandler = createHandler<React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.Sub> & BaseUIProps>({ componentName: "context-menu", exportName: "ContextMenuSub" });
 const ContextMenuSubContentHandler = createHandler<React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent> & BaseUIProps>({ componentName: "context-menu", exportName: "ContextMenuSubContent" });
-const ContextMenuSubTriggerHandler = createHandler<React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & BaseUIProps>({ componentName: "context-menu", exportName: "ContextMenuSubTrigger" });
+const ContextMenuSubTriggerHandler = createHandler<React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & BaseUIProps & { inset?: boolean }>({ componentName: "context-menu", exportName: "ContextMenuSubTrigger" });
 const ContextMenuRadioGroupHandler = createHandler<React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.RadioGroup> & BaseUIProps>({ componentName: "context-menu", exportName: "ContextMenuRadioGroup" });
 
 const ContextMenuContext = React.createContext<{
@@ -139,8 +139,39 @@ ContextMenuGroup.displayName = ContextMenuPrimitive.Group.displayName;
 
 const ContextMenuPortal = ContextMenuPortalHandler;
 const ContextMenuSub = ContextMenuSubHandler;
-const ContextMenuSubContent = ContextMenuSubContentHandler;
-const ContextMenuSubTrigger = ContextMenuSubTriggerHandler;
+const ContextMenuSubContent = React.forwardRef<
+  React.ElementRef<typeof ContextMenuPrimitive.SubContent>,
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubContent> & BaseUIProps
+>(({ version, variant, effects, ...props }, ref) => {
+  const context = React.useContext(ContextMenuContext);
+  return (
+    <ContextMenuSubContentHandler
+      ref={ref}
+      version={version ?? context.version}
+      variant={variant ?? context.variant}
+      effects={effects ?? context.effects}
+      {...props}
+    />
+  );
+});
+ContextMenuSubContent.displayName = ContextMenuPrimitive.SubContent.displayName;
+
+const ContextMenuSubTrigger = React.forwardRef<
+  React.ElementRef<typeof ContextMenuPrimitive.SubTrigger>,
+  React.ComponentPropsWithoutRef<typeof ContextMenuPrimitive.SubTrigger> & BaseUIProps & { inset?: boolean }
+>(({ version, variant, effects, ...props }, ref) => {
+  const context = React.useContext(ContextMenuContext);
+  return (
+    <ContextMenuSubTriggerHandler
+      ref={ref}
+      version={version ?? context.version}
+      variant={variant ?? context.variant}
+      effects={effects ?? context.effects}
+      {...props}
+    />
+  );
+});
+ContextMenuSubTrigger.displayName = ContextMenuPrimitive.SubTrigger.displayName;
 const ContextMenuRadioGroup = ContextMenuRadioGroupHandler;
 
 export {

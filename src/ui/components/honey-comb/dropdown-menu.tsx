@@ -1,4 +1,5 @@
 import { overlayFrame } from '../_shared/overlay-frame';
+import { shouldUseShapeFrame } from '../_shared/shape-frame';
 import * as React from "react";
 import { DropdownMenuPrimitive } from '../_base/dropdown-menu';
 import { Check, ChevronRight, Circle } from "lucide-react";
@@ -69,22 +70,97 @@ const DropdownMenuContent = React.forwardRef<
 ))
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
+/** Walk CSS/Tailwind syntax only where delimiters can change the selector subject. */
+function eachSelectorTopLevel(input: string, visit: (char: string, index: number) => void) {
+  let square=0, round=0, quote='';
+  for(let i=0;i<input.length;i++){
+    const c=input[i];
+    if(c==='\\'){i++;continue;}
+    if(quote){if(c===quote)quote='';continue;}
+    if(c==="'"||c==='"'){quote=c;continue;}
+    if(c==='['){square++;continue;}
+    if(c===']'){square--;continue;}
+    if(c==='('){round++;continue;}
+    if(c===')'){round--;continue;}
+    if(square===0&&round===0)visit(c,i);
+  }
+}
+function honeyBeforeVariant(variant: string) {
+  if(variant==='before')return {before:true, retargets:false};
+  if(variant==='*'||variant==='**')return {before:false, retargets:true};
+  if(variant[0]!=='['||variant.at(-1)!==']')return {before:false,retargets:false};
+  const selector=variant.slice(1,-1);
+  if(selector.startsWith('@'))return {before:false,retargets:false};
+  let host=false, branchHost=false, pseudo=false, before=false, allRetargeted=true;
+  const relativeStart=/^[>+~]/.test(selector);
+  let relative=relativeStart;
+  const finish=()=>{
+    before ||= host&&pseudo;
+    allRetargeted &&= relative || (branchHost&&!host);
+    host=branchHost=pseudo=relative=false;
+  };
+  eachSelectorTopLevel(selector,(c,i)=>{
+    if(c===',')finish();
+    else if(/[_\s>+~]/.test(c)||(c==='|'&&(selector[i-1]==='|'||selector[i+1]==='|'))){host=pseudo=false;}
+    else if(c==='&'||(c===':'&&/^:(?:is|where)\(&\)/i.test(selector.slice(i)))){host=branchHost=true;}
+    else if(host&&c===':'&&/^::?before(?![\w\\-])/i.test(selector.slice(i)))pseudo=true;
+  });
+  finish();
+  return {before,retargets:allRetargeted};
+}
+function hasCallerHostBefore(token: string) {
+  const variants: string[] = [];
+  let left=0;
+  eachSelectorTopLevel(token,(c,i)=>{
+    if(c===':'){variants.push(token.slice(left,i));left=i+1;}
+  });
+  const ownership=variants.map(honeyBeforeVariant);
+  return ownership.some(row=>row.before)&&!ownership.some(row=>row.retargets);
+}
+
+
 const DropdownMenuItem = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean
+    uiType?: string
+    visualType?: string
   }
->(({ className, inset, ...props }, ref) => (
-  <DropdownMenuPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm outline-none transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)] forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
-      inset && "pl-8",
-      className
-    )}
-    {...props}
-  />
-))
+>(({ className, inset, ...props }, ref) => {
+  const ownChild = props.asChild && React.isValidElement<{ className?: string; style?: React.CSSProperties }>(props.children)
+    ? props.children.props
+    : undefined;
+  const tokens = cn(className, ownChild?.className).split(/\s+/);
+  const customShape = tokens.some(token =>
+    /(?:^|:)!?(?:clip-path-|cyber-shape-|border(?:-|!|$)|(?:static|contents)!?$|\[(?:(?:-webkit-)?clip-path:|border(?:-[^:]+)?:))/.test(token)
+  );
+  const customFocus = [props.style, ownChild?.style].some(style => Object.keys(style ?? {}).some(key =>
+    key.startsWith('outline') || key === 'boxShadow')) ||
+    tokens.some(token => /(?:^|:)!?(?:outline(?:-|!|$)|ring(?:-|!|$)|\[outline(?:-[^:]+)?:)/.test(token));
+  // A recognized caller utility already uses this same pseudo. Leave
+  // its shape/content untouched and retain the native focus fallback.
+  const callerBefore = tokens.some(hasCallerHostBefore);
+  const unstyled = (props.visualType ?? props.uiType) === 'unstyled';
+  // An ordinary Slot keeps its existing fill. Explicit caller geometry
+  // owns that host instead, including border props on the slotted element.
+  const stockShape = !unstyled && !customShape && shouldUseShapeFrame(props.style) && shouldUseShapeFrame(ownChild?.style);
+  const framed = stockShape && !props.asChild && !props.disabled && !props.dangerouslySetInnerHTML && !customFocus && !callerBefore;
+
+  return (
+    <DropdownMenuPrimitive.Item
+      ref={ref}
+      className={cn(
+        "relative flex cursor-default select-none items-center px-2 py-1.5 text-sm transition-colors focus:bg-[var(--hc-hex-hover)] focus:text-[var(--hc-accent-bright)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        framed && "arise-honey-dropdown-action",
+        !framed && !customFocus && "outline-none forced-colors:focus:[outline:2px_solid_Highlight] forced-colors:focus:[outline-offset:-2px]",
+        !framed && stockShape && "[clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]",
+        inset && "pl-8",
+        className
+      )}
+      {...props}
+    />
+  );
+})
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName
 
 const DropdownMenuCheckboxItem = React.forwardRef<

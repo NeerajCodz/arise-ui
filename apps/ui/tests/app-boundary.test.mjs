@@ -328,19 +328,33 @@ test('gallery aliases discover the real Toggle Group lab without creating a new 
   assert.deepEqual(labDirectory[0].components.map(item => item.slug), ['toggle','toggle-group','button-group']);
 });
 
-test('the Vercel discovery alias is grounded in the original canonical directory and existing Field Controls jump', () => {
+test('Vercel discovery uses the original canonical directory and preserves the existing Field Controls jump', () => {
   const index = read('src/pages/showcases/ShowcaseIndex.tsx');
   const router = read('apps/ui/src/router.tsx');
   const togglePage = read('src/pages/showcases/buttons/ToggleGroupShowcase.tsx');
   const lab = read('apps/ui/src/vercel-field-controls/FieldControlsShowcase.tsx');
   const control = read('apps/ui/src/vercel-field-controls/FieldModeControl.tsx');
-  const slugs = [...index.matchAll(/\{ name: '[^']+', slug: '([^']+)' \}/g)].map(row => row[1]);
+  assert.ok(showcaseFilter, 'missing gallery directory filter');
+  const { categories, showcaseSearchAliases, filterShowcaseCategories } = showcaseFilter;
+  const slugs = categories.flatMap(category => category.components.map(component => component.slug));
   const routed = [...router.matchAll(/\{ slug: '([^']+)', element: <[A-Za-z]+\s*\/>/g)].map(row => row[1]);
+  assert.equal(slugs.length, 48);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual([...slugs].sort(), [...routed].sort());
-  const aliases = index.slice(index.indexOf('const showcaseSearchAliases'), index.indexOf('const totalCount'));
-  assert.deepEqual([...aliases.matchAll(/\['([^']+)',\s*\[/g)].map(row => row[1]), ['toggle-group']);
-  assert.match(aliases, /\['toggle-group', \['Vercel UI SDK', 'Field Controls Lab'\]\]/);
+  assert.deepEqual([...showcaseSearchAliases.keys()], ['button-group', 'toggle-group', 'input', 'navigation-menu', 'progress']);
+  assert.deepEqual(showcaseSearchAliases.get('toggle-group'), ['Vercel UI SDK', 'Field Controls Lab']);
+  assert.deepEqual(showcaseSearchAliases.get('navigation-menu'), ['Vercel UI SDK', 'Dossier Tree Lab', 'Vercel Tree']);
+  const matched = query => filterShowcaseCategories(categories, query, showcaseSearchAliases)
+    .flatMap(category => category.components.map(component => component.slug));
+  assert.deepEqual(matched('Vercel'), ['button-group', 'toggle-group', 'input', 'navigation-menu', 'progress']);
+  assert.deepEqual(matched(' VERCEL UI SDK '), matched('Vercel'));
+  for (const [name, slug] of [
+    ['Operations Toolbar', 'button-group'], ['Field Controls Lab', 'toggle-group'],
+    ['Field Controls', 'toggle-group'], ['Resource Quantity Lab', 'input'],
+    ['Local Manifest Picker', 'input'], ['Resource Meter Lab', 'progress'],
+    ['Dossier Tree Lab', 'navigation-menu'], ['Vercel Tree', 'navigation-menu'],
+  ]) assert.deepEqual(matched(name), [slug], name);
+  assert.deepEqual(matched('not-a-real-route'), []);
   assert.match(index, /filterShowcaseCategories\(categories, query, showcaseSearchAliases\)/);
   assert.match(index, /showcaseSearchAliases\.get\(component\.slug\)/);
   assert.match(index, /Includes \{aliases\.join\(' · '\)\}/);
@@ -359,16 +373,38 @@ test('the Vercel discovery alias is grounded in the original canonical directory
   assert.match(adapter, /import \{[\s\S]*?SegmentedControl as VendorSegmentedControl[\s\S]*?\} from '@ui-sdk\/react\/segmented-control'/);
   assert.match(adapter, /<VendorSegmentedControl<Value>/);
   const readme = read('README.md');
-  const instructions = readme.slice(readme.indexOf('### Find the Vercel UI SDK field controls'), readme.indexOf('## Verified private web SDK'));
-  assert.match(instructions, /\x60Vercel\x60 or \x60Field Controls\x60/);
-  assert.match(instructions, /\*\*Toggle Group\*\*/);
-  assert.match(instructions, /\*\*Jump to Vercel UI SDK Field Controls\*\*/);
-  assert.match(instructions, /\x60@ui-sdk\/react\x60[^.]*beta/);
-  assert.match(instructions, /default-only[^.]*\x60SegmentedControl\x60/);
+  const start = readme.indexOf('### Vercel UI SDK in Arise');
+  const end = readme.indexOf('### Resource measurements', start);
+  assert.ok(start >= 0 && end > start, 'missing the Vercel UI SDK gallery directions');
+  const instructions = readme.slice(start, end);
+  assert.match(instructions, /search for \x60Vercel\x60 to find five existing showcase/);
+  assert.ok(instructions.includes('(http://localhost:3000/ui?q=Vercel)'));
+  assert.ok(instructions.includes('(http://127.0.0.1:4173/ui?q=Vercel)'));
+  for (const [labName, slug, anchor, exportName] of [
+    ['Operations Toolbar', 'button-group', 'op-toolbar-lab', 'Toolbar'],
+    ['Field Controls Lab', 'toggle-group', 'field-controls-lab', 'SegmentedControl'],
+    ['Resource Quantity Lab', 'input', 'number-input-resource-lab', 'NumberInput'],
+    ['Local Manifest Picker', 'input', 'file-input-resource-lab', 'FileInput'],
+    ['Resource Meter Lab', 'progress', 'meter-resource-lab', 'Meter'],
+  ]) assert.ok(instructions.includes(
+    '[' + labName + '](http://localhost:3000/ui/' + slug + '#' + anchor + ') | \x60' + exportName + '\x60',
+  ), labName + ' must document its original local route and source export');
+  assert.ok(instructions.includes('[Dossier Tree Lab](http://localhost:3000/ui/navigation-menu#dossier-tree-lab) | `Tree` (gallery-only; not an Arise SDK export)'));
+  const dossierPage = read('src/pages/showcases/navigation/NavigationMenuShowcase.tsx');
+  const dossierLab = read('src/pages/showcases/navigation/DossierTreeLab.tsx');
+  assert.match(dossierPage, /<DossierTreeLab\s*\/>/);
+  assert.match(dossierLab, /<section id="dossier-tree-lab"/);
+  assert.match(dossierLab, /<h2 id=\{title\}>Dossier Tree Lab<\/h2>/);
+  assert.match(dossierLab, /from '@ui-sdk\/react\/tree'/);
+  assert.doesNotMatch(publicBarrel, /\b(?:Tree|TreeItem|TreeGroup|TreeItemLabel|TreeItemIndicator|DossierTreeLab)\b|@ui-sdk\/react\/tree/);
+  assert.match(instructions, /If the page has not scrolled to a\s+fragment, scroll to the named lab heading/);
+  assert.match(instructions, /\*\*Jump to\s+Vercel UI SDK Field Controls\*\*/);
+  assert.match(instructions, /\x60@ui-sdk\/react\x60 and its required \x60@ui-sdk\/core\x60 peer, both locked at\s+\x600\.1\.0-beta\.26\x60/);
+  assert.match(instructions, /not AI SDK UI or\s+a model\/provider integration/);
+  assert.match(instructions, /default-only source exports target the unpublished/);
   assert.match(instructions, /unpublished\s+\x60@arise-ui\/sdk-preview\x60/);
   assert.match(instructions, /private artifact only after its full\s+isolated consumer and browser verification passes/);
   assert.match(instructions, /does not establish a\s+published package or general SDK component\/family parity/);
-  assert.doesNotMatch(instructions, /\]\([^)]*#field-controls-lab\)/);
 });
 
 test('the Progress gallery mounts a distinct public Vercel Meter resource lab without a new family or route', () => {

@@ -27,21 +27,40 @@ npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
 
 Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
 
-### Find the Vercel UI SDK field controls
+### Vercel UI SDK in Arise
 
-In the running local gallery, search for `Vercel` or `Field Controls`, open
-**Toggle Group**, then select **Jump to Vercel UI SDK Field Controls** to reach
-the Field Controls Lab. The lab uses Arise's default-only
-`SegmentedControl` source export, with behavior from `@ui-sdk/react` and its
-required `@ui-sdk/core` peer, both at locked beta `0.1.0-beta.26`. Arise
-supplies its visual treatment. This source export targets the unpublished
+In the running gallery, search for `Vercel` to find five existing showcase
+routes; Input contains two labs. Search for a lab's name to find its route.
+While its server is running, you can also open the [filtered local gallery](http://localhost:3000/ui?q=Vercel)
+or the [filtered production preview](http://127.0.0.1:4173/ui?q=Vercel).
+The examples use the unstyled Vercel UI SDK React primitives
+(`@ui-sdk/react` and its required `@ui-sdk/core` peer, both locked at
+`0.1.0-beta.26`) with Arise's own visual treatment. This is not AI SDK UI or
+a model/provider integration.
+
+| Gallery | Lab (local dev server) | Arise source export / gallery primitive |
+| --- | --- | --- |
+| Button Group | [Operations Toolbar](http://localhost:3000/ui/button-group#op-toolbar-lab) | `Toolbar` |
+| Toggle Group | [Field Controls Lab](http://localhost:3000/ui/toggle-group#field-controls-lab) | `SegmentedControl` |
+| Input | [Resource Quantity Lab](http://localhost:3000/ui/input#number-input-resource-lab) | `NumberInput` |
+| Input | [Local Manifest Picker](http://localhost:3000/ui/input#file-input-resource-lab) | `FileInput` |
+| Progress | [Resource Meter Lab](http://localhost:3000/ui/progress#meter-resource-lab) | `Meter` |
+| Navigation Menu | [Dossier Tree Lab](http://localhost:3000/ui/navigation-menu#dossier-tree-lab) | `Tree` (gallery-only; not an Arise SDK export) |
+
+These links are for the running local checkout; on the production preview,
+use the same paths on port 4173. If the page has not scrolled to a
+fragment, scroll to the named lab heading (Toggle Group also has a **Jump to
+Vercel UI SDK Field Controls** link). System UI has a separate readiness
+example using Meter.
+
+The five default-only source exports target the unpublished
 `@arise-ui/sdk-preview`; rely on a private artifact only after its full
 isolated consumer and browser verification passes. This does not establish a
-published package or general SDK component/family parity.
+published package or general SDK component/family parity. The Dossier Tree Lab
+is a gallery-only composition, not a private SDK `Tree` export.
 
 ### Resource measurements
 
-Open **Progress** in the gallery and scroll to the **Resource Meter Lab**.
 Arise's distinct default-only `Meter` compound (`Meter.Label`, `Meter.Value`,
 `Meter.Track`, `Meter.Indicator`, also available as named parts) uses the
 same locked Vercel UI SDK to display a finite reading rather than task
@@ -53,8 +72,7 @@ preview, not a public release or a version-family claim.
 
 ### Local file selection
 
-In **Input**, the **Local Manifest Picker** demonstrates default-only
-`FileInput` from the locked Vercel UI SDK. Compose `FileInput.Trigger`,
+The default-only `FileInput` uses the locked Vercel UI SDK. Compose `FileInput.Trigger`,
 `FileInput.List`, `FileInput.Item`, and `FileInput.Remove`. The single real
 file control is owned by the browser; set `name` (and an optional detached
 `form` id) on the root. The named field contributes a native `File` to
