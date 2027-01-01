@@ -32,6 +32,12 @@ export function AccordionShowcase() {
             <AccordionTrigger>Section 2</AccordionTrigger>
             <AccordionContent>Content for section 2</AccordionContent>
           </AccordionItem>
+          {version === 'tech-panel' && (
+            <AccordionItem value="locked" disabled>
+              <AccordionTrigger>Locked section</AccordionTrigger>
+              <AccordionContent>This section is unavailable.</AccordionContent>
+            </AccordionItem>
+          )}
         </Accordion>
       )}
     />

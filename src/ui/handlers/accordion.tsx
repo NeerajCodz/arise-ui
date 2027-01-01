@@ -46,7 +46,7 @@ const Accordion = React.forwardRef<React.ElementRef<typeof AccordionPrimitive.Ro
 );
 Accordion.displayName = AccordionPrimitive.Root.displayName;
 
-// Angular, Quantum Gate, and Pill each own their distinct frame and focus ink.
+// These families own their distinct native accordion frames and focus ink.
 // Keep the raw Radix path for caller-owned Slot and raw HTML so those hosts
 // never acquire another child, header, or icon.
 const AngularItem = React.lazy(() => import('../components/angular-corner/accordion')
@@ -70,21 +70,30 @@ const PillTrigger = React.lazy(() => import('../components/pill/accordion')
 const PillContent = React.lazy(() => import('../components/pill/accordion')
   .then(module => ({ default: module.AccordionContent })));
 
+const TechItem = React.lazy(() => import('../components/tech-panel/accordion')
+  .then(module => ({ default: module.AccordionItem })));
+const TechTrigger = React.lazy(() => import('../components/tech-panel/accordion')
+  .then(module => ({ default: module.AccordionTrigger })));
+const TechContent = React.lazy(() => import('../components/tech-panel/accordion')
+  .then(module => ({ default: module.AccordionContent })));
+
 type CallerOwnedPart = Pick<React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>,
   'asChild' | 'dangerouslySetInnerHTML'>;
 function useOrdinaryFamily(props: CallerOwnedPart) {
-  const { version, effects } = React.useContext(AccordionContext);
-  return { version: !props.asChild && props.dangerouslySetInnerHTML == null ? version : undefined,
-    quantumEffects: effects === 'off' ? 'off' as const : undefined };
+  const { version, effects, uiType } = React.useContext(AccordionContext);
+  const raw = props.asChild || props.dangerouslySetInnerHTML != null || (version === 'tech-panel' && uiType === 'unstyled');
+  return { version: raw ? undefined : version,
+    leafEffects: effects === 'off' ? 'off' as const : undefined };
 }
 
 const AccordionItem = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
 >((props, ref) => {
-  const { version, quantumEffects } = useOrdinaryFamily(props);
-  if (version === 'quantum-gate') return <QuantumItem effects={quantumEffects} ref={ref} {...props} />;
+  const { version, leafEffects } = useOrdinaryFamily(props);
+  if (version === 'quantum-gate') return <QuantumItem effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillItem ref={ref} {...props} />;
+  if (version === 'tech-panel') return <TechItem ref={ref} {...props} />;
   const Item = version === 'angular-corner' ? AngularItem : AccordionPrimitive.Item;
   return <Item ref={ref} {...props} />;
 });
@@ -94,10 +103,11 @@ const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
 >((props, ref) => {
-  const { version, quantumEffects } = useOrdinaryFamily(props);
+  const { version, leafEffects } = useOrdinaryFamily(props);
   if (version === 'angular-corner') return <AngularTrigger ref={ref} {...props} />;
-  if (version === 'quantum-gate') return <QuantumTrigger effects={quantumEffects} ref={ref} {...props} />;
+  if (version === 'quantum-gate') return <QuantumTrigger effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillTrigger ref={ref} {...props} />;
+  if (version === 'tech-panel') return <TechTrigger effects={leafEffects} ref={ref} {...props} />;
 
   return (
     <AccordionPrimitive.Header className="flex">
@@ -111,9 +121,10 @@ const AccordionContent = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
 >((props, ref) => {
-  const { version, quantumEffects } = useOrdinaryFamily(props);
-  if (version === 'quantum-gate') return <QuantumContent effects={quantumEffects} ref={ref} {...props} />;
+  const { version, leafEffects } = useOrdinaryFamily(props);
+  if (version === 'quantum-gate') return <QuantumContent effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillContent ref={ref} {...props} />;
+  if (version === 'tech-panel') return <TechContent ref={ref} {...props} />;
   const Content = version === 'angular-corner' ? AngularContent : AccordionPrimitive.Content;
   return <Content ref={ref} {...props} />;
 });

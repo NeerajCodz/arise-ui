@@ -18,7 +18,8 @@ export function SwitchShowcase() {
       columns={5}
       renderComponent={({ version, type, variant, effects }) => {
         const isCircuit = version === 'circuit-board';
-        const Frame = isCircuit ? 'form' : 'div';
+        const isNeon = version === 'neon';
+        const Frame = isCircuit || isNeon ? 'form' : 'div';
         return <Frame className="flex items-center gap-2">
           <Switch
             uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'}
@@ -26,7 +27,8 @@ export function SwitchShowcase() {
             variant={variant}
             effects={effects}
             id={`switch-${version}`}
-            {...(isCircuit ? { name: 'circuit-signal', value: 'enabled' } : {})}
+            {...(isCircuit ? { name: 'circuit-signal', value: 'enabled' } : isNeon ? { name: 'neon-signal', value: 'enabled' } : {})}
+            {...(isNeon ? { ref: (node: HTMLButtonElement | null) => { if (node) node.dataset.neonRef = node.tagName; } } : {})}
           />
           <label htmlFor={`switch-${version}`} className="text-sm">Toggle</label>
         </Frame>;
