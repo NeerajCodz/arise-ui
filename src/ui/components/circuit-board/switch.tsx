@@ -29,7 +29,7 @@ const switchVariants = cva(
   }
 );
 
-const thumbVariants = cva('pointer-events-none block shadow-lg ring-0 transition-transform data-[state=unchecked]:translate-x-0', {
+const thumbVariants = cva('pointer-events-none block ring-0 transition-transform data-[state=unchecked]:translate-x-0', {
   variants: {
     size: {
       sm: 'h-3 w-3 data-[state=checked]:translate-x-4',
@@ -78,7 +78,7 @@ const Switch = React.forwardRef<React.ComponentRef<typeof SwitchBase>, SwitchPro
       >
         {asChild ? children : <SwitchThumbBase className={cn(
           thumbVariants({ size: visualSize }),
-          stock ? 'bg-[var(--cb-trace-lit)] motion-reduce:transition-none forced-colors:transition-none forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[ButtonText] forced-colors:[forced-color-adjust:none]' : 'bg-[var(--cb-bg)]',
+          stock ? 'shadow-none bg-[var(--cb-trace-lit)] motion-reduce:transition-none forced-colors:transition-none forced-colors:bg-[ButtonText] forced-colors:data-[state=checked]:bg-[ButtonText] forced-colors:[forced-color-adjust:none]' : 'shadow-lg bg-[var(--cb-bg)]',
           stock && !outline && 'data-[state=checked]:bg-[var(--cb-bg)]',
         )} />}
       </SwitchBase>

@@ -51,6 +51,7 @@ test('Circuit switch pad and continuous edge distinguish the actual off and on t
     const root=tag(markup,'button'), pad=tag(markup,'span');
     const rootClasses=classes(root), padClasses=classes(pad);
     [...rootClasses,...padClasses].forEach(name=>all.add(name));
+    assert.ok(padClasses.includes('shadow-none') && !padClasses.includes('shadow-lg'), 'flat PCB pad must not shade the continuous stock boundary');
     const stockPad=paint(padClasses,'bg',checked);
     const stockTrack=paint(rootClasses,'bg',checked);
     if (visualType==='outline') {
@@ -66,6 +67,10 @@ test('Circuit switch pad and continuous edge distinguish the actual off and on t
       else assert.ok(contrast(paint(rootClasses,'border',false),stockTrack)>=3,'off trace edge contrasts with actual track');
     }
     assert.ok(rootClasses.includes('border')&&rootClasses.some(name=>/(^|:)rounded-none$/.test(name)),'native square 1px board track');
+  }
+  for (const visualType of ['solid','tinted','soft','neutral','unstyled'] as const) for (const visualSize of ['sm','md','lg'] as const) for (const checked of [false,true]) {
+    const pad=tag(renderToStaticMarkup(<Switch visualType={visualType} visualSize={visualSize} checked={checked} aria-label="Signal" />),'span');
+    assert.ok(classes(pad).includes('shadow-lg') && !classes(pad).includes('shadow-none'), 'legacy visual pad shadow is unchanged');
   }
   const css=(await compile('@tailwind utilities;')).build([...all]);
   for(const check of [/border-width:\s*1px/, /border-radius:\s*0/, /border-color:\s*var\(--cb-node\)/, /background-color:\s*var\(--cb-trace-lit\)/,
