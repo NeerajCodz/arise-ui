@@ -500,6 +500,7 @@ async function main() {
     await poll('actual packed SDK initial canaries',async()=>{assertInitialConsumer(await evaluate('('+initialSnapshot.toString()+')()'));return true;},health);
     await assertBrowserFont(evaluate,'#angular-button','mono');
     await assertBrowserFont(evaluate,'#fallback-typography','body');
+    await (await import('./default-tooltip-browser.mjs')).assertPackedDefaultTooltip({send,evaluate,click,poll,health,viewport});
     console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence and offline font stack');
 
     const { assertPackedSpinnerMotion } = await import('./spinner-motion-browser.mjs');

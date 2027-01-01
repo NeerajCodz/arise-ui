@@ -1,6 +1,7 @@
 import './operations-toolbar-browser.test.mjs';
 import './number-input-browser.test.mjs';
 import './file-input-browser.test.mjs';
+import './default-tooltip-browser.test.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';

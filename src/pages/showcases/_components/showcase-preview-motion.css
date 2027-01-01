@@ -3,9 +3,20 @@
   display: none;
 }
 
+/* Only the native Tooltip showcase opts out of preference-driven reflow:
+   Radix closes the disclosure on an ancestor scroll. Preserve the existing
+   compact normal layout of all other galleries. */
+[data-reserve-preview-motion-notice] .arise-docs-showcase-controls [data-preview-motion-notice] {
+  display: block;
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .arise-docs-showcase-controls [data-preview-motion-notice] {
     display: block;
+  }
+  [data-reserve-preview-motion-notice] .arise-docs-showcase-controls [data-preview-motion-notice] {
+    visibility: visible;
   }
   /* Neutralize an in-flight native animation even before the MediaQueryList
      change event cancels it. This dedicated face has no other transforms. */
