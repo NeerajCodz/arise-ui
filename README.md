@@ -29,7 +29,7 @@ Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
 
 ### Vercel UI SDK in Arise
 
-In the running gallery, search for `Vercel` to find six existing showcase
+In the running gallery, search for `Vercel` to find seven existing showcase
 routes; Input contains two labs. Search for a lab's name to find its route.
 While its server is running, you can also open the [filtered local gallery](http://localhost:3000/ui?q=Vercel)
 or the [filtered production preview](http://127.0.0.1:4173/ui?q=Vercel).
@@ -45,6 +45,7 @@ a model/provider integration.
 | Input | [Resource Quantity Lab](http://localhost:3000/ui/input#number-input-resource-lab) | `NumberInput` |
 | Input | [Local Manifest Picker](http://localhost:3000/ui/input#file-input-resource-lab) | `FileInput` |
 | Slider | [Resonance Range Lab](http://localhost:3000/ui/slider#resonance-range-lab) | `Slider` (gallery-only Vercel range; distinct from the Arise Slider export) |
+| Tabs | [Relay Channels Lab](http://localhost:3000/ui/tabs#relay-channels-lab) | `Tabs` (gallery-only Vercel tabs; distinct from the Arise Tabs export) |
 | Progress | [Resource Meter Lab](http://localhost:3000/ui/progress#meter-resource-lab) | `Meter` |
 | Navigation Menu | [Dossier Tree Lab](http://localhost:3000/ui/navigation-menu#dossier-tree-lab) | `Tree` (gallery-only; not an Arise SDK export) |
 
@@ -60,7 +61,9 @@ isolated consumer and browser verification passes. This does not establish a
 published package or general SDK component/family parity. The Dossier Tree Lab
 is a gallery-only composition, not a private SDK `Tree` export. The Resonance
 Range Lab likewise uses the Vercel Slider only in the gallery; it does not
-replace or extend the separate Arise Slider.
+replace or extend the separate Arise Slider. The Relay Channels Lab uses the
+Vercel Tabs only in the gallery, with manual activation and native indicator
+geometry; it does not replace or extend the separate Arise Tabs.
 
 ### Resource measurements
 

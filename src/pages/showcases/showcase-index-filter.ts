@@ -142,6 +142,7 @@ export const showcaseSearchAliases: ReadonlyMap<string, readonly string[]> = new
   ['toggle-group', ['Vercel UI SDK', 'Field Controls Lab']],
   ['input', ['Vercel UI SDK', 'Number Input', 'Resource Quantity Lab', 'File Input', 'Local Manifest Picker']],
   ['slider', ['Vercel UI SDK', 'Resonance Range Lab', 'Vercel Slider']],
+  ['tabs', ['Vercel UI SDK', 'Relay Channels Lab', 'Vercel Tabs']],
   ['navigation-menu', ['Vercel UI SDK', 'Dossier Tree Lab', 'Vercel Tree']],
   ['progress', ['Vercel UI SDK', 'Resource Meter Lab']],
 ]);

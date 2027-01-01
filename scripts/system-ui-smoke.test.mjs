@@ -29,7 +29,7 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
   assert.equal(canonical.length, 48, 'no new directory route or card');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/navigation-menu', '/ui/progress'];
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/tabs', '/ui/navigation-menu', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -42,6 +42,8 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Resource Meter Lab', '/ui/progress'],
     ['Resonance Range Lab', '/ui/slider'],
     ['Vercel Slider', '/ui/slider'],
+    ['Relay Channels Lab', '/ui/tabs'],
+    ['Vercel Tabs', '/ui/tabs'],
     ['Dossier Tree Lab', '/ui/navigation-menu'],
     ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
@@ -1040,6 +1042,46 @@ test('Quantum forced radio verifies captured translucent system role over actual
   assert.throws(()=>verifyForcedQuantumRadioPixels(borderline,weak),/physical edge/);
 });
 
+test('Relay Channels receipts distinguish manual focus from selection and prove measured outline/rail paint', async () => {
+  const { assertRelayReceipt, assertRelayPaint } = await import('./relay-channels-browser.mjs');
+  const tabs = ['core','locked','log'].map((id,i) => ({
+    id, tag:'BUTTON', type:'button', selected:i===0, disabled:i===1, nativeDisabled:false,
+    tabIndex:i===1?0:-1, linked:true, label:['Core','Locked','Log'][i],
+    box:[20+i*80,100,96+i*80,144], hit:true,
+  }));
+  const state = {
+    same:true, native:['DIV','tablist','DIV','tabs',true], tabs,
+    panels:['core','locked','log'].map((id,i)=>({id, tag:'DIV', role:'tabpanel', linked:true, hidden:i!==0, shown:i===0})),
+    indicator:{tag:'SPAN',role:'presentation',hidden:true,visible:true,box:[20,141,96,144],pending:false},
+    focus:['locked',true,'solid','2px','-2px'], keys:[{key:'Enter',owner:'locked',trusted:true}],
+  };
+  assert.doesNotThrow(()=>assertRelayReceipt(state,{focus:'locked',selected:'core',key:'Enter',owner:'locked'}));
+  for(const mutate of [
+    s=>{s.tabs[0].selected=false;s.tabs[1].selected=true;},
+    s=>{s.tabs[1].nativeDisabled=true;},
+    s=>{s.tabs[1].tabIndex=-1;},
+    s=>{s.tabs[1].linked=false;},
+    s=>{s.panels[2].shown=true;},
+    s=>{s.indicator.box[0]+=80;s.indicator.box[2]+=80;},
+    s=>{s.focus[1]=false;},
+    s=>{s.keys[0].trusted=false;},
+    s=>{s.same=false;},
+  ]) { const wrong=structuredClone(state); mutate(wrong); assert.throws(()=>assertRelayReceipt(wrong,{focus:'locked',selected:'core',key:'Enter',owner:'locked'}),{code:'ERR_ASSERTION'}); }
+  const white=[255,255,255,255],ink=[5,0,72,204],paint=[55,51,109,255];
+  const before={same:true,forced:true,focus:'locked',selected:'core',box:[100,100,176,144],rail:[20,141,96,144],
+    viewport:[320,900,1],focusState:['locked',true,'solid','2px','-2px'],railState:[true,false],focusInk:ink,railInk:ink,systemInk:ink};
+  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,paint,paint,white,white],
+    railPeer:white,railPixel:paint};
+  assert.ok(assertRelayPaint(receipt).focus>=3);
+  for(const mutate of [
+    r=>{r.after.box[0]+=1;},r=>{r.before.same=r.after.same=false;},
+    r=>{r.before.focusState[1]=r.after.focusState[1]=false;},r=>{r.before.railState[1]=r.after.railState[1]=true;},
+    r=>{r.before.focusInk=r.after.focusInk=[0,0,0,255];},
+    r=>{r.focusStrip[1]=white;},r=>{r.focusStrip[3]=paint;},r=>{r.focusStrip[2]=white;r.focusStrip[3]=paint;},
+    r=>{r.focusStrip[0]=[248,255,255,255];},r=>{r.railPixel=white;},r=>{r.railPeer=[255,255,255,0];},
+  ]) {const wrong=structuredClone(receipt);mutate(wrong);assert.throws(()=>assertRelayPaint(wrong),{code:'ERR_ASSERTION'});}
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
@@ -1876,13 +1918,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Seven Vercel labs use six existing links: both Input labs share Input,
-      // while the gallery-only Range and Dossier keep their original routes.
+      // Eight Vercel labs use seven existing links: both Input labs share Input,
+      // while the gallery-only Range, Relay and Dossier keep their original routes.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/navigation-menu','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/tabs','/ui/navigation-menu','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
-      await checkSearch(indexPath,genericAlias,6,genericRoutes);
+      await checkSearch(indexPath,genericAlias,7,genericRoutes);
 
       await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
       await tab();
@@ -1899,11 +1941,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
           '/ui/toggle-group':['Field Controls Lab'],
           '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
           '/ui/slider':['Resonance Range Lab','Vercel Slider'],
+          '/ui/tabs':['Relay Channels Lab','Vercel Tabs'],
           '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes six canonical usable routes and all seven labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes seven canonical usable routes and all eight labs');
 
       // A named Dossier search resolves to one existing route; the later
       // actual Dossier browser witness covers its mounted interaction.
@@ -2112,6 +2155,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');
+
+    await (await import('./relay-channels-browser.mjs')).assertRelayChannelsBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Relay Channels, trusted manual focus and selection, linked tabs and panels, measured indicator at 1440/320 and forced/reduced');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
