@@ -75,3 +75,4 @@ import './angular-accordion-ssr.test.tsx';
 import './quantum-accordion-ssr.test.tsx';
 import './pill-accordion-ssr.test.tsx';
 import './circuit-switch-ssr.test.tsx';
+import './neon-switch-ssr.test.tsx';
