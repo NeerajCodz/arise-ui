@@ -52,7 +52,7 @@ function readCircuitSwitch(captureIdentity=false) {
   };
 }
 
-function points(state) {
+function points(state,settings) {
   const [l,t,r,b]=state.box,[pl,,pr]=state.padBox,[x,y]=center(state.box);
   const [px,py]=center(state.padBox);
   const trackX=px < x ? Math.round((pr+r)/2) : Math.round((l+pl)/2);
@@ -60,7 +60,15 @@ function points(state) {
   // Middle of each edge and a second point along each long edge sample the
   // native square border; physical paint is compared, not class presence.
   const edges=[[x,t+.5],[l+(r-l)*.66,t+.5],[r-.5,y],[x,b-.5],[l+(r-l)*.66,b-.5],[l+.5,y]].map(p=>pixel(...p));
-  return {pad:[[px,py]],track:[[trackX,y]],edges,focus:[[Math.floor(l-3),y]],quiet:[[Math.floor(l-6),y]]};
+  const probes={pad:[[px,py]],track:[[trackX,y]],edges,focus:[[Math.floor(l-3),y]],quiet:[[Math.floor(l-6),y]]};
+  if(settings.forced&&settings.outline&&settings.focused){
+    // Sample both full outline pixels, three untouched backing pixels and the
+    // two-pixel gap from the same original viewport screenshot.
+    probes.focus.push(pixel(l-4,y));
+    probes.quiet.push(pixel(l-7,y),pixel(l-5,y));
+    probes.gap=[pixel(l-2,y),pixel(l-1,y)];
+  }
+  return probes;
 }
 
 async function samplePng(png,width,height,probes) {
@@ -136,7 +144,7 @@ async function reportCircuitSwitchForcedFocusFailure(evaluate,state,pixels,probe
   }));
 }
 
-export function assertCircuitSwitchPaint(state,pixels,{checked,outline=false,forced=false,reduced=false,focused=false,width}) {
+export function assertCircuitSwitchPaint(state,pixels,{checked,outline=false,forced=false,reduced=false,focused=false,width},after) {
   const name=width+' '+(outline?'outline':'default')+' '+(checked?'on':'off');
   assert.deepEqual([state.same,state.tag,state.type,state.role,state.linked,state.proxy,state.dpr,state.width],
     [true,'BUTTON','button','switch',true,true,1,width],name+' actual native control and form association');
@@ -164,8 +172,21 @@ export function assertCircuitSwitchPaint(state,pixels,{checked,outline=false,for
     assert.equal(state.focus,true,name+' true native keyboard focus');
     if(forced)assert.deepEqual(state.outline,['solid','2px','2px'],name+' native forced outline thickness and gap');
     const ink=forced?state.system[2]:state.ringInk;
-    assert.ok(closeColor(pixels.focus[0],ink),name+' actual keyboard focus paint');
-    assert.ok(relativePixelContrast(pixels.focus[0].slice(0,3),pixels.quiet[0].slice(0,3))>=3,name+' physical focus contrast against backing');
+    if(forced&&outline){
+      assert.deepEqual(state.focusInk,ink,name+' computed Highlight');
+      assert.deepEqual(after,state,name+' stable original keyboard focus observation');
+      const white=[255,255,255,255];
+      assert.deepEqual([pixels.quiet,pixels.gap],[Array(3).fill(white),Array(2).fill(white)],name+' actual opaque white focus backing and clear gap');
+      // Native Highlight can be translucent; compare only its source-over
+      // result on independently measured opaque backing, not unpainted ink.
+      const backing=pixels.quiet[0];
+      const paint=[...backing.slice(0,3).map((channel,i)=>Math.round((ink[i]*ink[3]+channel*(255-ink[3]))/255)),255];
+      assert.ok(pixels.focus?.length===2&&closeColor(pixels.focus[0],paint)&&closeColor(pixels.focus[1],paint),name+' actual keyboard focus paint');
+      assert.ok(pixels.focus.every(pixel=>relativePixelContrast(pixel.slice(0,3),backing.slice(0,3))>=3),name+' physical focus contrast against backing');
+    }else{
+      assert.ok(closeColor(pixels.focus[0],ink),name+' actual keyboard focus paint');
+      assert.ok(relativePixelContrast(pixels.focus[0].slice(0,3),pixels.quiet[0].slice(0,3))>=3,name+' physical focus contrast against backing');
+    }
   }
 }
 
@@ -193,11 +214,12 @@ export async function assertGalleryCircuitSwitch({send,evaluate,poll,settle,setM
       await settle();const row=await apiRead(false);
       return row?.same&&row.hit&&!row.pending&&row.checked===String(settings.checked)&&row.data?.length===Number(settings.checked)?row:null;
     });
-    const probes=points(state);
+    const probes=points(state,settings);
     assert.ok(Object.values(probes).flat().every(([x,y])=>x>=0&&x<state.width&&y>=0&&y<state.height),'all physical Circuit Switch samples within viewport');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const pixels=await evaluate('('+samplePng.toString()+')('+[data,state.width,state.height,probes].map(x=>JSON.stringify(x)).join(',')+')');
-    try {assertCircuitSwitchPaint(state,pixels,settings);}
+    const after=settings.forced&&settings.outline&&settings.focused?await apiRead(false):undefined;
+    try {assertCircuitSwitchPaint(state,pixels,settings,after);}
     catch(error) {
       if(error instanceof assert.AssertionError&&error.message.endsWith('continuous actual ink along the square edges')){
         try {await reportCircuitSwitchEdgeFailure(evaluate,state,pixels,probes,data);}
