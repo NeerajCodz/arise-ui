@@ -19,6 +19,7 @@ function signalProbe(scopeSelector) {
   const trigger = scope?.querySelector('button[aria-label="Show channels"]');
   if (!input || !trigger || !field) throw Error('missing native Signal Channel controls');
   const events = [];
+  let paintHosts;
   const listen = event => {
     if (events.length < 48) events.push([event.type, event.key ?? null, event.isTrusted, event.target === input]);
   };
@@ -79,24 +80,49 @@ function signalProbe(scopeSelector) {
         receipt:scope.querySelector('output')?.textContent.trim(),events:[...events],system:forced?system():null,
       };
     },
-    focusDiagnostic() {
+    focusDiagnostic(begin = false) {
       const identify = node => node && [node.tagName,node.id,node.getAttribute('data-slot'),node.getAttribute('role')];
       const style = getComputedStyle(input);
+      const list = document.getElementById(input.getAttribute('aria-controls') || '');
       const active = document.getElementById(input.getAttribute('aria-activedescendant') || '');
+      const candidate = list?.closest('.arise-signal-channel__popup');
+      const popup = candidate?.matches(':popover-open') ? candidate : null;
+      if (begin) paintHosts = { active,popup,list };
       const ancestors = [];
       for (let node=input; node; node=node.parentElement) {
         const css=getComputedStyle(node);
         ancestors.push([identify(node),rect(node),css.overflowX,css.overflowY,css.clipPath,css.opacity,css.transform]);
       }
+      const text = [];
+      if (active) {
+        const walker=document.createTreeWalker(active,NodeFilter.SHOW_TEXT);
+        for (let node=walker.nextNode();node;node=walker.nextNode()) {
+          if (!node.textContent.trim()) continue;
+          const range=document.createRange();range.selectNodeContents(node);
+          const color=getComputedStyle(node.parentElement).color;
+          for (const box of range.getClientRects()) if (box.width>0 && box.height>0)
+            text.push({box:[box.left,box.top,box.right,box.bottom],color:[color,rgb(color)],label:node.textContent});
+        }
+      }
+      const border = Object.fromEntries(['top','right','bottom','left'].map(side=>{
+        const color=style.getPropertyValue('border-'+side+'-color');
+        return [side,[style.getPropertyValue('border-'+side+'-style'),style.getPropertyValue('border-'+side+'-width'),color,rgb(color)]];
+      }));
       return {
         same:scope.querySelector('input[role="combobox"]')===input && form.elements.namedItem('channel')===field,
+        samePaintHosts:active===paintHosts?.active && popup===paintHosts?.popup && list===paintHosts?.list,
         input:identify(input), focused:document.activeElement===input, focusVisible:input.matches(':focus-visible'),
         forced:matchMedia('(forced-colors: active)').matches, viewport:[innerWidth,innerHeight,devicePixelRatio],
         inputBox:rect(input), expanded:input.getAttribute('aria-expanded'),
         outline:[style.outlineStyle,style.outlineWidth,style.outlineOffset,style.outlineColor,rgb(style.outlineColor)],
-        fill:[style.backgroundColor,rgb(style.backgroundColor)], forcedColorAdjust:style.forcedColorAdjust,
-        active:active && {node:identify(active), box:rect(active), background:getComputedStyle(active).backgroundColor,
-          color:getComputedStyle(active).color, forcedColorAdjust:getComputedStyle(active).forcedColorAdjust},
+        fill:[style.backgroundColor,rgb(style.backgroundColor)], border, forcedColorAdjust:style.forcedColorAdjust,
+        popup:popup && {box:rect(popup),fill:[getComputedStyle(popup).backgroundColor,rgb(getComputedStyle(popup).backgroundColor)],
+          linked:!!list && popup.contains(list) && list.getAttribute('role')==='listbox'},
+        active:active && {node:identify(active),box:rect(active),label:active.textContent.trim(),
+          linked:!!list && list.contains(active) && active.hasAttribute('data-highlighted') && active.getAttribute('aria-disabled')!=='true',
+          background:[getComputedStyle(active).backgroundColor,rgb(getComputedStyle(active).backgroundColor)],
+          color:[getComputedStyle(active).color,rgb(getComputedStyle(active).color)],
+          forcedColorAdjust:getComputedStyle(active).forcedColorAdjust,text},
         ancestors,
       };
     },
@@ -119,7 +145,8 @@ function signalProbe(scopeSelector) {
   };
 }
 
-export function assertSignalChannelFrame(state, { width, forced = false, reduced = false, focused = false, open = false, value, selected, options, active }) {
+export function assertSignalChannelFrame(state, { width, forced = false, reduced = false, focused = false, open = false, value, selected, options, active }, forcedPaint) {
+  let forcedEvidence;
   assert.ok(state?.same && state.described, 'original native input/field and description stay linked');
   assert.deepEqual(state.native, ['INPUT','text','combobox','','TEXTAREA','channel','true',-1,true], 'only the vendor selected value is a successful native field');
   assert.deepEqual(state.label, ['Signal channel',true], 'real label association');
@@ -131,22 +158,28 @@ export function assertSignalChannelFrame(state, { width, forced = false, reduced
   if (focused) {
     assert.ok(state.focus && state.focusVisible,'keyboard remains on the visible native input');
     assert.deepEqual(state.outline.slice(0,2),['solid','2px']);
-    assert.ok(physicalContrast(state.outline[2],state.inputFill)>=3,'actual native focus ink is discernible on input');
-    if (forced) assert.deepEqual(state.outline[2],state.system[0],'actual forced native Highlight focus');
+    if (forced) {
+      assert.deepEqual(state.outline[2],state.system[0],'actual forced native Highlight focus');
+      forcedEvidence=assertForcedSignalPaint(state,forcedPaint,{open,active});
+    } else assert.ok(physicalContrast(state.outline[2],state.inputFill)>=3,'actual native focus ink is discernible on input');
   }
   if (!open) {
     assert.equal(state.popup,null,'closed native popup is not in the top layer');
     assert.equal(state.active,null,'closed input does not expose an active option');
-    return;
+    return forcedEvidence;
   }
   assert.ok(Array.isArray(state.popup) && fits(state.popup[0],state),'visible top-layer popup fits its actual viewport');
   assert.deepEqual(state.popup.slice(1),['listbox',true],'actual aria-controls points to the native popup listbox');
   if (options) assert.deepEqual(state.options,options,'vendor filtering preserves the actual disabled option');
   if (active) {
     assert.deepEqual(state.active?.slice(0,4),[active,false,true,true],'native active descendant is eligible, highlighted and hit');
-    assert.ok(physicalContrast(state.active[4],state.active[5])>=4.5,'actual active option ink remains readable');
-    if (forced) assert.deepEqual(state.active.slice(4),state.system,'native top-layer active item uses Highlight / HighlightText');
+    if (forced) {
+      assert.deepEqual(state.active.slice(4),state.system,'native top-layer active item uses Highlight / HighlightText');
+      // The forced native option paint and its 4.5:1 text contrast are proven from the same original PNG above.
+      assert.ok(focused,'forced active option requires the original focused native input');
+    } else assert.ok(physicalContrast(state.active[4],state.active[5])>=4.5,'actual active option ink remains readable');
   }
+  return forcedEvidence;
 }
 
 function physicalContrast(a,b) {
@@ -184,71 +217,202 @@ function forceFocusSamplePoints(frame) {
     [...stroke,...backing].every(([x,y])=>x>=0&&y>=0&&x<width&&y<height));
 }
 
-async function decodeForceFocusSamples(png,width,height,probes,selector) {
+// The active option is inside the native popup, so its surrounding padding is an
+// independent Canvas backing. Keep samples away from the row text and icons.
+function forceActiveSamplePoints(frame) {
+  if (!frame.active || !frame.popup) return null;
+  const [l,t,r,b]=frame.active.box,[pl,pt,pr,pb]=frame.popup.box;
+  const [width,height]=frame.viewport;
+  if (![frame.active.box,frame.popup.box].every(box=>fits(box,{width,height})) ||
+      l-pl<3 || pr-r<3 || t<pt || b>pb || r-l<12 || b-t<12) return null;
+  const cx=Math.floor((l+r)/2),cy=Math.floor((t+b)/2);
+  return {
+    row:[[Math.floor(l+3),cy],[Math.floor(r-3),cy],[cx,Math.floor(t+3)],[cx,Math.floor(b-3)]],
+    backing:[[Math.floor((pl+l)/2),cy],[Math.floor((pr+r)/2),cy]],
+  };
+}
+
+async function decodeForceFocusSamples(png,width,height,probes,activeProbes,frame,selector) {
   const bytes=Uint8Array.from(atob(png),c=>c.charCodeAt(0));
   const image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
   try {
     if(image.width!==width || image.height!==height) throw Error('unexpected native Signal focus PNG dimensions');
-    if(!probes.length) return {dimensions:[image.width,image.height],edges:[]};
-    const points=probes.flatMap(({stroke,backing})=>[...stroke,...backing]);
-    const l=Math.min(...points.map(p=>p[0])),t=Math.min(...points.map(p=>p[1]));
-    const w=Math.max(...points.map(p=>p[0]))-l+1,h=Math.max(...points.map(p=>p[1]))-t+1;
-    const canvas=document.createElement('canvas');
-    canvas.width=w;canvas.height=h;
-    const ctx=canvas.getContext('2d');
-    ctx.drawImage(image,-l,-t);
-    const rgba=ctx.getImageData(0,0,w,h).data;
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+    const rgba=ctx.getImageData(0,0,width,height).data;
     const input=document.querySelector(selector);
-    const sample=([x,y])=>{
-      const i=4*((y-t)*w+x-l);
+    const active=frame.active && document.getElementById(frame.active.node[1]);
+    const popup=active?.closest('.arise-signal-channel__popup');
+    const sample=([x,y],owner)=>{
+      if (x<0 || y<0 || x>=width || y>=height) throw Error('offscreen native Signal sample');
+      const i=4*(y*width+x);
       const hit=document.elementFromPoint(x+.5,y+.5);
-      return {point:[x,y],rgba:Array.from(rgba.slice(i,i+4)),onInput:!!input && (hit===input || input.contains(hit))};
+      const onInput=!!input && (hit===input || input.contains(hit));
+      const onActive=!!active && (hit===active || active.contains(hit));
+      const onBacking=!!popup && (hit===popup || popup.contains(hit)) && !hit?.closest('[role="option"]');
+      return {point:[x,y],rgba:Array.from(rgba.slice(i,i+4)),hit:owner==='input'?onInput:owner==='active'?onActive:onBacking};
     };
-    return {dimensions:[image.width,image.height],edges:probes.map(({side,stroke,backing})=>
-      ({side,stroke:stroke.map(sample),backing:backing.map(sample)}))};
+    const edges=probes.map(({side,stroke,backing})=>({side,stroke:stroke.map(p=>sample(p,'input')),backing:backing.map(p=>sample(p,'input'))}));
+    let option=null;
+    if (activeProbes) {
+      const glyphs=frame.active.text.map(({box})=>{
+        const [l,t,r,b]=box,buckets=new Map();
+        let count=0,foreign=0;
+        for (let y=Math.ceil(t-.5);y<b-.5;y++) for (let x=Math.ceil(l-.5);x<r-.5;x++) {
+          const p=sample([x,y],'active');count++;
+          if(!p.hit){foreign++;continue;}
+          const key=p.rgba.join(','),old=buckets.get(key);
+          if(old)old.count++;else buckets.set(key,{...p,count:1});
+        }
+        return {box,count,foreign,pixels:[...buckets.values()]};
+      });
+      option={row:activeProbes.row.map(p=>sample(p,'active')),backing:activeProbes.backing.map(p=>sample(p,'popup')),glyphs};
+    }
+    return {dimensions:[image.width,image.height],edges,option};
   } finally { image.close(); }
 }
 
-async function reportForcedFocusFailure(api,state,error) {
-  const alpha=state?.outline?.[2]?.[3];
-  if(error?.code!=='ERR_ASSERTION'||error.message.split('\n',1)[0]!=='actual foreground paint is opaque'||
-    error.expected!==255||!Number.isInteger(alpha)||alpha===255||error.actual!==alpha) return;
-  const read=()=>api.evaluate('window.__ariseSignal?.focusDiagnostic()');
-  const diagnostic={original:{actual:error.actual,expected:error.expected},
-    cssom:{outline:state.outline,fill:state.inputFill,active:state.active?.slice(4),system:state.system}};
-  try {
-    diagnostic.before=await read();
-    const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
-    diagnostic.after=await read();
-    diagnostic.sameFrame=JSON.stringify(diagnostic.before)===JSON.stringify(diagnostic.after) &&
-      diagnostic.before?.same && diagnostic.before?.focused && diagnostic.before?.focusVisible &&
-      diagnostic.before?.forced && diagnostic.before?.expanded==='true' &&
-      JSON.stringify(diagnostic.before?.inputBox)===JSON.stringify(state.inputBox) &&
-      JSON.stringify(diagnostic.before?.outline[4])===JSON.stringify(state.outline[2]) &&
-      JSON.stringify(diagnostic.before?.fill[1])===JSON.stringify(state.inputFill);
-    diagnostic.swatches=await api.evaluate('window.__ariseSignal?.diagnosticSwatches()');
-    const equals=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-    diagnostic.systemRole={focus:equals(state.outline[2],diagnostic.swatches.Highlight[1]),
-      activeBackground:equals(state.active?.[4],diagnostic.swatches.Highlight[1]),
-      activeText:equals(state.active?.[5],diagnostic.swatches.HighlightText[1])};
-    const points=forceFocusSamplePoints(diagnostic.before);
-    const [width,height]=diagnostic.before.viewport;
-    const png=await api.evaluate(call(decodeForceFocusSamples,data,width,height,points,inputSelector));
-    diagnostic.png={dimensions:png.dimensions,edges:png.edges.map(edge=>({...edge,
-      comparisons:edge.stroke.flatMap(stroke=>edge.backing.map(backing=>{
-        if(!diagnostic.sameFrame || !stroke.onInput || !backing.onInput ||
-          stroke.rgba[3]!==255 || backing.rgba[3]!==255) return null;
-        const recorded=backing.rgba.slice(0,3), ink=state.outline[2];
-        const expected=recorded.map((channel,i)=>Math.round((ink[i]*alpha+channel*(255-alpha))/255));
-        return {actualContrast:relativePixelContrast(stroke.rgba.slice(0,3),recorded),expectedComposite:expected,
-          compositeDelta:Math.max(...recorded.map((_,i)=>Math.abs(stroke.rgba[i]-expected[i]))),
-          backingMatchesFill:equals(backing.rgba,state.inputFill)};
-      }))
-    }))};
-  } catch (cause) {
-    diagnostic.diagnosticError=String(cause);
+const sourceOver=(ink,backing)=>ink.slice(0,3).map((channel,i)=>
+  Math.round((channel*ink[3]+backing[i]*(255-ink[3]))/255)).concat(255);
+const finiteRGBA=(color)=>Array.isArray(color)&&color.length===4&&
+  color.every(value=>Number.isInteger(value)&&value>=0&&value<=255);
+const includesBox=(inner,outer)=>inner[0]>=outer[0]&&inner[1]>=outer[1]&&inner[2]<=outer[2]&&inner[3]<=outer[3];
+
+function assertPaintSamples(samples,points,label) {
+  assert.deepEqual(samples?.map(sample=>sample.point),points,label+' exact legal sample coordinates');
+  for (const sample of samples) assert.ok(sample.hit && finiteRGBA(sample.rgba) && sample.rgba[3]===255,label+' opaque original-host pixel');
+}
+
+function assertForcedSignalPaint(state,receipt,{open,active}) {
+  assert.ok(receipt?.before && receipt.after && receipt.final && receipt.png && receipt.swatches,
+    'forced native focus requires original physical paint receipt');
+  const frame=receipt.before,{swatches,png}=receipt;
+  assert.deepEqual(receipt.after,frame,'native Signal frame changed during PNG capture');
+  assert.deepEqual(receipt.final,frame,'native Signal frame changed while reading PNG');
+  assert.ok(frame.same && frame.samePaintHosts && frame.focused && frame.focusVisible && frame.forced,
+    'forced PNG must belong to the same focused native input and field');
+  assert.deepEqual(frame.input.slice(0,1),['INPUT']);
+  assert.deepEqual(frame.input.slice(2),['combobox-input','combobox']);
+  assert.deepEqual(frame.viewport,[state.width,state.height,1]);
+  assert.deepEqual(png.dimensions,frame.viewport.slice(0,2));
+  assert.deepEqual(frame.inputBox,state.inputBox);
+  assert.equal(frame.expanded,String(open));
+  assert.deepEqual(frame.outline.slice(0,3),['solid','2px','-2px']);
+  assert.deepEqual(frame.outline[3],swatches.Highlight[0],'actual native CSSOM Highlight role');
+  assert.deepEqual(frame.outline[4],swatches.Highlight[1]);
+  assert.deepEqual(frame.outline[4],state.outline[2]);
+  assert.deepEqual(state.system,[swatches.Highlight[1],swatches.HighlightText[1]]);
+  const highlight=swatches.Highlight[1],canvas=swatches.Canvas[1],canvasText=swatches.CanvasText[1],textInk=swatches.HighlightText[1];
+  assert.ok([highlight,canvas,canvasText,textInk].every(finiteRGBA) && highlight[3]>0 &&
+    [canvas,canvasText,textInk].every(color=>color[3]===255),'native system roles remain visible and paired backings/ink opaque');
+  assert.deepEqual(frame.fill,swatches.Canvas,'native input has actual Canvas fill');
+  assert.deepEqual(frame.fill[1],state.inputFill);
+  assert.equal(frame.forcedColorAdjust,'auto','native input retains browser forced-color adjustment');
+  const probes=forceFocusSamplePoints(frame);
+  assert.deepEqual(probes.map(edge=>edge.side),['top','right','bottom','left'],'all actual native focus edges have legal samples');
+  assert.deepEqual(png.edges.map(edge=>edge.side),probes.map(edge=>edge.side));
+  const focusEvidence=[];
+  for (const [i,edge] of png.edges.entries()) {
+    const probe=probes[i];
+    const [axis,boundary,inward]=({top:[1,frame.inputBox[1],1],right:[0,frame.inputBox[2],-1],
+      bottom:[1,frame.inputBox[3],-1],left:[0,frame.inputBox[0],1]})[edge.side];
+    assert.deepEqual(frame.border[edge.side],['solid','1px',...swatches.CanvasText],'actual native border is opaque CanvasText');
+    assertPaintSamples(edge.stroke,probe.stroke,edge.side+' focus');
+    assertPaintSamples(edge.backing,probe.backing,edge.side+' input backing');
+    for (const fill of edge.backing) assert.deepEqual(fill.rgba,canvas,edge.side+' independently measured Canvas input fill');
+    let minimum=Infinity;
+    for (const stroke of edge.stroke) {
+      const depth=(stroke.point[axis]+.5-boundary)*inward;
+      const backing=depth<1?canvasText:edge.backing[0].rgba;
+      assert.deepEqual(stroke.rgba,sourceOver(highlight,backing),edge.side+' original Highlight source-over measured fill/native border');
+      for (const fill of edge.backing) {
+        const ratio=relativePixelContrast(stroke.rgba.slice(0,3),fill.rgba.slice(0,3));
+        assert.ok(ratio>=3,edge.side+' actual native focus outline contrast is at least 3:1');
+        minimum=Math.min(minimum,ratio);
+      }
+    }
+    focusEvidence.push({side:edge.side,minimum});
   }
-  console.error('[signal-channel forced focus diagnostic] '+JSON.stringify(diagnostic));
+  if (!open) {
+    assert.equal(frame.popup,null,'closed forced native popup is absent');
+    assert.equal(frame.active,null,'closed forced native input has no active descendant');
+    assert.equal(png.option,null,'closed forced focus has no active option paint');
+    return {focus:focusEvidence};
+  }
+  assert.ok(active && frame.active?.linked && frame.popup?.linked && frame.active.label===active,
+    'forced paint belongs to the linked highlighted enabled native option');
+  assert.deepEqual(frame.active.node.slice(2),['combobox-item','option']);
+  assert.deepEqual(frame.active.background,swatches.Highlight);
+  assert.deepEqual(frame.active.color,swatches.HighlightText);
+  assert.deepEqual(frame.active.background[1],state.active[4]);
+  assert.deepEqual(frame.active.color[1],state.active[5]);
+  assert.deepEqual(frame.popup.box,state.popup[0]);
+  assert.deepEqual(frame.popup.fill,swatches.Canvas);
+  assert.equal(frame.active.forcedColorAdjust,'none','active option retains exact paired system roles');
+  const optionProbes=forceActiveSamplePoints(frame);
+  assert.ok(optionProbes && png.option,'actual option and independent popup backing have legal samples');
+  assertPaintSamples(png.option.row,optionProbes.row,'active option fill');
+  assertPaintSamples(png.option.backing,optionProbes.backing,'independent popup backing');
+  for (const sample of png.option.backing) assert.deepEqual(sample.rgba,canvas,'actual popup Canvas backing');
+  const expectedFill=sourceOver(highlight,png.option.backing[0].rgba);
+  for (const sample of png.option.row) assert.deepEqual(sample.rgba,expectedFill,'actual Highlight over same popup Canvas');
+  const fill=png.option.row[0].rgba.slice(0,3),ink=textInk.slice(0,3);
+  assert.ok(relativePixelContrast(ink,fill)>=4.5,'opaque HighlightText paired against actual composited option fill');
+  assert.ok(frame.active.text.length>0 && frame.active.text.every(part=>includesBox(part.box,frame.active.box)),
+    'actual native option text ranges are visible inside the row');
+  assert.deepEqual(png.option.glyphs.map(g=>g.box),frame.active.text.map(part=>part.box));
+  const vector=ink.map((v,i)=>v-fill[i]),norm=vector.reduce((sum,v)=>sum+v*v,0);
+  const textEvidence=[];
+  for (const [i,glyph] of png.option.glyphs.entries()) {
+    let legible=0,best=null;
+    assert.deepEqual(frame.active.text[i].color,swatches.HighlightText,'actual native text owner uses HighlightText');
+    const [left,top,right,bottom]=glyph.box;
+    const area=(Math.ceil(right-.5)-Math.ceil(left-.5))*(Math.ceil(bottom-.5)-Math.ceil(top-.5));
+    assert.ok(glyph.count===area && area>0 && glyph.foreign===0,'actual complete text range is on the original native row');
+    assert.equal(glyph.pixels.reduce((sum,pixel)=>sum+pixel.count,0),glyph.count,'text pixel census is complete');
+    for (const pixel of glyph.pixels) {
+      assert.ok(pixel.hit && finiteRGBA(pixel.rgba) && pixel.rgba[3]===255 && Number.isInteger(pixel.count) && pixel.count>0,
+        'opaque actual option glyph sample');
+      const [x,y]=pixel.point,[l,t,r,b]=glyph.box;
+      assert.ok(x+.5>=l && x+.5<r && y+.5>=t && y+.5<b,'actual glyph point lies inside native text range');
+      const rgb=pixel.rgba.slice(0,3);
+      const coverage=rgb.reduce((sum,v,j)=>sum+(v-fill[j])*vector[j],0)/norm;
+      // Antialiased text is allowed only along the real opaque-ink/paint
+      // segment, with integer quantization (one RGB code value), not arbitrary pixels.
+      const ratio=relativePixelContrast(rgb,fill);
+      if (coverage>0 && coverage<=1 &&
+          rgb.every((v,j)=>Math.abs(v-Math.round(fill[j]+coverage*vector[j]))<=1) && ratio>=4.5) {
+        legible+=pixel.count;
+        if (!best || ratio>best.ratio) best={point:pixel.point,rgba:pixel.rgba,ratio};
+      }
+    }
+    assert.ok(legible>=2,'each actual native text range has pixels on composited Highlight reaching 4.5:1');
+    textEvidence.push({box:glyph.box,legible,best});
+  }
+  return {focus:focusEvidence,active:{fill,ink,pairedContrast:relativePixelContrast(ink,fill),text:textEvidence}};
+}
+
+async function captureForcedSignalPaint(api,state,expected) {
+  const diagnostic={};
+  try {
+    diagnostic.before=await api.evaluate('window.__ariseSignal?.focusDiagnostic(true)');
+    const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    diagnostic.after=await api.evaluate('window.__ariseSignal?.focusDiagnostic()');
+    diagnostic.swatches=await api.evaluate('window.__ariseSignal?.diagnosticSwatches()');
+    const points=forceFocusSamplePoints(diagnostic.before);
+    const activePoints=forceActiveSamplePoints(diagnostic.before);
+    const [width,height]=diagnostic.before.viewport;
+    diagnostic.png=await api.evaluate(call(decodeForceFocusSamples,data,width,height,points,activePoints,diagnostic.before,inputSelector));
+    diagnostic.final=await api.evaluate('window.__ariseSignal?.focusDiagnostic()');
+    const evidence=assertSignalChannelFrame(state,expected,diagnostic);
+    console.log('PASS: Signal forced native '+(expected.open?'open focus and active item':'closed Escape focus')+' original physical paint',JSON.stringify({
+      box:diagnostic.before.inputBox,role:diagnostic.swatches.Highlight,evidence,edges:diagnostic.png.edges,option:diagnostic.png.option && {
+        row:diagnostic.png.option.row,backing:diagnostic.png.option.backing,textRanges:diagnostic.png.option.glyphs.length},
+    }));
+  } catch (error) {
+    console.error('[signal-channel forced paint diagnostic] '+JSON.stringify(diagnostic));
+    throw error;
+  }
 }
 
 export async function assertSignalChannelBrowser(api) {
@@ -328,14 +492,10 @@ export async function assertSignalChannelBrowser(api) {
         await api.evaluate(call(selector=>document.querySelector(selector).focus({preventScroll:true}),inputSelector));
         await key('ArrowDown',40);
         const forcedOpen=await readUntil('actual forced native popup highlights enabled channel',state=>state.popup&&state.active);
-        try {
-          assertSignalChannelFrame(forcedOpen,{...initial,focused:true,forced:true,open:true,active:forcedOpen.active[0]});
-        } catch (error) {
-          await reportForcedFocusFailure(api,forcedOpen,error).catch(()=>{});
-          throw error;
-        }
+        await captureForcedSignalPaint(api,forcedOpen,{...initial,focused:true,forced:true,open:true,active:forcedOpen.active[0]});
         await key('Escape',27);
-        assertSignalChannelFrame(await readUntil('forced native Escape closes the linked popup',state=>state.expanded==='false'),{...initial,focused:true,forced:true});
+        const forcedClosed=await readUntil('forced native Escape closes the linked popup',state=>state.expanded==='false');
+        await captureForcedSignalPaint(api,forcedClosed,{...initial,focused:true,forced:true});
       }
       await api.evaluate('window.__ariseSignal?.cleanup()');
     }
