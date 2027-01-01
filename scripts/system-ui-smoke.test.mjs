@@ -5,6 +5,7 @@ import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
 import './tests/matrix-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
+import './tests/holo-checkbox-browser.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -1623,6 +1624,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
     await (await import('./data-panel-checkbox-browser.mjs')).assertGalleryDataPanelCheckbox({send,evaluate,poll,settle,click,visit,viewport,setMedia});
+    await (await import('./holo-checkbox-browser.mjs')).assertGalleryHoloCheckbox({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     await (await import('./raised-radio-browser.mjs')).assertGalleryRaisedRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
