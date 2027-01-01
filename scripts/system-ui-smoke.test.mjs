@@ -1976,6 +1976,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
     console.log('PASS: actual Angular and Quantum Gate Accordion native disclosures, continuous 8px/2px and 12px/1px mixed cut rings, trusted focus and forced colors at 1440/320');
     await (await import('./pill-accordion-browser.mjs')).assertPillAccordion({send,evaluate,poll,settle,viewport,setMedia,visit});
     console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
+    await (await import('./tech-panel-accordion-browser.mjs')).assertTechPanelAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
+    console.log('PASS: actual Tech Panel Accordion native rack seam, native disclosure and owned motion at 1440/320, reduced and forced');
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
     console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
