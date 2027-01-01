@@ -341,14 +341,15 @@ test('Vercel discovery uses the original canonical directory and preserves the e
   assert.equal(slugs.length, 48);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual([...slugs].sort(), [...routed].sort());
-  assert.deepEqual([...showcaseSearchAliases.keys()], ['button-group', 'toggle-group', 'input', 'slider', 'tabs', 'navigation-menu', 'progress']);
+  assert.deepEqual([...showcaseSearchAliases.keys()], ['button-group', 'toggle-group', 'input', 'slider', 'select', 'tabs', 'navigation-menu', 'progress']);
   assert.deepEqual(showcaseSearchAliases.get('toggle-group'), ['Vercel UI SDK', 'Field Controls Lab']);
   assert.deepEqual(showcaseSearchAliases.get('slider'), ['Vercel UI SDK', 'Resonance Range Lab', 'Vercel Slider']);
+  assert.deepEqual(showcaseSearchAliases.get('select'), ['Vercel UI SDK', 'Signal Channel Lab', 'Vercel Combobox']);
   assert.deepEqual(showcaseSearchAliases.get('tabs'), ['Vercel UI SDK', 'Relay Channels Lab', 'Vercel Tabs']);
   assert.deepEqual(showcaseSearchAliases.get('navigation-menu'), ['Vercel UI SDK', 'Dossier Tree Lab', 'Vercel Tree']);
   const matched = query => filterShowcaseCategories(categories, query, showcaseSearchAliases)
     .flatMap(category => category.components.map(component => component.slug));
-  assert.deepEqual(matched('Vercel'), ['button-group', 'toggle-group', 'input', 'slider', 'tabs', 'navigation-menu', 'progress']);
+  assert.deepEqual(matched('Vercel'), ['button-group', 'toggle-group', 'input', 'slider', 'select', 'tabs', 'navigation-menu', 'progress']);
   assert.deepEqual(matched(' VERCEL UI SDK '), matched('Vercel'));
   for (const [name, slug] of [
     ['Operations Toolbar', 'button-group'], ['Field Controls Lab', 'toggle-group'],
@@ -356,6 +357,7 @@ test('Vercel discovery uses the original canonical directory and preserves the e
     ['Local Manifest Picker', 'input'], ['Resource Meter Lab', 'progress'],
     ['Dossier Tree Lab', 'navigation-menu'], ['Vercel Tree', 'navigation-menu'],
     ['Resonance Range Lab', 'slider'], ['Vercel Slider', 'slider'],
+    ['Signal Channel Lab', 'select'], ['Vercel Combobox', 'select'],
     ['Relay Channels Lab', 'tabs'], ['Vercel Tabs', 'tabs'],
   ]) assert.deepEqual(matched(name), [slug], name);
   assert.deepEqual(matched('not-a-real-route'), []);
@@ -381,7 +383,7 @@ test('Vercel discovery uses the original canonical directory and preserves the e
   const end = readme.indexOf('### Resource measurements', start);
   assert.ok(start >= 0 && end > start, 'missing the Vercel UI SDK gallery directions');
   const instructions = readme.slice(start, end);
-  assert.match(instructions, /search for \x60Vercel\x60 to find seven existing showcase/);
+  assert.match(instructions, /search for \x60Vercel\x60 to find eight existing showcase/);
   assert.ok(instructions.includes('(http://localhost:3000/ui?q=Vercel)'));
   assert.ok(instructions.includes('(http://127.0.0.1:4173/ui?q=Vercel)'));
   for (const [labName, slug, anchor, exportName] of [
@@ -408,6 +410,14 @@ test('Vercel discovery uses the original canonical directory and preserves the e
   assert.match(sliderPage, /from '@\/ui\/handlers\/slider'/);
   assert.match(sliderPage, /<ShowcaseTemplate[\s\S]*?<ResonanceRangeLab\s*\/>/);
   assert.doesNotMatch(publicBarrel, /ResonanceRangeLab|@ui-sdk\/react\/slider/);
+  assert.ok(instructions.includes('[Signal Channel Lab](http://localhost:3000/ui/select#signal-channel-lab) | Vercel `Combobox` (gallery-only; not re-exported)'));
+  const selectPage = read('src/pages/showcases/inputs/SelectShowcase.tsx');
+  const signalLab = read('src/pages/showcases/inputs/SignalChannelLab.tsx');
+  assert.match(selectPage, /from '@\/ui\/handlers\/select'/);
+  assert.match(selectPage, /<ShowcaseTemplate[\s\S]*?<SignalChannelLab\s*\/>/);
+  assert.match(signalLab, /<section id="signal-channel-lab"/);
+  assert.match(signalLab, /from '@ui-sdk\/react\/combobox'/);
+  assert.doesNotMatch(publicBarrel, /\bSignalChannelLab\b|@ui-sdk\/react\/combobox/);
   const dossierPage = read('src/pages/showcases/navigation/NavigationMenuShowcase.tsx');
   const dossierLab = read('src/pages/showcases/navigation/DossierTreeLab.tsx');
   assert.match(dossierPage, /<DossierTreeLab\s*\/>/);

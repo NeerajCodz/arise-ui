@@ -1,0 +1,44 @@
+/* Matrix's stock square command surface. Component-layer paint yields to
+ * caller utilities/inline colors; the optional sweep never owns input. */
+@layer components {
+  :where(.arise-matrix-button-default) {
+    background-color: var(--mg-surface);
+    color: var(--mg-text);
+    border: 1px solid var(--df-ring, var(--mg-text));
+  }
+
+  :where(.arise-matrix-button-lattice) {
+    isolation: isolate;
+    background-image:
+      linear-gradient(to right, var(--mg-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--mg-grid) 1px, transparent 1px);
+    background-size: 10px 10px;
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :where(.arise-matrix-button-sweep:not(:disabled):not([aria-disabled="true"]):hover) {
+      box-shadow: 0 0 10px var(--mg-accent);
+    }
+    :where(.arise-matrix-button-sweep:not(:disabled):not([aria-disabled="true"]):hover)::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 22%;
+      z-index: -1;
+      pointer-events: none;
+      background-image: linear-gradient(to right, transparent, var(--mg-grid-bright), transparent);
+      animation: arise-matrix-button-sweep 500ms ease-out both;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-matrix-button-default) { border-color: ButtonText; }
+    :where(.arise-matrix-button-lattice) { background-image: none; }
+  }
+}
+
+@keyframes arise-matrix-button-sweep {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20%, 80% { opacity: .3; }
+  100% { transform: translateX(460%); opacity: 0; }
+}
