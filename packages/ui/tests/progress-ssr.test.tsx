@@ -1,3 +1,4 @@
+import './data-panel-progress-ssr.test.tsx';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement, type ComponentPropsWithoutRef, type ReactElement } from 'react';
