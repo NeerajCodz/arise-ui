@@ -3,6 +3,7 @@
 @import "./ui/styles/clip-paths.css";
 @import "./ui/components/honey-comb/drawer-frame.css";
 @import "./ui/components/honey-comb/dropdown-item-focus.css";
+@import "./ui/components/matrix-grid/button-grid.css";
 @import "./ui/components/circuit-board/card-frame.css";
 @import "./ui/components/holo-frame/card-frame.css";
 @import "./ui/components/holo-frame/badge-solid-ink.css";
