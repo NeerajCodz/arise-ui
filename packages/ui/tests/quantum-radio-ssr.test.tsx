@@ -98,3 +98,56 @@ test('Quantum Gate radiogroup preserves caller-owned native Button, raw Slot and
     assert.match(native, /forced-colors:focus-visible:\[outline-color:Highlight\]/);
   }
 });
+
+
+test('Quantum native caller class owns the host rim or before without disabling stock for descendants', async () => {
+  const cases = [
+    ['clip', '[clip-path:inset(1px)]', true],
+    ['border', 'border-red-500', true],
+    ['border-width', 'sm:focus-visible:border-4', true],
+    ['native-side', '[border-inline-end-color:red]', true],
+    ['direct', "hover:before:content-['caller']", true],
+    ['ancestor', "[.caller-scope_&:before]:content-['caller']", true],
+    ['attribute-ancestor', '[[data-zone]_&::before]:bg-red-500', true],
+    ['attribute-host', "[&[data-zone]::before]:content-['caller']", true],
+    ['attribute-host-border', '[&[data-zone]]:[clip-path:inset(1px)]', true],
+    ['positive-wrapper', '[:where(&):before]:bg-red-500', true],
+    ['mixed-branches', '[&::before,&::after]:bg-red-500', true],
+    ['border-none', 'border-none', true],
+    ['descendant-pseudo', '[&_.child::before]:bg-red-500', false],
+    ['descendant-stacked', '[&_span]:before:bg-red-500', false],
+    ['descendant-border', '[&_span]:border-red-500', false],
+    ['descendant-clip', '[&_span]:[clip-path:inset(1px)]', false],
+    ['sibling', '[&+svg::before]:bg-red-500', false],
+    ['after', 'after:border-red-500', false],
+    ['arbitrary-after', '[&::after]:border-red-500', false],
+    ['child', '*:border-red-500', false],
+    ['attribute-text', "[&[title='before:']]:[color:red]", false],
+    ['border-spaces', 'border-spacing-2', false],
+    ['escaped-selector', "[&.x\\:before]:[color:red]", false],
+  ] as const;
+  const html = renderToStaticMarkup(<form><RadioGroup name="caller" defaultValue="clip">
+    {cases.map(([id, className]) => <RadioGroupItem key={id} id={id} value={id} className={className} data-zone="" />)}
+  </RadioGroup></form>);
+  const candidates = new Set<string>();
+  for (const [id, className, ownsHost] of cases) {
+    const part = button(html, id), host = flags(part).map(value => value.replaceAll('&#x27;', "'"));
+    assert.ok(host.includes(className), id + ' exact caller class');
+    assert.match(part, /role="radio"/);
+    assert.equal(host.includes('cyber-shape-frame'), !ownsHost, id + ' stock ring only on an unowned host');
+    assert.equal(host.includes('focus-visible:outline-2'), ownsHost, id + ' native focus fallback');
+    assert.equal(host.includes('forced-colors:focus-visible:[outline-color:Highlight]'), ownsHost, id + ' explicit native forced focus');
+    for (const c of host.filter(Boolean)) candidates.add(c);
+  }
+  const compiled = (await compile(frames + '\n@theme { --color-red-500: #ef4444; } @layer utilities { @tailwind utilities; }')).build([...candidates]);
+  assert.match(compiled, /&::before\s*{\s*--tw-content:\s*'caller';/);
+  assert.match(compiled, /&\[data-zone\]::before/);
+  assert.match(compiled, /\[data-zone\] &::before/);
+  assert.match(compiled, /\.caller-scope &:before/);
+  assert.match(compiled, /clip-path:\s*inset\(1px\)/);
+  assert.match(compiled, /border-color:\s*var\(--color-red-500\)/);
+  for (const property of ['border-style: solid', 'border-width: var(--cyber-border-width, 0px)', 'border-color: var(--cyber-border-color, transparent)'])
+    assert.ok(compiled.replace(/\s+/g, '').includes(property.replace(/\s+/g, '')), 'native fallback CSS ' + property);
+  assert.match(compiled, /:where\(&\)\s*{\s*border-color:\s*var\(--cyber-border-color,\s*transparent\)/,
+    'native fallback border stays below explicit caller utilities');
+});
