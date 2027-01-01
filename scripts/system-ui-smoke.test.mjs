@@ -1231,6 +1231,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
     const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
     await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
+    await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
@@ -2102,7 +2103,6 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
-    await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
     await (await import('./default-tooltip-browser.mjs')).assertGalleryDefaultTooltip({send,evaluate,click,poll,viewport,setMedia,visit});
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
