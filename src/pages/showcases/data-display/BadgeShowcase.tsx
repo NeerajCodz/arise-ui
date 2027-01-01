@@ -19,7 +19,8 @@ export function BadgeShowcase() {
         const preview = resolveBadgePreview(version, type, variant);
         return (
           <div className="flex flex-col items-center gap-2 min-w-0">
-            <Badge version={version} type={preview.type} variant={preview.variant} effects={effects}>
+            <Badge version={version} type={preview.type} variant={preview.variant} effects={effects}
+              {...(version === 'tactical-hud' ? { ref: (node: HTMLDivElement | null) => { if (node) node.dataset.tacticalBadgeRef = node.tagName; } } : {})}>
               {version === 'holo-frame' ? <span data-holo-badge-visible-label="">New</span> : 'New'}
             </Badge>
             {preview.notice && <p className="text-xs text-center">{preview.notice}</p>}

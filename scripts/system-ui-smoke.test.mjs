@@ -1,3 +1,4 @@
+import './tests/tactical-badge-ink.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -1296,6 +1297,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await visit('/ui/badge','!!document.querySelector(\'[data-showcase-family="holo-frame"] [data-holo-badge-visible-label]\')');
     await (await import('./holo-badge-solid-ink-browser.mjs')).assertGalleryHoloSolidBadge({send,evaluate,setMedia,poll,settle,viewport});
+    await (await import('./tactical-badge-ink-browser.mjs')).assertGalleryTacticalBadgeInk({send,evaluate,setMedia,poll,settle,viewport});
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
