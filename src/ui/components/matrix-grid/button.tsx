@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { Slot } from '../_base/button';
-import { resolveNativeButtonType, stripButtonVisualAliases, type NativeButtonType } from '../_base/button-native-type';
+import { stripButtonVisualAliases, type NativeButtonType } from '../_base/button-native-type';
+import { resolveButtonTarget } from '../_base/button-target';
+import { twMerge } from 'tailwind-merge';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
@@ -10,7 +12,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'bg-[var(--mg-surface)] text-[var(--mg-text)] border border-[var(--mg-border)] hover:border-[var(--mg-accent)] hover:shadow-[0_0_10px_var(--mg-accent)]',
+          'arise-matrix-button-default rounded-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[color:var(--df-ring,var(--mg-accent))] focus-visible:outline-offset-2 focus-visible:ring-0 focus-visible:ring-offset-0',
         destructive:
           'bg-destructive text-destructive-foreground hover:bg-destructive/90 border border-destructive',
         outline:
@@ -41,23 +43,36 @@ export interface ButtonProps
     VariantProps<typeof buttonVariants> {
   htmlType?: NativeButtonType;
   asChild?: boolean;
+  effects?: string;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, type: nativeType, htmlType, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, type: nativeType, htmlType,
+    effects = 'on', style, children, ...props }, ref) => {
     const Comp = asChild ? Slot : 'button';
-    // This legacy family wraps children; Slot does not receive a direct native button child.
+    const target = resolveButtonTarget(asChild, children, htmlType, nativeType);
+    const stockDefault = variant === undefined || variant === 'default';
+    // Slot, explicit classes, and inline paint remain caller-owned. Decorate
+    // only the stock native host without a generated child or hit target.
+    const ownArtwork = stockDefault && !asChild &&
+      !className?.trim() && (!style || !Object.keys(style).length);
+    const active = ownArtwork && effects !== 'off' &&
+      !props.disabled && props['aria-disabled'] !== true && props['aria-disabled'] !== 'true';
+    const classes = cn(
+      buttonVariants({ variant, size }),
+      ownArtwork && 'arise-matrix-button-lattice',
+      active && 'arise-matrix-button-sweep',
+      className
+    );
     return (
       <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={stockDefault ? twMerge(classes) : classes}
         ref={ref}
+        style={style}
         {...stripButtonVisualAliases(props)}
-        type={resolveNativeButtonType(asChild ? 'slot-other' : 'button', htmlType, nativeType)}
+        type={target.type}
       >
-        <span className="relative z-10">{props.children}</span>
-        {variant === 'default' && (
-          <div className="absolute inset-0 bg-[linear-gradient(45deg,transparent_25%,rgba(0,255,85,0.05)_50%,transparent_75%)] bg-[length:250%_250%] opacity-0 transition-opacity duration-500 hover:opacity-100 animate-shine" />
-        )}
+        {target.children}
       </Comp>
     );
   }

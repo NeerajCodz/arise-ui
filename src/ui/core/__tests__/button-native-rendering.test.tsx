@@ -1,3 +1,4 @@
+import '../../components/matrix-grid/__tests__/button-grid.test';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -68,12 +69,12 @@ test('public Button selects a native type separately from visual type in all 21 
 });
 
 test('representative Slot anchors are not assigned a native button type', async () => {
-  const markup = await renderLazy(<div>{['default', 'angular-corner', 'ghost'].map(version =>
+  const markup = await renderLazy(<div>{['default', 'angular-corner', 'ghost', 'matrix-grid'].map(version =>
     <Button key={version} version={version} asChild type="outline" htmlType="submit">
       <a href="/settings" data-case={version}>Settings</a>
     </Button>
   )}</div>);
-  for (const version of ['default', 'angular-corner', 'ghost']) {
+  for (const version of ['default', 'angular-corner', 'ghost', 'matrix-grid']) {
     const tag = tagFor(markup, 'a', version);
     assertNativeType(tag, undefined);
     assert.match(tag, /\shref="\/settings"/);
@@ -93,16 +94,16 @@ test('internal direct native types remain compatible, but explicit htmlType take
   }
 });
 
-// Matrix-grid and terminal-window wrap their children before Slot; this
-// representative test does not claim their existing asChild parity.
+// Terminal-window still wraps loading children before Slot; this
+// representative test does not claim every existing family's asChild parity.
 test('native Slot button children retain valid form actions and get a safe default', async () => {
-  const markup = await renderLazy(<form>{['default', 'angular-corner', 'ghost'].map(version => <div key={version}>
+  const markup = await renderLazy(<form>{['default', 'angular-corner', 'ghost', 'matrix-grid'].map(version => <div key={version}>
     <Button version={version} asChild type="outline"><button data-case={`${version}-slot-default`}>Default</button></Button>
     <Button version={version} asChild type="outline" htmlType="submit"><button data-case={`${version}-slot-submit`}>Submit</button></Button>
     <Button version={version} asChild type="solid" htmlType="reset"><button type={undefined} data-case={`${version}-slot-reset`}>Reset</button></Button>
     <Button version={version} asChild htmlType="reset"><button type="submit" data-case={`${version}-slot-child-precedence`}>Submit</button></Button>
   </div>)}</form>);
-  for (const version of ['default', 'angular-corner', 'ghost']) {
+  for (const version of ['default', 'angular-corner', 'ghost', 'matrix-grid']) {
     assertNativeType(tagFor(markup, 'button', `${version}-slot-default`), 'button');
     assertNativeType(tagFor(markup, 'button', `${version}-slot-submit`), 'submit');
     assertNativeType(tagFor(markup, 'button', `${version}-slot-reset`), 'reset');
