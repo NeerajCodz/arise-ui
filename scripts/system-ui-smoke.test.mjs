@@ -1,6 +1,7 @@
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
+import './tests/matrix-switch-appearance.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -2221,6 +2222,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     await assertGalleryCircuitSwitch({send, evaluate, poll, settle, setMedia, viewport});
     const { assertGalleryNeonSwitch } = await import('./neon-switch-browser.mjs');
     await assertGalleryNeonSwitch({send, evaluate, poll, settle, setMedia, viewport});
+    const { assertGalleryMatrixSwitch } = await import('./matrix-switch-browser.mjs');
+    await assertGalleryMatrixSwitch({send, evaluate, poll, settle, setMedia, viewport});
 
     const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
     await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
