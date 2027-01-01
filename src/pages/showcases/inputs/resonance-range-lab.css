@@ -1,0 +1,130 @@
+/* Gallery-only skin; Vercel Slider owns value, geometry and native input behavior. */
+.arise-resonance-range {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 1rem;
+  inline-size: calc(100% - 1rem);
+  max-inline-size: 46rem;
+  min-inline-size: 0;
+  margin: 0 auto 2rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  color: var(--docs-ink);
+  overflow-wrap: anywhere;
+}
+.arise-resonance-range__frame {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--docs-surface) 91%, var(--docs-accent)), var(--docs-surface) 65%);
+  --cyber-cut-tl: 14px;
+  --cyber-cut-tr: 8px;
+  --cyber-cut-br: 14px;
+  --cyber-cut-bl: 8px;
+  --cyber-border-width: 1px;
+  --cyber-border-color: var(--docs-frame);
+}
+.arise-resonance-range__header {
+  display: grid;
+  gap: .375rem;
+}
+.arise-resonance-range h2 { font-size: 1.375rem; font-weight: 800; }
+.arise-resonance-range__caption {
+  color: var(--docs-visible-accent);
+  font-size: .75rem;
+  letter-spacing: .06em;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+.arise-resonance-range__readout, .arise-resonance-range__scale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+}
+.arise-resonance-range__readout { font-weight: 700; }
+.arise-resonance-range__readout output, .arise-resonance-range__scale {
+  font-variant-numeric: tabular-nums;
+  color: var(--docs-visible-accent);
+}
+.arise-resonance-range__control {
+  display: grid;
+  align-content: center;
+  min-block-size: 44px;
+  padding-inline: 22px;
+  cursor: pointer;
+}
+.arise-resonance-range__track {
+  block-size: 8px;
+  background: color-mix(in srgb, var(--docs-background) 66%, var(--docs-visible-accent));
+}
+.arise-resonance-range__indicator { background: var(--docs-visible-accent); pointer-events: none; }
+.arise-resonance-range__thumb {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  cursor: grab;
+}
+.arise-resonance-range__thumb[data-dragging] { cursor: grabbing; }
+.arise-resonance-range__face {
+  display: block;
+  inline-size: 26px;
+  block-size: 26px;
+  pointer-events: none;
+  background: var(--docs-background);
+  --cyber-cut-tl: 6px;
+  --cyber-cut-tr: 6px;
+  --cyber-cut-br: 6px;
+  --cyber-cut-bl: 6px;
+  --cyber-border-width: 1px;
+  --cyber-border-color: var(--docs-visible-accent);
+}
+.arise-resonance-range__face::after {
+  content: '';
+  position: absolute;
+  inset: 8px 11px;
+  border-inline: 1px solid var(--docs-visible-accent);
+}
+.arise-resonance-range__thumb:has(> input:focus-visible) > .arise-resonance-range__face {
+  --cyber-border-width: 3px;
+  --cyber-border-color: var(--docs-focus);
+}
+.arise-resonance-range__scale { padding-inline: 22px; font-size: .75rem; }
+.arise-resonance-range__glow { justify-self: start; }
+.arise-resonance-range__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.arise-resonance-range button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: .375rem .75rem;
+  border: 1px solid var(--docs-frame);
+  background: var(--docs-background);
+  color: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.arise-resonance-range button:focus-visible { outline: 2px solid var(--docs-focus); outline-offset: -2px; }
+.arise-resonance-range button[aria-pressed='true'] { border-color: var(--docs-visible-accent); }
+.arise-resonance-range__receipt { font-size: .875rem; }
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .arise-resonance-range[data-resonance-glow='on'] .arise-resonance-range__frame {
+    filter: drop-shadow(0 0 7px var(--docs-visible-accent));
+  }
+}
+@media (forced-colors: active) {
+  .arise-resonance-range { color: CanvasText; }
+  .arise-resonance-range__frame, .arise-resonance-range__face { background: Canvas; }
+  .arise-resonance-range__caption, .arise-resonance-range__readout output, .arise-resonance-range__scale { color: CanvasText; }
+  .arise-resonance-range__track, .arise-resonance-range__indicator { forced-color-adjust: none; }
+  .arise-resonance-range__track { background: CanvasText; }
+  .arise-resonance-range__indicator { background: Highlight; }
+  .arise-resonance-range__face { --cyber-border-color: CanvasText; }
+  .arise-resonance-range__face::before { background-color: var(--cyber-border-color); }
+  .arise-resonance-range__face::after { border-color: CanvasText; }
+  .arise-resonance-range__thumb:has(> input:focus-visible) > .arise-resonance-range__face { --cyber-border-color: Highlight; }
+  .arise-resonance-range button { background: Canvas; border-color: CanvasText; }
+  .arise-resonance-range button[aria-pressed='true'] { border-color: Highlight; }
+  .arise-resonance-range button:focus-visible { outline-color: Highlight; }
+}
