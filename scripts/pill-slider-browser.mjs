@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { relativePixelContrast } from './outline-pixel-contract.mjs';
+
+const rootId='pill-slider',formId='pill-slider-form',session='__arisePillSlider';
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const opaque=c=>Array.isArray(c)&&c.length===4&&c[3]===255&&c.every(n=>Number.isInteger(n)&&n>=0&&n<=255);
+const rgba=c=>Array.isArray(c)&&c.length===4&&c.every(n=>Number.isInteger(n)&&n>=0&&n<=255);
+const near=(a,b)=>opaque(a)&&opaque(b)&&a.slice(0,3).every((n,i)=>Math.abs(n-b[i])<=2);
+const ratio=(a,b)=>relativePixelContrast(a.slice(0,3),b.slice(0,3));
+const compose=(src,back)=>[...back.slice(0,3).map((v,i)=>Math.round((src[i]*src[3]+v*(255-src[3]))/255)),255];
+const rounded=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite);
+const close=(a,b)=>Math.abs(a-b)<.05;
+const center=b=>[(b[0]+b[2])/2,(b[1]+b[3])/2];
+
+function readNativePill(rootId,formId,session,install=false){
+  const root=document.getElementById(rootId),form=document.getElementById(formId);
+  if(!(root instanceof HTMLSpanElement)||!(form instanceof HTMLFormElement)||!form.contains(root))return null;
+  const track=root.querySelector('[data-pill-slider-track]'),range=root.querySelector('[data-pill-slider-range]'),thumbs=[...root.querySelectorAll('[role="slider"]')];
+  if(!track||!range||thumbs.length!==2||thumbs.some(n=>!(n instanceof HTMLSpanElement)))return null;
+  if(install){
+    if(window[session]){
+      const previous=window[session];
+      if(install!=='orientation'||previous.form!==form||[previous.root,previous.track,previous.range,...previous.thumbs].some(n=>n.isConnected))return null;
+      previous.cleanup();
+    }
+    const events=[],key=e=>{if(thumbs.includes(e.target))events.push([e.target.getAttribute('aria-label'),e.key,e.isTrusted]);};
+    const pointer=e=>{if(root.contains(e.target))events.push(['pointer',e.type,e.isTrusted]);};
+    root.addEventListener('keydown',key);root.addEventListener('pointerdown',pointer);root.addEventListener('pointermove',pointer);root.addEventListener('pointerup',pointer);
+    window[session]={root,form,track,range,thumbs,events,cleanup:()=>{root.removeEventListener('keydown',key);root.removeEventListener('pointerdown',pointer);root.removeEventListener('pointermove',pointer);root.removeEventListener('pointerup',pointer);}};
+  }
+  const held=window[session],box=node=>{const {left,top,right,bottom}=node.getBoundingClientRect();return [left,top,right,bottom];};
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');
+  const color=s=>{if(!CSS.supports('color',s))return null;ctx.clearRect(0,0,1,1);ctx.fillStyle=s;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+  const role=document.createElement('span');role.style.cssText='position:fixed;visibility:hidden;pointer-events:none;forced-color-adjust:none';document.body.append(role);
+  const system={};try{for(const name of ['ButtonFace','ButtonText','Highlight']){role.style.color=name;system[name]=color(getComputedStyle(role).color);}}finally{role.remove();}
+  const radius=value=>value==='calc(infinity * 1px)'?Number.MAX_VALUE:Number.parseFloat(value);
+  const style=node=>{const cs=getComputedStyle(node),b=box(node),xy=[(b[0]+b[2])/2,(b[1]+b[3])/2];
+    return {tag:node.tagName,orientation:node.getAttribute('data-orientation'),box:b,hit:node.contains(document.elementFromPoint(...xy)),background:color(cs.backgroundColor),
+      borders:['Top','Right','Bottom','Left'].map(v=>[cs['border'+v+'Width'],cs['border'+v+'Style'],color(cs['border'+v+'Color'])]),
+      radii:['TopLeft','TopRight','BottomRight','BottomLeft'].map(v=>radius(cs['border'+v+'Radius'])),
+      active:document.activeElement===node,focus:document.activeElement===node&&node.matches(':focus-visible'),outline:[cs.outlineStyle,cs.outlineWidth,cs.outlineOffset,color(cs.outlineColor)],
+      transition:cs.transitionProperty,adjust:cs.forcedColorAdjust,pending:node.getAnimations().some(a=>(a.pending||a.playState==='running')&&Number.isFinite(a.effect?.getComputedTiming().endTime))};};
+  const cs=getComputedStyle(root),tokens={};
+  for(const [name,key] of Object.entries({empty:'--ac-bg',accent:'--ac-accent',surface:'--ac-surface',paired:'--df-accent-foreground',ring:'--df-ring'}))tokens[name]=color(cs.getPropertyValue(key).trim());
+  const label=[...document.querySelectorAll('.arise-docs-showcase-controls label')].find(n=>n.textContent.trim()==='Variant');
+  return {same:!!held&&held.root===root&&held.form===form&&held.track===track&&held.range===range&&thumbs.every((n,i)=>n===held.thumbs[i]),
+    viewport:[innerWidth,innerHeight,devicePixelRatio,document.documentElement.scrollWidth],root:[root.tagName,root.dataset.pillSliderRef,root.getAttribute('data-orientation'),root.getAttribute('dir')],
+    box:box(root),rootAdjust:cs.forcedColorAdjust,variant:label?.control?.value,rtl:document.getElementById('pill-slider-direction')?.getAttribute('aria-pressed')==='true',
+    track:style(track),range:style(range),thumbs:thumbs.map(n=>({...style(n),native:[n.getAttribute('role'),n.getAttribute('aria-label'),n.getAttribute('aria-valuemin'),n.getAttribute('aria-valuemax'),n.getAttribute('aria-orientation')],value:n.hasAttribute('aria-valuenow')?Number(n.getAttribute('aria-valuenow')):null})),
+    inputs:[...form.querySelectorAll('input')].map(n=>[n.name,n.value,n.form===form]),data:[...new FormData(form).entries()],
+    roles:system,tokens,events:held?.events??[],forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches};
+}
+
+export function verifyPillSliderState(s,{width,variant,vertical=false,rtl=false,forced=false,reduced=false,values=[25,75],focus=0,pointer=false}){
+  const label='native Pill Slider '+width+'/'+variant+'/'+(vertical?'vertical':'horizontal');
+  assert.ok(s&&s.same,label+' same native root/parts');
+  const orientation=vertical?'vertical':'horizontal';
+  assert.deepEqual([s.viewport[0],s.viewport[2],s.variant,s.rtl,s.forced,s.reduced],[width,1,variant,rtl,forced,reduced],label+' exact media and variant');
+  assert.ok(s.viewport[3]<=width&&Number.isFinite(s.viewport[1]),label+' no overflow');
+  assert.deepEqual(s.root.slice(0,3),['SPAN','SPAN',orientation]);
+  assert.equal(s.rootAdjust,'auto',label+' native root retains forced adaptation');
+  if(!vertical)assert.equal(s.root[3],rtl?'rtl':'ltr');
+  assert.ok(rounded(s.box)&&s.box[0]>=4&&s.box[2]<=width-4&&s.box[1]>=4&&s.box[3]<=s.viewport[1]-4,label+' actual visible native root');
+  assert.deepEqual(s.thumbs.map(t=>t.native),['Minimum','Maximum'].map(name=>['slider',name,'0','100',orientation]));
+  assert.deepEqual(s.thumbs.map(t=>t.value),values,label+' true native two-thumb values');
+  assert.deepEqual(s.inputs,values.map(v=>['pill-range[]',String(v),true]));
+  assert.deepEqual(s.data,values.map(v=>['pill-range[]',String(v)]),label+' genuine native FormData');
+  assert.deepEqual(s.thumbs.map(t=>t.active),[0,1].map(i=>i===focus));
+  if(!pointer)assert.deepEqual(s.thumbs.map(t=>t.focus),[0,1].map(i=>i===focus));
+  assert.ok(s.thumbs.every(t=>t.hit&&t.tag==='SPAN'&&t.orientation===orientation&&!t.pending&&rounded(t.box)),label+' native thumb hit/quiet');
+  assert.ok([s.track,s.range].every(t=>t.tag==='SPAN'&&t.orientation===orientation&&rounded(t.box)),label+' native track and range');
+  const track=s.track.box,cross=vertical?track[2]-track[0]:track[3]-track[1];
+  assert.ok(close(cross,8)&&s.track.radii.every(r=>r>=4),label+' native eight-pixel capsule');
+  assert.ok(s.thumbs.every(t=>close(t.box[2]-t.box[0],20)&&close(t.box[3]-t.box[1],20)&&t.radii.every(r=>r>=10)),label+' native twenty-pixel circles');
+  const ink=forced?s.roles.ButtonText:s.tokens.ring;
+  const empty=forced?s.roles.ButtonFace:s.tokens.empty,selected=forced?s.roles.ButtonText:variant==='primary'?s.tokens.paired:s.tokens.accent;
+  const face=forced?s.roles.ButtonFace:variant==='primary'?s.tokens.paired:s.tokens.surface;
+  assert.ok([ink,empty,selected,face].every(opaque)&&ratio(empty,selected)>=3,label+' actual resolved paired track paint');
+  assert.deepEqual([s.track.background,s.range.background], [empty,selected]);
+  assert.ok(s.track.borders.every(b=>same(b,['1px','solid',ink])),label+' native capsule edge');
+  for(const t of s.thumbs){
+    assert.deepEqual(t.background,face);
+    assert.ok(t.borders.every(b=>same(b,['2px','solid',ink])),label+' native circular rim');
+    if(t.focus)assert.deepEqual(t.outline,['solid','2px','2px',forced?s.roles.Highlight:s.tokens.ring]);
+    if(reduced||forced)assert.equal(t.transition,'none',label+' static native media');
+    else assert.ok(t.transition.includes('background-color'),label+' preserved color transition');
+  }
+  if(forced){assert.ok(rgba(s.roles.Highlight)&&[s.track,s.range,...s.thumbs].every(p=>p.adjust==='none'),label+' explicit measured generated system roles only');}
+  const [a,b]=s.thumbs.map(t=>center(t.box)[vertical?1:0]);
+  assert.ok(vertical||rtl?a>b:a<b,label+' real native orientation and direction geometry');
+  return {ink,empty,selected,face,vertical};
+}
+
+// Every candidate comes from actual native geometry, not a color scan. Four
+// capsule boundary points, 4 arcs on the other circular thumb, both center
+// faces and positive 2px offset focus/clear backing are independently read.
+export function pillSliderPoints(s,vertical=false){
+  const axis=vertical?1:0,cross=1-axis,box=s.track.box,thumbs=s.thumbs.map(t=>t.box).sort((a,b)=>a[axis]-b[axis]);
+  const mid=(a,b)=>Math.floor((a+b)/2);
+  const low=box[axis]+4,high=thumbs[0][axis]-2;
+  assert.ok(high-low>=3,'Pill actual empty straight interval');
+  const empty=mid(low,high),selected=mid(thumbs[0][axis+2]+2,thumbs[1][axis]-2);
+  assert.ok(thumbs[1][axis]-thumbs[0][axis+2]>=6&&selected>s.range.box[axis]+2&&selected<s.range.box[axis+2]-2,'true selected straight interval between native thumbs');
+  const c=mid(box[cross],box[cross+2]),map=(along,across)=>vertical?[across,along]:[along,across];
+  const uniq=n=>[...new Set([Math.floor(n),Math.ceil(n)])];
+  const groups={empty:[map(empty,c)],selected:[map(selected,c)]};
+  for(const [name,along] of [['empty',empty],['selected',selected]]){
+    groups[name+'Low']=[...uniq(box[cross]).map(y=>map(along,y)),map(along,Math.floor(box[cross])-3)];
+    groups[name+'High']=[...uniq(box[cross+2]).map(y=>map(along,y-1)),map(along,Math.ceil(box[cross+2])+2)];
+  }
+  for(const [i,t] of s.thumbs.entries()){
+    const [cx,cy]=center(t.box);
+    groups['face'+i]=[[Math.floor(cx),Math.floor(cy)]];
+  }
+  const other=s.thumbs[1].box,[cx,cy]=center(other),arc=9/Math.sqrt(2),out=13/Math.sqrt(2);
+  for(const [i,[x,y]] of [[-1,-1],[1,-1],[1,1],[-1,1]].entries()){
+    const xx=uniq(cx+x*arc-.5),yy=uniq(cy+y*arc-.5);
+    groups['arc'+i]=[...xx.flatMap(px=>yy.map(py=>[px,py])),[Math.floor(cx+x*out),Math.floor(cy+y*out)]];
+  }
+  const f=s.thumbs[0].box,along=Math.floor(center(f)[axis]);
+  for(const [i,n] of uniq(f[cross]).entries())groups['focus'+i]=[-4,-3,-2,-1,-6,-5,0,1].map(v=>map(along,n+v));
+  assert.ok(Object.values(groups).flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&y>=0&&x<s.viewport[0]&&y<s.viewport[1]),'all physical Pill samples inside viewport');
+  return groups;
+}
+
+export function verifyPillSliderPaint(s,pixels,settings){
+  const {ink,empty,selected,face,vertical}=verifyPillSliderState(s,settings),groups=pillSliderPoints(s,vertical);
+  assert.deepEqual(Object.keys(pixels),Object.keys(groups));
+  for(const [name,points] of Object.entries(groups))assert.ok(pixels[name]?.length===points.length&&pixels[name].every(opaque),'complete opaque Pill '+name);
+  const [e]=pixels.empty,[r]=pixels.selected;
+  assert.ok(near(e,empty)&&near(r,selected)&&ratio(e,r)>=3,'actual empty and selected native rail paint');
+  assert.ok(near(pixels.face0[0],face)&&near(pixels.face1[0],face),'actual native thumb faces');
+  const perimeter=['emptyLow','emptyHigh','selectedLow','selectedHigh','arc0','arc1','arc2','arc3'].map(name=>{
+    const backing=pixels[name].at(-1),p=pixels[name].slice(0,-1).filter(v=>near(v,ink)&&ratio(v,backing)>=3);
+    assert.ok(p.length,'native Pill physical continuous rail/round arc '+name);
+    return Math.min(...p.map(x=>ratio(x,backing)));
+  });
+  const focusSource=s.thumbs[0].outline[3];
+  const rings=Object.keys(groups).filter(k=>k.startsWith('focus')).flatMap(k=>{
+    const [a,b,g1,g2,q1,q2,edge1,edge2]=pixels[k];
+    if(![edge1,edge2].some(p=>near(p,ink)))return [];
+    if(s.forced&&![g2,q1,q2].every(p=>same(p,g1)))return [];
+    if(!near(a,compose(focusSource,g1))||!near(b,compose(focusSource,g2)))return [];
+    const m=Math.min(...[a,b].flatMap(p=>[g1,g2,q1,q2].map(q=>ratio(p,q))));
+    return m>=3?[{ratio:m,pixels:[a,b]}]:[];
+  });
+  assert.ok(rings.length,'two real consecutive native rounded focus pixels and measured clear backing');
+  return {trackContrast:ratio(e,r),edgeContrast:Math.min(...perimeter),focusContrast:Math.min(...rings.map(r=>r.ratio)),perimeter,focusSource,actualFocus:rings.map(r=>r.pixels)};
+}
+
+async function pixelsFromPng(data,width,height,groups){
+  const b=await createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/png'}));
+  try{
+    if(b.width!==width||b.height!==height)throw Error('actual Pill Slider PNG viewport');
+    const c=document.createElement('canvas');c.width=width;c.height=height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);
+    return Object.fromEntries(Object.entries(groups).map(([k,pts])=>[k,pts.map(([x,y])=>[...ctx.getImageData(x,y,1,1).data])]));
+  }finally{b.close();}
+}
+
+export async function assertGalleryPillSlider(api){
+  const call=(fn,...args)=>api.evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
+  const read=(install=false)=>call(readNativePill,rootId,formId,session,install);
+  const select=(label,value)=>call((label,value)=>{
+    const l=[...document.querySelectorAll('.arise-docs-showcase-controls label')].find(n=>n.textContent.trim()===label),control=l?.control;
+    if(!(control instanceof HTMLSelectElement)||![...control.options].some(o=>o.value===value))throw Error('native showcase '+label+' selection');
+    if(control.value!==value){control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));}
+  },label,value);
+  const keyboard=async(key,code,n)=>{const params={key,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};await api.send('Input.dispatchKeyEvent',{type:'keyDown',...params});await api.send('Input.dispatchKeyEvent',{type:'keyUp',...params});};
+  const tab=()=>keyboard('Tab','Tab',9);
+  const scroll=()=>call(id=>document.getElementById(id).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}),formId);
+  const observe=async(settings)=>{await api.settle();return api.poll('native Pill range '+JSON.stringify(settings),async()=>{
+    const s=await read();if(!s||s.thumbs.some(t=>t.pending))return null;
+    verifyPillSliderState(s,settings);return s;
+  });};
+  const capture=async(settings)=>{
+    const s=await observe(settings),groups=pillSliderPoints(s,!!settings.vertical);
+    const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    assert.ok(data);
+    const px=await call(pixelsFromPng,data,s.viewport[0],s.viewport[1],groups);
+    assert.deepEqual(await read(),s,'same live native Slider before/after real pixels');
+    try{return {...settings,...verifyPillSliderPaint(s,px,settings)};}
+    catch(error){console.error('Pill Slider physical failure '+JSON.stringify({settings,state:s,groups,pixels:px}));throw error;}
+  };
+  const receipts=[],orientationRebinds=[];
+  const cycle=async(settings,actions)=>{
+    await api.viewport(settings.width);await api.setMedia(!!settings.forced,!!settings.reduced);
+    const old=await read();
+    await select('Variant',settings.variant);await select('Type',settings.vertical?'vertical':'default');await scroll();await api.settle();
+    // Radix 1.3.6 uses separate Horizontal and Vertical components. A real
+    // orientation switch must release the entire old native subtree, keep
+    // the same form, then bind the newly mounted native parts once.
+    if(old.root[2]!== (settings.vertical?'vertical':'horizontal')){
+      const rebound=await api.poll('native Pill orientation disconnected old subtree',async()=>{
+        const current=await read();if(!current||current.same)return null;
+        const changed=await read('orientation');if(!changed)return null;
+        assert.ok(changed.same);return changed;
+      });
+      assert.equal(rebound.root[2],settings.vertical?'vertical':'horizontal');orientationRebinds.push({from:old.root[2],to:rebound.root[2],oldDisconnected:true,sameForm:true});
+    }
+    const current=await read();assert.ok(current?.same,'native Pill stable host within orientation');
+    if(current.rtl!==!!settings.rtl){await api.click('#pill-slider-direction');await api.settle();}
+    await api.click('#pill-slider-reset');await api.settle();await tab();await tab();
+    const initial=await observe(settings);receipts.push(await capture(settings));
+    await actions(initial);
+  };
+  try{
+    await api.viewport(1440);await api.setMedia(false,false);
+    await api.visit('/ui/slider','Boolean(document.getElementById("pill-slider")?.querySelector("[role=slider]"))');
+    await scroll();assert.ok((await read(true))?.same,'actual mounted two native Pill thumbs');
+    const standard={width:1440,variant:'default'};
+    await cycle(standard,async initial=>{
+      await keyboard('ArrowRight','ArrowRight',39);await observe({...standard,values:[26,75]});
+      await keyboard('Home','Home',36);await observe({...standard,values:[0,75]});
+      await tab();await keyboard('End','End',35);
+      const end=await observe({...standard,values:[0,100],focus:1});
+      assert.deepEqual(end.events.slice(initial.events.length).filter(e=>e[0]!=='pointer'&&e[1]!=='Tab'),[['Minimum','ArrowRight',true],['Minimum','Home',true],['Maximum','End',true]]);
+    });
+    const narrow={width:320,variant:'primary',rtl:true,reduced:true};
+    await cycle(narrow,async initial=>{
+      await keyboard('ArrowRight','ArrowRight',39);
+      const s=await observe({...narrow,values:[24,75]});
+      const [x,y]=center(s.thumbs[0].box),target=Math.round(s.box[0]+(s.box[2]-s.box[0])*.85),event={x,y,button:'left'};
+      await api.send('Input.dispatchMouseEvent',{type:'mousePressed',...event,clickCount:1,buttons:1});
+      await api.send('Input.dispatchMouseEvent',{type:'mouseMoved',x:target,y,button:'left',buttons:1});
+      await api.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:target,y,button:'left',clickCount:1,buttons:0});
+      await api.settle();const actual=await api.poll('actual trusted Pill native RTL drag',async()=>{
+        const value=await read();if(!value||Math.abs(value.thumbs[0].value-15)>1)return null;
+        verifyPillSliderState(value,{...narrow,values:[value.thumbs[0].value,75],focus:0,pointer:true});return value;
+      });
+      const events=actual.events.slice(initial.events.length);
+      assert.ok(events.some(e=>same(e,['Minimum','ArrowRight',true]))&&['pointerdown','pointermove','pointerup'].every(name=>events.some(e=>same(e,['pointer',name,true]))),'native trusted RTL keyboard and drag');
+    });
+    const forced={...narrow,forced:true};
+    await cycle(forced,async initial=>{
+      await keyboard('ArrowLeft','ArrowLeft',37);const end=await observe({...forced,values:[26,75]});
+      assert.ok(end.events.slice(initial.events.length).some(e=>same(e,['Minimum','ArrowLeft',true])));
+    });
+    const vertical={width:320,variant:'primary',vertical:true,reduced:true};
+    await cycle(vertical,async initial=>{
+      await keyboard('ArrowUp','ArrowUp',38);const end=await observe({...vertical,values:[26,75]});
+      assert.ok(end.events.slice(initial.events.length).some(e=>same(e,['Minimum','ArrowUp',true])));
+    });
+    console.log('PASS: native Pill Slider capsule/round thumb physical range/edge/focus, true two-thumb FormData, trusted Home/End/RTL drag/vertical keys and reduced/forced '+JSON.stringify({receipts,orientationRebinds}));
+  }finally{
+    try{const state=await read();if(state?.rtl){await api.click('#pill-slider-direction');await api.settle();}await api.click('#pill-slider-reset');}
+    finally{try{await call(key=>{window[key]?.cleanup();delete window[key];},session);}
+      finally{try{await select('Type','default');await select('Variant','default');}finally{try{await api.setMedia(false,false);}finally{await api.viewport(1440);await api.settle();}}}}
+  }
+}
