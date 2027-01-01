@@ -125,7 +125,7 @@ test('Tooltip stock native host admits only caller-independent pseudo generation
     ["[--secret:after]:ring-1",false],
     ["[:where(&):after]:content-['caller']",true],
     ["[:is(&)::after]:content-['caller']",true],
-    ["[:not(&):after]:content-['not-host']",false],
+    ['[:not(&):after]:con' + "tent-['not-host']",false], // Keep this global test selector out of scanned CSS.
     ["[&_.child:after,&_:is(.child)]:after:bg-red-500",false],
     ["[&:after\\2d_other]:bg-red-500",false],
     ["after:content-['caller'] after:animate-none",true],
