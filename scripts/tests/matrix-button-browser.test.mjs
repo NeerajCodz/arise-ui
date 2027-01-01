@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { assertMatrixButtonPaint, assertMatrixLatticePixels, rememberMatrixNativeButton, withMatrixCleanup } from '../matrix-button-browser.mjs';
 
@@ -92,4 +93,33 @@ test('Matrix strict primary failure with healthy cleanup still rejects exact ori
     async()=>{events.push('cleanup');},async(phase,error)=>events.push([phase,error])),
     error=>error===original);
   assert.deepEqual(events,['run',['primary',original],'cleanup']);
+});
+
+test('Matrix native Slot submit captures form data and trust during the event, before its deferred state updater',()=>{
+  const source=readFileSync(new URL('../fixtures/sdk-consumer/main.tsx.template',import.meta.url),'utf8');
+  const handler=source.match(/<form id="matrix-button-form"[^\n]*\n\s*onSubmit=\{(event=>\{[^\n]+\})\}>/);
+  assert.ok(handler,'actual Matrix native form handler');
+  const queued=[],reads=[];
+  const form={value:'ready'};
+  function FormData(target){
+    assert.equal(target,form,'currentTarget must be read within the native submit event');
+    const captured=target.value;reads.push(captured);
+    return {get(name){assert.equal(name,'matrix-signal');return captured;}};
+  }
+  const submit=runInNewContext('('+handler[1]+')',{FormData,setSubmitted:action=>queued.push(action)});
+  for(const [value,trusted] of [['ready',true],['other',false]]){
+    form.value=value;
+    const event={currentTarget:form,nativeEvent:{isTrusted:trusted},prevented:false,preventDefault(){this.prevented=true;}};
+    submit(event);
+    assert.equal(event.prevented,true);
+    // React clears currentTarget after listener dispatch and can process a
+    // queued state action later. No data or trust flag may depend on that event.
+    event.currentTarget=null;
+    event.nativeEvent={isTrusted:!trusted};
+  }
+  form.value='changed-after-events';
+  let receipts=['previous:true'];
+  for(const action of queued)receipts=Array.from(action(receipts));
+  assert.deepEqual(receipts,['previous:true','ready:true','other:false']);
+  assert.deepEqual(reads,['ready','other']);
 });

@@ -1981,7 +1981,7 @@ function MatrixButtonCanary() {
   return <section id="matrix-button-fixture" aria-label="Native Matrix button" style={{...scope,display:'grid',gap:8,minWidth:0}}>
     <button id="matrix-effects" type="button" aria-pressed={effects==='on'} onClick={()=>setEffects(v=>v==='on'?'off':'on')}>Matrix effects</button>
     <form id="matrix-button-form" style={{display:'flex',flexWrap:'wrap',gap:8,minWidth:0}}
-      onSubmit={event=>{event.preventDefault();setSubmitted(values=>[...values,String(new FormData(event.currentTarget).get('matrix-signal'))+':'+event.nativeEvent.isTrusted]);}}>
+      onSubmit={event=>{event.preventDefault();const receipt=String(new FormData(event.currentTarget).get('matrix-signal'))+':'+event.nativeEvent.isTrusted;setSubmitted(values=>[...values,receipt]);}}>
       <input type="hidden" name="matrix-signal" value="ready"/>
       <button id="matrix-before" type="button">Before</button>
       <Button version="matrix-grid" variant="default" size="sm" effects={effects} id="matrix-stock" ref={bind}
