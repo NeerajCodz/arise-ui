@@ -77,4 +77,5 @@ import './quantum-accordion-ssr.test.tsx';
 import './pill-accordion-ssr.test.tsx';
 import './circuit-switch-ssr.test.tsx';
 import './neon-switch-ssr.test.tsx';
+import './matrix-switch-ssr.test.tsx';
 import './tactical-badge-ink-ssr.test.tsx';

@@ -8,6 +8,10 @@ import { ShowcaseTemplate } from '../_components';
 const SWITCH_TYPES = ['default', 'outline'];
 const OUTLINE_FAMILIES = new Set(['border','circuit-board']);
 
+function markMatrixSwitch(node: HTMLButtonElement | null) {
+  if (node) node.dataset.matrixSwitchRef = node.tagName;
+}
+
 export function SwitchShowcase() {
   return (
     <ShowcaseTemplate
@@ -19,7 +23,8 @@ export function SwitchShowcase() {
       renderComponent={({ version, type, variant, effects }) => {
         const isCircuit = version === 'circuit-board';
         const isNeon = version === 'neon';
-        const Frame = isCircuit || isNeon ? 'form' : 'div';
+        const isMatrix = version === 'matrix-grid';
+        const Frame = isCircuit || isNeon || isMatrix ? 'form' : 'div';
         return <Frame className="flex items-center gap-2">
           <Switch
             uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'}
@@ -27,8 +32,8 @@ export function SwitchShowcase() {
             variant={variant}
             effects={effects}
             id={`switch-${version}`}
-            {...(isCircuit ? { name: 'circuit-signal', value: 'enabled' } : isNeon ? { name: 'neon-signal', value: 'enabled' } : {})}
-            {...(isNeon ? { ref: (node: HTMLButtonElement | null) => { if (node) node.dataset.neonRef = node.tagName; } } : {})}
+            {...(isCircuit ? { name: 'circuit-signal', value: 'enabled' } : isNeon ? { name: 'neon-signal', value: 'enabled' } : isMatrix ? { name: 'matrix-signal', value: 'enabled' } : {})}
+            {...(isNeon ? { ref: (node: HTMLButtonElement | null) => { if (node) node.dataset.neonRef = node.tagName; } } : isMatrix ? { ref: markMatrixSwitch } : {})}
           />
           <label htmlFor={`switch-${version}`} className="text-sm">Toggle</label>
         </Frame>;
