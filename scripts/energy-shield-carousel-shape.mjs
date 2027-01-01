@@ -395,6 +395,69 @@ export async function captureEnergyShieldFreshCycle({send,evaluate,settle,select
   }finally{if(owned)await mask('finish');}
 }
 
+// Failure evidence only. Do not use these per-image contour results to
+// accept a restoration: the original strict oracle still requires A' === A.
+function energyShieldPixelDrift(probes,before,after,quiet){
+  const entries=new Map();
+  let samples=0;
+  for(const [i,probe] of probes.entries()){
+    for(const [j,point] of probe.points.entries()){
+      const a=before[i][j],b=after[i][j],key=point.join(',');
+      const delta=a.map((n,c)=>b[c]-n),maxDelta=Math.max(...delta.map(Math.abs));
+      let row=entries.get(key);
+      if(!row){row={point,edges:[],guard:false,before:a,after:b,delta,maxDelta,...(quiet?{quiet:quiet[i][j]}:{})};entries.set(key,row);}
+      if(!row.edges.includes(probe.edge))row.edges.push(probe.edge);
+      row.guard||=!probe.painted;
+      if(maxDelta>row.maxDelta)Object.assign(row,{before:a,after:b,delta,maxDelta,...(quiet?{quiet:quiet[i][j]}:{})});
+      samples++;
+    }
+  }
+  const differences=[...entries.values()].filter(row=>row.maxDelta>0);
+  const guards=differences.filter(row=>row.guard);
+  return {samples,uniquePoints:entries.size,differing:differences.length,differingGuard:guards.length,
+    maxDelta:Math.max(0,...differences.map(row=>row.maxDelta)),maxGuardDelta:Math.max(0,...guards.map(row=>row.maxDelta)),
+    firstDifferences:differences.slice(0,8),
+    firstGuardDifferences:guards.slice(0,4)};
+}
+
+function energyShieldRestorationEvidence(probes,paint,quiet,restored,ink){
+  // The same measured quiet pixels are used for both real images. Reuse
+  // the exact unchanged physical oracle with its equality precondition held
+  // reflexively only for this report, never for the actual acceptance path.
+  const contour=image=>{
+    try {assertEnergyShieldRingPixels(probes,image,quiet,image,ink);return {pass:true,error:null};}
+    catch(error){return {pass:false,error:String(error.message).split('\n',1)[0].slice(0,240)};}
+  };
+  return {contour:{initial:contour(paint),restored:contour(restored)},
+    drift:energyShieldPixelDrift(probes,paint,restored,quiet)};
+}
+
+// Keep cross-document geometry comparison exact. Report the first bounded
+// differing leaf fields, not full document snapshots or cross-box pixels.
+function energyShieldGeometryDifferences(transparent,visibility){
+  let count=0;
+  const firstDifferences=[],same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const small=value=>value===undefined?'[missing]':value!==null&&typeof value==='object'?
+    JSON.stringify(value).slice(0,160):value;
+  const add=(path,a,b)=>{
+    count++;
+    if(firstDifferences.length<8)firstDifferences.push({path,transparent:small(a),visibility:small(b)});
+  };
+  const walk=(path,a,b)=>{
+    if(same(a,b))return;
+    if(Array.isArray(a)&&Array.isArray(b)){
+      if(a.length!==b.length)add(path+'.length',a.length,b.length);
+      for(let i=0;i<Math.min(a.length,b.length);i++)walk(path+'.'+i,a[i],b[i]);
+    }else if(a!==null&&b!==null&&typeof a==='object'&&typeof b==='object'&&!Array.isArray(a)&&!Array.isArray(b)){
+      const ka=Object.keys(a),kb=Object.keys(b);
+      if(!same(ka,kb)&&ka.length===kb.length&&ka.every(k=>kb.includes(k)))add(path+'.keys',ka,kb);
+      for(const key of new Set([...ka,...kb]))walk(path+'.'+key,a[key],b[key]);
+    }else add(path,a,b);
+  };
+  for(const key of Object.keys(transparent))walk(key,transparent[key],visibility[key]);
+  return {count,firstDifferences};
+}
+
 export function describeEnergyShieldFreshPair(transparent,visibility){
   const same=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
   assert.deepEqual([transparent.method,visibility.method],['transparent','visibility']);
@@ -405,11 +468,18 @@ export function describeEnergyShieldFreshPair(transparent,visibility){
   const geometry=same(transparent.start,visibility.start)&&same(transparent.probes,visibility.probes)&&
     same(transparentHost,visibilityHost)&&same(transparent.timing,visibility.timing);
   const naturalMatches=geometry&&same(transparent.natural,visibility.natural);
-  const masks={
-    transparent:{exactRestore:same(transparent.natural,transparent.restored),oracleError:transparent.oracleError},
-    visibility:{exactRestore:same(visibility.natural,visibility.restored),oracleError:visibility.oracleError},
-  };
-  if(!naturalMatches)return {compared:false,geometry,naturalMatches,masks};
+  const describeMask=cycle=>({exactRestore:same(cycle.natural,cycle.restored),oracleError:cycle.oracleError,
+    settled:{box:cycle.start.box,viewport:cycle.start.viewport,dpr:cycle.start.dpr,focus:cycle.start.focus,
+      forced:cycle.start.forced,preferences:cycle.host.preferences,timing:cycle.timing},
+    restorationEvidence:energyShieldRestorationEvidence(cycle.probes,cycle.natural,cycle.quiet,cycle.restored,cycle.start.ink)});
+  const masks={transparent:describeMask(transparent),visibility:describeMask(visibility)};
+  if(!naturalMatches){
+    const difference=geometry?{naturalDifferences:energyShieldPixelDrift(transparent.probes,transparent.natural,visibility.natural)}:
+      {geometryDifferences:energyShieldGeometryDifferences(
+        {start:transparent.start,probes:transparent.probes,host:transparentHost,timing:transparent.timing},
+        {start:visibility.start,probes:visibility.probes,host:visibilityHost,timing:visibility.timing})};
+    return {compared:false,geometry,naturalMatches,masks,...difference};
+  }
 
   const differing=new Map();
   for(const [i,probe] of transparent.probes.entries())for(const [j,point] of probe.points.entries()){
@@ -552,10 +622,13 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
           catch(trace){visibilityAlternate={...visibilityAlternate,cleanupError:String(trace).slice(0,240)};}
         }
       }
+      const restorationEvidence={...energyShieldRestorationEvidence(probes,a,quiet,restored,before.ink),
+        restoredRepeat:energyShieldPixelDrift(probes,restored,repeat),
+        ...(unmodifiedPeer?.pixels?{unmodifiedRepeat:energyShieldPixelDrift(probes,a,unmodifiedPeer.pixels)}:{})};
       witness='Energy Shield physical failure witness: '+JSON.stringify({selector,
         box:before.box,viewport:before.viewport,forced:before.forced,focused,ink:before.ink,probe,
         a:a[index],quiet:quiet[index],restored:restored[index],repeat:repeat[index],
-        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout,raster,visibilityAlternate});
+        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout,raster,visibilityAlternate,restorationEvidence});
     } catch(trace) {
       witness='Energy Shield physical failure witness unavailable: '+String(trace).slice(0,320);
     }

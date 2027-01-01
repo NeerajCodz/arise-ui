@@ -180,6 +180,11 @@ test('Energy Shield emits a separate physical diagnostic without replacing the o
       assert.deepEqual(diagnostic.layout,{hit:'BUTTON',clip:'hidden'});
       assert.deepEqual(diagnostic.probe,probes[edge]);
       assert.equal(diagnostic.unchangedRepeat,true);
+      assert.ok(diagnostic.restorationEvidence,'failure-only restoration evidence');
+      assert.equal(diagnostic.restorationEvidence.contour.initial.pass,kind==='restoration');
+      assert.equal(diagnostic.restorationEvidence.contour.restored.pass,false);
+      assert.equal(diagnostic.restorationEvidence.restoredRepeat.differing,0);
+      if(kind==='restoration')assert.ok(diagnostic.restorationEvidence.drift.differing>0);
     }
   }
 });
@@ -572,6 +577,71 @@ test('fresh Energy Shield pair reports exact quiet coordinates only after native
   assert.equal(describeEnergyShieldFreshPair(t,{...v,start:{ink:[1,2,4,255]}}).compared,false);
   assert.throws(()=>describeEnergyShieldFreshPair(t,{...v,host:{...v.host,origin:2}}),/distinct mounted documents/);
   assert.throws(()=>describeEnergyShieldFreshPair(t,{...v,previousOrigin:1}),/follows the completed transparent/);
+});
+
+test('fresh Energy Shield failure evidence distinguishes pixel drift, actual contour gaps and cross-document geometry',()=>{
+  const probes=energyShieldRingProbes({left:16,top:431.9375,width:32,height:36},1);
+  const ink=[80,180,255,255],quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
+  const natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+  const copy=rows=>rows.map(row=>row.map(pixel=>pixel.slice()));
+  const key=point=>point.join(',');
+  const guard=new Set(probes.filter(p=>!p.painted).flatMap(p=>p.points.map(key)));
+  const first=probes.find(p=>p.painted&&p.points.some(point=>!guard.has(key(point))));
+  const point=first.points.find(point=>!guard.has(key(point)));
+  assert.doesNotThrow(()=>assertEnergyShieldRingPixels(probes,natural,quiet,natural,ink));
+  const changed=copy(natural);
+  for(const [i,p] of probes.entries())for(const [j,at] of p.points.entries())
+    if(key(at)===key(point))changed[i][j]=[79,179,254];
+  assert.throws(()=>assertEnergyShieldRingPixels(probes,natural,quiet,changed,ink),/restores pixel-for-pixel/);
+  const t={method:'transparent',previousOrigin:1,host:{origin:2,button:['BUTTON','button'],viewport:[320,900,1]},
+    start:{ink,box:{left:16,top:431.9375}},timing:{scroll:[0,13426],animations:[]},probes,natural,quiet,restored:changed,
+    oracleError:'actual Energy Shield natural ring restores pixel-for-pixel'};
+  const v={...t,method:'visibility',previousOrigin:2,host:{...t.host,origin:3}};
+  const both=describeEnergyShieldFreshPair(t,v);
+  assert.ok(both.compared&&both.quietMatches&&both.quietGuardMatches);
+  for(const method of ['transparent','visibility']){
+    const mask=both.masks[method],e=mask.restorationEvidence;
+    assert.ok(e,'fresh failure-only restoration evidence');
+    assert.equal(mask.exactRestore,false);
+    assert.equal(mask.oracleError,t.oracleError);
+    assert.deepEqual(e.contour,{initial:{pass:true,error:null},restored:{pass:true,error:null}});
+    assert.ok(e.drift.samples>=e.drift.uniquePoints);
+    assert.deepEqual([e.drift.differing,e.drift.differingGuard,e.drift.maxDelta],[1,0,1]);
+    assert.deepEqual(e.drift.firstDifferences[0].point,point);
+    assert.equal(e.drift.firstDifferences[0].guard,false);
+    assert.deepEqual(e.drift.firstDifferences[0].before,ink.slice(0,3));
+    assert.deepEqual(e.drift.firstDifferences[0].after,[79,179,254]);
+    assert.deepEqual(e.drift.firstDifferences[0].quiet,[25,30,40]);
+    assert.deepEqual(e.drift.firstDifferences[0].delta,[-1,-1,-1]);
+    assert.deepEqual(mask.settled.box,t.start.box);
+    assert.deepEqual(mask.settled.timing,t.timing);
+  }
+  const missing=copy(natural),gap=probes.findIndex(p=>p.painted);
+  missing[gap]=quiet[gap];
+  const gapResult=describeEnergyShieldFreshPair(t,{...v,restored:missing}).masks.visibility.restorationEvidence;
+  assert.equal(gapResult.contour.initial.pass,true);
+  assert.equal(gapResult.contour.restored.pass,false);
+  assert.match(gapResult.contour.restored.error,/natural perimeter gap/);
+  const flooded=copy(natural),g=probes.findIndex(p=>!p.painted);
+  flooded[g]=probes[g].points.map(()=>ink.slice(0,3));
+  const floodResult=describeEnergyShieldFreshPair(t,{...v,restored:flooded}).masks.visibility.restorationEvidence;
+  assert.equal(floodResult.contour.restored.pass,false);
+  assert.match(floodResult.contour.restored.error,/unexpected paint outside ring/);
+  assert.ok(floodResult.drift.differingGuard>0);
+  const shifted=describeEnergyShieldFreshPair(t,{...v,start:{...v.start,box:{...v.start.box,top:432.0625}},
+    timing:{...v.timing,scroll:[0,13427]}});
+  assert.equal(shifted.compared,false);
+  assert.equal(shifted.geometry,false);
+  assert.equal(shifted.geometryDifferences.count,2);
+  assert.deepEqual(shifted.geometryDifferences.firstDifferences,[
+    {path:'start.box.top',transparent:431.9375,visibility:432.0625},
+    {path:'timing.scroll.1',transparent:13426,visibility:13427},
+  ]);
+  assert.equal('naturalDifferences' in shifted,false,'do not compare coordinates on different geometry');
+  const newNatural=describeEnergyShieldFreshPair(t,{...v,natural:changed});
+  assert.equal(newNatural.geometry,true);
+  assert.equal(newNatural.naturalMatches,false);
+  assert.equal(newNatural.naturalDifferences.differing,1);
 });
 
 test('fresh Energy Shield replay occurs only after exact original failing witness and can never accept it',async t=>{
