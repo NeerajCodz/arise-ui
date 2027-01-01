@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 import * as React from 'react';
 import { TooltipArrowBase, TooltipBase, TooltipContentBase, TooltipProviderBase, TooltipTriggerBase } from '../_base/tooltip';
-import { armDefaultTooltipEntry, createDefaultTooltipOpenClaim, nextDefaultTooltipMotion } from './tooltip-motion';
+import { armDefaultTooltipEntry, canArmDefaultTooltipEntry, createDefaultTooltipOpenClaim, nextDefaultTooltipMotion } from './tooltip-motion';
 
 type Effects = {effects?: string};
 type NativeContent = React.ComponentRef<typeof TooltipContentBase>;
@@ -33,7 +33,7 @@ export const TooltipContent = React.forwardRef<NativeContent, React.ComponentPro
   ({ className, sideOffset = 4, effects, ...props }, ref) => {
     const phase = React.useContext(TooltipMotion);
     const [host, setHost] = React.useState<NativeContent | null>(null);
-    const enabled = (effects ?? phase.effects) !== 'off';
+    const enabled = canArmDefaultTooltipEntry(effects ?? phase.effects, props.asChild, className);
     // Preserve native callback cleanup and the consumer's original ref target.
     const forwarded = React.useCallback((node:NativeContent | null) => {
       setHost(node);
