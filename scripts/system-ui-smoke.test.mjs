@@ -1,3 +1,4 @@
+import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -1174,6 +1175,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
     console.log('PASS: Default solid actual rest/hover/press contrast on four opaque variants (min ' + defaultSolidContrast.toFixed(2) + ':1)');
     const { assertGalleryTacticalSolidInk } = await import('./tactical-solid-button-browser.mjs');
     await assertGalleryTacticalSolidInk({ evaluate, send, poll, settle, click });
+    await (await import('./matrix-button-browser.mjs')).assertGalleryMatrixButton({evaluate,send,poll,settle,click,viewport,setMedia});
 
     await visit('/ui/badge','!!document.querySelector(\'[data-showcase-family="holo-frame"] [data-holo-badge-visible-label]\')');
     await (await import('./holo-badge-solid-ink-browser.mjs')).assertGalleryHoloSolidBadge({send,evaluate,setMedia,poll,settle,viewport});

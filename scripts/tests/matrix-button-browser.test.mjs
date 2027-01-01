@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assertMatrixButtonPaint, assertMatrixLatticePixels } from '../matrix-button-browser.mjs';
+
+const expected={width:320,forced:false,reduced:false,enabled:false,focused:true,hover:false};
+const ring=[148,163,184,255],fill=[30,41,59,255],ink=[226,232,240,255];
+const normal={tag:'BUTTON',type:'button',owned:false,disabled:false,lattice:true,sweep:false,nativeDecorations:0,dpr:1,
+  forced:false,reduced:false,focused:true,hover:false,box:[44,150,144,186],viewport:[320,900],width:320,hit:true,
+  radius:['0px','0px','0px','0px'],clip:'none',fill,ink,system:[[255,255,255,255],[0,0,0,255]],
+  border:Array.from({length:4},()=>['1px','solid',ring]),glyph:'linear-gradient(to right, green, transparent), linear-gradient(to bottom, green, transparent)',
+  gridSize:'10px 10px, 10px 10px',pseudo:['none','none','auto','none','0s','1'],animations:[]};
+
+test('Matrix stock browser contract rejects a missing edge, clipped row, wrong host, or motion while off',()=>{
+  assert.doesNotThrow(()=>assertMatrixButtonPaint(normal,expected));
+  for(const bad of [
+    {...normal,border:normal.border.slice(0,3)},
+    {...normal,border:normal.border.map(()=>['1px','solid',[71,85,105,255]])},
+    {...normal,box:[-1,0,20,10]},
+    {...normal,tag:'SPAN'},
+    {...normal,clip:'polygon(0 0, 1px 1px)'},
+    {...normal,animations:['arise-matrix-button-sweep']},
+    {...normal,glyph:'none'},
+  ])assert.throws(()=>assertMatrixButtonPaint(bad,expected));
+});
+
+test('Matrix browser contract keeps real one-shot motion distinct from forced and reduced paint',()=>{
+  const active={...normal,hover:true,sweep:true,pseudo:['""','linear-gradient(90deg, transparent, red)','none','arise-matrix-button-sweep','0.5s','1'],animations:['arise-matrix-button-sweep']};
+  const activeExpected={...expected,enabled:true,hover:true};
+  assert.doesNotThrow(()=>assertMatrixButtonPaint(active,activeExpected));
+  assert.throws(()=>assertMatrixButtonPaint({...active,reduced:true},{...activeExpected,reduced:true}));
+  assert.throws(()=>assertMatrixButtonPaint({...active,pseudo:[...active.pseudo.slice(0,5),'infinite']},activeExpected));
+  const forced={...normal,forced:true,reduced:true,fill:normal.system[1],ink:normal.system[0],glyph:'none',
+    border:Array.from({length:4},()=>['1px','solid',normal.system[0]])};
+  assert.doesNotThrow(()=>assertMatrixButtonPaint(forced,{...expected,forced:true,reduced:true}));
+  assert.throws(()=>assertMatrixButtonPaint({...forced,glyph:normal.glyph},{...expected,forced:true,reduced:true}));
+});
+
+test('physical Matrix lattice requires both cell axes over a quiet backing',()=>{
+  const quiet=[30,41,59],line=[28,55,61];
+  const rows={quiet,vertical:[quiet,line,quiet],horizontal:[quiet,line,quiet]};
+  assert.doesNotThrow(()=>assertMatrixLatticePixels(rows));
+  assert.throws(()=>assertMatrixLatticePixels({...rows,horizontal:[quiet,quiet,quiet]}));
+  assert.throws(()=>assertMatrixLatticePixels({...rows,quiet:[100,200,100]}));
+  const unrelated=[40,255,120];
+  assert.throws(()=>assertMatrixLatticePixels({...rows,vertical:[unrelated,quiet,quiet]}));
+});
