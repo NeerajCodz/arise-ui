@@ -11,6 +11,11 @@ import '@apps/ui/vercel-field-controls/field-controls.css';
 
 const FieldControlsLab = lazy(() => import('@apps/ui/vercel-field-controls/FieldControlsShowcase'));
 
+// Ref witness uses the existing native host; no change to its content or paint.
+function markTechToggle(node: HTMLButtonElement | null) {
+  if (node) node.dataset.techToggleRef = node.tagName;
+}
+
 // Toggle Group types
 const TOGGLE_GROUP_TYPES = ['default', 'outline'];
 
@@ -35,13 +40,13 @@ export function ToggleGroupShowcase() {
             type="multiple"
             defaultValue={["bold"]}
           >
-            <ToggleGroupItem value="bold" aria-label="Bold">
+            <ToggleGroupItem ref={version === 'tech-panel' ? markTechToggle : undefined} value="bold" aria-label="Bold">
               <Bold aria-hidden="true" className="h-4 w-4" />
             </ToggleGroupItem>
-            <ToggleGroupItem value="italic" aria-label="Italic">
+            <ToggleGroupItem ref={version === 'tech-panel' ? markTechToggle : undefined} value="italic" aria-label="Italic">
               <Italic aria-hidden="true" className="h-4 w-4" />
             </ToggleGroupItem>
-            <ToggleGroupItem value="underline" aria-label="Underline">
+            <ToggleGroupItem ref={version === 'tech-panel' ? markTechToggle : undefined} value="underline" aria-label="Underline">
               <Underline aria-hidden="true" className="h-4 w-4" />
             </ToggleGroupItem>
           </ToggleGroup>
