@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertArchiveReceipt, assertArchivePaint } from '../archive-index-browser.mjs';
+import { assertArchiveReceipt, assertArchivePaint, assertArchiveFrameShape } from '../archive-index-browser.mjs';
 
 test('Archive Index receipt rejects synthetic actions, wrong native state and wrong range', () => {
   const ids=['first','previous','1','2','3','4','5','ellipsis-end','9','next','last'];
@@ -57,4 +57,22 @@ test('Archive Index actual focus and current marker need geometric opaque contra
   const normal=structuredClone(good);normal.before.forced=false;normal.before.system=null;normal.before.roles=[false,false,false,false];
   normal.before.focusInk=normal.before.markInk=[51,51,51,255];normal.after=structuredClone(normal.before);
   assert.ok(assertArchivePaint(normal).focus>=3);
+});
+
+test('Archive records input transparency separately from the real cut fill and hollow ring', () => {
+  // The actual initial 1440px Chrome receipt from run 53099311566 rejected
+  // this outer cut fill because the snapshot placed it in pointer-events' slot.
+  const outer="polygon(clamp(0px, 12px, 50%) 0px, calc(100% - clamp(0px, 12px, 50%)) 0px, 100% clamp(0px, 12px, 50%), 100% calc(100% - clamp(0px, 12px, 50%)), calc(100% - clamp(0px, 12px, 50%)) 100%, clamp(0px, 12px, 50%) 100%, 0px calc(100% - clamp(0px, 12px, 50%)), 0px clamp(0px, 12px, 50%), clamp(0px, 12px, 50%) 0px)";
+  // Model the pseudo ring using the same actual outer contour followed by a
+  // distinct inner contour; the hosted physical outline witness still runs.
+  const contour=outer.slice('polygon('.length,-1);
+  const ring='polygon(evenodd, '+contour+', 13px 1px, 1px 13px, 13px 1px)';
+  const frame=['none','none',ring,'rgb(255, 255, 255)','0s',outer];
+  assert.doesNotThrow(()=>assertArchiveFrameShape(frame));
+  for(const mutate of [
+    f=>f[0]='auto',f=>f[5]='none',f=>f[2]='none',
+    f=>f[5]='polygon(0px 0px, 100% 0px, 100% 100%, 0px 100%)',
+    f=>f[2]='polygon(evenodd, 0px 0px, 100% 0px, 100% 100%, 0px 100%, 1px 1px, 99% 99%)',
+    f=>f[2]='polygon(evenodd, '+contour+')',
+  ]) {const wrong=[...frame];mutate(wrong);assert.throws(()=>assertArchiveFrameShape(wrong),{code:'ERR_ASSERTION'});}
 });

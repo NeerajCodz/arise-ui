@@ -91,6 +91,20 @@ export function assertArchivePaint(receipt) {
     mark:strip(markPixels,points.mark,mt,mb,before.markInk,before.markBacking,3)};
 }
 
+export function assertArchiveFrameShape(frame) {
+  const [pointerEvents,,ringClip,,,outerClip]=frame;
+  assert.equal(pointerEvents,'none','decorative Archive frame does not intercept native input');
+  assert.match(outerClip,/^polygon\((?!evenodd,|nonzero,).+\)$/,'actual cut-corner fill polygon');
+  assert.match(ringClip,/^polygon\(evenodd,.+\)$/,'actual hollow perimeter polygon');
+  // CSSOM serializes the same outer contour for the host fill and the ring.
+  // Ignore only spacing around separators, not a coordinate or a missing inner contour.
+  const normalize=clip=>clip.replace(/\s+/g,' ').replace(/\s*,\s*/g,',').trim();
+  const outside=normalize(outerClip).slice('polygon('.length,-1);
+  const ring=normalize(ringClip),prefix='polygon(evenodd,'+outside+',';
+  assert.ok(ring.startsWith(prefix)&&ring.slice(prefix.length,-1).length>0,
+    'ring keeps the original host outer contour followed by its inner contour');
+}
+
 function observeArchive(selector, expectedFamilies) {
   const section=document.querySelector(selector),root=section?.querySelector('nav[data-slot="pagination"]'),
     list=root?.querySelector('ul[data-slot="pagination-list"]'),status=root?.querySelector('[role=status]'),
@@ -149,7 +163,7 @@ function observeArchive(selector, expectedFamilies) {
         status.querySelector('p')?.textContent,status.querySelector('h3')?.textContent],
       current:current.map(el=>el.dataset.archiveControl),gaps:children.filter(el=>el.hasAttribute('data-archive-gap')).map(el=>[el.dataset.archiveGap,el.tagName,el.getAttribute('aria-hidden')]),
       rows,sequence:children.map(el=>el.dataset.archiveControl||el.dataset.archiveGap),focus,events:[...events],forced,reduced,
-      frame:[s.clipPath,s.filter,fs.clipPath,fs.backgroundColor,s.transitionDuration],
+      frame:[s.pointerEvents,s.filter,fs.clipPath,fs.backgroundColor,s.transitionDuration,s.clipPath],
       glow:[glow.getAttribute('aria-pressed'),glow.type],system,
       paint:focusStyle&&markStyle?{
         same,forced,reduced,viewport:[innerWidth,innerHeight,devicePixelRatio],focus,page:Number(currentHost.dataset.archiveControl),
@@ -193,7 +207,7 @@ export async function assertArchiveIndexBrowser({send,evaluate,poll,settle,viewp
     assert.equal(s.width,width);assert.equal(s.dpr,1);
     assert.ok(s.same&&s.original&&s.pageScroll<=s.client+1&&s.sectionScroll<=s.sectionWidth+1,'Archive and original gallery fit');
     const [l,,r]=s.sectionBox;
-    assert.ok(l>=4&&r<=s.client-4);assert.equal(s.frame[0],'none');assert.match(s.frame[2],/^polygon\(evenodd,/);
+    assert.ok(l>=4&&r<=s.client-4);assertArchiveFrameShape(s.frame);
     assert.ok(s.rows.every(row=>row.box[0]>=l&&row.box[2]<=r&&row.box[2]-row.box[0]>=44&&row.box[3]-row.box[1]>=44&&row.hit),
       'native controls remain unobscured, wrapped and at least 44 pixels');
     if(width===320)assert.ok(new Set(s.rows.map(row=>row.box[1])).size>1,'actual native controls wrap at narrow width');
