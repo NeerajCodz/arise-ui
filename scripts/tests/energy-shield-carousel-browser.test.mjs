@@ -365,7 +365,7 @@ test('fresh-only Energy Shield cycle pins native document, holder, geometry and 
     const a=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
     const drift=a.map((row,i)=>i===edge?row.map(()=>[79,178,254]):row),past=[];
     const style=new Map(),win={},attrs=new Set();
-    const live={isConnected:true,hasAttribute:k=>attrs.has(k),setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k)};
+    const live={isConnected:true,getAnimations:()=>[],hasAttribute:k=>attrs.has(k),setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k)};
     const replacement={isConnected:true};let target=live,masked=false,cycled=false,first=0;
     const marker='data-arise-energy-carousel-fresh-probe';
     const doc={querySelector:s=>{assert.equal(s,selector);return target;},getElementById:id=>style.get(id),
@@ -383,6 +383,8 @@ test('fresh-only Energy Shield cycle pins native document, holder, geometry and 
     const measurement=captureEnergyShieldFreshCycle({selector,focused:false,method,previousOrigin:10,settle:async()=>{},
       reportFailure:line=>preconditionReports.push(line),
       evaluate:async exp=>{
+        if(exp.startsWith('(async function waitEnergyShieldFreshNativeAnimations'))
+          return Function('document','return '+exp)(doc);
         if(exp.startsWith('(function energyShieldVisibilityAction'))
           return Function('window','document','getComputedStyle','return '+exp)(win,doc,css);
         if(exp.startsWith('(function frameSnapshot')){
@@ -456,6 +458,9 @@ test('fresh Energy Shield narrow precondition reports actual and expected state 
       send:async method=>{assert.equal(method,'Input.dispatchMouseEvent');events.push('mouseMoved');},
       evaluate:async expression=>{
         if(expression.startsWith('(function frameSnapshot')){events.push('state');return state;}
+        if(expression.startsWith('(async function waitEnergyShieldFreshNativeAnimations')){
+          events.push('wait');return Function('document','return '+expression)({querySelector:()=>({getAnimations:()=>[]})});
+        }
         if(expression.startsWith('(function energyShieldFreshHost')){events.push('host');return host;}
         if(expression.startsWith('(function energyShieldPaintTiming')){events.push('timing');return timing;}
         assert.fail('precondition failure must stop before the first mask or screenshot');
@@ -467,11 +472,84 @@ test('fresh Energy Shield narrow precondition reports actual and expected state 
         assert.deepEqual(error.expected,strictError.expected);
         return true;
       });
-    assert.deepEqual(events,['state','mouseMoved','settle','state','host','timing'],name);
+    assert.deepEqual(events,['state','mouseMoved','wait','settle','state','host','timing'],name);
     assert.equal(messages.length,1,name);
     assert.ok(messages[0].startsWith(prefix));
     assert.deepEqual(JSON.parse(messages[0].slice(prefix.length)),
       {method:'transparent',selector,fields,actual,expected,running,pending,animations},name);
+  }
+});
+
+test('fresh Energy Shield waits only for original finite native host animations before the unchanged settled guard',async()=>{
+  const cases=[
+    {selector:'#carousel-energy-motion-static-previous',finite:[['opacity',400,false]],remaining:[]},
+    {selector:'[data-showcase-family="energy-shield"] [data-arise-energy-carousel-root] [data-arise-energy-carousel-nav="previous"]',
+      finite:[['color',400,false],['translate',1000,true]],remaining:[]},
+    {selector:'#native-energy-previous',finite:[['opacity',400,false]],
+      remaining:[['long',1001,'running',false],['infinite',Infinity,'running',false],['pending',10,'paused',true]]},
+    {selector:'#native-energy-previous',finite:[['opacity',400,false]],remaining:[],expired:true},
+  ];
+  for(const {selector,finite,remaining,expired} of cases){
+    const state={viewport:[320,900],dpr:1,focus:false,forced:false,control:shape,
+      box:{left:16,top:432,width:32,height:32},ink:[80,180,255,255]};
+    const host={origin:20,preferences:[false,false]},events=[],reports=[],clean=Error('first fresh mask entry'),budget=Error('fresh replay budget elapsed');
+    const deferred=finite.map(([property,endTime,cancel])=>{
+      let finish,fail,playState='running';
+      const promise=new Promise((resolve,reject)=>{finish=resolve;fail=reject;});
+      return {transitionProperty:property,get playState(){return playState;},pending:false,
+        effect:{getComputedTiming:()=>({endTime})},
+        get finished(){events.push('finished:'+property);return promise;},
+        complete(){events.push('complete:'+property);playState=cancel?'idle':'finished';
+          if(cancel)fail(Error('native animation canceled'));else finish();}};
+    });
+    const excluded=remaining.map(([property,endTime,playState,pending])=>({transitionProperty:property,playState,pending,
+      effect:{getComputedTiming:()=>({endTime})},get finished(){assert.fail('must not await excluded animation '+property);}}));
+    const all=[...deferred,...excluded],nativeHost={getAnimations:(...args)=>{assert.deepEqual(args,[]);return all;}};
+    const doc={querySelector:s=>{assert.equal(s,selector);return nativeHost;}};
+    const timing=()=>({animations:all.filter(a=>a.playState==='running'||a.pending)
+      .map(a=>[a.playState,a.pending,a.transitionProperty,null])});
+    await assert.rejects(captureEnergyShieldFreshCycle({selector,focused:false,method:'transparent',previousOrigin:10,
+      check:()=>{events.push('check');if(expired&&deferred.every(a=>a.playState!=='running'))throw budget;},
+      reportFailure:line=>reports.push(line),
+      settle:async()=>events.push('settle'),send:async name=>{assert.equal(name,'Input.dispatchMouseEvent');events.push('mouse');},
+      evaluate:async expression=>{
+        if(expression.startsWith('(function frameSnapshot')){events.push('snapshot');return state;}
+        if(expression.startsWith('(async function waitEnergyShieldFreshNativeAnimations')){
+          events.push('wait');const wait=Function('document','return '+expression)(doc);
+          queueMicrotask(()=>deferred.forEach(a=>a.complete()));return wait;
+        }
+        if(expression.startsWith('(function energyShieldFreshHost'))return host;
+        if(expression.startsWith('(function energyShieldPaintTiming')){events.push('timing');return timing();}
+        if(expression.startsWith('(function energyShieldVisibilityAction')){events.push('mask');throw clean;}
+        assert.fail('unexpected fresh cycle call');
+      }}),expired?error=>error===budget:remaining.length?error=>{
+        assert.match(error.message,/same settled narrow ordinary native case/);
+        assert.deepEqual(error.actual,[320,1,false,false,false,[false,false],true,'none']);
+        assert.deepEqual(error.expected,[320,1,false,false,false,[false,false],false,'none']);
+        return true;
+      }:error=>error===clean);
+    const wait=events.indexOf('wait'),settled=events.indexOf('settle');
+    assert.ok(wait>events.indexOf('mouse'),'await actual host animations after pointer move');
+    assert.equal(events[wait-1],'check','fresh replay deadline checked before native wait');
+    if(expired){
+      assert.equal(events.at(-1),'check','fresh replay deadline checked again after native wait');
+      assert.equal(settled,-1);assert.equal(events.includes('timing'),false);assert.equal(events.includes('mask'),false);
+      assert.deepEqual(reports,[]);continue;
+    }
+    assert.ok(settled>wait,'native animation wait completes before settle');
+    assert.equal(events[settled-1],'check','fresh replay deadline checked again after native wait');
+    for(const [property] of finite){
+      assert.ok(events.indexOf('finished:'+property)>wait&&events.indexOf('complete:'+property)<settled);
+      assert.equal(events.filter(e=>e==='finished:'+property).length,1);
+    }
+    assert.ok(events.indexOf('timing')>settled);
+    assert.equal(events.includes('mask'),remaining.length===0);
+    if(remaining.length){
+      assert.equal(reports.length,1);
+      const report=JSON.parse(reports[0].slice(reports[0].indexOf('{')));
+      assert.equal(report.running,true);assert.equal(report.pending,true);
+      assert.deepEqual(report.animations,timing().animations);
+    }else assert.deepEqual(reports,[]);
   }
 });
 

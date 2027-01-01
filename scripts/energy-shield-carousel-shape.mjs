@@ -305,6 +305,15 @@ function energyShieldFreshHost(selector){
     background:style.backgroundColor,page:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};
 }
 
+// Match the original strict probe's finite, native-host animation wait. Do not
+// silence animation or relax the fresh replay's still-running/pending guard.
+async function waitEnergyShieldFreshNativeAnimations(selector){
+  const node=document.querySelector(selector);
+  if(!node)throw Error('Energy Shield button disappeared');
+  const finite=node.getAnimations().filter(a=>a.playState==='running'&&Number.isFinite(a.effect?.getComputedTiming().endTime)&&a.effect.getComputedTiming().endTime<=1000);
+  await Promise.allSettled(finite.map(a=>a.finished));
+}
+
 export async function captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,method,previousOrigin,check=()=>{},
   reportFailure=line=>process.stderr.write(line+'\n')}){
   assert.ok(['transparent','visibility'].includes(method),'known comparison mask');
@@ -323,6 +332,7 @@ export async function captureEnergyShieldFreshCycle({send,evaluate,settle,select
 
   check();await readState(true);
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+  check();await call(waitEnergyShieldFreshNativeAnimations,selector);check();
   await settle();
   const start=await readState(false),host=await readHost(),timing=await readTiming();
   assert.ok(Number.isFinite(host.origin)&&Number.isFinite(previousOrigin)&&host.origin!==previousOrigin,
