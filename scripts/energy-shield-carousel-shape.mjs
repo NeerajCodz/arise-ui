@@ -260,8 +260,33 @@ function clearEnergyShieldSameInkProbe(selector,marker){
   document.querySelector(selector)?.removeAttribute(marker);
 }
 
+// Keep this separate from transparent hide: this changes visibility only,
+// not the computed ink, stacking geometry, or native focus of the ring.
+function energyShieldVisibilityAction(selector,key,action){
+  const host=document.querySelector(selector),entry=window[key];
+  if(action==='start'){
+    if(!host||!host.isConnected||key in window||host.hasAttribute(key)||document.getElementById(key))
+      throw Error('Energy Shield visibility probe collision or missing host');
+    const initial=getComputedStyle(host,'::before').visibility;
+    window[key]={host,style:null};
+    return initial;
+  }
+  if(action==='finish'){
+    if(entry){entry.style?.remove();entry.host.removeAttribute(key);delete window[key];}
+    return;
+  }
+  if(!entry||entry.host!==host||!host.isConnected)throw Error('Energy Shield visibility probe native host changed');
+  if(action==='hide'){
+    const style=document.createElement('style');style.id=key;
+    style.textContent='['+key+']::before { visibility: hidden !important; }';
+    entry.style=style;host.setAttribute(key,'');document.head.append(style);
+  }
+  if(action==='show'){entry.style?.remove();entry.style=null;host.removeAttribute(key);}
+  return getComputedStyle(host,'::before').visibility;
+}
+
 export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,
-  reportFailure=line=>process.stderr.write(line+'\n'),diagnoseNarrowRestoration=false}){
+  reportFailure=line=>process.stderr.write(line+'\n'),diagnoseNarrowRestoration=false,diagnoseVisibilityRestoration=false}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
   const marker='data-arise-energy-carousel-paint-probe';
   const snap=scroll=>call(frameSnapshot,selector,scroll);
@@ -353,10 +378,43 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
             during:during[index],after:withoutOverride[index]};
         }catch(trace){raster.sameInk={unavailable:String(trace).slice(0,320)};}
       }
+      let visibilityAlternate;
+      if(diagnoseVisibilityRestoration&&before.viewport[0]===320&&!before.forced&&!focused&&differing>=0){
+        const key=marker+'-visibility';
+        const visibility=action=>call(energyShieldVisibilityAction,selector,key,action);
+        let owned=false;
+        try {
+          const initialVisibility=await visibility('start');owned=true;
+          assert.equal(initialVisibility,'visible','alternate requires the original visible pseudo');
+          const timing=await paintTiming();
+          const stable=async expected=>{
+            assert.equal(await visibility('inspect'),expected,'alternate changes only pseudo visibility on the same host');
+            assert.deepEqual(await snap(false),after,'alternate preserves native geometry/focus and computed ink');
+            assert.deepEqual(await paintTiming(),timing,'alternate preserves fill, ink, opacity, timing and scroll');
+          };
+          await stable('visible');
+          const visible=await capture(probes,before.viewport);await stable('visible');
+          assert.deepEqual(visible,repeat,'alternate baseline must equal the unmodified post-transparent repeat');
+          await visibility('hide');await settle();await stable('hidden');
+          const invisible=await capture(probes,before.viewport);await stable('hidden');
+          await visibility('show');await settle();await stable('visible');
+          const final=await capture(probes,before.viewport);await stable('visible');
+          let oracleError=null;
+          try { assertEnergyShieldRingPixels(probes,visible,invisible,final,before.ink); }
+          catch(trace){oracleError=String(trace.message).split('\n',1)[0].slice(0,240);}
+          visibilityAlternate={postTransparentBaseline:true,quietMatchesTransparent:same(invisible,quiet),
+            exactRestore:same(final,visible),oracleError,before:visible[index],hidden:invisible[index],after:final[index]};
+        } catch(trace) {
+          visibilityAlternate={unavailable:String(trace).split('\n',1)[0].slice(0,240)};
+        } finally {
+          if(owned)try { await visibility('finish'); }
+          catch(trace){visibilityAlternate={...visibilityAlternate,cleanupError:String(trace).slice(0,240)};}
+        }
+      }
       witness='Energy Shield physical failure witness: '+JSON.stringify({selector,
         box:before.box,viewport:before.viewport,forced:before.forced,focused,ink:before.ink,probe,
         a:a[index],quiet:quiet[index],restored:restored[index],repeat:repeat[index],
-        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout,raster});
+        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout,raster,visibilityAlternate});
     } catch(trace) {
       witness='Energy Shield physical failure witness unavailable: '+String(trace).slice(0,320);
     }

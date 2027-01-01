@@ -241,3 +241,110 @@ test('installed narrow Energy Shield same-ink control never replaces the initial
     if(pass)assert.equal(messages.length,0);
   }
 });
+
+test('Energy Shield visibility alternate cannot replace original strict narrow restoration',async()=>{
+  for(const kind of ['exact','dirty-quiet','late-drift','baseline-drift','remounted','capture-error','strict-pass','wide-failure']){
+    const selector='#actual-energy-previous',box={left:16,top:431.9375,width:32,height:32};
+    const viewport=[kind==='wide-failure'?1440:320,900],ink=[80,180,255,255];
+    const probes=energyShieldRingProbes(box,1),edge=probes.findIndex(p=>p.painted);
+    const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
+    const a=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+    const change=(image,rgb)=>image.map((row,i)=>i===edge?row.map(()=>rgb):row);
+    const strictPass=kind==='strict-pass',post=strictPass?a:change(a,[79,178,254]);
+    const alternateQuiet=kind==='dirty-quiet'?change(quiet,[26,31,41]):quiet;
+    const altRestored=kind==='late-drift'?change(post,[77,176,251]):post;
+    const frames=[],messages=[],actions=[],styles=new Map(),win={};
+    const makeNode=()=>{
+      const attrs=new Set();
+      return {isConnected:true,attrs,hasAttribute:k=>attrs.has(k),setAttribute:k=>attrs.add(k),removeAttribute:k=>attrs.delete(k)};
+    };
+    const host=makeNode(),replacement=makeNode();
+    let live=host,transparent=false,cycled=false,altQuietCaptured=false;
+    const key='data-arise-energy-carousel-paint-probe-visibility';
+    const doc={
+      querySelector:s=>{assert.equal(s,selector);return live;},
+      getElementById:id=>styles.get(id),
+      createElement:tag=>{assert.equal(tag,'style');return {remove(){styles.delete(this.id);}};},
+      head:{append(style){
+        assert.equal(style.textContent,'['+key+']::before { visibility: hidden !important; }');
+        styles.set(style.id,style);
+        if(kind==='remounted'){host.isConnected=false;live=replacement;}
+      }},
+    };
+    const getComputedStyle=(el,pseudo)=>{
+      assert.equal(el,host);assert.equal(pseudo,'::before');
+      return {visibility:styles.has(key)?'hidden':'visible'};
+    };
+    const state={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
+    const timing={scroll:[0,13210],fill:'rgb(30, 41, 59)',ink:'rgb(80, 180, 255)',opacity:['1','1'],animations:[]};
+    const witness=assertEnergyShieldPointedOutline({selector,focused:false,settle:async()=>{},
+      diagnoseVisibilityRestoration:true,reportFailure:line=>messages.push(line),
+      send:async method=>{
+        if(method==='Input.dispatchMouseEvent')return {};
+        assert.equal(method,'Page.captureScreenshot');
+        let samples;
+        if(transparent){samples=quiet;cycled=true;}
+        else if(styles.has(key)){
+          altQuietCaptured=true;
+          if(kind==='capture-error')throw Error('artificial alternate screenshot failure');
+          samples=alternateQuiet;
+        }
+        else if(altQuietCaptured)samples=altRestored;
+        else if(win[key]&&kind==='baseline-drift')samples=a;
+        else samples=cycled?post:a;
+        frames.push(samples);
+        return {data:String(frames.length-1)};
+      },
+      evaluate:async expression=>{
+        if(expression.startsWith('(function energyShieldVisibilityAction')){
+          actions.push(/,"(start|inspect|hide|show|finish)"\)$/.exec(expression)[1]);
+          return Function('window','document','getComputedStyle','return '+expression)(win,doc,getComputedStyle);
+        }
+        if(expression.startsWith('(function frameSnapshot'))return transparent?{...state,ink:[0,0,0,0]}:state;
+        if(expression.startsWith('(async function screenshotSamples'))return frames[Number(/\)\("(\d+)"/.exec(expression)[1])];
+        if(expression.startsWith('(function energyShieldFailureLayout'))return {hit:'BUTTON'};
+        if(expression.startsWith('(function energyShieldPaintTiming'))return timing;
+        if(expression.includes('document.head.append(style)')){transparent=true;return;}
+        if(expression.includes('document.getElementById(marker)?.remove()')){transparent=false;return;}
+        if(expression.includes('node.getAnimations()'))return;
+        assert.fail('unexpected alternate visibility evaluator call');
+      }});
+    if(strictPass)await witness;
+    else {
+      let original;
+      try {assertEnergyShieldRingPixels(probes,a,quiet,post,ink);}
+      catch(e){original=e;}
+      assert.ok(original);
+      await assert.rejects(witness,e=>e.code===original.code&&e.message===original.message);
+      assert.equal(messages.length,1);
+      const report=JSON.parse(messages[0].slice('Energy Shield physical failure witness: '.length));
+      const alt=report.visibilityAlternate;
+      if(kind==='wide-failure')assert.equal(alt,undefined);
+      else {
+        assert.ok(alt,'strict 320 restoration failure has a visibility alternate report');
+        assert.equal(actions[0],'start');
+        assert.equal(actions.at(-1),'finish');
+        if(kind==='baseline-drift')assert.match(alt.unavailable,/must equal the unmodified post-transparent repeat/);
+        else if(kind==='remounted')assert.match(alt.unavailable,/native host changed/);
+        else if(kind==='capture-error')assert.match(alt.unavailable,/artificial alternate screenshot failure/);
+        else {
+          assert.equal(alt.postTransparentBaseline,true);
+          assert.equal(alt.quietMatchesTransparent,kind!=='dirty-quiet');
+          assert.equal(alt.exactRestore,kind!=='late-drift');
+          if(kind==='late-drift')assert.match(alt.oracleError,/restores pixel-for-pixel/);
+          else assert.equal(alt.oracleError,null);
+        }
+      }
+    }
+    assert.deepEqual([...styles],[]);
+    assert.equal(transparent,false);
+    assert.equal(host.attrs.size,0);
+    assert.equal(replacement.attrs.size,0);
+    assert.deepEqual(Object.keys(win),[]);
+    if(strictPass||kind==='wide-failure'){
+      assert.deepEqual(actions,[]);
+      assert.equal(frames.length,strictPass?3:4);
+    }
+    if(['exact','dirty-quiet','late-drift'].includes(kind))assert.equal(frames.length,7);
+  }
+});

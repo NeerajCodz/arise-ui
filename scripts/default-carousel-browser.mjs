@@ -450,7 +450,7 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
       await assertEnergyShieldGalleryNavFit(evaluate,rootSelector,320);
       const selector=rootSelector+' ['+navAttr+'="previous"]';
       const focused=await evaluate('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');return document.activeElement===b&&b.matches(":focus-visible");})()');
-      await assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused});
+      await assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,diagnoseVisibilityRestoration:true});
     }
     try {
       await move({...shared,index:1,nav:'previous',immediate:false});
@@ -645,7 +645,7 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
         if(marker==='energy'){
           const selector='#'+id('static-previous');
           const focused=await evaluate('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');return document.activeElement===b&&b.matches(":focus-visible");})()');
-          await assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,diagnoseNarrowRestoration:true});
+          await assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused,diagnoseNarrowRestoration:true,diagnoseVisibilityRestoration:true});
         }
         await move({...shared,name:'static',index:0,duration:35,nav:'previous',immediate:true});
         if(marker==='energy'){
