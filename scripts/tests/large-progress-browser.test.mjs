@@ -56,3 +56,32 @@ test('Large rail rejects false native state and real-paint receipt substitutes',
   const unknown=fixture({sample:'unknown'});unknown.s.fillVisibility='visible';
   assert.throws(()=>verifyLargeRail(unknown.s,unknown.options),{code:'ERR_ASSERTION'});
 });
+
+
+import * as receiptBrowser from '../large-progress-browser.mjs';
+
+test('Large physical midpoint failure reports actual original edge receipt without changing strict acceptance',()=>{
+  const {s,pixels,options}=fixture();
+  const actualPoints=largeRailPoints(s),after=structuredClone(s);
+  assert.equal(typeof receiptBrowser.verifyLargeRailPixelsWithReceipt,'function');
+  let calls=0;
+  const good=receiptBrowser.verifyLargeRailPixelsWithReceipt(s,pixels,actualPoints,after,options,()=>{calls++;});
+  assert.deepEqual(good,verifyLargeRailPixels(s,pixels));assert.equal(calls,0);
+  const bad=structuredClone(pixels);bad[2][0]=bad[2].at(-1);
+  let captured,logged;
+  assert.throws(()=>receiptBrowser.verifyLargeRailPixelsWithReceipt(s,bad,actualPoints,after,options,(report,error)=>{
+    logged=report;captured=error;
+  }),error=>error===captured&&/physical capsule edge 1 against actual adjacent backing/.test(error.message));
+  assert.deepEqual([logged.before,logged.after,logged.points,logged.pixels,logged.settings],[s,after,actualPoints,bad,options]);
+  const right=logged.edgeReports[1],point=actualPoints[2][0];
+  assert.equal(right.side,'right');assert.deepEqual(right.interval,[239,240]);assert.deepEqual(right.exterior,{point:actualPoints[2].at(-1),rgb:bad[2].at(-1)});
+  assert.deepEqual(right.candidates[0].point,point);assert.deepEqual(right.candidates[0].rgb,bad[2][0]);assert.equal(right.candidates[0].normalCellOverlap,1);assert.equal(right.candidates[0].ratio,1);
+  assert.equal(logged.edgeReports.length,4);
+  let loggerFault;
+  assert.throws(()=>receiptBrowser.verifyLargeRailPixelsWithReceipt(s,bad,actualPoints,after,options,(_report,error)=>{
+    loggerFault=error;throw Error('diagnostic output unavailable');
+  }),error=>error===loggerFault&&/physical capsule edge 1/.test(error.message));
+  const nonEdge=structuredClone(pixels);nonEdge[0][0]=nonEdge[0][1];
+  assert.throws(()=>receiptBrowser.verifyLargeRailPixelsWithReceipt(s,nonEdge,actualPoints,after,options,()=>{calls++;}),/physical range/);
+  assert.equal(calls,0);
+});

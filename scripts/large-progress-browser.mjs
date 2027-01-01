@@ -32,10 +32,10 @@ function readLargeRail(railSelector,sampleSelector,variantSelector,key) {
   const probe=document.createElement('i');
   probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;forced-color-adjust:none';
   document.body.append(probe);
-  const system={};
+  const system={}, systemCss={};
   try{
     for(const role of ['Canvas','CanvasText','Highlight']){
-      probe.style.color=role;system[role]=decode(getComputedStyle(probe).color);
+      probe.style.color=role;systemCss[role]=getComputedStyle(probe).color;system[role]=decode(systemCss[role]);
     }
   }finally{probe.remove();}
   const box=node=>{const b=node.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];};
@@ -57,7 +57,10 @@ function readLargeRail(railSelector,sampleSelector,variantSelector,key) {
     overflow:style.overflowX,track:decode(style.backgroundColor),fill:decode(range.backgroundColor),fillVisibility:range.visibility,
     transition:range.transitionProperty,duration:range.transitionDuration,adjust:range.forcedColorAdjust,
     pending:fill.getAnimations().some(a=>a.pending||a.playState==='running'),
-    roles:{accent:token('--lg-accent'),bg:token('--lg-border'),neutral:token('--df-accent-foreground'),edge:token('--df-ring')},system,
+    roles:{accent:token('--lg-accent'),bg:token('--lg-border'),neutral:token('--df-accent-foreground'),edge:token('--df-ring')},system,systemCss,
+    css:{track:style.backgroundColor,fill:range.backgroundColor,transform:range.transform,clip:style.clipPath,fillClip:range.clipPath,overflow:[style.overflowX,style.overflowY],
+      borders:['Top','Right','Bottom','Left'].map(side=>[style['border'+side+'Width'],style['border'+side+'Style'],style['border'+side+'Color']]),
+      radii:['TopLeft','TopRight','BottomRight','BottomLeft'].map(side=>style['border'+side+'Radius']),trackAdjust:style.forcedColorAdjust,fillAdjust:range.forcedColorAdjust},
   };
 }
 
@@ -155,6 +158,36 @@ export function verifyLargeRailPixels(s,pixels) {
   return {ratio,edgeRatios,cornerDeltas,left,right};
 }
 
+
+/** The original physical edge oracle decides acceptance. Report its actual
+ * original PNG samples only when that unchanged assertion fails. */
+export function verifyLargeRailPixelsWithReceipt(s,pixels,points,after,settings,log=(report)=>console.error('Large physical edge diagnostic '+JSON.stringify(report))) {
+  try {
+    return verifyLargeRailPixels(s,pixels);
+  } catch(error) {
+    if(error?.code==='ERR_ASSERTION'&&/^physical capsule edge [0-3] against actual adjacent backing$/.test(error.message)){
+      try {
+        const [l,t,r,b]=s.bounds;
+        const intervals=[[t,t+1],[r-1,r],[b-1,b],[l,l+1]];
+        const axes=[1,0,1,0];
+        const edgeReports=pixels.slice(1,5).map((group,index)=>{
+          const axis=axes[index],[start,end]=intervals[index];
+          const exterior=group.at(-1),edge=s.edges[index][2].slice(0,3);
+          return {side:['top','right','bottom','left'][index],axis,interval:[start,end],role:s.edges[index],
+            exterior:{point:points[index+1].at(-1),rgb:exterior},
+            candidates:group.slice(0,-1).map((rgb,i)=>{
+              const point=points[index+1][i],cell=point[axis];
+              return {point,rgb,normalCellOverlap:Math.max(0,Math.min(end,cell+1)-Math.max(start,cell)),
+                roleDelta:rgb.map((channel,j)=>channel-edge[j]),ratio:relativePixelContrast(rgb,exterior)};
+            })};
+        });
+        log({error:error.message,settings,before:s,after,points,pixels,edgeReports},error);
+      } catch { /* Diagnostic collection cannot replace the original error. */ }
+    }
+    throw error;
+  }
+}
+
 async function readPixels(png,width,height,points) {
   const image=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -214,8 +247,9 @@ export async function assertGalleryLargeProgress({send,evaluate,poll,settle,view
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data,'actual Large native rail screenshot');
     const pixels=await call(readPixels,data,state.width,state.height,points);
-    assert.deepEqual(await read(),state,'same native rail state before/after original screenshot');
-    const evidence=verifyLargeRailPixels(state,pixels);
+    const after=await read();
+    assert.deepEqual(after,state,'same native rail state before/after original screenshot');
+    const evidence=verifyLargeRailPixelsWithReceipt(state,pixels,points,after,expected);
     receipts.push({width,variant,sample,forced,reduced,source:state.fill,track:state.track,...evidence});
   };
   try{
