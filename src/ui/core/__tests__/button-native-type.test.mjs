@@ -45,15 +45,9 @@ test('every Button family reaches a native type sink, after forwarding ordinary 
     }
     direct.push(version);
     assert.match(source, /type:\s*nativeType,\s*htmlType,/, version);
-    if (version === 'matrix-grid') {
-      // Existing wrapped children do not represent a native Slot child.
-      assert.match(source, /\{\.\.\.stripButtonVisualAliases\(props\)\}\s*type=\{resolveNativeButtonType/);
-      assert.match(source, /resolveNativeButtonType\(asChild \? 'slot-other' : 'button', htmlType, nativeType\)/);
-    } else {
-      assert.match(source, /const target = resolveButtonTarget\(asChild, children, htmlType, nativeType\)/, version);
-      assert.match(source, /\{\.\.\.stripButtonVisualAliases\(props\)\}\s*type=\{target\.type\}/, version);
-      assert.match(source, /\{target\.children\}/, version);
-    }
+    assert.match(source, /const target = resolveButtonTarget\(asChild, children, htmlType, nativeType\)/, version);
+    assert.match(source, /\{\.\.\.stripButtonVisualAliases\(props\)\}\s*type=\{target\.type\}/, version);
+    assert.match(source, /\{target\.children\}/, version);
   }
   assert.deepEqual(direct.sort(), ['ghost', 'glass-morphism', 'honey-comb', 'matrix-grid', 'neon', 'padding']);
 });
