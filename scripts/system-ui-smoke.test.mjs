@@ -921,6 +921,39 @@ test('Resonance browser receipt rejects duplicate native fields, swapped bounds,
   ]) assert.throws(()=>assertResonanceReceipt(mutant,320,25,70),{code:'ERR_ASSERTION'});
 });
 
+
+test('Tech forced native focus proof keeps exact source-over width, role, quiet backing and contrast',async()=>{
+  const {assertForcedTechFocusStrip}=await import('./tech-panel-accordion-browser.mjs');
+  const peer=[255,255,255,255];
+  const strip=[peer,[55,51,109,255],[55,51,109,255],peer,peer];
+  // Real receipt supplies the observed RGB pixels; 204 alpha is a
+  // compositing model here, not a claim about unlogged browser CSSOM alpha.
+  const proof={
+    active:true,sameHost:true,forced:true,box:[10,20,200,66],
+    viewport:[320,900,1],outline:['solid','2px','-4px','rgba(5, 0, 72, 0.8)'],
+    ink:[5,0,72,204],systemColor:'rgba(5, 0, 72, 0.8)',systemInk:[5,0,72,204],
+  };
+  const claim={before:proof,after:structuredClone(proof),peer,strip,label:'forced Tech focus model'};
+  assert.ok(assertForcedTechFocusStrip(claim)>=3);
+  for(const mutant of [
+    {...claim,after:{...proof,sameHost:false}},
+    {...claim,after:{...proof,box:[10,21,200,67]}},
+    {...claim,before:{...proof,active:false},after:{...proof,active:false}},
+    {...claim,before:{...proof,systemColor:'black'},after:{...proof,systemColor:'black'}},
+    {...claim,before:{...proof,systemInk:[5,0,72,255]},after:{...proof,systemInk:[5,0,72,255]}},
+    {...claim,before:{...proof,ink:[5,0,72,255],systemInk:[5,0,72,255]},after:{...proof,ink:[5,0,72,255],systemInk:[5,0,72,255]}},
+    {...claim,peer:[255,255,255,204]},
+    {...claim,strip:[peer,[55,51,109,255],peer,peer,peer]},
+    {...claim,strip:[peer,[55,51,109,255],[55,51,109,255],[55,51,109,255],peer]},
+    {...claim,strip:[peer,[55,51,109,255],peer,[55,51,109,255],peer]},
+    {...claim,strip:[peer,[55,51,109,255],[80,51,109,255],peer,peer]},
+    {...claim,strip:[peer,[55,51,109,255],[55,51,109,255],[248,255,255,255],peer]},
+    {...claim,before:{...proof,ink:[5,0,72,0],systemInk:[5,0,72,0]},after:{...proof,ink:[5,0,72,0],systemInk:[5,0,72,0]}},
+    {...claim,before:{...proof,ink:[0,0,0,20],systemInk:[0,0,0,20]},after:{...proof,ink:[0,0,0,20],systemInk:[0,0,0,20]},
+      strip:[peer,[235,235,235,255],[235,235,235,255],peer,peer]},
+  ]) assert.throws(()=>assertForcedTechFocusStrip(mutant),{code:'ERR_ASSERTION'});
+});
+
 test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']

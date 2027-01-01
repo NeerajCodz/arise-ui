@@ -24,7 +24,8 @@ function readState(dom, effects) {
   if (!dom) return null;
   const asBox=el=>{const {left,top,right,bottom}=el.getBoundingClientRect();return [left,top,right,bottom];};
   const ink=document.createElement('canvas').getContext('2d');
-  const rgb=color=>{ink.clearRect(0,0,1,1);ink.fillStyle=color;ink.fillRect(0,0,1,1);return [...ink.getImageData(0,0,1,1).data].slice(0,3);};
+  const rgba=color=>{ink.clearRect(0,0,1,1);ink.fillStyle=color;ink.fillRect(0,0,1,1);return [...ink.getImageData(0,0,1,1).data];};
+  const rgb=color=>rgba(color).slice(0,3);
   const data=dom.rows.map(({item,heading,button,icon,panel})=>{
     const shape=getComputedStyle(item),focus=getComputedStyle(button),motion=getComputedStyle(icon);
     return {
@@ -33,7 +34,7 @@ function readState(dom, effects) {
       disclosure:[item.dataset.state,button.getAttribute('aria-expanded'),panel.hidden,panel.getClientRects().length>0,item.contains(panel)],
       unavailable:button.disabled,active:document.activeElement===button&&button.matches(':focus-visible'),
       outline:[focus.outlineStyle,focus.outlineWidth,focus.outlineOffset,focus.outlineColor],
-      box:asBox(item),buttonBox:asBox(button),edge:rgb(shape.borderTopColor),focusInk:rgb(focus.outlineColor),
+      box:asBox(item),buttonBox:asBox(button),edge:rgb(shape.borderTopColor),focusInk:rgb(focus.outlineColor),focusPaint:rgba(focus.outlineColor),
       shape:[shape.clipPath,shape.borderRadius,shape.borderTopStyle,shape.borderWidth],
       chevron:[icon.localName,button.querySelectorAll('[data-tech-accordion-indicator]').length,icon.getAttribute('aria-hidden'),icon.getAttribute('focusable')],
       motion:[motion.rotate,motion.transitionProperty,motion.transitionDuration,icon.getAnimations().length,panel.getAnimations().length],
@@ -42,7 +43,7 @@ function readState(dom, effects) {
   const color=document.createElement('span');
   color.style.cssText='color:Highlight;position:fixed;width:0;height:0';document.body.append(color);
   const highlight=getComputedStyle(color).color;color.remove();
-  return {data,highlight,focused:document.hasFocus(),dpr:devicePixelRatio,width:innerWidth,height:innerHeight,
+  return {data,highlight,highlightPaint:rgba(highlight),focused:document.hasFocus(),dpr:devicePixelRatio,width:innerWidth,height:innerHeight,
     scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,
     effects:document.querySelector(effects).getAttribute('aria-pressed')==='true',
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -70,8 +71,32 @@ async function readPixels(data,width,height,positions) {
     if(bmp.width!==width||bmp.height!==height)throw Error('Wrong Tech Panel screenshot viewport');
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const ctx=canvas.getContext('2d');ctx.drawImage(bmp,0,0);
-    return positions.map(([x,y])=>[...ctx.getImageData(x,y,1,1).data].slice(0,3));
+    return positions.map(([x,y])=>[...ctx.getImageData(x,y,1,1).data]);
   } finally {bmp.close();}
+}
+
+
+export function assertForcedTechFocusStrip({before,after,peer,strip,label}) {
+  const detail=label+' actual '+JSON.stringify({before,after,peer,strip});
+  assert.deepEqual(after,before,'forced native focus witness changed during capture: '+detail);
+  assert.ok(before.active&&before.sameHost&&before.forced,'original focused native host and forced media: '+detail);
+  assert.equal(before.outline[3],before.systemColor,'actual native forced Highlight role: '+detail);
+  assert.deepEqual(before.outline.slice(0,3),['solid','2px','-4px'],'original native outline geometry');
+  assert.deepEqual(before.ink,before.systemInk,'actual computed outline RGBA matches resolved system Highlight: '+detail);
+  const valid=rgba=>Array.isArray(rgba)&&rgba.length===4&&rgba.every(v=>Number.isInteger(v)&&v>=0&&v<=255);
+  assert.ok(valid(before.ink)&&before.ink[3]>0,'actual resolved Highlight has valid measured nonzero alpha: '+detail);
+  assert.ok(valid(peer)&&peer[3]===255&&strip.length===5&&strip.every(p=>valid(p)&&p[3]===255),
+    'original five physical probes have an opaque local backing: '+detail);
+  // Native system colors may be translucent. Source-over the measured
+  // backing with the actual computed outline alpha, not an assumed role alpha.
+  const expected=before.ink.slice(0,3).map((channel,i)=>Math.round((channel*before.ink[3]+peer[i]*(255-before.ink[3]))/255));
+  const painted=strip.map((pixel,i)=>pixel.slice(0,3).every((v,k)=>Math.abs(v-expected[k])<=3)?i:-1).filter(i=>i>=0);
+  assert.equal(painted.length,2,'exact two physical forced outline pixels: '+detail);
+  assert.equal(painted[1]-painted[0],1,'continuous two-pixel forced outline: '+detail);
+  for(const [i,pixel] of strip.entries())if(!painted.includes(i))assert.deepEqual(pixel,peer,'quiet backing remains exact: '+detail);
+  const ratios=painted.map(i=>relativePixelContrast(strip[i].slice(0,3),peer.slice(0,3)));
+  for(const ratio of ratios)assert.ok(ratio>=3,'actual forced outline paint contrast '+ratio.toFixed(2)+':1 '+detail);
+  return Math.min(...ratios);
 }
 
 export async function assertTechPanelAccordion({send,evaluate,poll,settle,viewport,setMedia,click}) {
@@ -111,6 +136,16 @@ export async function assertTechPanelAccordion({send,evaluate,poll,settle,viewpo
     }
     assert.equal(new Set(ids).size,6,'three independent native trigger/content links');
   }
+  const forcedEvidenceFrom=(state,row,sameHost)=>({
+    active:state.focused&&row.active,sameHost,forced:state.forced,box:row.buttonBox,
+    viewport:[state.width,state.height,state.dpr],outline:row.outline,
+    ink:row.focusPaint,systemColor:state.highlight,systemInk:state.highlightPaint,
+  });
+  const forcedEvidence=async()=>{
+    const live=await withDom(readState,effects);
+    const sameHost=await withDom(dom=>Object.keys(dom.rows[0]).every(k=>dom.rows[0][k]===window.__ariseTechAccordion.rows[0][k]));
+    return forcedEvidenceFrom(live,live.data[0],sameHost);
+  };
   async function paint(row,state,focus) {
     const [l,t,r,b]=focus?row.buttonBox:row.box;
     const rgb=focus?row.focusInk:row.edge;
@@ -131,8 +166,14 @@ export async function assertTechPanelAccordion({send,evaluate,poll,settle,viewpo
     // The strip searches at most one raster-rounded position around a CSS edge.
     const positions=strips.flatMap(({at,along,peer,length})=>[peer.map(f),...Array.from({length},(_,i)=>at.map((v,j)=>f(v+i*along[j])))]);
     assert.ok(positions.every(([xx,yy])=>xx>=0&&yy>=0&&xx<state.width&&yy<state.height),'all physical rack probes in viewport');
+    const nativeForcedFocus=focus&&state.forced;
+    const before=nativeForcedFocus?await forcedEvidence():null;
+    if(nativeForcedFocus)assert.deepEqual(before,forcedEvidenceFrom(state,row,true),'actual original forced native focus before capture');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
-    const pixels=await call(readPixels,data,state.width,state.height,positions);
+    const after=nativeForcedFocus?await forcedEvidence():null;
+    const samples=await call(readPixels,data,state.width,state.height,positions);
+    if(nativeForcedFocus)return assertForcedTechFocusStrip({before,after,peer:samples[0],strip:samples.slice(1),label:'Tech forced focus @'+state.width}).toFixed(2);
+    const pixels=samples.map(pixel=>pixel.slice(0,3));
     let n=0;
     const ratios=[];
     for(const {length,pixels:expected} of strips){
