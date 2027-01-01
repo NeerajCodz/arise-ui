@@ -99,10 +99,11 @@ function DefaultTooltipMotionCanary() {
     }
   }, []);
   return <section aria-label="Default Tooltip motion">
-    <style>{'.tooltip-consumer-caller[data-tooltip-caller-after]::after{content:"Caller ink";animation:none}'}</style>
+    {callerAfter&&<style>{'.tooltip-consumer-caller[data-tooltip-caller-after]::after{content:"Caller ink";animation:none}'}</style>}
     <button id="consumer-tooltip-effects" type="button" aria-pressed={effects==='on'}
       onClick={()=>setEffects(value=>value==='on'?'off':'on')}>Tooltip effects</button>
-    <button id="consumer-tooltip-initial-toggle" type="button" onClick={()=>setInitial(value=>!value)}>Initial Tooltip</button>
+    <button id="consumer-tooltip-initial-toggle" type="button" data-tooltip-caller-after={callerAfter ? '' : undefined}
+      onClick={event=>event.shiftKey?setCallerAfter(value=>!value):setInitial(value=>!value)}>Initial Tooltip</button>
     <TooltipProvider delayDuration={75} skipDelayDuration={0}>
       <Tooltip effects={effects} open={open} onOpenChange={setOpen} disableHoverableContent>
         <TooltipTrigger asChild><button id="consumer-tooltip-trigger" type="button">Tooltip command</button></TooltipTrigger>
@@ -118,8 +119,6 @@ function DefaultTooltipMotionCanary() {
         <TooltipContent id="consumer-tooltip-initial-content">Native initial hint</TooltipContent>
       </Tooltip>}
     </TooltipProvider>
-    <button id="consumer-tooltip-caller-after" type="button" aria-pressed={callerAfter}
-      onClick={()=>setCallerAfter(value=>!value)}>Caller pseudo</button>
   </section>;
 }
 

@@ -181,6 +181,33 @@ export function verifyTooltipGalleryMediaGeometry(normal, suppressed, restored=n
   assert.deepEqual(restored.geometry,normal.geometry,'native gallery must not move or scroll when restoring motion');
 }
 
+function readTooltipHorizontalOverflow(triggerSelector,contentSelector) {
+  const root=document.documentElement, body=document.body;
+  const box=el=>{const {left,top,right,bottom}=el.getBoundingClientRect();return [left,top,right,bottom];};
+  const part=el=>el&&{tag:el.tagName,id:el.id||null,box:box(el)};
+  const width=root.clientWidth;
+  const candidates=[];
+  for (const el of body.querySelectorAll('*')) {
+    const rect=box(el);
+    if (rect[2]<=rect[0]||rect[3]<=rect[1]||rect[2]<=width&&rect[0]>=0) continue;
+    const style=getComputedStyle(el);
+    if (style.visibility!=='visible') continue;
+    const clips=[];
+    for (let a=el.parentElement;a&&clips.length<3;a=a.parentElement) {
+      const {overflowX}=getComputedStyle(a);
+      if (overflowX!=='visible') clips.push({...part(a),overflowX});
+    }
+    candidates.push({...part(el),display:style.display,position:style.position,
+      excess:Math.max(rect[2]-width,-rect[0]),clips});
+  }
+  candidates.sort((a,b)=>b.excess-a.excess);
+  const trigger=document.querySelector(triggerSelector),content=document.querySelector(contentSelector);
+  return {viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],document:[width,root.scrollWidth],
+    body:[body.clientWidth,body.scrollWidth],trigger:part(trigger),content:part(content),
+    fixture:part(trigger?.closest('section')),portal:part(content?.closest('[data-radix-popper-content-wrapper]')),
+    candidates:candidates.slice(0,12)};
+}
+
 async function runTooltip(api, opts) {
   const {evaluate,send,poll,viewport}=api;
   const snapshot=()=>evaluate('window.__ariseTooltipProbe.read()');
@@ -220,7 +247,17 @@ async function runTooltip(api, opts) {
       if(mode==='normal')await report(mode,'animation-completion');
       throw error;
     }
-    verifyTooltipOwnership(complete,mode,opts.surface+' '+mode+' '+complete.width,opts);
+    try {verifyTooltipOwnership(complete,mode,opts.surface+' '+mode+' '+complete.width,opts);}
+    catch(error) {
+      if (complete.scroll>complete.width) {
+        try {
+          const geometry=await evaluate('('+readTooltipHorizontalOverflow.toString()+')('+
+            JSON.stringify(opts.trigger)+','+JSON.stringify(opts.content)+')');
+          console.error('Default Tooltip native horizontal overflow',JSON.stringify(geometry));
+        } catch(diagnosticError) {console.error('Default Tooltip overflow diagnostic unavailable',String(diagnosticError));}
+      }
+      throw error;
+    }
   };
   const close=async()=>{
     await press('Escape',27);
@@ -277,9 +314,9 @@ async function runTooltip(api, opts) {
       // This fixture CSS describes the caller's after:content/animate-none
       // contract without requiring the standalone SDK consumer to run Tailwind.
       const toggleCallerAfter=async on=>{
-        await evaluate('((on)=>{const b=document.querySelector("#consumer-tooltip-caller-after");if(!b)throw Error("expected native caller toggle");if((b.getAttribute("aria-pressed")==="true")!==on)b.click();return true;})('+on+')');
+        await evaluate('((on)=>{const b=document.querySelector("#consumer-tooltip-initial-toggle");if(!(b instanceof HTMLButtonElement))throw Error("expected existing native fixture control");if(b.hasAttribute("data-tooltip-caller-after")!==on)b.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}));return true;})('+on+')');
         await evaluate(sleepFrames);
-        assert.equal(await evaluate('document.querySelector("#consumer-tooltip-caller-after").getAttribute("aria-pressed")'),String(on));
+        assert.equal(await evaluate('document.querySelector("#consumer-tooltip-initial-toggle").hasAttribute("data-tooltip-caller-after")'),on);
       };
       const callerPaint=()=>evaluate('((selector)=>{const c=document.querySelector(selector);if(!c)return null;const s=getComputedStyle(c,"::after");return {enabled:c.hasAttribute("data-tooltip-caller-after"),content:s.content,animation:s.animationName,background:s.backgroundImage,position:s.position,pointer:s.pointerEvents};})('+JSON.stringify(opts.content)+')');
       try {
