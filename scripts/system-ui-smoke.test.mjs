@@ -1,3 +1,4 @@
+import './tests/honey-dropdown-focus.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -1933,6 +1934,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
 
     await (await import('./context-menu-submenu-browser.mjs')).assertGalleryContextSubmenu({ send, evaluate, poll, settle, viewport, setMedia, visit });
     console.log('PASS: actual Angular Context Menu submenu native keys, portals, continuous cut perimeter and forced/reduced paint at 1440/320');
+    await (await import('./honey-dropdown-focus-browser.mjs')).assertHoneyDropdownActions({send,evaluate,poll,settle,viewport,setMedia,visit});
+    console.log('PASS: Honey native Dropdown action five-edge focus paint, trusted roving and forced colors at 1440/320');
 
     const { assertGallerySwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertGallerySwitchMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });

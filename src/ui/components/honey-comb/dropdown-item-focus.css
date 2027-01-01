@@ -1,0 +1,54 @@
+/* The action row has a proportional, non-45-degree bevel. Clipping an
+ * inset rectangular outline loses the diagonal on wide native rows. */
+@layer components {
+  :where(.arise-honey-dropdown-action) {
+    --_hc-dd-outer: 2% 0, 100% 0, 100% 100%, 0 100%, 0 20%, 2% 0;
+    clip-path: polygon(var(--_hc-dd-outer));
+    outline: none;
+  }
+
+  @media (forced-colors: active) {
+    :where(.arise-honey-dropdown-action:focus) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
+  @supports (clip-path: polygon(evenodd, 0 0, 100% 0, 0 100%)) {
+    :where(.arise-honey-dropdown-action)::before {
+      /* Insetting both axes translates the bevel in parallel. The straight
+       * sides are 2px and percentages keep tiny caller boxes hollow. */
+      --_hc-dd-line: min(2px, 20%);
+      --_hc-dd-far: calc(100% - var(--_hc-dd-line));
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background-color: var(--hc-accent-bright, var(--color-foreground));
+      clip-path: polygon(evenodd, var(--_hc-dd-outer),
+        calc(2% + var(--_hc-dd-line)) var(--_hc-dd-line),
+        var(--_hc-dd-line) calc(20% + var(--_hc-dd-line)),
+        var(--_hc-dd-line) var(--_hc-dd-far),
+        var(--_hc-dd-far) var(--_hc-dd-far),
+        var(--_hc-dd-far) var(--_hc-dd-line),
+        calc(2% + var(--_hc-dd-line)) var(--_hc-dd-line)
+      );
+    }
+
+    :where(.arise-honey-dropdown-action:focus-visible)::before {
+      content: "";
+    }
+
+    @media (forced-colors: active) {
+      :where(.arise-honey-dropdown-action:focus) {
+        outline: none;
+      }
+
+      :where(.arise-honey-dropdown-action:focus)::before {
+        content: "";
+        forced-color-adjust: none;
+        background-color: Highlight;
+      }
+    }
+  }
+}
