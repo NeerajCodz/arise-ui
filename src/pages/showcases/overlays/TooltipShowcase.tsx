@@ -13,6 +13,7 @@ export function TooltipShowcase() {
     <TooltipProvider>
       <ShowcaseTemplate
         componentName="Tooltip"
+        reservePreviewMotionNotice
         availableTypes={TOOLTIP_TYPES}
         defaultType="default"
         columns={5}

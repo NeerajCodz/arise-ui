@@ -93,6 +93,7 @@ function installPreviewWitness() {
 
   function read() {
     const currentFamilies = families(), currentFaces = faces(), currentFields = fields();
+    const noticeStyle=getComputedStyle(document.querySelector('[data-preview-motion-notice]'));
     const same = (current, initial) => current.length === initial.length &&
       current.every((entry, i) => entry === initial[i]);
     return {
@@ -111,7 +112,7 @@ function installPreviewWitness() {
       }),
       focus: document.activeElement?.dataset.previewMotion ?? null,
       enabled: [...document.querySelectorAll('button[data-preview-motion]')].every(button => !button.disabled),
-      preferenceNotice: getComputedStyle(document.querySelector('[data-preview-motion-notice]')).visibility === 'visible',
+      preferenceNotice: noticeStyle.display !== 'none' && noticeStyle.visibility === 'visible',
       captures: captures.map(({ direction, rows, durations, frames }) => ({
         direction, counts: rows.map(row => row.length), durations, frames,
         idle: rows.flat().every(animation => animation.playState === 'idle'),
@@ -124,7 +125,7 @@ function installPreviewWitness() {
   };
 }
 
-async function assertPreviewNoticeAccessibility(send, visible) {
+export async function assertPreviewNoticeAccessibility(send, visible) {
   const {root}=await send('DOM.getDocument',{depth:0});
   const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector:'[data-preview-motion-notice]'});
   assert.ok(nodeId,'retained native preview preference notice');
@@ -136,6 +137,31 @@ async function assertPreviewNoticeAccessibility(send, visible) {
   } else {
     assert.ok(!notice||notice.ignored,'reserved ordinary notice is hidden from accessibility');
   }
+}
+
+function readUnreservedPreviewNotice() {
+  const notice=document.querySelector('[data-preview-motion-notice]');
+  if(!notice)return null;
+  const style=getComputedStyle(notice),{x,y,width,height}=notice.getBoundingClientRect();
+  return {display:style.display,visibility:style.visibility,
+    reserved:!!notice.closest('[data-reserve-preview-motion-notice]'),box:[x,y,width,height]};
+}
+
+export function verifyUnreservedPreviewNotice(receipt, visible) {
+  assert.ok(receipt,'retained native gallery preference notice');
+  assert.equal(receipt.reserved,false,'only the native Tooltip gallery reserves preference feedback');
+  assert.equal(receipt.display,visible?'block':'none','unreserved gallery notice preserves original display');
+  assert.equal(receipt.visibility,'visible','unreserved gallery must not inherit the Tooltip visibility override');
+  assert.ok(receipt.box?.length===4&&receipt.box.every(Number.isFinite),'native notice geometry');
+  if(visible)assert.ok(receipt.box[2]>0&&receipt.box[3]>0,'suppressed notice has actual line boxes');
+  else assert.deepEqual(receipt.box,[0,0,0,0],'ordinary unreserved notice contributes no layout box');
+}
+
+export async function assertUnreservedGalleryPreviewNotice({evaluate,send},visible) {
+  const receipt=await evaluate('('+readUnreservedPreviewNotice.toString()+')()');
+  verifyUnreservedPreviewNotice(receipt,visible);
+  await assertPreviewNoticeAccessibility(send,visible);
+  return receipt;
 }
 
 /**
@@ -204,7 +230,7 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     identity(state, 'entrance');
     assert.equal(state.focus, 'in');
     assert.equal(state.preferenceNotice, false);
-    await assertPreviewNoticeAccessibility(send,false);
+    await assertUnreservedGalleryPreviewNotice({evaluate,send},false);
     assert.equal(state.captures[0].idle, false);
 
     await click(outButton);
@@ -219,7 +245,7 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     state = await waitRest();
     identity(state, 'live reduced-motion cancellation', false);
     assert.equal(state.preferenceNotice, true);
-    await assertPreviewNoticeAccessibility(send,true);
+    await assertUnreservedGalleryPreviewNotice({evaluate,send},true);
     assert.equal(state.captures[1].idle, true);
     assert.equal(state.focus, 'out');
     const count = state.captures.length;
@@ -232,6 +258,7 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     await setMedia(false, false);
     await settle();
     assert.equal((await waitRest()).captures.length, count, 'media restoration replayed a preview');
+    await assertUnreservedGalleryPreviewNotice({evaluate,send},false);
 
     // Forced colors excludes optional motion independently of reduced-motion.
     await setMedia(true, false);
@@ -239,12 +266,13 @@ export async function assertShowcasePreviewMotion({ evaluate, send, click, poll,
     state = await waitRest();
     identity(state, 'forced-colors preview', false);
     assert.equal(state.preferenceNotice, true);
-    await assertPreviewNoticeAccessibility(send,true);
+    await assertUnreservedGalleryPreviewNotice({evaluate,send},true);
     assert.equal(state.captures.length, count);
     assert.equal(state.focus, 'out');
     await setMedia(false, false);
     await settle();
     assert.equal((await waitRest()).captures.length, count, 'forced-colors restoration replayed a preview');
+    await assertUnreservedGalleryPreviewNotice({evaluate,send},false);
 
     // The previously witnessed Out button is still focused; use an actual
     // backward Tab so In gains keyboard focus without a synthetic focus call.

@@ -19,6 +19,8 @@ export interface ShowcaseTemplateProps {
   availableTypes: string[];
   typeNotice?: string;
   showEffectsControl?: boolean;
+  /** Keep preference feedback in flow for native disclosures that close on scroll. */
+  reservePreviewMotionNotice?: boolean;
   
   /** Default type */
   defaultType?: string;
@@ -49,6 +51,7 @@ export function ShowcaseTemplate({
   availableTypes,
   typeNotice,
   showEffectsControl = true,
+  reservePreviewMotionNotice = false,
   defaultType,
   availableVariants,
   defaultVariant = 'default',
@@ -102,7 +105,7 @@ export function ShowcaseTemplate({
   );
 
   return (
-    <div className="w-full flex flex-col items-center px-0 sm:px-4 py-4 sm:py-8">
+    <div data-reserve-preview-motion-notice={reservePreviewMotionNotice ? '' : undefined} className="w-full flex flex-col items-center px-0 sm:px-4 py-4 sm:py-8">
       <ShowcaseHeader
         componentName={componentName}
         availableTypes={availableTypes}

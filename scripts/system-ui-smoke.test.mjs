@@ -14,7 +14,7 @@ import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 import { assertMeterBrowser } from './meter-browser-contract.mjs';
-import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
+import { assertShowcasePreviewMotion, assertUnreservedGalleryPreviewNotice } from './showcase-preview-motion-browser.mjs';
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 import { assertCardSequentialTabReceipt, withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
 
@@ -1312,6 +1312,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     }
     await selectCircuitType('outline');
     console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
+    const cardNotice=await assertUnreservedGalleryPreviewNotice({evaluate,send},false);
+    console.log('PASS: Data Panel gallery retains original unreserved normal preference notice',JSON.stringify(cardNotice));
     await (await import('./data-panel-header-browser.mjs')).assertDataPanelHeader({send,evaluate,setMedia,click,poll,viewport,typeField,variantField:'.arise-docs-showcase-controls select:has(option[value="neutral"])',effectsButton});
     await (await import('./tech-panel-lights-browser.mjs')).assertGalleryTechPanelLights({send,evaluate,click,poll,settle,viewport,setMedia,typeField,variantField:'.arise-docs-showcase-controls select:has(option[value="neutral"])',effectsButton});
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {assertPreviewNoticeAccessibility} from './showcase-preview-motion-browser.mjs';
 
 const animationName='arise-default-tooltip-entry';
 
@@ -156,13 +157,17 @@ function readTooltipGalleryMediaGeometry(triggerSelector, contentSelector) {
     const {x,y,width,height}=node.getBoundingClientRect();
     return [x,y,width,height];
   };
-  return {noticeVisibility:notice&&getComputedStyle(notice).visibility,
+  const noticeStyle=notice&&getComputedStyle(notice);
+  return {noticeReserved:!!notice?.closest('[data-reserve-preview-motion-notice]'),
+    noticeDisplay:noticeStyle?.display,noticeVisibility:noticeStyle?.visibility,
     geometry:{scroll:[scrollX,scrollY],notice:box(notice),grid:box(grid),
       trigger:box(document.querySelector(triggerSelector)),content:box(document.querySelector(contentSelector))}};
 }
 
 export function verifyTooltipGalleryMediaGeometry(normal, suppressed, restored=normal) {
   for(const [state,visibility] of [[normal,'hidden'],[suppressed,'visible'],[restored,'hidden']]){
+    assert.equal(state.noticeReserved,true,'native Tooltip gallery must explicitly reserve preference notice layout');
+    assert.equal(state.noticeDisplay,'block','reserved native Tooltip notice keeps its line boxes');
     assert.equal(state.noticeVisibility,visibility,'native gallery preference notice visibility');
     const {scroll,...boxes}=state.geometry;
     assert.ok(scroll.length===2&&scroll.every(Number.isFinite),'native gallery scroll observation');
@@ -228,8 +233,15 @@ async function runTooltip(api, opts) {
       await viewport(width);await reset();await enter();await finish('normal');
       const same=await evaluate('window.__ariseTooltipProbe.pin()');assert.equal(same,true);
       const normalLayout=galleryLayout&&await galleryLayout();
+      if(galleryLayout)await assertPreviewNoticeAccessibility(send,false);
       await setMedia(false,true);
       const reducedLayout=galleryLayout&&await galleryLayout();
+      if(galleryLayout){
+        await assertPreviewNoticeAccessibility(send,true);
+        assert.equal(await evaluate('window.__ariseTooltipNode===document.querySelector('+JSON.stringify(opts.content)+')'),true,'same native Tooltip during reduced motion');
+        const reduced=await snapshot();
+        assert.ok(reduced.t?.focus&&reduced.owned&&!reduced.c?.marker,'native Tooltip stays focused and owned while reduced');
+      }
       await setMedia(false,false);await evaluate(rest(170));
       try {
         assert.equal(await evaluate('window.__ariseTooltipNode===document.querySelector('+JSON.stringify(opts.content)+')'),true,'same open native Tooltip after media restore');
@@ -237,15 +249,26 @@ async function runTooltip(api, opts) {
         await report('normal','post-media-restore-identity');
         throw error;
       }
-      if(galleryLayout)verifyTooltipGalleryMediaGeometry(normalLayout,reducedLayout,await galleryLayout());
+      if(galleryLayout){
+        await assertPreviewNoticeAccessibility(send,false);
+        verifyTooltipGalleryMediaGeometry(normalLayout,reducedLayout,await galleryLayout());
+      }
       assert.equal((await snapshot()).events.filter(e=>e.type==='animationstart').length,1,'restoring media cannot replay a consumed open');
       await close();
       for(const [forced,reduced] of [[false,true],[true,false]]){
         await setMedia(forced,reduced);await reset();await enter();await finish('quiet');
         const actualMedia=await snapshot();assert.deepEqual([actualMedia.forced,actualMedia.reduced],[forced,reduced],'actual browser preference state');
         const suppressedLayout=galleryLayout&&await galleryLayout();
+        if(galleryLayout){
+          await assertPreviewNoticeAccessibility(send,true);
+          assert.equal(await evaluate('window.__ariseTooltipProbe.pin()'),true,'pin native Tooltip opened under display preference');
+        }
         await setMedia(false,false);await evaluate(rest(170));await finish('quiet');
-        if(galleryLayout)verifyTooltipGalleryMediaGeometry(await galleryLayout(),suppressedLayout);
+        if(galleryLayout){
+          await assertPreviewNoticeAccessibility(send,false);
+          assert.equal(await evaluate('window.__ariseTooltipNode===document.querySelector('+JSON.stringify(opts.content)+')'),true,'same quiet native Tooltip after media restore');
+          verifyTooltipGalleryMediaGeometry(await galleryLayout(),suppressedLayout);
+        }
         await close();
       }
       await opts.setEffects(false);await reset();await enter();await finish('quiet');await close();await opts.setEffects(true);
