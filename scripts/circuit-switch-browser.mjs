@@ -119,6 +119,23 @@ async function reportCircuitSwitchEdgeFailure(evaluate,state,pixels,probes,png) 
   }));
 }
 
+// Inspect the original failing screenshot, not a newly focused or repainted frame.
+async function reportCircuitSwitchForcedFocusFailure(evaluate,state,pixels,probes,png) {
+  const [x,y]=probes.focus[0];
+  const neighbors=Array.from({length:9},(_,i)=>[x+i-4,y])
+    .filter(([nx,ny])=>nx>=0&&nx<state.width&&ny>=0&&ny<state.height);
+  const args=[png,state.width,state.height,{neighbors}].map(value=>JSON.stringify(value)).join(',');
+  const around=await evaluate('('+samplePng.toString()+')('+args+')');
+  const layout=await evaluate('('+readCircuitSwitchEdgeFailureLayout.toString()+')('+
+    [selector,neighbors].map(value=>JSON.stringify(value)).join(',')+')');
+  console.error('Circuit Switch strict forced focus failure: '+JSON.stringify({
+    expected:state.system[2],computed:state.focusInk,actual:pixels.focus[0],
+    quiet:pixels.quiet[0],point:[x,y],neighbors,around:around.neighbors,layout,
+    reference:{same:state.same,box:state.box,padBox:state.padBox,outline:state.outline,
+      focus:state.focus,dpr:state.dpr,checked:state.checked,forced:state.forced,reduced:state.reduced},
+  }));
+}
+
 export function assertCircuitSwitchPaint(state,pixels,{checked,outline=false,forced=false,reduced=false,focused=false,width}) {
   const name=width+' '+(outline?'outline':'default')+' '+(checked?'on':'off');
   assert.deepEqual([state.same,state.tag,state.type,state.role,state.linked,state.proxy,state.dpr,state.width],
@@ -185,6 +202,10 @@ export async function assertGalleryCircuitSwitch({send,evaluate,poll,settle,setM
       if(error instanceof assert.AssertionError&&error.message.endsWith('continuous actual ink along the square edges')){
         try {await reportCircuitSwitchEdgeFailure(evaluate,state,pixels,probes,data);}
         catch(trace){console.error('Circuit Switch edge diagnostic unavailable: '+String(trace).slice(0,280));}
+      } else if(settings.width===320&&settings.outline&&settings.forced&&settings.focused&&
+        error instanceof assert.AssertionError&&error.message.endsWith('actual keyboard focus paint')){
+        try {await reportCircuitSwitchForcedFocusFailure(evaluate,state,pixels,probes,data);}
+        catch(trace){console.error('Circuit Switch forced focus diagnostic unavailable: '+String(trace).slice(0,280));}
       }
       throw error;
     }
