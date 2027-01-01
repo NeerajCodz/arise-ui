@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assertRaisedRadioPaint, assertRaisedPress } from '../raised-radio-browser.mjs';
+
+const blue=[6,182,212,255],grey=[100,116,139,255],rim=[148,163,184,255],cyanRim=[8,145,178,255];
+const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
+const copy=structuredClone;
+const shadow=(d=2)=>'rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(4, 6, 16) '+d+'px '+d+'px 0px 0px';
+function fixture({width=1440,selected='option1',variant='default',reduced=false,forced=false}={}){
+  const settings={width,selected,variant,reduced,forced};
+  const accent=variant==='default'?grey:blue, pair=variant==='default'?white:black,ring=variant==='default'?rim:cyanRim,edge=forced?black:ring;
+  const rows=['option1','locked','option2'].map((value,i)=>{
+    const checked=value===selected,disabled=i===1,t=30+30*i;
+    return {id:['r1-raised','locked-raised','r2-raised'][i],tag:'BUTTON',type:'button',role:'radio',value,checked:String(checked),state:checked?'checked':'unchecked',disabled,ref:'BUTTON',linked:true,group:true,form:true,same:true,proxy:true,
+      focused:checked,focusVisible:checked,tab:checked?0:-1,active:false,hit:true,box:[40,t,60,t+20],markBox:checked?[45,t+5,55,t+15]:null,
+      markFill:checked?(forced?black:pair):null,border:Array(4).fill('2px'),radius:Array(4).fill('4px'),clip:'none',
+      outline:checked?['solid','2px','2px']:['none','0px','0px'],focusInk:forced?highlight:ring,
+      edges:Array.from({length:4},()=>edge),background:forced?white:checked?accent:[0,0,0,0],ink:forced?black:checked?pair:accent,palette:[accent,pair,ring],
+      translate:'none',shadow:forced?'none':shadow(),adjust:forced?'none':'auto',pending:false};
+  });
+  const s={width,height:720,page:width,dpr:1,scroll:[0,0],forced,reduced,group:'radiogroup',orientation:'vertical',required:'true',label:'raised preview choices',form:[['raised-choice',selected]],valid:true,system:[white,black,highlight,white],rows,keys:[]};
+  const pixels=[rows[0],rows[2]].map(row=>{
+    const checked=row.checked==='true',base=forced?white:back;
+    return {edges:Array.from({length:4},()=>edge),adjacent:Array.from({length:4},()=>base),quiet:Array.from({length:3},()=>base),gap:[base,base],
+      focus:checked?(forced?[composite,composite]:[ring,ring]):[base,base],mark:[checked?(forced?black:pair):base],face:[checked?(forced?white:accent):base]};
+  });
+  return {s,pixels,settings};
+}
+test('Raised original physical native receipt accepts both opaque variants, reduced and role-composited forced',()=>{
+  for(const settings of [{},{width:320,variant:'primary',selected:'option2'},{width:320,variant:'primary',selected:'option2',reduced:true},{width:320,variant:'primary',selected:'option2',reduced:true,forced:true}]){
+    const f=fixture(settings),res=assertRaisedRadioPaint(f.s,f.pixels,f.settings,copy(f.s));
+    assert.equal(res.length,2);const selected=res.find(r=>r.value===f.settings.selected);assert.ok(selected.markContrast>=3&&selected.focusContrast>=3);
+    if(settings.forced){assert.equal(selected.markContrast,21);assert.equal(selected.edgeContrast,21);assert.equal(selected.focusContrast,11.31);}
+  }
+});
+test('Raised source-over, native roving/form, shape and original pair reject false physical receipts',()=>{
+  const mutations=[
+    f=>f.s.rows[2].same=false,f=>f.s.rows[2].tag='DIV',f=>f.s.rows[2].role='checkbox',f=>f.s.rows[2].proxy=false,f=>f.s.rows[2].linked=false,
+    f=>f.s.rows[2].form=false,f=>f.s.rows[1].disabled=false,f=>f.s.rows[0].tab=0,f=>f.s.form=[['raised-choice','option1']],
+    f=>f.s.rows[2].focusVisible=false,f=>f.s.rows[2].box=[40,90,63,110],f=>f.s.rows[2].radius[0]='0px',f=>f.s.rows[2].border[0]='1px',
+    f=>f.s.rows[2].clip='polygon(0 0,100% 0,100% 100%)',f=>f.s.rows[2].markBox=null,f=>f.s.rows[2].markFill=white,
+    f=>f.s.rows[2].markBox=[40,92,50,102],f=>f.s.rows[0].markBox=[45,35,55,45],f=>f.pixels[1].edges[0]=white,
+    f=>f.pixels[1].mark[0]=white,f=>f.pixels[1].face[0]=black,f=>f.pixels[1].focus[0]=highlight,f=>f.pixels[1].focus[1]=black,
+    f=>f.pixels[1].focus.pop(),f=>f.s.rows[2].focusInk=black,f=>f.pixels[1].gap[0]=black,f=>f.pixels[1].quiet[2]=back,
+    f=>f.s.rows[2].shadow=shadow(),f=>f.s.rows[2].translate='1px 1px',f=>f.s.rows[2].adjust='auto',f=>f.s.page=321
+  ];
+  for(const [i,mutate] of mutations.entries()){
+    const f=fixture({width:320,variant:'primary',selected:'option2',reduced:true,forced:true});mutate(f);
+    assert.throws(()=>assertRaisedRadioPaint(f.s,f.pixels,f.settings,copy(f.s)),undefined,'adverse '+i);
+  }
+  const f=fixture(),after=copy(f.s);after.rows[0].box[0]+=1;
+  assert.throws(()=>assertRaisedRadioPaint(f.s,f.pixels,f.settings,after),/same full native observation/);
+});
+test('Raised held ordinary native press requires exact 1px depth, reduced and forced stay quiet',()=>{
+  const f=fixture(),before=f.s.rows[0],held={...before,active:true,translate:'1px 1px',box:before.box.map(x=>x+1),shadow:shadow(1)};
+  assert.doesNotThrow(()=>assertRaisedPress(before,held,{}));
+  assert.doesNotThrow(()=>assertRaisedPress(before,{...before,active:true},{reduced:true}));
+  const forced={...before,shadow:'none'};assert.doesNotThrow(()=>assertRaisedPress(forced,{...forced,active:true},{forced:true,reduced:true}));
+  for(const wrong of [{...held,same:false},{...held,active:false},{...held,box:before.box},{...held,shadow:shadow(2)},{...held,translate:'none'}])
+    assert.throws(()=>assertRaisedPress(before,wrong,{}));
+  assert.throws(()=>assertRaisedPress(before,held,{reduced:true}));
+  assert.throws(()=>assertRaisedPress(forced,held,{forced:true,reduced:true}));
+});

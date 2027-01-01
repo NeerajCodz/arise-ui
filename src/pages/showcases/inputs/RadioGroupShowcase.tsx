@@ -35,6 +35,32 @@ function QuantumRadioPreview({ variant, effects }: Pick<ComponentProps<typeof Ra
   );
 }
 
+const raisedNativeRef = (node: HTMLButtonElement | null) => {
+  if (node) node.dataset.raisedRadioRef = node.tagName;
+};
+
+function RaisedRadioPreview({ variant, effects }: Pick<ComponentProps<typeof RadioGroup>, 'variant' | 'effects'>) {
+  return (
+    <form data-raised-radio-form="">
+      <RadioGroup version="raised" variant={variant} effects={effects} orientation="vertical"
+        aria-label="raised preview choices" name="raised-choice" required defaultValue="option1">
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="option1" id="r1-raised" ref={raisedNativeRef} />
+          <label htmlFor="r1-raised" className="text-sm">Option 1</label>
+        </div>
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="locked" id="locked-raised" ref={raisedNativeRef} disabled />
+          <label htmlFor="locked-raised" className="text-sm">Locked channel</label>
+        </div>
+        <div className="flex items-center space-x-2">
+          <RadioGroupItem value="option2" id="r2-raised" ref={raisedNativeRef} />
+          <label htmlFor="r2-raised" className="text-sm">Option 2</label>
+        </div>
+      </RadioGroup>
+    </form>
+  );
+}
+
 export function RadioGroupShowcase() {
   return (
     <ShowcaseTemplate
@@ -44,7 +70,7 @@ export function RadioGroupShowcase() {
       typeNotice="Outline is available in Border and Circuit Board; other families keep their default style."
       renderComponent={({ version, type, variant, effects }) => version === 'quantum-gate'
         ? <QuantumRadioPreview variant={variant} effects={effects} />
-        : (
+        : version === 'raised' ? <RaisedRadioPreview variant={variant} effects={effects} /> : (
           <RadioGroup version={version} variant={variant} effects={effects} defaultValue="option1" aria-label={`${version} preview choices`}>
             <div className="flex items-center space-x-2">
               <RadioGroupItem uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'} value="option1" id={`r1-${version}`} />

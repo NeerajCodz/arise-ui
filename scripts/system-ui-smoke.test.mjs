@@ -1,4 +1,5 @@
 import './tests/tactical-badge-ink.test.mjs';
+import './tests/raised-radio-appearance.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
@@ -1623,6 +1624,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
     await (await import('./data-panel-checkbox-browser.mjs')).assertGalleryDataPanelCheckbox({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
+    await (await import('./raised-radio-browser.mjs')).assertGalleryRaisedRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
