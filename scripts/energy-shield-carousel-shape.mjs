@@ -305,7 +305,8 @@ function energyShieldFreshHost(selector){
     background:style.backgroundColor,page:[document.documentElement.scrollWidth,document.documentElement.scrollHeight]};
 }
 
-export async function captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,method,previousOrigin,check=()=>{}}){
+export async function captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,method,previousOrigin,check=()=>{},
+  reportFailure=line=>process.stderr.write(line+'\n')}){
   assert.ok(['transparent','visibility'].includes(method),'known comparison mask');
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
   const readHost=()=>call(energyShieldFreshHost,selector);
@@ -326,9 +327,22 @@ export async function captureEnergyShieldFreshCycle({send,evaluate,settle,select
   const start=await readState(false),host=await readHost(),timing=await readTiming();
   assert.ok(Number.isFinite(host.origin)&&Number.isFinite(previousOrigin)&&host.origin!==previousOrigin,
     'comparison requires a newly mounted document');
-  assert.deepEqual([start.viewport[0],start.dpr,start.focus,focused,start.forced,host.preferences,
-    timing.animations.some(([state,pending])=>state==='running'||pending),start.control.filter],
-    [320,1,false,false,false,[false,false],false,'none'],'same settled narrow ordinary native case');
+  try {
+    assert.deepEqual([start.viewport[0],start.dpr,start.focus,focused,start.forced,host.preferences,
+      timing.animations.some(([state,pending])=>state==='running'||pending),start.control.filter],
+      [320,1,false,false,false,[false,false],false,'none'],'same settled narrow ordinary native case');
+  } catch(error) {
+    if(error instanceof assert.AssertionError&&error.code==='ERR_ASSERTION'&&error.operator==='deepStrictEqual'){
+      try {
+        reportFailure('Energy Shield fresh narrow precondition witness: '+JSON.stringify({method,selector,
+          fields:['width','dpr','focus','focused','forced','preferences','runningOrPending','filter'],
+          actual:error.actual,expected:error.expected,
+          running:timing.animations.some(([state])=>state==='running'),
+          pending:timing.animations.some(([,pending])=>pending),animations:timing.animations}));
+      } catch { /* never replace the fresh precondition failure */ }
+    }
+    throw error;
+  }
   assertEnergyShieldControlShape(start.control,false);
   const probes=energyShieldRingProbes(start.box,1);
   assert.ok(probes.every(p=>p.points.every(([x,y])=>x>=0&&y>=0&&x<start.viewport[0]&&y<start.viewport[1])),

@@ -379,7 +379,9 @@ test('fresh-only Energy Shield cycle pins native document, holder, geometry and 
     const state={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
     const timing={scroll:[0,13210],fill:'rgb(30, 41, 59)',ink:'rgb(80, 180, 255)',opacity:['1','1'],animations:[]};
     const host={origin,preferences:[false,false],button:['BUTTON','button',null,'Previous',false,false,false,'previous','default','Previous']};
+    const preconditionReports=[];
     const measurement=captureEnergyShieldFreshCycle({selector,focused:false,method,previousOrigin:10,settle:async()=>{},
+      reportFailure:line=>preconditionReports.push(line),
       evaluate:async exp=>{
         if(exp.startsWith('(function energyShieldVisibilityAction'))
           return Function('window','document','getComputedStyle','return '+exp)(win,doc,css);
@@ -420,6 +422,56 @@ test('fresh-only Energy Shield cycle pins native document, holder, geometry and 
     assert.deepEqual([...attrs],[]);
     assert.deepEqual([...style],[]);
     assert.deepEqual(Object.keys(win),[]);
+    assert.deepEqual(preconditionReports,[],'successful and unrelated fresh paths do not report the narrow precondition');
+  }
+});
+
+test('fresh Energy Shield narrow precondition reports actual and expected state without masking or replacing its strict failure',async()=>{
+  const expected=[320,1,false,false,false,[false,false],false,'none'];
+  const fields=['width','dpr','focus','focused','forced','preferences','runningOrPending','filter'];
+  const prefix='Energy Shield fresh narrow precondition witness: ';
+  const selector='#native-energy-previous';
+  const cases=[
+    {name:'all fields',actual:[321,2,true,true,true,[true,true],true,'drop-shadow(1px 1px rgb(0, 0, 0))'],
+      animations:[['running',false,'background-color',null],['idle',true,'opacity','::before']],running:true,pending:true},
+    {name:'running only',actual:[320,1,false,false,false,[false,false],true,'none'],
+      animations:[['running',false,'background-color',null]],running:true,pending:false},
+    {name:'pending only',actual:[320,1,false,false,false,[false,false],true,'none'],
+      animations:[['paused',true,'opacity','::before']],running:false,pending:true},
+    {name:'diagnostic stream fault',actual:[320,1,false,false,false,[false,false],true,'none'],
+      animations:[['running',false,'background-color',null]],running:true,pending:false,reporterFault:true},
+  ];
+  for(const {name,actual,animations,running,pending,reporterFault} of cases){
+    const [width,dpr,focus,focused,forced,preferences,,filter]=actual;
+    const state={viewport:[width,900],dpr,focus,forced,control:{...shape,filter}};
+    const host={origin:20,preferences},timing={animations};
+    const messages=[],events=[];
+    let strictError;
+    try {assert.deepEqual(actual,expected,'same settled narrow ordinary native case');}
+    catch(error){strictError=error;}
+    assert.ok(strictError,name+' must exercise the original precondition');
+    await assert.rejects(captureEnergyShieldFreshCycle({selector,focused,method:'transparent',previousOrigin:10,
+      settle:async()=>{events.push('settle');},
+      reportFailure:line=>{messages.push(line);if(reporterFault)throw new Error('artificial closed precondition diagnostic stream');},
+      send:async method=>{assert.equal(method,'Input.dispatchMouseEvent');events.push('mouseMoved');},
+      evaluate:async expression=>{
+        if(expression.startsWith('(function frameSnapshot')){events.push('state');return state;}
+        if(expression.startsWith('(function energyShieldFreshHost')){events.push('host');return host;}
+        if(expression.startsWith('(function energyShieldPaintTiming')){events.push('timing');return timing;}
+        assert.fail('precondition failure must stop before the first mask or screenshot');
+      }}),error=>{
+        assert.equal(error.code,strictError.code);
+        assert.equal(error.operator,strictError.operator);
+        assert.equal(error.message,strictError.message,'diagnostics cannot alter the strict error');
+        assert.deepEqual(error.actual,strictError.actual);
+        assert.deepEqual(error.expected,strictError.expected);
+        return true;
+      });
+    assert.deepEqual(events,['state','mouseMoved','settle','state','host','timing'],name);
+    assert.equal(messages.length,1,name);
+    assert.ok(messages[0].startsWith(prefix));
+    assert.deepEqual(JSON.parse(messages[0].slice(prefix.length)),
+      {method:'transparent',selector,fields,actual,expected,running,pending,animations},name);
   }
 });
 
