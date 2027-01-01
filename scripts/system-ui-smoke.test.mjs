@@ -2057,6 +2057,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () =
     console.log('PASS: native gallery Switch checked states, retained track/thumb motion, Angular RTL and immediate reduced/forced state');
     const { assertGalleryCircuitSwitch } = await import('./circuit-switch-browser.mjs');
     await assertGalleryCircuitSwitch({send, evaluate, poll, settle, setMedia, viewport});
+    const { assertGalleryNeonSwitch } = await import('./neon-switch-browser.mjs');
+    await assertGalleryNeonSwitch({send, evaluate, poll, settle, setMedia, viewport});
 
     const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
     await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
