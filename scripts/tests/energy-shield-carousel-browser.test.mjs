@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {assertDefaultCarouselSample,compareEnergyShieldAfterOriginalFailure,energyShieldNarrowOriginal} from '../default-carousel-browser.mjs';
-import {energyShieldRingProbes,assertEnergyShieldRingPixels,assertEnergyShieldPointedOutline,captureEnergyShieldFreshCycle,describeEnergyShieldFreshPair} from '../energy-shield-carousel-shape.mjs';
+import {energyShieldRingProbes,assertEnergyShieldRingPixels,assertEnergyShieldPointedOutline,captureEnergyShieldFreshCycle,describeEnergyShieldFreshPair,describeEnergyShieldOuterClipExperiment} from '../energy-shield-carousel-shape.mjs';
 
 const shape={width:32,height:32,ringAlpha:255,focusVisible:false,visualType:'default',utilities:[true,true,true,true,true],clipPath:'polygon(5% 25%, 50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)',ring:'polygon(evenodd, 5% 25%, 50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%, calc(5% + 1px) calc(25% + .5px), calc(5% + 1px) calc(75% - .5px), 50% calc(100% - 1px), calc(95% - 1px) calc(75% - .5px), calc(95% - 1px) calc(25% + .5px), 50% 1px, calc(5% + 1px) calc(25% + .5px))',ringWidth:'1px',filter:'none',ringPaint:'rgb(75, 112, 149)'};
 const row={name:'normal',marker:'energy',connected:true,same:true,rootTag:'DIV',viewportTag:'DIV',trackTag:'DIV',rootRole:'region',rootDescription:'carousel',
@@ -644,6 +644,143 @@ test('fresh Energy Shield failure evidence distinguishes pixel drift, actual con
   assert.equal(newNatural.naturalDifferences.differing,1);
 });
 
+// Independently exercise the real scoped rule action, native host state, and
+// original strict pixel oracle; this is test-only modeled paint, not Chrome.
+const singleOuterRing='polygon(evenodd, 0px 0px, 100% 0px, 100% 100%, 0px 100%, 0px 0px, '+shape.ring.slice(shape.ring.indexOf('calc(5% + 1px)')) ;
+test('single-outer Energy Shield treatment changes only the pseudo outer geometry, with matched insertion and cleanup',async()=>{
+  for(const kind of ['control','treatment','wrong-inner','wrong-parent','wrong-hit','remounted','capture-error']){
+    const mode=kind==='control'?'control':'treatment',selector='#native-energy-previous',box={left:16,top:432,width:32,height:32};
+    const viewport=[320,900],ink=[80,180,255,255],probes=energyShieldRingProbes(box,1);
+    const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
+    const natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+    const edge=probes.findIndex(p=>p.painted),drift=natural.map((row,i)=>i===edge?row.map(()=>[79,179,254]):row);
+    const marker='data-arise-energy-carousel-fresh-probe',outerMarker=marker+'-outer',styles=new Map(),win={},attrs=new Set(),frames=[],actions=[];
+    class NativeButton {
+      tagName='BUTTON';type='button';name='';value='';disabled=false;tabIndex=0;form=null;labels=[];isConnected=true;
+      getAttribute(name){return name==='aria-label'?'Previous':null;}
+      hasAttribute(key){return attrs.has(key);}setAttribute(key){attrs.add(key);}removeAttribute(key){attrs.delete(key);}
+      getBoundingClientRect(){return {left:16,top:432,right:48,bottom:464};}
+      getAnimations(){return [];}contains(node){return node===this;}
+    }
+    const button=new NativeButton(),replacement=new NativeButton();let current=button,cycled=false;
+    const css=(el,pseudo)=>{assert.equal(el,current);assert.equal(pseudo,'::before');return {visibility:'visible',pointerEvents:'none'};};
+    const doc={querySelector:s=>{assert.equal(s,selector);return current;},getElementById:id=>styles.get(id),
+      createElement:()=>({remove(){styles.delete(this.id);}}),
+      elementFromPoint:(x,y)=>{
+        if(kind==='wrong-hit'&&styles.has(outerMarker))return null;
+        return x===32&&y===448?current:null;
+      },
+      head:{append(style){
+        if(style.id===outerMarker){
+          const outer=mode==='control'?'var(--_cyber-ring-outer)':'0 0, 100% 0, 100% 100%, 0 100%, 0 0';
+          assert.equal(style.textContent,'['+outerMarker+']::before { clip-path: polygon(evenodd, '+outer+', var(--_cyber-ring-inner)) !important; }');
+        }else{
+          assert.equal(style.id,marker);assert.equal(style.textContent,'['+marker+']::before { background-color: transparent !important; }');
+          cycled=true;
+        }
+        styles.set(style.id,style);
+        if(kind==='remounted'&&style.id===outerMarker){button.isConnected=false;current=replacement;}
+      }}};
+    const baseState={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
+    const baseTiming={scroll:[0,13210],fill:'rgb(30, 41, 59)',ink:'rgb(80, 180, 255)',opacity:['1','1'],animations:[]};
+    const host={origin:20,preferences:[false,false],button:['BUTTON','button',null,'Previous',false,false,false,'previous','default','Previous']};
+    const result=captureEnergyShieldFreshCycle({selector,focused:false,method:'transparent',outerClip:mode,previousOrigin:10,
+      settle:async()=>{},reportFailure:()=>assert.fail('no precondition report expected'),
+      evaluate:async exp=>{
+        if(exp.startsWith('(async function waitEnergyShieldFreshNativeAnimations'))return Function('document','return '+exp)(doc);
+        if(exp.startsWith('(function energyShieldOuterClipAction')){
+          const op=/(,"(start|inspect|finish)","(?:control|treatment)"\))$/.exec(exp)[2];
+          actions.push('outer:'+op);
+          return Function('window','document','getComputedStyle','HTMLButtonElement','return '+exp)(win,doc,css,NativeButton);
+        }
+        if(exp.startsWith('(function energyShieldVisibilityAction')){
+          actions.push('mask:'+/,"(start|inspect|hide-transparent|show|finish)"\)$/.exec(exp)[1]);
+          return Function('window','document','getComputedStyle','return '+exp)(win,doc,css);
+        }
+        if(exp.startsWith('(function frameSnapshot')){
+          const state=structuredClone(baseState);
+          if(styles.has(outerMarker)&&mode==='treatment'){
+            state.control.ring=singleOuterRing;
+            if(kind==='wrong-inner')state.control.ring=state.control.ring.replace('calc(5% + 1px)','calc(5% + 2px)');
+            if(kind==='wrong-parent')state.control.clipPath='polygon(0 0,100% 0,100% 100%,0 100%)';
+          }
+          if(styles.has(marker)){state.ink=[0,0,0,0];state.control.ringPaint='rgba(0, 0, 0, 0)';state.control.ringAlpha=0;}
+          return state;
+        }
+        if(exp.startsWith('(function energyShieldFreshHost'))return structuredClone(host);
+        if(exp.startsWith('(function energyShieldPaintTiming')){
+          const timing=structuredClone(baseTiming);if(styles.has(marker))timing.ink='rgba(0, 0, 0, 0)';return timing;
+        }
+        if(exp.startsWith('(async function screenshotSamples'))return frames[Number(/\)\("(\d+)"/.exec(exp)[1])];
+        assert.fail('unexpected outer clip comparison evaluator action');
+      },
+      send:async(method,args)=>{
+        if(method==='Input.dispatchMouseEvent')return {};
+        assert.equal(method,'Page.captureScreenshot');assert.equal(args.captureBeyondViewport,false);
+        assert.ok(styles.has(outerMarker),'one persistent treatment/control rule applied before any capture');
+        if(kind==='capture-error'&&styles.has(marker))throw Error('actual masked capture failed');
+        frames.push(styles.has(marker)?quiet:cycled&&mode==='control'?drift:natural);
+        return {data:String(frames.length-1)};
+      }});
+    if(['control','treatment'].includes(kind)){
+      const receipt=await result;
+      assert.equal(receipt.outerClip.mode,mode);
+      assert.equal(receipt.outerClip.originalRing,shape.ring);
+      assert.deepEqual(receipt.outerClip.native.hit,[true,false,false,false,false]);
+      assert.equal(receipt.start.control.clipPath,shape.clipPath);
+      assert.equal(receipt.start.control.ring,mode==='control'?shape.ring:singleOuterRing);
+      assert.equal(receipt.oracleError,mode==='control'?'actual Energy Shield natural ring restores pixel-for-pixel':null);
+      assert.equal(frames.length,4);
+    }else await assert.rejects(result,{
+      'wrong-inner':/exact original resolved inner contour/,'wrong-parent':/only the outer pseudo clipping contour/,
+      'wrong-hit':/native hit and input semantics/,'remounted':/native owner changed/,'capture-error':/actual masked capture failed/,
+    }[kind]);
+    assert.equal(actions[0],'outer:start');assert.equal(actions.at(-1),'outer:finish');
+    if(!['control','treatment','capture-error'].includes(kind))assert.equal(frames.length,0,'invalid intervention rejected before any paint');
+    assert.deepEqual([...styles],[]);assert.deepEqual([...attrs],[]);assert.deepEqual(Object.keys(win),[]);
+  }
+});
+
+test('single-outer causal verdict requires a reproducing matched control, exact native geometry/backing, and full strict treatment',()=>{
+  const box={left:16,top:432,width:32,height:32},ink=[80,180,255,255],probes=energyShieldRingProbes(box,1);
+  const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
+  const natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+  const edge=probes.findIndex(p=>p.painted),guard=probes.findIndex(p=>!p.painted);
+  const drift=structuredClone(natural);drift[edge]=drift[edge].map(()=>[79,179,254]);
+  const fail='actual Energy Shield natural ring restores pixel-for-pixel';
+  const native={tag:'BUTTON',pseudoPointer:'none',hit:[true,false,false,false,false],role:null};
+  const a={method:'transparent',previousOrigin:1,host:{origin:2,preferences:[false,false]},start:{box,ink,control:shape},
+    timing:{scroll:[0,10],animations:[]},probes,natural,quiet,restored:drift,oracleError:fail,
+    outerClip:{mode:'control',originalRing:shape.ring,native}};
+  const {outerClip,...rest}=a;
+  const v={...rest,method:'visibility',previousOrigin:2,host:{...a.host,origin:3}};
+  const treated={...a,previousOrigin:3,host:{...a.host,origin:4},start:{...a.start,control:{...shape,ring:singleOuterRing}},
+    restored:natural,oracleError:null,outerClip:{...a.outerClip,mode:'treatment'}};
+  const supported=describeEnergyShieldOuterClipExperiment(a,v,treated);
+  assert.deepEqual([supported.verdict,supported.geometry,supported.structure,supported.quiet,supported.reproduces,supported.originalReleaseAccepted],
+    ['redundant-outer-clip-supported',true,true,true,true,false]);
+  assert.equal(supported.treatment.exactRestore,true);
+  assert.equal(describeEnergyShieldOuterClipExperiment(a,v,{...treated,restored:drift,oracleError:fail}).verdict,'redundant-outer-clip-not-necessary');
+  const gap=structuredClone(natural);gap[edge]=quiet[edge];
+  const flooded=structuredClone(natural);flooded[guard]=flooded[guard].map(()=>ink.slice(0,3));
+  const dirty=structuredClone(quiet);dirty[guard]=dirty[guard].map(()=>[25,30,41]);
+  const invalid=[
+    [{...a,restored:natural,oracleError:null},v,treated],
+    [a,{...v,restored:natural,oracleError:null},treated],
+    [a,v,{...treated,start:{...treated.start,box:{...box,left:16.125}}}],
+    [a,v,{...treated,quiet:dirty}],
+    [a,v,{...treated,start:{...treated.start,control:shape}}],
+    [a,v,{...treated,outerClip:{...treated.outerClip,native:{...native,role:'checkbox'}}}],
+    [a,v,{...treated,restored:gap,oracleError:fail}],
+    [a,v,{...treated,restored:flooded,oracleError:fail}],
+    [a,v,{...treated,oracleError:fail}],
+  ];
+  for(const args of invalid){const verdict=describeEnergyShieldOuterClipExperiment(...args);
+    assert.equal(verdict.verdict,'inconclusive');assert.equal(verdict.originalReleaseAccepted,false);}
+  assert.throws(()=>describeEnergyShieldOuterClipExperiment(a,v,{...treated,host:{...treated.host,origin:3}}),/three distinct native documents/);
+  assert.throws(()=>describeEnergyShieldOuterClipExperiment(a,v,{...treated,method:'visibility'}));
+});
+
 test('fresh Energy Shield replay occurs only after exact original failing witness and can never accept it',async t=>{
   const output=t.mock.method(console,'error',()=>{});
   for(const kind of ['original-pass','unrelated','paired','fresh-unavailable','budget']){
@@ -673,8 +810,50 @@ test('fresh Energy Shield replay occurs only after exact original failing witnes
     assert.deepEqual(calls,['strict',...extra]);
   }
   const text=output.mock.calls.map(call=>call.arguments[0]);
-  assert.equal(text.length,3);
-  assert.match(text[0],/^Energy Shield fresh independent paint comparison: .*"exactRestore":true/);
-  assert.match(text[1],/unavailable: no comparable fresh fixture$/);
-  assert.match(text[2],/comparison replay budget elapsed$/);
+  assert.equal(text.length,4);
+  assert.match(text[0],/^Energy Shield fresh independent paint comparison: .*\"exactRestore\":true/);
+  assert.match(text[1],/single-outer clip experiment inconclusive/);
+  assert.match(text[2],/unavailable: no comparable fresh fixture$/);
+  assert.match(text[3],/comparison replay budget elapsed$/);
+});
+
+test('controlled single-outer experiment only runs after reproducing strict original and under the existing deadline',async t=>{
+  let reporterFault=false;const output=t.mock.method(console,'error',()=>{if(reporterFault)throw Error('diagnostic reporter unavailable');});
+  for(const kind of ['supported','control-stops','geometry-mismatch','deadline','treatment-error','reporter-fault']){
+    reporterFault=kind==='reporter-fault';
+    const original=Error('unchanged original strict object'),calls=[];let origin=1,clock=0,reloads=0;
+    const box={left:16,top:432,width:32,height:32},ink=[80,180,255,255],probes=energyShieldRingProbes(box,1);
+    const quiet=probes.map(p=>p.points.map(()=>[25,30,40])),natural=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+    const drift=structuredClone(natural),edge=probes.findIndex(p=>p.painted);
+    drift[edge]=drift[edge].map(()=>[79,179,254]);
+    const native={tag:'BUTTON',pseudoPointer:'none',hit:[true,false,false,false,false]};
+    const fail='actual Energy Shield natural ring restores pixel-for-pixel';
+    await assert.rejects(compareEnergyShieldAfterOriginalFailure(async mode=>{
+      if(!mode.fresh){calls.push('original');mode.originalRestoreError(original);throw original;}
+      const {method,previousOrigin,outerClip}=mode.fresh;
+      calls.push(outerClip??method);
+      if(kind==='treatment-error'&&outerClip==='treatment')throw Error('treatment native frame unavailable');
+      const exact=outerClip==='treatment'||kind==='control-stops'&&outerClip==='control';
+      return {method,previousOrigin,host:{origin,preferences:[false,false]},start:{ink,
+        box:kind==='geometry-mismatch'&&method==='visibility'?{...box,top:432.25}:box,
+        control:outerClip==='treatment'?{...shape,ring:singleOuterRing}:shape},timing:{scroll:[0,10],animations:[]},probes,natural,quiet,
+        restored:exact?natural:drift,oracleError:exact?null:fail,
+        ...(outerClip?{outerClip:{mode:outerClip,originalRing:shape.ring,native}}:{})};
+    },{
+      evaluate:async expression=>{assert.equal(expression,'performance.timeOrigin');return origin;},
+      viewport:async width=>{assert.equal(width,1440);calls.push('viewport');},
+      reload:async prior=>{assert.equal(prior,origin);origin++;reloads++;calls.push('reload');
+        if(kind==='deadline'&&reloads===3)clock=30_000;},
+      now:()=>clock,
+    }),error=>error===original);
+    const first=['original','viewport','reload','control','viewport','reload','visibility'];
+    const rest=['control-stops','geometry-mismatch'].includes(kind)?[]:
+      kind==='deadline'?['viewport','reload']:['viewport','reload','treatment'];
+    assert.deepEqual(calls,[...first,...rest],kind);
+  }
+  const messages=output.mock.calls.map(row=>row.arguments[0]);
+  assert.ok(messages.some(line=>/single-outer clip experiment: .*"verdict":"redundant-outer-clip-supported"/.test(line)));
+  assert.equal(messages.filter(line=>line.includes('single-outer clip experiment inconclusive:')).length,2);
+  assert.ok(messages.some(line=>/single-outer clip experiment unavailable: .*replay budget elapsed/.test(line)));
+  assert.ok(messages.some(line=>line.endsWith('treatment native frame unavailable')));
 });

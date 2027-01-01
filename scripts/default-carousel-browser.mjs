@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {assertEnergyShieldCarouselShape,assertEnergyShieldPointedOutline,captureEnergyShieldFreshCycle,describeEnergyShieldFreshPair} from './energy-shield-carousel-shape.mjs';
+import {assertEnergyShieldCarouselShape,assertEnergyShieldPointedOutline,captureEnergyShieldFreshCycle,describeEnergyShieldFreshPair,describeEnergyShieldOuterClipExperiment} from './energy-shield-carousel-shape.mjs';
 
 // Observe the actual mounted Default carousel's native viewport, physical
 // slide geometry and trusted input. No test state drives the Embla instance.
@@ -395,20 +395,38 @@ export async function compareEnergyShieldAfterOriginalFailure(run,{evaluate,view
   try {return await run({originalRestoreError:error=>{original=error;}});}
   catch(error){
     if(original&&original===error){
+      const report=line=>{try {console.error(line);} catch { /* never replace the original error */ }};
       try {
         const deadline=now()+30_000;
         const check=()=>assert.ok(now()<deadline,'fresh Energy Shield comparison replay budget elapsed');
-        const fresh=async method=>{
+        const fresh=async(method,outerClip)=>{
           check();const previousOrigin=await evaluate('performance.timeOrigin');
           await viewport(1440);check();
           if(reload)await reload(previousOrigin,check);
           check();
-          return run({fresh:{method,previousOrigin,check}});
+          return run({fresh:{method,previousOrigin,check,...(outerClip?{outerClip}:{})}});
         };
-        const transparent=await fresh('transparent'),visibility=await fresh('visibility');
-        console.error('Energy Shield fresh independent paint comparison: '+JSON.stringify(describeEnergyShieldFreshPair(transparent,visibility)));
+        // The first fresh transparent capture is explicitly the matched
+        // no-op insertion control; visibility stays untouched. The live
+        // strict transparent capture above is never changed or retried.
+        const transparent=await fresh('transparent','control'),visibility=await fresh('visibility');
+        const pair=describeEnergyShieldFreshPair(transparent,visibility);
+        report('Energy Shield fresh independent paint comparison: '+JSON.stringify({...pair,
+          outerClipArms:{transparent:'matched-no-op-control',visibility:'untouched'}}));
+        const eligible=transparent.outerClip?.mode==='control'&&pair.compared&&pair.quietMatches&&
+          Object.values(pair.masks).every(arm=>!arm.exactRestore&&
+            arm.oracleError==='actual Energy Shield natural ring restores pixel-for-pixel'&&
+            arm.restorationEvidence.contour.initial.pass&&arm.restorationEvidence.contour.restored.pass);
+        if(eligible){
+          try{
+            check();const treatment=await fresh('transparent','treatment');check();
+            report('Energy Shield single-outer clip experiment: '+JSON.stringify(describeEnergyShieldOuterClipExperiment(transparent,visibility,treatment)));
+          }catch(diagnostic){
+            report('Energy Shield single-outer clip experiment unavailable: '+String(diagnostic.message??diagnostic).split('\n',1)[0].slice(0,320));
+          }
+        }else report('Energy Shield single-outer clip experiment inconclusive: matched control did not reproduce the exact untreated failure with equivalent geometry and quiet backing');
       } catch(diagnostic){
-        console.error('Energy Shield fresh independent paint comparison unavailable: '+String(diagnostic.message??diagnostic).split('\n',1)[0].slice(0,320));
+        report('Energy Shield fresh independent paint comparison unavailable: '+String(diagnostic.message??diagnostic).split('\n',1)[0].slice(0,320));
       }
     }
     throw error;
