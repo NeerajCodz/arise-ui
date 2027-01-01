@@ -205,7 +205,73 @@ async function open(api, selector, width, effects, mode, installed) {
   return after;
 }
 
+function pinPopoverEscapeOrigin() {
+  const watch = window.__arisePopoverEntry, dialog = watch?.linked(), trigger = watch?.trigger();
+  if (!dialog?.isConnected || !trigger?.isConnected) return null;
+  watch.escapeOrigin = {dialog, trigger};
+  return {node:watch.identity(dialog),host:dialog.dataset.popoverEntryRefHost};
+}
+
+function readPopoverEscapeRefs() {
+  const watch = window.__arisePopoverEntry, pinned = watch?.escapeOrigin;
+  if (watch) delete watch.escapeOrigin;
+  const original = pinned ? {
+    node:watch.identity(pinned.dialog), host:pinned.dialog.dataset.popoverEntryRefHost,
+    connected:pinned.dialog.isConnected, triggerSame:pinned.trigger===watch.trigger(),
+    triggerFocused:pinned.trigger===document.activeElement,
+  } : null;
+  const callbacks = JSON.parse(document.querySelector('#popover-entry-ref')?.dataset.refHistory??'[]');
+  return {original,callbacks};
+}
+
+export function assertPopoverEntryRefClose(opened, after, report) {
+  const counts = state => {
+    const values = [state?.ref?.attached,state?.ref?.cleaned];
+    assert.ok(values.every(value=>typeof value==='string' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value))),
+      'native Content callback counters are present');
+    return values.map(Number);
+  };
+  const [attached,cleaned] = counts(opened), [finalAttached,finalCleaned] = counts(after);
+  const hostToken = opened.dialog?.nativeRefHost, host = Number(hostToken);
+  assert.ok(Number.isSafeInteger(host) && host>0 && String(host)===hostToken &&
+    Number.isSafeInteger(opened.dialog?.node) && opened.dialog.node>0 && attached>0 && attached===cleaned+1,
+  'one active native Content binding and a pinned original host before Escape');
+  assert.deepEqual(report?.original,{
+    node:opened.dialog.node,host:hostToken,connected:false,triggerSame:true,triggerFocused:true,
+  },'Escape disconnects the actual original Content and refocuses its original trigger');
+
+  const beforeSeq = attached+cleaned, history = report?.callbacks;
+  assert.ok(Array.isArray(history) && history.length<=64 &&
+    history.every((row,index)=>Number.isSafeInteger(row?.seq) && row.seq>0 && (!index || row.seq===history[index-1].seq+1)),
+  'native Content callback history remains contiguous and bounded');
+  const [active,...events] = history.filter(row=>row.seq>=beforeSeq);
+  assert.deepEqual(active && [active.seq,active.kind,active.host,active.binding,active.connected,active.state,active.expanded,active.linked],
+    [beforeSeq,'attached',host,attached,true,'open','true',true],'last open callback owns the original native Content');
+  assert.ok(events.length===1 || events.length===3,'Escape has only active cleanup and at most one closed same-host binding pair');
+  const [first,closedAttach,closedCleanup] = events;
+  assert.deepEqual([first.seq,first.kind,first.host,first.binding,first.connected,first.expanded,first.linked],
+    [beforeSeq+1,'cleaned',host,attached,true,'false',true],'Escape cleans the exact active binding after native disclosure closes');
+  assert.ok(first.state==='open'||first.state==='closed','original native cleanup cannot refer to an unrelated state');
+
+  // Radix Presence may commit the same node once in its closed state before
+  // removal. Accept only the observed linked closed binding and its exact
+  // cleanup, never a fresh node, reopened dialog, extra pair or lost cleanup.
+  if (closedAttach) {
+    const fields = row => [row.seq,row.kind,row.host,row.binding,row.connected,row.state,row.expanded,row.linked];
+    assert.deepEqual(fields(closedAttach),[beforeSeq+2,'attached',host,attached+1,true,'closed','false',true],
+      'optional native closed render may bind only the same connected Content');
+    assert.deepEqual(fields(closedCleanup),[beforeSeq+3,'cleaned',host,attached+1,true,'closed','false',true],
+      'optional closed binding receives its own exact teardown');
+  }
+  const matched = attached + (closedAttach ? 1 : 0);
+  assert.deepEqual([finalAttached,finalCleaned],[matched,matched],'every native callback generation is attached and cleaned once');
+}
+
 async function close(api, opened, installed) {
+  if (installed) {
+    const pin=await api.evaluate(call(pinPopoverEscapeOrigin));
+    assert.deepEqual(pin,{node:opened.dialog.node,host:opened.dialog.nativeRefHost},'pin the exact live native Content before Escape');
+  }
   await key(api,'Escape','Escape',27);
   await api.settle();
   const snapshot=observe(api);
@@ -215,15 +281,15 @@ async function close(api, opened, installed) {
   const after=await snapshot();
   assert.equal(after.trace.length,opened.trace.length,'no close animation or same-open replay');
   if(installed) {
+    let report;
     try {
-      assert.deepEqual([after.ref.attached,after.ref.cleaned],[opened.ref.attached,opened.ref.attached],
-        'native Content React19 callback cleanup happened once');
+      report=await api.evaluate(call(readPopoverEscapeRefs));
+      assertPopoverEntryRefClose(opened,after,report);
     } catch(error) {
-      const history=await api.evaluate('JSON.parse(document.querySelector("#popover-entry-ref")?.dataset.refHistory??"[]")').catch(()=>null);
       const before=Number(opened.ref.attached)+Number(opened.ref.cleaned);
       console.error('Default installed Popover native ref sequence: '+JSON.stringify({
         before:opened.ref,after:after.ref,browserNode:opened.dialog.node,fixtureHost:opened.dialog.nativeRefHost,
-        callbacks:Array.isArray(history)?history.filter(sample=>sample.seq>=before-7):null,
+        original:report?.original,callbacks:Array.isArray(report?.callbacks)?report.callbacks.filter(sample=>sample.seq>=before-7):null,
       }));
       throw error;
     }

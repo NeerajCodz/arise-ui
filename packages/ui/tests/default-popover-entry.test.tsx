@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import { compile, optimize } from '@tailwindcss/node';
-import { assertPopoverEntryTrace, dispatchPopoverEntryKey } from '../../../scripts/default-popover-entry-browser.mjs';
+import { assertPopoverEntryRefClose, assertPopoverEntryTrace, dispatchPopoverEntryKey } from '../../../scripts/default-popover-entry-browser.mjs';
 import { Popover, PopoverTrigger, PopoverContent, PopoverClose } from '../../../src/ui/components/default/popover';
 
 type Specimen = React.ComponentPropsWithoutRef<typeof PopoverContent> & { effects?: string; animated?: boolean; uiType?: string; visualType?: string };
@@ -225,4 +225,48 @@ test('Popover browser receipt requires one finite trusted own-pseudo entry on th
   ]) assert.throws(()=>assertPopoverEntryTrace(before,wrong,true));
   assert.throws(()=>assertPopoverEntryTrace(before,after,false),'static case must reject an actual pulse');
   assert.doesNotThrow(()=>assertPopoverEntryTrace(before,{...after,trace:[],dialog:{node:5,pseudo:{duration:'0s'}}},false));
+});
+
+test('Popover Escape cleans the original host and tracks only an exact optional closed Radix ref binding', () => {
+  // Exact native callbacks logged by both installed Chromium consumers.
+  const opened={ref:{attached:'6',cleaned:'5'},dialog:{node:1,nativeRefHost:'1'}};
+  const after={ref:{attached:'7',cleaned:'7'}};
+  const original={node:1,host:'1',connected:false,triggerSame:true,triggerFocused:true};
+  const event=(seq:number,kind:string,binding:number,state:string,expanded:string)=>({
+    seq,kind,host:1,binding,connected:true,state,expanded,linked:true,focused:true,
+  });
+  const active=event(11,'attached',6,'open','true');
+  const clean=event(12,'cleaned',6,'open','false');
+  const closedAttach=event(13,'attached',7,'closed','false');
+  const closedClean=event(14,'cleaned',7,'closed','false');
+  const callbacks=[active,clean,closedAttach,closedClean];
+  const report={original,callbacks};
+  assert.doesNotThrow(()=>assertPopoverEntryRefClose(opened,after,report));
+  assert.doesNotThrow(()=>assertPopoverEntryRefClose(opened,{ref:{attached:'6',cleaned:'6'}},
+    {original,callbacks:[active,clean]}));
+
+  const wrong = [
+    {original,callbacks:[]},
+    {original,callbacks:[active,clean,closedAttach]},
+    {original,callbacks:[active,clean,closedAttach,closedAttach,closedClean]},
+    {original,callbacks:[active,{...clean,seq:13},closedAttach,closedClean]},
+    {original,callbacks:[active,{...clean,binding:5},closedAttach,closedClean]},
+    {original,callbacks:[active,{...clean,expanded:'true'},closedAttach,closedClean]},
+    {original,callbacks:[active,clean,{...closedAttach,host:2},{...closedClean,host:2}]},
+    {original,callbacks:[active,clean,{...closedAttach,state:'open'},closedClean]},
+    {original,callbacks:[active,clean,{...closedAttach,expanded:'true'},closedClean]},
+    {original,callbacks:[active,clean,{...closedAttach,connected:false},closedClean]},
+    {original,callbacks:[active,clean,{...closedAttach,linked:false},closedClean]},
+    {original,callbacks:[active,clean,closedAttach,{...closedClean,binding:6}]},
+    {original,callbacks:[active,clean,closedAttach,closedClean,event(15,'attached',8,'closed','false'),event(16,'cleaned',8,'closed','false')]},
+    {...report,original:{...original,node:2}},
+    {...report,original:{...original,host:'2'}},
+    {...report,original:{...original,connected:true}},
+    {...report,original:{...original,triggerSame:false}},
+    {...report,original:{...original,triggerFocused:false}},
+  ];
+  for(const invalid of wrong) assert.throws(()=>assertPopoverEntryRefClose(opened,after,invalid));
+  assert.throws(()=>assertPopoverEntryRefClose({...opened,ref:{attached:'0',cleaned:'0'}},after,report));
+  assert.throws(()=>assertPopoverEntryRefClose(opened,{ref:{attached:'7',cleaned:'6'}},report));
+  assert.throws(()=>assertPopoverEntryRefClose(opened,{ref:{attached:'8',cleaned:'8'}},report));
 });
