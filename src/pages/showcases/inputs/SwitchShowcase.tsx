@@ -16,18 +16,21 @@ export function SwitchShowcase() {
       defaultType="default"
       typeNotice="Outline is available in Border and Circuit Board; other families keep their default style."
       columns={5}
-      renderComponent={({ version, type, variant, effects }) => (
-        <div className="flex items-center gap-2">
+      renderComponent={({ version, type, variant, effects }) => {
+        const isCircuit = version === 'circuit-board';
+        const Frame = isCircuit ? 'form' : 'div';
+        return <Frame className="flex items-center gap-2">
           <Switch
-          uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'}
+            uiType={type === 'outline' && OUTLINE_FAMILIES.has(version) ? 'outline' : 'default'}
             version={version}
             variant={variant}
             effects={effects}
             id={`switch-${version}`}
+            {...(isCircuit ? { name: 'circuit-signal', value: 'enabled' } : {})}
           />
           <label htmlFor={`switch-${version}`} className="text-sm">Toggle</label>
-        </div>
-      )}
+        </Frame>;
+      }}
     />
   );
 }

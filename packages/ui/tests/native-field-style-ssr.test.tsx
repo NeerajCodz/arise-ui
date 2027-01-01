@@ -73,3 +73,4 @@ test('unstyled inputs do not acquire a native contour on caller paint override',
 import './angular-accordion-ssr.test.tsx';
 import './quantum-accordion-ssr.test.tsx';
 import './pill-accordion-ssr.test.tsx';
+import './circuit-switch-ssr.test.tsx';
