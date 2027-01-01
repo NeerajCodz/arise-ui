@@ -14,6 +14,7 @@ import './default-field-placeholder.test';
 import './default-checkbox-mark.test';
 import './terminal-muted-foreground.test';
 import './neon-choice-ink.test';
+import '../../components/holo-frame/__tests__/badge-solid-ink.test';
 
 test('resolveColorToken maps known palette tokens to hex colors', () => {
   assert.equal(resolveColorToken('var(--green-500)'), '#22c55e');

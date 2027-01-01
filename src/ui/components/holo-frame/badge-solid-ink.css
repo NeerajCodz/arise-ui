@@ -1,0 +1,7 @@
+/* Holo's stock scanline fill is opaque and independent of the selected accent.
+ * Keep the paired dark ink below caller utilities and inline styles. */
+@layer components {
+  :where(.arise-holo-solid-badge-ink[data-type="solid"]) {
+    color: #0a0e14;
+  }
+}

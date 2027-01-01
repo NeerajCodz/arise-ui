@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentPro
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import {
-  AlertDialog, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Tabs, Dialog, Input, Pagination,
+  AlertDialog, Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Tabs, Dialog, Input, Pagination,
   Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem,
   ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
   RadioGroup, RadioGroupItem, SegmentedControl, SegmentedControlItem, SegmentedControlIndicator, Select, Slider, Spinner, SystemNotification, SystemPanel, NativeSelect,
@@ -79,6 +79,31 @@ function SkeletonMotionOwnershipCanary() {
     <Skeleton {...completion} version="default" id="consumer-skeleton-completion" className="min-w-0">
       <button id="consumer-skeleton-complete-child" type="button" onClick={()=>setCompleted(value=>value+1)}>Loaded: {completed}</button>
     </Skeleton>
+  </section>;
+}
+
+function HoloSolidBadgeCanary() {
+  const [removed,setRemoved]=useState('0:false');
+  // Actual Holo version tokens from the locked family source; the public
+  // consumer supplies these without claiming private gallery providers.
+  const scope={'--hf-scanline':'hsl(193 100% 50%)','--hf-border-main':'hsl(188 100% 50%)',
+    '--hf-bg':'hsl(225 50% 3%)'} as CSSProperties;
+  const ref=useCallback((host:HTMLDivElement|null)=>{if(host)host.dataset.holoBadgeRef=host.tagName;},[]);
+  // Existing runtime leaf options are deliberately not cast into a new SDK type.
+  const remove={removable:true,onRemove:(event:{isTrusted:boolean})=>
+    setRemoved(prior=>String(Number(prior.split(':')[0])+1)+':'+event.isTrusted)};
+  return <section aria-label="Holo stock status tests" style={scope}>
+    <Badge version="holo-frame" type="solid" effects="off" ref={ref} id="consumer-holo-solid-badge">
+      <span data-holo-badge-visible-label="">Ready</span>
+    </Badge>
+    <div style={{'--hf-scanline':'#dce6f0'} as CSSProperties}>
+      <Badge version="holo-frame" type="solid" effects="off" ref={ref} id="consumer-holo-badge-class"
+        data-caller="class" className="text-[#123456]">Caller classes</Badge>
+    </div>
+    <Badge version="holo-frame" type="solid" effects="off" ref={ref} id="consumer-holo-badge-inline"
+      data-caller="inline" style={{color:'#112233',backgroundColor:'#ddeeff',borderWidth:3}}>Caller inline</Badge>
+    <Badge version="holo-frame" type="solid" effects="off" id="consumer-holo-badge-removable" {...remove}>Dismissible</Badge>
+    <output id="consumer-holo-badge-removals">{removed}</output>
   </section>;
 }
 
@@ -875,6 +900,7 @@ function Consumer() {
     {notice && <SystemNotification id="notice" title="Consumer notice" announce="off"
       dismissLabel="Dismiss consumer notice" onDismiss={() => setNotice(false)}>Example only.</SystemNotification>}
 
+    <HoloSolidBadgeCanary />
     <TacticalSolidButtonCanary />
     <TacticalInverseCardCanary />
     <TacticalDefaultCardCanary />

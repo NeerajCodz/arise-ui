@@ -20,7 +20,7 @@ export function BadgeShowcase() {
         return (
           <div className="flex flex-col items-center gap-2 min-w-0">
             <Badge version={version} type={preview.type} variant={preview.variant} effects={effects}>
-              New
+              {version === 'holo-frame' ? <span data-holo-badge-visible-label="">New</span> : 'New'}
             </Badge>
             {preview.notice && <p className="text-xs text-center">{preview.notice}</p>}
           </div>
