@@ -102,7 +102,8 @@ function state(selector,labelSelector) {
   return {host:id(host),text:id(text),tag:host.tagName,role:host.getAttribute('role'),kind:host.dataset.type,
     label:text.textContent,visibility:l.visibility,display:s.display,bgImage:s.backgroundImage,clip:s.clipPath,
     widths:['Top','Right','Bottom','Left'].map(edge=>s['border'+edge+'Width']),radius:s.borderTopLeftRadius,
-    box,glyph:[glyph.left,glyph.top,glyph.right,glyph.bottom],fill:backing,ink:foreground,textFill,glyphSource,system,ancestors,
+    box,glyph:[glyph.left,glyph.top,glyph.right,glyph.bottom],fill:backing,ink:foreground,textFill,
+    labelFill:rgba(l.backgroundColor),forcedColorAdjust:l.forcedColorAdjust,glyphSource,system,ancestors,
     viewport:[innerWidth,innerHeight],width:document.documentElement.scrollWidth,dpr:devicePixelRatio,hit:!!target&&host.contains(target),
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     pending:host.getAnimations({subtree:true}).some(a=>a.pending||a.playState==='running'),ref:host.dataset.holoBadgeRef??null};
@@ -128,14 +129,19 @@ const setHidden=(selector,labelSelector,hidden)=>{
     text.style.setProperty('visibility','hidden','important');
   } else text.style.removeProperty('visibility');
 };
-const setInkTransparent=(selector,labelSelector,hidden)=>{
+const setGlyphInk=(selector,labelSelector,mode,forced,active)=>{
   const text=document.querySelector(selector)?.querySelector(labelSelector);
   if(!text)throw Error('actual Holo status label missing');
-  const property='-webkit-text-fill-color';
-  if(hidden){
-    if(text.style.getPropertyValue(property))throw Error('unexpected caller-owned label text fill');
-    text.style.setProperty(property,'transparent','important');
-  } else text.style.removeProperty(property);
+  const paint=[['-webkit-text-fill-color',mode==='system'?'CanvasText':'transparent']];
+  if(mode==='transparent'&&forced){
+    // Blink forces even alpha-zero text-fill to CanvasText when adjustment
+    // is auto. Opt out only on the plain test label while retaining its color.
+    paint.push(['forced-color-adjust','none'],['color','CanvasText']);
+  }
+  if(active){
+    if(paint.some(([key])=>text.style.getPropertyValue(key)))throw Error('unexpected caller-owned label ink');
+    paint.forEach(([key,value])=>text.style.setProperty(key,value,'important'));
+  } else paint.forEach(([key])=>text.style.removeProperty(key));
 };
 const scrollSelector=selector=>{
   const host=document.querySelector(selector);
@@ -167,7 +173,8 @@ async function observe(api,selector,expected,forInstalled=false) {
     'Holo physical text proof requires unfiltered opaque capture context '+JSON.stringify(normal.ancestors));
   assert.deepEqual([normal.fill,normal.ink],expected.forced?normal.system:[[...paint,255],[...ink,255]],
     'actual native Holo scanline and private ink or forced system roles');
-  assert.deepEqual(normal.textFill,normal.ink,'native label physically uses its measured ink');
+  if(expected.forced)assert.equal(normal.forcedColorAdjust,'auto','native label uses browser forced colors');
+  else assert.deepEqual(normal.textFill,normal.ink,'native label physically uses its measured ink');
   assert.equal(normal.glyphSource.plainText,true,'ink-only proof requires the actual plain text label');
   assert.ok(normal.glyphSource.pseudos.every(content=>content==='none'||content==='normal'),
     'ink-only proof must not include generated pseudo-content');
@@ -177,26 +184,38 @@ async function observe(api,selector,expected,forInstalled=false) {
   const [l,t,r,b]=normal.glyph,x=Math.floor(l),y=Math.floor(t),w=Math.ceil(r)-x,h=Math.ceil(b)-y;
   assert.ok(w>0&&h>0&&x>normal.box[0]+1&&x+w<normal.box[2]-1&&y>normal.box[1]+1&&y+h<normal.box[3]-1,
     'native label crop must sit within the opaque badge, not cross its border '+JSON.stringify(normal));
-  const shot=async(visibility,textFill=normal.textFill)=>{
-    const expectedState={...normal,visibility,textFill};
+  const shot=async(visibility,textFill=normal.textFill,forcedColorAdjust=normal.forcedColorAdjust)=>{
+    const expectedState={...normal,visibility,textFill,forcedColorAdjust};
     assert.deepEqual(await evaluate(expression),expectedState,'badge host or layout changed before actual glyph capture');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data);
     assert.deepEqual(await evaluate(expression),expectedState,'badge host or layout changed during actual glyph capture');
     return evaluate('('+extractPng.toString()+')('+JSON.stringify(data)+','+JSON.stringify(normal.viewport)+','+JSON.stringify([x,y,w,h])+')');
   };
+  const captureWithInk=async(mode,capture)=>{
+    const set=active=>evaluate('('+setGlyphInk.toString()+')('+args+','+JSON.stringify(mode)+','+expected.forced+','+active+')');
+    await set(true);
+    try {await (settle?.()??evaluate(raf));return await capture();}
+    finally {await set(false);await (settle?.()??evaluate(raf));}
+  };
   const a=await shot('visible');
-  let inkOnlyQuiet,quiet;
-  await evaluate('('+setInkTransparent.toString()+')('+args+',true)');
-  try {
-    await (settle?.()??evaluate(raf));
-    // The same visible label remains positioned and hittable. Only its
-    // actual text-fill becomes transparent; no ancestor/fill/layout change.
-    inkOnlyQuiet=await shot('visible',[0,0,0,0]);
-  } finally {
-    await evaluate('('+setInkTransparent.toString()+')('+args+',false)');
-    await (settle?.()??evaluate(raf));
+  if(expected.forced){
+    // Blink serializes the cascade's text-fill, not its adjusted used color.
+    // Compare unmodified natural paint to an explicit system-ink control.
+    const canvasText=await captureWithInk('system',()=>shot('visible',normal.system[1]));
+    const difference=a.findIndex((pixel,i)=>!canvasText[i]||far(pixel,canvasText[i])!==0);
+    if(canvasText.length!==a.length||difference!==-1){
+      console.error('Holo Badge forced CanvasText failure: '+JSON.stringify({selector,expected,
+        stockCSSOM:normal.textFill,system:normal.system[1],crop:[x,y,w,h],lengths:[a.length,canvasText.length],
+        difference,natural:a[difference],explicit:canvasText[difference]}));
+      assert.fail('native forced glyph differs from explicit CanvasText');
+    }
   }
+  // The same visible label remains positioned and hittable. Its transparent
+  // text must exactly match the independent whole-label hidden control.
+  const inkOnlyQuiet=await captureWithInk('transparent',()=>shot('visible',[0,0,0,0],
+    expected.forced?'none':normal.forcedColorAdjust));
+  let quiet;
   await evaluate('('+setHidden.toString()+')('+args+',true)');
   try {await (settle?.()??evaluate(raf));quiet=await shot('hidden');}
   finally {await evaluate('('+setHidden.toString()+')('+args+',false)');await (settle?.()??evaluate(raf));}
@@ -232,7 +251,7 @@ async function run(api,selector,installed) {
 }
 export async function assertGalleryHoloSolidBadge(api){
   const receipts=await run(api,galleryBadge,false);
-  console.log('PASS: actual Holo Frame stock solid Badge native ink, opaque cyan, ink-only and whole-label quiet A/hidden/A′, 1440/320 reduced and forced '+JSON.stringify(receipts));
+  console.log('PASS: actual Holo Frame stock solid Badge native ink, opaque cyan, ink-only and whole-label quiet A/hidden/A′, forced CanvasText exact pixels, 1440/320 reduced and forced '+JSON.stringify(receipts));
 }
 
 const callerCss=()=>['consumer-holo-badge-class','consumer-holo-badge-inline'].map(id=>{
@@ -267,5 +286,5 @@ export async function assertPackedHoloSolidBadge(api){
   await api.send('Input.dispatchKeyEvent',{type:'keyDown',...enter,text:'\r',unmodifiedText:'\r'});
   await api.send('Input.dispatchKeyEvent',{type:'keyUp',...enter});
   await api.poll('actual native Holo remove once',()=>api.evaluate('document.querySelector("#consumer-holo-badge-removals").textContent === "1:true"'),api.health);
-  console.log('PASS: actual installed Holo stock Badge physical glyph and original native remove, caller class/inline and ref, 1440/320 forced/reduced '+JSON.stringify(receipts));
+  console.log('PASS: actual installed Holo stock Badge physical glyph, forced CanvasText exact pixels and original native remove, caller class/inline and ref, 1440/320 forced/reduced '+JSON.stringify(receipts));
 }

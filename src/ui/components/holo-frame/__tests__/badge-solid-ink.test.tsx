@@ -138,3 +138,71 @@ test('physical native Holo oracle retains actual contrast on a forced system bla
   const weak=quiet.map((p,i)=>i<8?[170,190,220]:p.slice());
   assert.throws(()=>assertHoloBadgeGlyphPixels(weak,quiet,structuredClone(weak),fill,ink,quiet),/physically contrasting/);
 });
+
+test('forced Holo glyph witness requires same-node system paint and restores every control',async context=>{
+  const {assertGalleryHoloSolidBadge}=await import('../../../../../scripts/holo-badge-solid-ink-browser.mjs');
+  const report=context.mock.method(console,'log',()=>{});
+  const diagnostic=context.mock.method(console,'error',()=>{});
+  for(const fault of ['none','system-pixel','system-role','system-capture','quiet-pixel'] as const){
+    let width=1440,forced=false,reduced=false;
+    const style=new Map<string,string>(),frames:string[]=[],crop:number[][][]=[];
+    const text={style:{
+      getPropertyValue:(key:string)=>style.get(key)??'',
+      setProperty:(key:string,value:string,priority:string)=>{assert.equal(priority,'important');style.set(key,value);},
+      removeProperty:(key:string)=>style.delete(key),
+    }};
+    const document={querySelector:()=>({querySelector:()=>text,scrollIntoView:()=>{}})};
+    const fill=()=>forced?[255,255,255,255]:[0,200,255,255];
+    const ink=()=>forced?[0,0,0,255]:[10,14,20,255];
+    const commit='-webkit-text-fill-color',stock=[10,14,20,255];
+    const evaluate=async(expression:string)=>{
+      if(expression.startsWith('!!document.querySelector'))return true;
+      if(expression.startsWith('(async function extractPng'))return crop.at(-1);
+      if(expression.startsWith('(function state')){
+        const value=style.get(commit),textFill=value==='transparent'?[0,0,0,0]:
+          value==='CanvasText'&&fault!=='system-role'?ink():stock;
+        return {host:1,text:2,tag:'DIV',role:null,kind:'solid',label:'New',visibility:style.get('visibility')??'visible',
+          display:'inline-flex',bgImage:'none',clip:'none',radius:'0px',widths:Array(4).fill('1px'),
+          box:[1,1,52,25],glyph:[6,4,46,22],fill:fill(),ink:ink(),textFill,labelFill:[0,0,0,0],
+          forcedColorAdjust:style.get('forced-color-adjust')??'auto',
+          glyphSource:{plainText:true,pseudos:['none','none'],shadow:'none',stroke:'0px',opacity:'1',filter:'none',blend:'normal'},
+          system:[fill(),ink()],ancestors:[['1','none','normal','visible','none']],
+          viewport:[width,900],width,dpr:1,hit:true,forced,reduced,pending:false,ref:null};
+      }
+      return Function('document','return '+expression)(document);
+    };
+    const observation=assertGalleryHoloSolidBadge({
+      evaluate,viewport:async(w:number)=>{width=w;},
+      setMedia:async(f:boolean,r:boolean)=>{forced=f;reduced=r;},
+      settle:async()=>{},poll:async(_label:string,read:()=>Promise<unknown>)=>read(),
+      send:async(method:string)=>{
+        assert.equal(method,'Page.captureScreenshot');
+        const value=style.get(commit),mode=style.has('visibility')?'hidden':value??'natural';
+        frames.push(`${width}/${forced}/${mode}`);
+        if(mode==='CanvasText'){assert.equal(style.size,1);if(fault==='system-capture')throw Error('capture fault');}
+        if(mode==='transparent'&&forced)assert.deepEqual([...style.entries()],
+          [[commit,'transparent'],['forced-color-adjust','none'],['color','CanvasText']]);
+        const foreground=mode==='natural'||mode==='CanvasText'||mode==='transparent'&&forced&&fault==='quiet-pixel';
+        crop.push(Array.from({length:36},(_,i)=>foreground&&i<8?
+          (i===7&&mode==='CanvasText'&&fault==='system-pixel'?[1,0,0]:ink().slice(0,3)):fill().slice(0,3)));
+        return {data:'actual-capture-placeholder'};
+      },
+    });
+    if(fault==='none'){
+      await observation;
+      assert.deepEqual(frames,[[1440,false],[320,false],[320,true]].flatMap(([w,f])=>
+        ['natural',...(f?['CanvasText']:[]),'transparent','hidden','natural'].map(mode=>`${w}/${f}/${mode}`)));
+      assert.equal(report.mock.callCount(),1);
+    } else {
+      await assert.rejects(observation,{none:/unreachable/,'system-pixel':/differs from explicit CanvasText/,
+        'system-role':/host or layout changed before/,'system-capture':/capture fault/,'quiet-pixel':/ink-only quiet/}[fault]);
+      if(fault==='system-pixel'){
+        assert.equal(diagnostic.mock.callCount(),1);
+        assert.match(String(diagnostic.mock.calls[0].arguments[0]),/"difference":7,"natural":\[0,0,0\],"explicit":\[1,0,0\]/);
+        assert.deepEqual(frames.slice(-2),['320/true/natural','320/true/CanvasText']);
+      }
+    }
+    assert.deepEqual([...style],[],'all local control inline styles restored');
+    assert.deepEqual([width,forced,reduced],[1440,false,false],'media and viewport restored even on failure');
+  }
+});
