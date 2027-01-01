@@ -213,6 +213,29 @@ async function screenshotSamples(png,probes,viewport){
     return probes.map(p=>p.points.map(([x,y])=>Array.from(data.slice(4*((y-top)*width+x-left),4*((y-top)*width+x-left)+3))));
   }finally{image.close();}
 }
+
+function energyShieldFailureLayout(selector,points){
+  const host=document.querySelector(selector);
+  if(!host)return {missing:true};
+  const label=el=>[el.tagName,el.id||null,el.getAttribute('data-showcase-family'),el.getAttribute('data-arise-energy-carousel-nav')];
+  const ancestors=[];
+  for(let node=host;node&&ancestors.length<12;node=node.parentElement){
+    const style=getComputedStyle(node),{left,top,right,bottom}=node.getBoundingClientRect();
+    ancestors.push({node:label(node),bounds:[left,top,right,bottom],overflow:[style.overflowX,style.overflowY],
+      clip:style.clipPath,contain:style.contain,opacity:style.opacity,position:style.position,z:style.zIndex,
+      transform:style.transform,translate:style.translate,border:[style.borderTopWidth,style.borderLeftWidth]});
+  }
+  const pseudo=getComputedStyle(host,'::before');
+  const box=host.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;
+  return {scroll:[scrollX,scrollY],viewport:[innerWidth,innerHeight,devicePixelRatio],ancestors,
+    pseudo:{box:[pseudo.left,pseudo.top,pseudo.width,pseudo.height],paint:pseudo.backgroundColor,
+      opacity:pseudo.opacity,filter:pseudo.filter,transition:[pseudo.transitionProperty,pseudo.transitionDuration]},
+    hits:[...points.map(([x,y])=>[x+.5,y+.5]),[x,y]].map(([x,y])=>{
+      const hits=document.elementsFromPoint(x,y);
+      return {x,y,host:hits.includes(host),stack:hits.slice(0,5).map(label)};
+    })};
+}
+
 export async function assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(arg=>JSON.stringify(arg)).join(',')+')');
   const marker='data-arise-energy-carousel-paint-probe';
@@ -255,5 +278,28 @@ export async function assertEnergyShieldPointedOutline({send,evaluate,settle,sel
   }
   await settle();const after=await snap(false);assert.deepEqual(after,before,'natural Energy Shield native host/paint restored');
   const restored=await capture(probes,before.viewport);
-  assertEnergyShieldRingPixels(probes,a,quiet,restored,before.ink);
+  try {
+    assertEnergyShieldRingPixels(probes,a,quiet,restored,before.ink);
+  } catch(error) {
+    try {
+      // A second unmodified frame distinguishes post-restoration drift from
+      // a stable mismatch. Never use this frame to accept or retry the oracle.
+      await settle();
+      const repeat=await capture(probes,before.viewport);
+      const same=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
+      const differing=probes.findIndex((_,i)=>!same(a[i],restored[i]));
+      const match=/perimeter gap at edge \d+ (\{.*\})$/.exec(error.message);
+      const failed=match?JSON.parse(match[1]).probe:null;
+      const index=failed?probes.findIndex(probe=>same(probe,failed)):differing;
+      const probe=probes[index];
+      const layout=await call(energyShieldFailureLayout,selector,probe?.points??[]);
+      error.message+='\nEnergy Shield physical failure witness: '+JSON.stringify({selector,
+        box:before.box,viewport:before.viewport,forced:before.forced,focused,ink:before.ink,probe,
+        a:a[index],quiet:quiet[index],restored:restored[index],repeat:repeat[index],
+        unchangedRepeat:same(restored,repeat),unchangedState:same(after,await snap(false)),layout});
+    } catch(trace) {
+      error.message+='\nEnergy Shield physical failure witness unavailable: '+String(trace).slice(0,320);
+    }
+    throw error;
+  }
 }

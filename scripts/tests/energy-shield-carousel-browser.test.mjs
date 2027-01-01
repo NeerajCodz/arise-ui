@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {assertDefaultCarouselSample} from '../default-carousel-browser.mjs';
-import {energyShieldRingProbes,assertEnergyShieldRingPixels} from '../energy-shield-carousel-shape.mjs';
+import {energyShieldRingProbes,assertEnergyShieldRingPixels,assertEnergyShieldPointedOutline} from '../energy-shield-carousel-shape.mjs';
 
 const shape={width:32,height:32,ringAlpha:255,focusVisible:false,visualType:'default',utilities:[true,true,true,true,true],clipPath:'polygon(5% 25%, 50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)',ring:'polygon(evenodd, 5% 25%, 50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%, calc(5% + 1px) calc(25% + .5px), calc(5% + 1px) calc(75% - .5px), 50% calc(100% - 1px), calc(95% - 1px) calc(75% - .5px), calc(95% - 1px) calc(25% + .5px), 50% 1px, calc(5% + 1px) calc(25% + .5px))',ringWidth:'1px',filter:'none',ringPaint:'rgb(75, 112, 149)'};
 const row={name:'normal',marker:'energy',connected:true,same:true,rootTag:'DIV',viewportTag:'DIV',trackTag:'DIV',rootRole:'region',rootDescription:'carousel',
@@ -109,5 +109,49 @@ test('Energy Shield strictly decodes Chromium nested CSSOM sums and products wit
       control.ring.replace('50% - clamp(0%, 5%, 25%)','50% - clamp(0%, 5%, 25%))'),
       control.ring.slice(0,-1),
     ])assert.throws(()=>assertDefaultCarouselSample(sample({ring}),1,{packed:true,duration:35}));
+  }
+});
+
+test('Energy Shield physical failure reports bounded repeated paint and live clipping without accepting the error',async()=>{
+  for(const kind of ['pass','restoration','gap']){
+    const selector='#energy-original',box={left:32.25,top:20.5,width:32,height:32},viewport=[1440,900],ink=[80,180,255,255];
+    const probes=energyShieldRingProbes(box,1),edge=probes.findIndex(p=>p.painted);
+    const paint=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
+    const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
+    if(kind==='gap')paint[edge]=quiet[edge];
+    const restored=paint.map((row,i)=>kind==='restoration'&&i===edge?quiet[edge]:row),captureRows=[paint,quiet,restored,restored];
+    const state={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
+    let screenshots=0,hidden=false,cleanups=0,layoutReads=0;
+    let options;
+    const witness=assertEnergyShieldPointedOutline({selector,focused:false,settle:async()=>{},
+      send:async(method,args)=>{
+        if(method==='Input.dispatchMouseEvent')return {};
+        assert.equal(method,'Page.captureScreenshot');
+        assert.deepEqual(args,{format:'png',fromSurface:true,captureBeyondViewport:false});
+        return {data:String(screenshots++)};
+      },
+      evaluate:async expression=>{
+        if(expression.startsWith('(function frameSnapshot'))return hidden?{...state,ink:[0,0,0,0]}:state;
+        if(expression.startsWith('(async function screenshotSamples'))return captureRows[Number(/\)\("(\d+)"/.exec(expression)[1])];
+        if(expression.startsWith('(function energyShieldFailureLayout')){
+          layoutReads++;
+          options=JSON.parse(expression.slice(expression.lastIndexOf(')(')+2,-1).replace(/^"#energy-original",/,''));
+          assert.equal(hidden,false,'same native paint is restored before collecting failure layout');
+          return {hit:'BUTTON',clip:'hidden'};
+        }
+        if(expression.includes('document.head.append(style)')){hidden=true;return;}
+        if(expression.includes('document.getElementById(marker)?.remove()')){hidden=false;cleanups++;return;}
+        if(expression.includes('node.getAnimations()'))return;
+        assert.fail('unexpected diagnostic evaluator call');
+      }});
+    if(kind==='pass')await witness;
+    else await assert.rejects(witness,error=>error.code==='ERR_ASSERTION'&&
+      (kind==='gap'?/perimeter gap/:/restores pixel-for-pixel/).test(error.message)&&
+      /Energy Shield physical failure witness:/.test(error.message)&&
+      error.message.includes('"hit":"BUTTON"')&&error.message.includes('"unchangedRepeat":true'));
+    assert.equal(cleanups,1);
+    assert.equal(screenshots,kind==='pass'?3:4);
+    assert.equal(layoutReads,kind==='pass'?0:1);
+    if(kind!=='pass')assert.deepEqual(options,probes[edge].points);
   }
 });
