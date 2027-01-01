@@ -1767,7 +1767,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
       await tab();
       const dossierLabel=await focusedAliasTarget('/ui/navigation-menu');
-      assert.match(dossierLabel,/Navigation Menu/);
+      assert.match(await evaluate('document.activeElement?.textContent'), /^Navigation Menu/);
       assert.match(dossierLabel,/Dossier Tree Lab/);
       console.log('PASS: '+width+'px Dossier Tree discovery uses the original Navigation Menu link');
 
