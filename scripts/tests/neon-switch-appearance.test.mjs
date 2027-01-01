@@ -59,3 +59,35 @@ test('Neon forced focus requires both opaque physical pixels, exact role, clear 
     assert.throws(()=>assertNeonSwitchPaint(c.state,c.pixels,c.mode,c.after),error);
   }
 });
+
+test('Neon forced thumb accepts the actual zero-extent CSSOM serialization only',()=>{
+  const actual="rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgb(204, 247, 255) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px";
+  const mode={variant:'primary',width:320,reduced:true,forced:true};
+  const capture=value=>{
+    const c=fixture(mode);c.state.shadow=c.after.shadow=['none',value];return c;
+  };
+  const real=capture(actual);
+  assert.doesNotThrow(()=>assertNeonSwitchPaint(real.state,real.pixels,real.mode,real.after));
+  const layers=actual.split(/, (?=rgba?\()/);
+  // Check every length in every actual layer, including the transparent ones.
+  for(let index=0;index<layers.length;index++)for(let field=0;field<4;field++){
+    const mutant=[...layers],lengths=Array(4).fill('0px');
+    lengths[field]=field===1?'-1px':'1px';
+    mutant[index]=mutant[index].replace(/0px 0px 0px 0px$/,lengths.join(' '));
+    const c=capture(mutant.join(', '));
+    assert.throws(()=>assertNeonSwitchPaint(c.state,c.pixels,c.mode,c.after),/no generated forced glow/);
+  }
+  for(const value of ['', 'none, '+actual, actual+', garbage', actual.replace('rgb(204, 247, 255)','rgb(256, 247, 255)'),
+    actual.replace('rgba(0, 0, 0, 0)','rgba(0, 0, 0, 1.1)'),actual.replace('rgba(0, 0, 0, 0)','rgba(0, 0, 0)'),
+    actual.replace('rgb(204, 247, 255)','rgb(204, 247, 255, 0)'),actual.replace('0px 0px 0px 0px','0px 0px 0px 0em'),
+    'inset '+actual,'color(display-p3 1 1 1) 0px 0px 0px 0px']){
+    const c=capture(value);assert.throws(()=>assertNeonSwitchPaint(c.state,c.pixels,c.mode,c.after),/no generated forced glow/);
+  }
+  const root=capture(actual);root.state.shadow=root.after.shadow=[actual,actual];
+  assert.throws(()=>assertNeonSwitchPaint(root.state,root.pixels,root.mode,root.after),/no generated forced glow/);
+  // The genuine original physical focus and gap checks are still mandatory.
+  const noFocus=capture(actual);noFocus.pixels.focus.pop();
+  assert.throws(()=>assertNeonSwitchPaint(noFocus.state,noFocus.pixels,noFocus.mode,noFocus.after),/physical two-pixel forced Highlight/);
+  const noGap=capture(actual);noGap.pixels.gap[0]=[55,51,109,255];
+  assert.throws(()=>assertNeonSwitchPaint(noGap.state,noGap.pixels,noGap.mode,noGap.after),/measured opaque quiet backing/);
+});

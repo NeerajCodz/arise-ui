@@ -7,6 +7,19 @@ const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4
 const contrast=(a,b)=>relativePixelContrast(a.slice(0,3),b.slice(0,3));
 const center=([l,t,r,b])=>[Math.floor((l+r)/2),Math.floor((t+b)/2)];
 
+// Forced-color-adjust:none keeps Tailwind's composed, zero-extent shadow
+// serialization on the native thumb. Only those CSSOM layers with four
+// exactly zero pixel lengths are equivalent to no outer glow.
+function hasNoForcedThumbGlow(value){
+  if(value==='none')return true;
+  if(typeof value!=='string')return false;
+  return value.split(/, (?=rgba?\()/).every(layer=>{
+    const match=/^(rgb|rgba)\((0|[1-9]\d{0,2}), (0|[1-9]\d{0,2}), (0|[1-9]\d{0,2})(?:, (0(?:\.\d+)?|1(?:\.0+)?))?\) 0px 0px 0px 0px$/.exec(layer);
+    return !!match&&(match[1]==='rgba')===(match[5]!==undefined)
+      &&match.slice(2,5).every(channel=>Number(channel)<=255);
+  });
+}
+
 function readSwitch(install=false) {
   const root=document.getElementById('switch-neon'),thumb=root?.querySelector(':scope > [data-state]');
   if(!root||!thumb)return null;
@@ -93,7 +106,7 @@ export function assertNeonSwitchPaint(s,p,{checked,width,variant='default',reduc
     const [face,text,highlight]=s.system;
     assert.ok(exact(s.track,face)&&exact(s.edge,text)&&exact(s.ink,text)&&near(p.track[0],face),name+' system ButtonFace and ButtonText');
     assert.equal(s.adjust,'none',name+' system pad role');
-    assert.deepEqual(s.shadow,['none','none'],name+' no generated forced glow');
+    assert.ok(Array.isArray(s.shadow)&&s.shadow.length===2&&s.shadow[0]==='none'&&hasNoForcedThumbGlow(s.shadow[1]),name+' no generated forced glow: '+JSON.stringify(s.shadow));
     assert.deepEqual(s.outline,['solid','2px','2px'],name+' actual native outline width and gap');
     assert.ok(exact(s.focusInk,highlight),name+' native computed Highlight');
     const white=[255,255,255,255];
