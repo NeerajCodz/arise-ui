@@ -1,0 +1,100 @@
+/* Gallery-only signal panel and vendor-rendered popup. */
+.arise-signal-channel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 1rem;
+  inline-size: calc(100% - 1rem);
+  max-inline-size: 38rem;
+  min-inline-size: 0;
+  margin: 0 auto 2rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  color: var(--docs-ink);
+  overflow-wrap: anywhere;
+}
+.arise-signal-channel__frame {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(152deg, color-mix(in srgb, var(--docs-surface) 88%, var(--docs-accent)), var(--docs-surface) 62%);
+  --cyber-cut-tl: 16px;
+  --cyber-cut-tr: 6px;
+  --cyber-cut-br: 16px;
+  --cyber-cut-bl: 6px;
+  --cyber-border-width: 1px;
+  --cyber-border-color: var(--docs-frame);
+}
+.arise-signal-channel__header { display: grid; gap: .375rem; }
+.arise-signal-channel h2 { font-size: 1.375rem; font-weight: 800; }
+.arise-signal-channel__caption, .arise-signal-channel__receipt output { color: var(--docs-visible-accent); }
+.arise-signal-channel__caption { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.arise-signal-channel__label { display: block; margin-block-end: .375rem; font-weight: 700; }
+.arise-signal-channel__entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: .375rem;
+}
+.arise-signal-channel__input,
+.arise-signal-channel__icon,
+.arise-signal-channel__actions button {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 1px solid var(--docs-frame);
+  background: var(--docs-background);
+  color: inherit;
+}
+.arise-signal-channel__input { inline-size: 100%; padding-inline: .625rem; }
+.arise-signal-channel__input::placeholder { color: color-mix(in srgb, var(--docs-ink) 72%, var(--docs-background)); }
+.arise-signal-channel__icon, .arise-signal-channel__clear-slot { inline-size: 44px; }
+.arise-signal-channel__icon { display: grid; place-items: center; cursor: pointer; }
+.arise-signal-channel__actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: .75rem; }
+.arise-signal-channel__actions button { max-inline-size: 100%; padding-inline: .75rem; font-weight: 650; cursor: pointer; }
+.arise-signal-channel :is(input, button):focus-visible { outline: 2px solid var(--docs-focus); outline-offset: -2px; }
+
+/* Content may be reparented; keep its skin scoped by the actual part class. */
+.arise-signal-channel__popup {
+  box-sizing: border-box;
+  inline-size: min(var(--anchor-width, 14rem), var(--available-width, calc(100vw - 24px)));
+  max-block-size: min(15rem, var(--available-height, 15rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .25rem;
+  border: 1px solid var(--docs-visible-accent);
+  background: var(--docs-background);
+  color: var(--docs-ink);
+}
+.arise-signal-channel__option:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .375rem;
+  min-block-size: 44px;
+  padding: .375rem .5rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.arise-signal-channel__option[data-highlighted] {
+  background: var(--docs-visible-accent);
+  color: var(--docs-background);
+}
+.arise-signal-channel__option mark { background: none; color: inherit; font-weight: 850; text-decoration: underline; }
+.arise-signal-channel__option[data-disabled] { color: color-mix(in srgb, var(--docs-ink) 72%, var(--docs-background)); cursor: not-allowed; }
+.arise-signal-channel__empty:not([data-empty]) { display: none; }
+.arise-signal-channel__empty { padding: .625rem .5rem; }
+.arise-signal-channel__receipt { font-size: .875rem; }
+
+@media (forced-colors: active) {
+  .arise-signal-channel__frame { background: Canvas; --cyber-border-color: CanvasText; }
+  .arise-signal-channel__frame::before { background-color: var(--cyber-border-color); }
+  .arise-signal-channel, .arise-signal-channel__caption, .arise-signal-channel__receipt output { color: CanvasText; }
+  .arise-signal-channel__input, .arise-signal-channel__icon, .arise-signal-channel__actions button,
+  .arise-signal-channel__popup { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .arise-signal-channel__input::placeholder, .arise-signal-channel__option[data-disabled] { color: GrayText; }
+  .arise-signal-channel :is(input, button):focus-visible { outline-color: Highlight; }
+  .arise-signal-channel__option[data-highlighted] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
