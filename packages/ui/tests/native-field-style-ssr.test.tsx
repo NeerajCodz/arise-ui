@@ -6,6 +6,8 @@ import './textarea-autogrow.test.tsx';
 import type { CSSProperties } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import './native-select-placeholder.test.tsx';
+import '../../../src/ui/components/default/__tests__/tooltip-motion.test.tsx';
+import '../../../src/ui/components/default/__tests__/tooltip-motion-lifecycle.test.ts';
 import './checkbox-slot-ssr.test.tsx';
 import './toolbar-ssr.test.tsx';
 import '../../../src/ui/components/default/__tests__/skeleton-motion-ownership.test.tsx';

@@ -1,0 +1,21 @@
+/* Native Default Tooltip only. The transient layer cannot replace caller
+ * animation, opacity, placement, text, pointer targeting, or accessible parts. */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :where([data-arise-tooltip-entry-active]:is([data-state='instant-open'],[data-state='delayed-open']))::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(110deg,transparent 24%,var(--df-ring,currentColor) 50%,transparent 76%);
+      background-size:200% 100%;
+      animation: arise-default-tooltip-entry 160ms cubic-bezier(.2,.7,.3,1) both;
+    }
+    @keyframes arise-default-tooltip-entry {
+      0% {opacity:0;background-position:100% 0}
+      35% {opacity:.15}
+      100% {opacity:0;background-position:0 0}
+    }
+  }
+}
