@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup, renderToPipeableStream } from 'react-dom/server';
 import { compile } from 'tailwindcss';
 import { Toggle } from '../../../src/ui/components/tech-panel/toggle';
 import { ToggleGroup, ToggleGroupItem } from '../../../src/ui/components/tech-panel/toggle-group';
 import { createVariantCssVariables } from '../../../src/ui/core/variant-style-provider';
+import { Toggle as PublicToggle } from '../../../src/ui/handlers/toggle';
+import { ToggleGroup as PublicToggleGroup, ToggleGroupItem as PublicToggleGroupItem } from '../../../src/ui/handlers/toggle-group';
+import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
 
 const variants = ['default','primary','secondary','accent','neutral','inverse','success','warning','destructive','info'] as const;
 const tags = (html: string, name: string) => [...html.matchAll(new RegExp('<'+name+'\\b[^>]*>','g'))].map(match=>match[0]);
@@ -101,4 +104,44 @@ test('Tech Panel native caller paint, Slot, raw and semantic soft paths preserve
   const compiled=await css(tag(html,'caller')+tag(html,'caller-group'));
   assert.match(compiled,/background-color: #123456;/);assert.match(compiled,/color: #abcdef;/);
   assert.match(compiled,/border-color: #e9ca72;/);assert.match(compiled,/outline-color: #112233;/);
+});
+test('Tech Panel public omitted stock size uses native 40px default without re-owning legacy paths', async () => {
+  const sizes = [undefined, 'default', 'sm', 'lg'] as const;
+  const markup = await renderPipeableToString(<form>
+    {(['default','outline'] as const).flatMap(uiType => sizes.map(size => (
+      <PublicToggle key={uiType+size} id={'public-'+uiType+'-'+size} version="tech-panel" uiType={uiType}
+        size={size} defaultPressed aria-label="Bold"><svg aria-hidden="true"/></PublicToggle>
+    )))}
+    <PublicToggleGroup version="tech-panel" uiType="outline" type="multiple" defaultValue={['a']}>
+      <PublicToggleGroupItem id="public-group-default" value="a">Default</PublicToggleGroupItem>
+    </PublicToggleGroup>
+    <PublicToggleGroup version="tech-panel" uiType="default" type="multiple" size="sm" defaultValue={['b']}>
+      <PublicToggleGroupItem id="public-group-sm" value="b" size="lg">Group owns size</PublicToggleGroupItem>
+    </PublicToggleGroup>
+    <PublicToggle id="public-caller" version="tech-panel" uiType="default" className="h-8 px-1" defaultPressed>Caller</PublicToggle>
+    <PublicToggle version="tech-panel" uiType="default" asChild defaultPressed><button id="public-slot" type="submit"><em>Slot</em></button></PublicToggle>
+    <PublicToggle id="public-raw" version="tech-panel" uiType="default" dangerouslySetInnerHTML={{__html:'<i>Raw</i>'}}/>
+    <PublicToggle id="public-soft" version="tech-panel" variant="danger-soft" defaultPressed>Soft</PublicToggle>
+  </form>, renderToPipeableStream);
+  const publicClass = (id: string) => (attr(tag(markup,id),'class')??'').replaceAll('&amp;','&');
+  for (const uiType of ['default','outline']) for (const size of sizes) {
+    const button = tag(markup,'public-'+uiType+'-'+size);
+    const expected = size === 'sm' ? 9 : size === 'lg' ? 11 : 10;
+    assert.deepEqual([attr(button,'type'),attr(button,'aria-pressed')],['button','true']);
+    assert.match(publicClass('public-'+uiType+'-'+size),new RegExp('\\[:where\\(&\\)\\]:h-'+expected+'(?:\\s|$)'));
+    assert.match(await css(button),new RegExp('height: calc\\(var\\(--spacing\\) \\* '+expected+'\\);'));
+  }
+  assert.match(publicClass('public-group-default'),/\[:where\(&\)\]:h-10/);
+  assert.match(publicClass('public-group-sm'),/\[:where\(&\)\]:h-9/);
+  const caller = publicClass('public-caller');
+  assert.match(caller,/\[:where\(&\)\]:h-10/);
+  assert.ok(caller.endsWith('h-8 px-1'),'caller sizing still wins weak stock paint');
+  for (const id of ['public-slot','public-raw','public-soft']) {
+    const cls = publicClass(id);
+    assert.doesNotMatch(cls,/\[:where\(&\)\]:h-10|(?:^| )h-10(?: |$)/,id+' legacy omitted sizing remains unchanged');
+    assert.match(cls,/data-\[state=on\]:text-\[var\(--tp-bg\)\]/);
+  }
+  assert.equal(attr(tag(markup,'public-slot'),'type'),'submit');
+  assert.match(markup,/<em>Slot<\/em>/);
+  assert.match(markup,/<i>Raw<\/i>/);
 });

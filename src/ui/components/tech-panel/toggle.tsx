@@ -60,16 +60,25 @@ const stockToggleVariants = cva(
   }
 );
 
-export function techPanelToggleSkin(
-  visualType?: string | null,
-  variant?: string | null,
-  size?: VariantProps<typeof toggleVariants>['size'],
-  callerOwnsHost = false
-) {
-  const structure = resolveToggleStructure(visualType, variant);
+type TechPanelToggleSkinInput = {
+  variant: ReturnType<typeof resolveToggleStructure>;
+  visualType?: string | null;
+  semanticVariant?: string | null;
+  size?: VariantProps<typeof toggleVariants>['size'] | 'md';
+  callerOwnsHost?: boolean;
+};
+
+export function techPanelToggleSkin({
+  variant: structure, visualType, semanticVariant, size, callerOwnsHost = false,
+}: TechPanelToggleSkinInput) {
   const stock = !callerOwnsHost && (visualType == null || visualType === 'default' || visualType === 'outline') &&
-    !variant?.endsWith('-soft');
-  return stock ? stockToggleVariants({ variant: structure, size }) : toggleVariants({ variant: structure, size });
+    !semanticVariant?.endsWith('-soft');
+  // The generic public handler supplies md when size is omitted; this
+  // family's existing stock default track is 40px. Do not reinterpret
+  // legacy/Slot/raw or semantic-soft sizing.
+  return stock
+    ? stockToggleVariants({ variant: structure, size: size === 'md' ? 'default' : size })
+    : toggleVariants({ variant: structure, size: size as VariantProps<typeof toggleVariants>['size'] });
 }
 
 const Toggle = React.forwardRef<
@@ -79,7 +88,17 @@ const Toggle = React.forwardRef<
 >(({ className, effects = 'on', visualType, variant, size, ...props }, ref) => (
   <TogglePrimitive.Root
     ref={ref}
-    className={cn(techPanelEffectsClass(effects), techPanelToggleSkin(visualType, variant, size, props.asChild || props.dangerouslySetInnerHTML != null), className)}
+    className={cn(
+      techPanelEffectsClass(effects),
+      techPanelToggleSkin({
+        variant: resolveToggleStructure(visualType, variant),
+        visualType,
+        semanticVariant: variant,
+        size,
+        callerOwnsHost: props.asChild || props.dangerouslySetInnerHTML != null,
+      }),
+      className
+    )}
     style={{ } as React.CSSProperties}
     {...props}
   />
