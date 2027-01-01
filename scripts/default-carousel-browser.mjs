@@ -352,6 +352,41 @@ async function energyKeyboardFocus({send,evaluate,settle},from,to,shift){
 }
 
 
+function readEnergyShieldGalleryNavFit(rootSelector) {
+  const root=document.querySelector(rootSelector);
+  if(!root)return null;
+  const rect=el=>{const {left,top,right,bottom}=el.getBoundingClientRect();return [left,top,right,bottom];};
+  let clip=root.parentElement;
+  while(clip){
+    const style=getComputedStyle(clip);
+    if(style.overflowX==='hidden'&&style.overflowY==='hidden')break;
+    clip=clip.parentElement;
+  }
+  return {width:innerWidth,frame:clip&&rect(clip),root:rect(root),controls:['previous','next'].map(direction=>{
+    const node=root.querySelector('[data-arise-energy-carousel-nav="'+direction+'"]');
+    return node&&{direction,tag:node.tagName,position:getComputedStyle(node).position,box:rect(node)};
+  })};
+}
+
+async function assertEnergyShieldGalleryNavFit(evaluate,rootSelector,width){
+  const fit=await evaluate('('+readEnergyShieldGalleryNavFit.toString()+')('+JSON.stringify(rootSelector)+')');
+  assert.ok(fit?.frame,'Energy Shield gallery retains its actual clipping frame');
+  assert.equal(fit.width,width,'actual Energy Shield gallery viewport width');
+  assert.deepEqual(fit.controls.map(x=>x&&[x.direction,x.tag,x.position]),[
+    ['previous','BUTTON',width===320?'static':'absolute'],
+    ['next','BUTTON',width===320?'static':'absolute'],
+  ],'original native Energy Shield navigation placement');
+  const [left,top,right,bottom]=fit.frame;
+  for(const {direction,box:[l,t,r,b]} of fit.controls){
+    assert.ok(l>=left&&t>=top&&r<=right&&b<=bottom&&l>=0&&r<=width&&l<r&&t<b,
+      'actual '+width+'px Energy Shield '+direction+' control is not clipped '+JSON.stringify(fit));
+  }
+  const [previous,next]=fit.controls.map(x=>x.box);
+  if(width===320)assert.ok(previous[1]===next[1]&&previous[2]<next[0],'original narrow Energy Shield controls share one flow row');
+  else assert.ok(previous[2]<fit.root[0]&&next[0]>fit.root[2],'original wide Energy Shield controls flank the native viewport');
+  console.log('PASS: actual '+width+'px Energy Shield gallery keeps both native controls inside the clipping frame');
+}
+
 async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setMedia,visit,viewport},{family,marker}){
   const rootSelector='[data-showcase-family="'+family+'"] [data-arise-'+marker+'-carousel-root]';
   const navAttr='data-arise-'+marker+'-carousel-nav';
@@ -395,6 +430,7 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
     await waitAt({...shared,index:1});
     if(marker==='energy'){
       const previous=rootSelector+' ['+navAttr+'="previous"]',next=rootSelector+' ['+navAttr+'="next"]';
+      await assertEnergyShieldGalleryNavFit(evaluate,rootSelector,1440);
       await energyKeyboardFocus({send,evaluate,settle},next,previous,true);
       await assertEnergyShieldPointedOutline({send,evaluate,settle,selector:previous,focused:true});
     }
@@ -411,6 +447,7 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
       });
     })()`),[['BUTTON','static',true],['BUTTON','static',true]],'narrow '+family+' gallery keeps both real controls in preview flow');
     if(marker==='energy'){
+      await assertEnergyShieldGalleryNavFit(evaluate,rootSelector,320);
       const selector=rootSelector+' ['+navAttr+'="previous"]';
       const focused=await evaluate('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');return document.activeElement===b&&b.matches(":focus-visible");})()');
       await assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused});

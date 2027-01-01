@@ -18,7 +18,9 @@ export function CarouselShowcase() {
       renderComponent={({ version, variant, effects }) => {
         const usesNativeControls = version === 'default' || version === 'angular-corner' || version === 'pill' || version === 'tactical-hud' || version === 'compact' || version === 'data-panel' || version === 'energy-shield';
         return <Carousel version={version} variant={variant} effects={effects}
-          className={usesNativeControls ? 'w-full max-w-xs sm:w-[calc(100%_-_6rem)]' : 'w-full max-w-xs'}>
+          className={usesNativeControls
+            ? `w-full max-w-xs sm:w-[calc(100%_-_6rem)]${version === 'energy-shield' ? ' sm:mx-auto' : ''}`
+            : 'w-full max-w-xs'}>
           <CarouselContent>
             {Array.from({ length: 3 }).map((_, index) => (
               <CarouselItem key={index}>
