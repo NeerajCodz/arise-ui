@@ -105,6 +105,45 @@ test('legacy single-colon caller after selectors retain their native pseudo', as
   assert.ok(rules.some(rule => /background-color:var\(--color-red-500\)/.test(rule)), 'native caller pseudo paint compiles');
 });
 
+test('Default Popover distinguishes host after from descendant paint and selector text', async () => {
+  const ancestor = "[.popover-caller-scope_&:after]:content-['ancestor-ink']";
+  const nestedAncestor = '[[data-popover-zone]_&::after]:bg-red-500';
+  const escaped = String.raw`[.caller\_scope_&.item\_alpha:after]:content-['escaped-ink']`;
+  const stacked = "[.popover-caller-scope_&]:after:content-['stacked-ink']";
+  const child = "[&_.child:after]:content-['child-ink']";
+  const hostSelectors = [
+    ancestor, nestedAncestor, escaped, stacked,
+    "[:where(&):after]:content-['caller']",
+    "[&[title=':after']::after]:bg-red-500",
+    "[&_.child:after,&:focus:after]:bg-red-500",
+  ];
+  const nonHostSelectors = [
+    child, "[&>.child::after]:content-['child']", "[&+svg:after]:content-['sibling']",
+    "[&_span]:after:content-['child']", "[&_span]:[&::after]:content-['child']",
+    "*:after:content-['child']", "**:after:content-['child']",
+    "[&[title='after:']]:ring-1", String.raw`[&.x\:after]:ring-1`,
+    "[&:has(.child:after)]:ring-1",
+  ];
+  const entities: Partial<Record<string, string>> = { '&gt;': '>', '&lt;': '<', '&quot;': '"', '&#x27;': "'", '&amp;': '&' };
+  for (const className of [...hostSelectors, ...nonHostSelectors]) {
+    const dialog = host(html({ className }));
+    assert.match(dialog, /^<div /);
+    assert.equal(attr(dialog, marker), hostSelectors.includes(className) ? null : 'on', className);
+    const classes = (attr(dialog, 'class') ?? '').replace(/&(gt|lt|quot|#x27|amp);/g, entity => entities[entity] ?? entity);
+    assert.ok(classes.includes(className), 'unchanged caller class: ' + className);
+  }
+  const build = await compile('@import "tailwindcss";', {
+    base: fileURLToPath(new URL('../../../', import.meta.url)),
+    onDependency: () => undefined,
+  });
+  const result = optimize(build.build([ancestor, nestedAncestor, escaped, stacked, child]), { minify: true }).code;
+  const rules = result.match(/[^{}]+:after\{[^{}]+\}/g) ?? [];
+  for (const text of ['ancestor-ink', 'escaped-ink', 'stacked-ink', 'child-ink']) {
+    assert.ok(rules.some(rule => rule.includes('content:var(--tw-content)') && rule.includes('--tw-content:"' + text + '"')), text);
+  }
+  assert.ok(rules.some(rule => /background-color:var\(--color-red-500\)/.test(rule)));
+});
+
 test('compiled Default Popover entry keeps one transparent pseudo across Effects/media and changes only its transition', async () => {
   const cssRoot = new URL('../../../src/index.css', import.meta.url);
   const build = await compile(readFileSync(cssRoot, 'utf8'), {
