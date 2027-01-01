@@ -101,6 +101,46 @@ test('caller before utilities keep the old bevel and native focus without borrow
   assert.match(css,/outline:\s*2px solid highlight/i,'the native forced outline remains compiled');
 });
 
+test('Honey actions distinguish caller host before from descendant paint and selector text',async()=>{
+  const ancestor="[.caller-scope_&:before]:content-['ancestor-ink']";
+  const nestedAncestor="[[data-zone]_&::before]:[background-color:red]";
+  const subjectAttribute="[&[data-zone]::before]:content-['subject-ink']";
+  const filteredSubject="[&:not([data-quiet])::before]:content-['filtered-ink']";
+  const escaped=String.raw`[.caller\_scope_&.item\_alpha:before]:content-['escaped-ink']`;
+  const child="[&_.child:before]:content-['child-ink']";
+  const owned=[
+    ancestor,nestedAncestor,subjectAttribute,filteredSubject,escaped,
+    "[.caller-scope_&]:before:content-['stacked-ink']",
+    "[:where(&)::before]:content-['caller-ink']",
+    "[&_.child:before,&:focus:before]:[background-color:red]",
+  ];
+  const unowned=[
+    child,"[&>.child::before]:content-['child-ink']","[&+svg:before]:content-['peer-ink']",
+    "[&_span]:before:content-['child-ink']","*:before:content-['child-ink']",
+    "[&[title='before:']]:[color:red]",String.raw`[&.x\:before]:[color:red]`,
+    "[&:has(.child:before)]:[color:red]","[.caller-scope_&::after]:content-['after-ink']",
+  ];
+  const classes=[...owned,...unowned];
+  const markup=await render(<>{classes.map((className,index)=>
+    <PublicMenu.Item key={index} id={'scope-'+index} className={className}>Native action</PublicMenu.Item>)}</>,true);
+  for(const [index,className] of classes.entries()){
+    const host=byId(markup,'scope-'+index);
+    assert.match(host,/^<div role="menuitem"/);
+    assert.match(host,/data-radix-collection-item/);
+    assert.equal(host.includes(marker),!owned.includes(className),className);
+    if(owned.includes(className)){
+      assert.ok(host.includes('[clip-path:polygon(2%_0,100%_0,100%_100%,0_100%,0_20%)]'),className);
+      assert.ok(host.includes('forced-colors:focus:[outline:2px_solid_Highlight]'),className);
+    }
+  }
+  const compiler=await compile('@import "tailwindcss";',{base:process.cwd(),onDependency(){}});
+  const css=compiler.build([ancestor,nestedAncestor,subjectAttribute,filteredSubject,escaped,child]);
+  for(const selector of ['.caller-scope &:before','[data-zone] &::before','&[data-zone]::before',
+    '&:not([data-quiet])::before','.caller_scope &.item_alpha:before','& .child:before']){
+    assert.ok(css.includes(selector+' {'),'real locked compiler retained selector '+selector);
+  }
+});
+
 test('locked CSS preserves the 2%/20% polygon and paints the existing host focus edge without filling it',async()=>{
   const html=await render(<HoneyItem id="css">Open dossier</HoneyItem>,false);
   const classes=byId(html,'css').match(/class="([^"]+)"/)?.[1].split(/\s+/)??[];
