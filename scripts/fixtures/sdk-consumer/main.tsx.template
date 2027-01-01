@@ -14,13 +14,41 @@ import {
   Typography, UIProvider, VersionColorProvider, getTypographySourceParts, useColors, useTheme, useVersion, Textarea, Carousel,
   Toolbar, ToolbarButton, ToolbarGroup, ToolbarInput, ToolbarLink, ToolbarSeparator,
   Accordion,
-  Skeleton,
+  Skeleton, DropdownMenu,
 } from '@arise-ui/sdk-preview';
 import '@arise-ui/sdk-preview/styles.css';
 
 const ForwardedButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
   (props, ref) => <button ref={ref} {...props} />,
 );
+
+function HoneyDropdownActionCanary() {
+  const bind = (node: HTMLDivElement | null) => { if(node) node.dataset.honeyActionRef=node.tagName; };
+  // Exact Honey source tokens used by the real installed private CSS; the
+  // native Radix content portals outside this fixture's layout container.
+  const palette = {
+    '--hc-accent-bright':'#ffd040','--hc-hex-hover':'rgba(255, 160, 40, 0.15)',
+    '--hc-surface':'#1e293b','--hc-border':'#475569','--hc-text':'#e2e8f0',
+    width:'min(264px, calc(100vw - 88px))',
+  } as CSSProperties;
+  return <section aria-label="Honey Dropdown native action frame">
+    <button type="button">Before Honey actions</button>
+    <DropdownMenu version="honey-comb" effects="off" modal={false}>
+      <DropdownMenu.Trigger id="consumer-honey-action-trigger">Open Honey actions</DropdownMenu.Trigger>
+      <DropdownMenu.Content collisionPadding={12} style={palette}>
+        <DropdownMenu.Item id="consumer-honey-action-first" ref={bind}>Open dossier</DropdownMenu.Item>
+        <DropdownMenu.Item id="consumer-honey-action-blocked" disabled>Unavailable</DropdownMenu.Item>
+        <DropdownMenu.Item id="consumer-honey-action-next" ref={bind} asChild>
+          <a href="#honey-action-reference" style={{clipPath:'none'}}>Caller link</a>
+        </DropdownMenu.Item>
+        <DropdownMenu.Item id="consumer-honey-action-caller-before" ref={bind} className="before:content-['+'] before:absolute before:right-2 before:top-1 before:bg-red-500">
+          Caller decoration
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu>
+    <p id="honey-action-reference">Honey action reference</p>
+  </section>;
+}
 
 function SkeletonMotionOwnershipCanary() {
   const [animated, setAnimated] = useState(true);
@@ -1040,6 +1068,7 @@ function Consumer() {
     <div id="spinner"><Spinner version="default" label="Consumer loading" /></div>
     <div id="spinner-static"><Spinner version="default" animated={false} label="Consumer loading (static)" /></div>
     <SkeletonMotionOwnershipCanary/>
+    <HoneyDropdownActionCanary/>
 
     <section id="consumer-command">
       <Command label="Choose command">
