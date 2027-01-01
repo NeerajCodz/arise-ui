@@ -27,7 +27,44 @@ export function assertRelayReceipt(state, expected) {
     'actual vendor rail spans the selected tab, not merely the focused tab');
 }
 
-export function assertRelayPaint(receipt) {
+// Forced native inset focus is painted over its actual separately resolved
+// Highlight border at the first legal pixel depth, then over measured Canvas.
+function forcedRelayFocusPositions(receipt,details,rgba,source,matches) {
+  const {before,focusPeer,focusStrip,railPeer}=receipt;
+  assert.ok(details?.beforeCSS&&details.afterCSS&&details.beforeSystem&&details.afterSystem&&details.coordinates,
+    'forced Relay paint requires original native CSSOM, role and pixel coordinates');
+  const css=details.beforeCSS,system=details.beforeSystem;
+  assert.deepEqual(details.afterCSS,css,'native CSSOM stays unchanged during original capture');
+  assert.deepEqual(details.afterSystem,system,'independently resolved system colors stay unchanged during original capture');
+  assert.ok(typeof system.highlight==='string'&&typeof system.canvas==='string'&&rgba(system.ink)&&system.ink[3]>0
+    &&rgba(system.canvasInk)&&system.canvasInk[3]===255,'actual system Highlight and opaque Canvas are resolved');
+  assert.deepEqual(system.ink,before.systemInk,'actual independent Highlight includes native alpha');
+  assert.deepEqual(focusPeer,system.canvasInk,'actual measured quiet focus backing equals independently resolved Canvas');
+  assert.deepEqual(railPeer,system.canvasInk,'actual measured quiet rail backing equals independently resolved Canvas');
+  assert.deepEqual([css.focus?.background,css.focus?.borderTop,css.focus?.outline,css.focus?.forcedColorAdjust,css.focus?.opacity],
+    [system.canvas,['1px','solid',system.highlight],['2px','solid','-2px',system.highlight],'auto','1'],
+    'actual focused native border and outline have independent Highlight role above Canvas');
+  assert.deepEqual([css.rail?.background,css.rail?.forcedColorAdjust,css.rail?.opacity],
+    [system.highlight,'none','1'],'actual selected native rail has independent Highlight role');
+  const [l,t,r,b]=before.box,[il,it,ir,ib]=before.rail,[width,height,dpr]=before.viewport;
+  assert.ok([l,t,r,b,il,it,ir,ib].every(Number.isFinite)&&r-l>=44&&b-t>=44&&dpr===1,
+    'original native focus box provides legal DPR-one depth samples');
+  const x=Math.floor((l+r)/2),y=Math.floor(t),rx=Math.floor((il+ir)/2);
+  const coords={focusPeer:[x,y+5],focusStrip:[0,1,2,3,4].map(i=>[x,y-1+i]),
+    railPeer:[rx,Math.floor(it)-4],railPixel:[rx,Math.floor((it+ib)/2)]};
+  assert.deepEqual(details.coordinates,coords,'original PNG coordinates derive from native focus and selected rail geometry');
+  assert.ok([coords.focusPeer,...coords.focusStrip,coords.railPeer,coords.railPixel].every(([a,c])=>a>=0&&c>=0&&a<width&&c<height)
+    &&x+.5>=l&&x+.5<r,'all actual legal pixel centers lie within viewport and native focus width');
+  const legal=coords.focusStrip.map((point,index)=>({index,depth:point[1]+.5-t}))
+    .filter(({depth})=>depth>=0&&depth<2);
+  assert.equal(legal.length,2,'exactly two geometry-defined physical focus pixels');
+  assert.ok(legal[0].depth<1&&legal[1].depth>=1,'one legal native border depth and one legal interior depth');
+  const borderBacking=source(system.ink,focusPeer);
+  return legal.filter(({index,depth})=>matches(focusStrip[index],depth<1?source(system.ink,borderBacking):borderBacking))
+    .map(({index})=>index);
+}
+
+export function assertRelayPaint(receipt, details) {
   const {before,after,focusPeer,focusStrip,railPeer,railPixel}=receipt;
   assert.deepEqual(after,before,'native focus, selection and geometry stay unchanged during capture');
   assert.ok(before.same&&before.focus==='locked'&&['core','log'].includes(before.selected),'original focused locked and actual selected native tabs');
@@ -45,7 +82,8 @@ export function assertRelayPaint(receipt) {
   assert.ok(rgba(focusPeer)&&focusPeer[3]===255&&focusStrip.length===5&&focusStrip.every(p=>rgba(p)&&p[3]===255)
     &&rgba(railPeer)&&railPeer[3]===255&&rgba(railPixel)&&railPixel[3]===255,'all actual screenshot pixels have opaque backing');
   const expected=source(before.focusInk,focusPeer);
-  const positions=focusStrip.map((p,i)=>matches(p,expected)?i:-1).filter(i=>i>=0);
+  const positions=before.forced?forcedRelayFocusPositions(receipt,details,rgba,source,matches):
+    focusStrip.map((p,i)=>matches(p,expected)?i:-1).filter(i=>i>=0);
   assert.equal(positions.length,2,'exact two-pixel native focused outline');
   assert.equal(positions[1]-positions[0],1,'continuous native focus strip');
   for(const [i,pixel] of focusStrip.entries())if(!positions.includes(i))assert.deepEqual(pixel,focusPeer,'quiet backing surrounding focused locked tab');
@@ -59,18 +97,24 @@ export function assertRelayPaint(receipt) {
 
 // Failure-only receipt around the original physical oracle; never changes acceptance.
 export function assertRelayPaintWithDiagnostic(receipt, details, report=message=>console.error(message)) {
-  try { return assertRelayPaint(receipt); }
+  try { return assertRelayPaint(receipt,details); }
   catch(error) {
     if(receipt.before?.forced===true) {
       try {
         const {before,after,focusPeer,focusStrip,railPeer,railPixel}=receipt;
         const expectedFocus=before.focusInk.slice(0,3).map((c,i)=>Math.round((c*before.focusInk[3]+focusPeer[i]*(255-before.focusInk[3]))/255));
         const focusMatches=focusStrip.map(pixel=>pixel.slice(0,3).every((value,i)=>Math.abs(value-expectedFocus[i])<=3));
+        const expectedBorderFocus=before.focusInk.slice(0,3).map((c,i)=>Math.round((c*before.focusInk[3]+expectedFocus[i]*(255-before.focusInk[3]))/255));
+        const focusDepths=details.coordinates.focusStrip.map(([,y])=>y+.5-before.box[1]);
+        const depthMatches=focusStrip.map((pixel,i)=>{
+          const depth=focusDepths[i],prediction=depth<1?expectedBorderFocus:expectedFocus;
+          return depth>=0&&depth<2&&pixel.slice(0,3).every((value,j)=>Math.abs(value-prediction[j])<=3);
+        });
         report('Relay forced native paint failure '+JSON.stringify({
           assertion:{name:error.name,message:error.message,actual:error.actual,expected:error.expected},
           coordinates:details.coordinates,before,after,beforeCSS:details.beforeCSS,afterCSS:details.afterCSS,
           beforeSystem:details.beforeSystem,afterSystem:details.afterSystem,
-          focusPeer,focusStrip,railPeer,railPixel,expectedFocus,focusMatches,
+          focusPeer,focusStrip,railPeer,railPixel,expectedFocus,focusMatches,expectedBorderFocus,focusDepths,depthMatches,
         }),error);
       } catch { /* Diagnostic faults must not replace the original strict assertion. */ }
     }

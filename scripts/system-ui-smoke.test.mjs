@@ -1198,16 +1198,22 @@ test('Relay Channels receipts distinguish manual focus from selection and prove 
   const white=[255,255,255,255],ink=[5,0,72,204],paint=[55,51,109,255];
   const before={same:true,forced:true,focus:'locked',selected:'core',box:[100,100,176,144],rail:[20,141,96,144],
     viewport:[320,900,1],focusState:['locked',true,'solid','2px','-2px'],railState:[true,false],focusInk:ink,railInk:ink,systemInk:ink};
-  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,paint,paint,white,white],
+  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,[15,10,79,255],paint,white,white],
     railPeer:white,railPixel:paint};
-  assert.ok(assertRelayPaint(receipt).focus>=3);
+  const paintCSS={focus:{background:'rgb(255, 255, 255)',borderTop:['1px','solid','rgba(5, 0, 73, 0.8)'],
+    outline:['2px','solid','-2px','rgba(5, 0, 73, 0.8)'],forcedColorAdjust:'auto',opacity:'1'},
+    rail:{background:'rgba(5, 0, 73, 0.8)',forcedColorAdjust:'none',opacity:'1'}};
+  const system={highlight:'rgba(5, 0, 73, 0.8)',ink,text:'rgb(0, 0, 0)',canvas:'rgb(255, 255, 255)',canvasInk:white,textInk:[0,0,0,255]};
+  const detail={coordinates:{focusPeer:[138,105],focusStrip:[99,100,101,102,103].map(y=>[138,y]),railPeer:[58,137],railPixel:[58,142]},
+    beforeCSS:paintCSS,afterCSS:structuredClone(paintCSS),beforeSystem:system,afterSystem:structuredClone(system)};
+  assert.ok(assertRelayPaint(receipt,detail).focus>=3);
   for(const mutate of [
     r=>{r.after.box[0]+=1;},r=>{r.before.same=r.after.same=false;},
     r=>{r.before.focusState[1]=r.after.focusState[1]=false;},r=>{r.before.railState[1]=r.after.railState[1]=true;},
     r=>{r.before.focusInk=r.after.focusInk=[0,0,0,255];},
     r=>{r.focusStrip[1]=white;},r=>{r.focusStrip[3]=paint;},r=>{r.focusStrip[2]=white;r.focusStrip[3]=paint;},
     r=>{r.focusStrip[0]=[248,255,255,255];},r=>{r.railPixel=white;},r=>{r.railPeer=[255,255,255,0];},
-  ]) {const wrong=structuredClone(receipt);mutate(wrong);assert.throws(()=>assertRelayPaint(wrong),{code:'ERR_ASSERTION'});}
+  ]) {const wrong=structuredClone(receipt);mutate(wrong);assert.throws(()=>assertRelayPaint(wrong,detail),{code:'ERR_ASSERTION'});}
 });
 
 test('Relay forced paint failure reports the original captured pixels without replacing strict acceptance', async () => {
@@ -1215,10 +1221,11 @@ test('Relay forced paint failure reports the original captured pixels without re
   const white=[255,255,255,255],ink=[5,0,72,204],paint=[55,51,109,255];
   const before={same:true,forced:true,focus:'locked',selected:'core',box:[100,100,176,144],rail:[20,141,96,144],
     viewport:[320,900,1],focusState:['locked',true,'solid','2px','-2px'],railState:[true,false],focusInk:ink,railInk:ink,systemInk:ink};
-  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,paint,paint,white,white],
+  const receipt={before,after:structuredClone(before),focusPeer:white,focusStrip:[white,[15,10,79,255],paint,white,white],
     railPeer:white,railPixel:paint};
-  const paintCSS={focus:{background:'rgb(255, 255, 255)',borderTop:['1px','solid','rgb(0, 0, 0)'],
-    outline:['2px','solid','-2px','rgba(5, 0, 73, 0.8)'],forcedColorAdjust:'auto',opacity:'1'}};
+  const paintCSS={focus:{background:'rgb(255, 255, 255)',borderTop:['1px','solid','rgba(5, 0, 73, 0.8)'],
+    outline:['2px','solid','-2px','rgba(5, 0, 73, 0.8)'],forcedColorAdjust:'auto',opacity:'1'},
+    rail:{background:'rgba(5, 0, 73, 0.8)',forcedColorAdjust:'none',opacity:'1'}};
   const system={highlight:'rgba(5, 0, 73, 0.8)',ink,text:'rgb(0, 0, 0)',canvas:'rgb(255, 255, 255)',canvasInk:white,textInk:[0,0,0,255]};
   const detail={coordinates:{focusPeer:[138,105],focusStrip:[99,100,101,102,103].map(y=>[138,y]),railPeer:[58,137],railPixel:[58,142]},
     beforeCSS:paintCSS,afterCSS:structuredClone(paintCSS),beforeSystem:system,afterSystem:structuredClone(system)};
@@ -1236,14 +1243,67 @@ test('Relay forced paint failure reports the original captured pixels without re
     [bad.focusPeer,bad.focusStrip,bad.railPeer,bad.railPixel]);
   assert.deepEqual([observed.beforeCSS,observed.afterCSS,observed.beforeSystem,observed.afterSystem],
     [detail.beforeCSS,detail.afterCSS,detail.beforeSystem,detail.afterSystem]);
-  assert.deepEqual(observed.expectedFocus,[55,51,109]);assert.deepEqual(observed.focusMatches,[false,true,false,false,false]);
+  assert.deepEqual(observed.expectedFocus,[55,51,109]);assert.deepEqual(observed.focusMatches,[false,false,false,false,false]);
+  assert.deepEqual(observed.depthMatches,[false,true,false,false,false]);
+  assert.deepEqual(observed.expectedBorderFocus,[15,10,79]);
   const ordinary=structuredClone(bad);ordinary.before.forced=ordinary.after.forced=false;
   let reports=0;
   assert.throws(()=>assertRelayPaintWithDiagnostic(ordinary,detail,()=>{reports++;}),{code:'ERR_ASSERTION'});
   assert.equal(reports,0,'ordinary failure remains strict without forced-paint diagnostics');
-  const cyclic={};cyclic.self=cyclic;
-  assert.throws(()=>assertRelayPaintWithDiagnostic(bad,{...detail,beforeCSS:cyclic},()=>{reports++;}),/exact two-pixel native focused outline/);
+  const cyclic={...detail.beforeCSS};cyclic.self=cyclic;
+  assert.throws(()=>assertRelayPaintWithDiagnostic(bad,{...detail,beforeCSS:cyclic,afterCSS:cyclic},()=>{reports++;}),/exact two-pixel native focused outline/);
   assert.equal(reports,0,'unserializable diagnostic cannot replace strict failure');
+});
+
+test('Relay forced actual border and interior depths prove both composited physical focus pixels', async () => {
+  const { assertRelayPaint } = await import('./relay-channels-browser.mjs');
+  // Recorded original PNG samples, native role and CSSOM from ordinary PR run 53093028180.
+  const captured={"coordinates":{"focusPeer":[152,618],"focusStrip":[[152,612],[152,613],[152,614],[152,615],[152,616]],"railPeer":[229,664],"railPixel":[229,670]},"before":{"same":true,"forced":true,"focus":"locked","selected":"log","box":[116,613.59375,189,671.59375],"rail":[193,668.59375,266,671.59375],"viewport":[320,900,1],"focusState":["locked",true,"solid","2px","-2px"],"railState":[true,false],"focusInk":[5,0,72,204],"railInk":[5,0,72,204],"systemInk":[5,0,72,204]},"after":{"same":true,"forced":true,"focus":"locked","selected":"log","box":[116,613.59375,189,671.59375],"rail":[193,668.59375,266,671.59375],"viewport":[320,900,1],"focusState":["locked",true,"solid","2px","-2px"],"railState":[true,false],"focusInk":[5,0,72,204],"railInk":[5,0,72,204],"systemInk":[5,0,72,204]},"beforeCSS":{"focus":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["2px","solid","-2px","rgba(5, 0, 73, 0.8)"],"forcedColorAdjust":"auto","opacity":"1"},"rail":{"background":"rgba(5, 0, 73, 0.8)","borderTop":["0px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"none","opacity":"1"},"selected":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"},"list":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"}},"afterCSS":{"focus":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["2px","solid","-2px","rgba(5, 0, 73, 0.8)"],"forcedColorAdjust":"auto","opacity":"1"},"rail":{"background":"rgba(5, 0, 73, 0.8)","borderTop":["0px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"none","opacity":"1"},"selected":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgba(5, 0, 73, 0.8)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"},"list":{"background":"rgb(255, 255, 255)","borderTop":["1px","solid","rgb(0, 0, 0)"],"outline":["3px","none","0px","rgb(0, 0, 0)"],"forcedColorAdjust":"auto","opacity":"1"}},"beforeSystem":{"highlight":"rgba(5, 0, 73, 0.8)","text":"rgb(0, 0, 0)","ink":[5,0,72,204],"canvas":"rgb(255, 255, 255)","canvasInk":[255,255,255,255],"textInk":[0,0,0,255]},"afterSystem":{"highlight":"rgba(5, 0, 73, 0.8)","text":"rgb(0, 0, 0)","ink":[5,0,72,204],"canvas":"rgb(255, 255, 255)","canvasInk":[255,255,255,255],"textInk":[0,0,0,255]},"focusPeer":[255,255,255,255],"focusStrip":[[255,255,255,255],[255,255,255,255],[15,10,80,255],[55,51,109,255],[255,255,255,255]],"railPeer":[255,255,255,255],"railPixel":[55,51,109,255]};
+  const {before,after,focusPeer,focusStrip,railPeer,railPixel,coordinates,beforeCSS,afterCSS,beforeSystem,afterSystem}=captured;
+  const receipt={before,after,focusPeer,focusStrip,railPeer,railPixel};
+  const detail={coordinates,beforeCSS,afterCSS,beforeSystem,afterSystem};
+  const actual=assertRelayPaint(receipt,detail);
+  assert.ok(Math.abs(actual.focus-11.309774587047812)<1e-9&&Math.abs(actual.rail-11.309774587047812)<1e-9);
+  assert.throws(()=>assertRelayPaint(receipt),/forced Relay paint requires/);
+  for(const mutate of [
+    (r,d)=>{d.afterCSS.focus.opacity='0.9';},
+    (r,d)=>{d.afterSystem.highlight='rgba(1, 1, 1, 0.8)';},
+    (r,d)=>{d.beforeCSS.focus.borderTop[0]=d.afterCSS.focus.borderTop[0]='2px';},
+    (r,d)=>{d.beforeCSS.focus.borderTop[1]=d.afterCSS.focus.borderTop[1]='dotted';},
+    (r,d)=>{d.beforeCSS.focus.borderTop[2]=d.afterCSS.focus.borderTop[2]=d.beforeSystem.text;},
+    (r,d)=>{d.beforeCSS.focus.outline[3]=d.afterCSS.focus.outline[3]=d.beforeSystem.text;},
+    (r,d)=>{d.beforeCSS.focus.background=d.afterCSS.focus.background=d.beforeSystem.text;},
+    (r,d)=>{d.beforeCSS.focus.forcedColorAdjust=d.afterCSS.focus.forcedColorAdjust='none';},
+    (r,d)=>{d.beforeCSS.rail.background=d.afterCSS.rail.background=d.beforeSystem.canvas;},
+    (r,d)=>{d.beforeSystem.ink[3]=d.afterSystem.ink[3]=255;},
+    (r,d)=>{d.coordinates.focusStrip[2][1]--;},
+    (r,d)=>{d.coordinates.railPixel[0]++;},
+    (r,d)=>{r.before.box[1]=r.after.box[1]=r.before.box[1]+1;},
+    (r,d)=>{r.before.viewport[2]=r.after.viewport[2]=2;},
+    r=>{r.focusStrip[2]=r.focusStrip[3];},
+    r=>{r.focusStrip[3]=r.focusPeer;},
+    r=>{r.focusStrip[0]=r.focusStrip[2];},
+    r=>{r.focusStrip[1]=[254,255,255,255];},
+    r=>{r.focusPeer=[254,255,255,255];},
+    r=>{r.railPeer=[254,255,255,255];},
+    r=>{r.railPixel=r.railPeer;},
+    r=>{r.focusStrip[2][3]=254;},
+    (r,d)=>{r.before.same=r.after.same=false;},
+  ]) {const wrong=structuredClone({receipt,detail});mutate(wrong.receipt,wrong.detail);
+    assert.throws(()=>assertRelayPaint(wrong.receipt,wrong.detail),{code:'ERR_ASSERTION'});}
+  const weak=structuredClone({receipt,detail}),light=[240,240,240,204],lightCSS='rgba(240, 240, 240, 0.8)';
+  for(const s of [weak.receipt.before,weak.receipt.after])s.focusInk=s.railInk=s.systemInk=light;
+  for(const s of [weak.detail.beforeSystem,weak.detail.afterSystem]){s.highlight=lightCSS;s.ink=light;}
+  for(const s of [weak.detail.beforeCSS,weak.detail.afterCSS]){
+    s.focus.borderTop[2]=s.focus.outline[3]=s.rail.background=lightCSS;
+  }
+  weak.receipt.focusStrip[2]=[241,241,241,255];weak.receipt.focusStrip[3]=weak.receipt.railPixel=[243,243,243,255];
+  assert.throws(()=>assertRelayPaint(weak.receipt,weak.detail),/actual focus paint contrasts/);
+  const ordinary=structuredClone(receipt),opaque=[0,0,0,255];
+  ordinary.before.forced=ordinary.after.forced=false;
+  ordinary.before.focusInk=ordinary.after.focusInk=ordinary.before.railInk=ordinary.after.railInk=opaque;
+  ordinary.focusStrip[2]=ordinary.focusStrip[3]=ordinary.railPixel=opaque;
+  assert.deepEqual(assertRelayPaint(ordinary),{focus:21,rail:21},'ordinary opaque path retains original proof');
 });
 
 test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () => {
