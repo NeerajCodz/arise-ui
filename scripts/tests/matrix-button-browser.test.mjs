@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { assertMatrixButtonPaint, assertMatrixLatticePixels, rememberMatrixNativeButton } from '../matrix-button-browser.mjs';
+import { assertMatrixButtonPaint, assertMatrixLatticePixels, rememberMatrixNativeButton, withMatrixCleanup } from '../matrix-button-browser.mjs';
 
 const expected={width:320,forced:false,reduced:false,enabled:false,focused:true,hover:false};
 const ring=[148,163,184,255],fill=[30,41,59,255],ink=[226,232,240,255];
@@ -59,4 +59,37 @@ test('Matrix sweep keeps the live native host without serializing a DOM node thr
   assert.throws(()=>JSON.stringify(host),/circular structure/);
   assert.equal(await rememberMatrixNativeButton(api,selector),undefined);
   assert.equal(context.window.__ariseMatrixNativeButton,host);
+});
+
+test('Matrix strict packed failure survives secondary cleanup and diagnostic failures',async()=>{
+  const original=new Error('original strict native Matrix failure');
+  const cleanup=new TypeError("Cannot read properties of null (reading 'getAttribute')");
+  const events=[];
+  await assert.rejects(withMatrixCleanup(async()=>{events.push('run');throw original;},
+    async()=>{events.push('cleanup');throw cleanup;},
+    async(phase,error)=>{events.push([phase,error]);throw new Error('diagnostic unavailable');}),
+    error=>error===original);
+  assert.deepEqual(events,['run',['primary',original],'cleanup',['cleanup',cleanup]]);
+});
+
+test('Matrix cleanup-only failure remains strict and successful cleanup has no diagnostics',async()=>{
+  const cleanup=new Error('native Matrix cleanup failed');
+  const events=[];
+  await assert.rejects(withMatrixCleanup(async()=>{events.push('run');return 'ok';},
+    async()=>{events.push('cleanup');throw cleanup;},async(phase,error)=>events.push([phase,error])),
+    error=>error===cleanup);
+  assert.deepEqual(events,['run','cleanup',['cleanup',cleanup]]);
+  events.length=0;
+  assert.equal(await withMatrixCleanup(async()=>{events.push('run');return 'ok';},
+    async()=>{events.push('cleanup');},async()=>events.push('diagnostic')),'ok');
+  assert.deepEqual(events,['run','cleanup']);
+});
+
+test('Matrix strict primary failure with healthy cleanup still rejects exact original',async()=>{
+  const original=new Error('native Matrix original');
+  const events=[];
+  await assert.rejects(withMatrixCleanup(async()=>{events.push('run');throw original;},
+    async()=>{events.push('cleanup');},async(phase,error)=>events.push([phase,error])),
+    error=>error===original);
+  assert.deepEqual(events,['run',['primary',original],'cleanup']);
 });

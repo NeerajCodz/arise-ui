@@ -159,23 +159,48 @@ async function verifyWidths(api,selector,before) {
 export function rememberMatrixNativeButton(api,selector) {
   return api.evaluate('void(window.__ariseMatrixNativeButton=document.querySelector('+JSON.stringify(selector)+'))');
 }
+// A cleanup error must remain a real failure, but must not replace an earlier
+// strict browser failure. Diagnostic faults must not change either verdict.
+export async function withMatrixCleanup(run,cleanup,report) {
+  let failed=false;
+  const record=async(phase,error)=>{try{await report(phase,error);}catch{}};
+  try{return await run();}
+  catch(error){failed=true;await record('primary',error);throw error;}
+  finally{
+    try{await cleanup();}
+    catch(error){await record('cleanup',error);if(!failed)throw error;}
+  }
+}
+const matrixFailureDiagnostic=(api,owner,selector,stage)=>async(phase,error)=>{
+  let page;
+  try{
+    page=await api.evaluate('({url:location.href,owner:!!document.querySelector('+JSON.stringify(owner)+'),selector:!!document.querySelector('+JSON.stringify(selector)+')})');
+  }catch(probe){page={unavailable:String(probe).slice(0,300)};}
+  console.error('Matrix browser witness '+JSON.stringify({phase,stage:stage(),error:String(error).slice(0,500),page}));
+};
+
 async function verifySweep(api,selector,toggle) {
   await api.viewport(1440);await toggle(true);await scroll(api,selector);await move(api);await blur(api,selector);
   const base={width:1440,enabled:true,focused:false,hover:false,forced:false,reduced:false};
   const before=await settled(api,selector,base);assertMatrixButtonPaint(before,base);
   await rememberMatrixNativeButton(api,selector);
-  try{
+  let stage='sweep hover';
+  await withMatrixCleanup(async()=>{
     await move(api,before.point);
     const on={...base,hover:true};
     assertMatrixButtonPaint(await settled(api,selector,on),on);
+    stage='sweep reduced motion';
     await mode(api,false,true);
     const reduced={...on,reduced:true};
     assertMatrixButtonPaint(await settled(api,selector,reduced),reduced);
+    stage='sweep forced colors';
     await mode(api,true,true);
     const forced={...reduced,forced:true};
     assertMatrixButtonPaint(await settled(api,selector,forced),forced);
+    stage='sweep same native host';
     assert.equal(await api.evaluate('window.__ariseMatrixNativeButton===document.querySelector('+JSON.stringify(selector)+')'),true,'same native Matrix host through media preferences');
-  }finally{await mode(api,false,false);await move(api);await toggle(false);await api.evaluate('delete window.__ariseMatrixNativeButton');}
+  },async()=>{await mode(api,false,false);await move(api);await toggle(false);await api.evaluate('delete window.__ariseMatrixNativeButton');},
+  matrixFailureDiagnostic(api,selector===stock?'#matrix-button-fixture':'[data-showcase-family="matrix-grid"]',selector,()=>stage));
 }
 function selectField(label,value) {
   const fields=[...document.querySelectorAll('.arise-docs-showcase-controls label')].filter(l=>l.textContent.trim()===label);
@@ -208,24 +233,37 @@ export async function assertPackedMatrixButton(api) {
   const old=await api.evaluate('({w:innerWidth,x:scrollX,y:scrollY})');
   const toggle=effectToggle(api,'#matrix-effects');
   const read=id=>api.evaluate('JSON.parse(document.getElementById('+JSON.stringify(id)+').textContent)');
-  try{
+  let stage='packed effects off';
+  await withMatrixCleanup(async()=>{
     await toggle(false);
+    stage='packed physical lattice';
     const lattice=await verifyPackedLatticePixels(api);
+    stage='packed native widths and focus';
     const report=await verifyWidths(api,stock,'#matrix-before');
+    stage='packed sweep';
     await verifySweep(api,stock,toggle);
+    stage='packed narrow native focus';
     await api.viewport(320);await move(api);await scroll(api,stock);
     await focus(api,stock,'#matrix-before');
-    await press(api,'Enter','Enter',13,'\r');await press(api,' ','Space',32,' ');
+    stage='packed trusted Enter';
+    await press(api,'Enter','Enter',13,'\r');
+    stage='packed trusted Space';
+    await press(api,' ','Space',32,' ');
+    stage='packed trusted action receipt';
     await api.poll('native Matrix trusted actions',async()=> (await read('matrix-activations')).length===2,api.health);
     assert.deepEqual(await read('matrix-activations'),[true,true]);
     assert.deepEqual(await read('matrix-submits'),[],'ordinary Matrix native action must not submit');
     assert.equal((await sample(api,stock)).ref,'BUTTON','stock native ref');
+    stage='packed native Slot focus';
     await press(api,'Tab','Tab',9);
     const slot=await api.poll('actual native Matrix form Slot focused',async()=>{const s=await sample(api,'#matrix-slot-submit');return s?.focused?s:null;},api.health);
     assert.deepEqual([slot.tag,slot.type,slot.ref,slot.childRef,slot.lattice,slot.sweep,slot.nativeDecorations],['BUTTON','submit','BUTTON','BUTTON',false,false,0]);
+    stage='packed native Slot Enter';
     await press(api,'Enter','Enter',13,'\r');
+    stage='packed native Slot submit receipt';
     await api.poll('native Matrix form submit',async()=> (await read('matrix-submits')).length===1,api.health);
     assert.deepEqual(await read('matrix-submits'),['ready:true']);
+    stage='packed caller Slot/paint';
     const link=await sample(api,'#matrix-slot-link');
     assert.deepEqual([link.tag,link.type,link.href,link.ref,link.lattice,link.sweep,link.fill,link.ink],
       ['A',null,'#matrix-button-fixture','A',false,false,[221,238,255,255],[17,34,51,255]]);
@@ -236,5 +274,6 @@ export async function assertPackedMatrixButton(api) {
     const disabled=await sample(api,'#matrix-disabled');
     assert.ok(disabled.disabled&&disabled.lattice&&!disabled.sweep);
     console.log('PASS: actual installed Matrix Grid Button square perimeter, keyboard focus, caller Slot/form/refs/paint and bounded sweep 1440/320 forced/reduced '+JSON.stringify({lattice,report}));
-  }finally{await mode(api,false,false);await toggle(false);await api.viewport(old.w);await api.evaluate('window.scrollTo({left:'+old.x+',top:'+old.y+',behavior:"instant"})');await api.settle();}
+  },async()=>{await mode(api,false,false);await toggle(false);await api.viewport(old.w);await api.evaluate('window.scrollTo({left:'+old.x+',top:'+old.y+',behavior:"instant"})');await api.settle();},
+  matrixFailureDiagnostic(api,'#matrix-button-fixture',stock,()=>stage));
 }
