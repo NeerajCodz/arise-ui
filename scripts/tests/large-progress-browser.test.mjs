@@ -85,3 +85,64 @@ test('Large physical midpoint failure reports actual original edge receipt witho
   assert.throws(()=>receiptBrowser.verifyLargeRailPixelsWithReceipt(s,nonEdge,actualPoints,after,options,()=>{calls++;}),/physical range/);
   assert.equal(calls,0);
 });
+
+
+// Failure-only backing investigation; these deterministic simulated captures
+// test transaction integrity, never substitute for actual native browser PNGs.
+test('Large backing probe retains original physical error, exact original A/A-prime, and refuses malformed diagnostics',async()=>{
+  const {s,pixels,options}=fixture(),points=largeRailPoints(s);
+  const hidden={...structuredClone(s),fillVisibility:'hidden',native:['DIV','DIV','progressbar',-1,false,'DIV']};
+  let edgeError,cornerError,otherError;
+  const malformed=structuredClone(pixels);malformed[2][0]=malformed[2].at(-1);
+  try{verifyLargeRailPixels(s,malformed);}catch(error){edgeError=error;}
+  const cornerBad=structuredClone(pixels);cornerBad[5][0]=[148,163,184];
+  try{verifyLargeRailPixels(s,cornerBad);}catch(error){cornerError=error;}
+  const wrongRange=structuredClone(pixels);wrongRange[0][0]=wrongRange[0][1];
+  try{verifyLargeRailPixels(s,wrongRange);}catch(error){otherError=error;}
+  assert.equal(typeof receiptBrowser.rethrowLargeBackingOnFailure,'function');
+  const make=(mode='good',received=malformed)=>{
+    let hiddenNow=false,hideCalls=0,restoreCalls=0,captureCount=0,reads=0,report,failure;
+    const callbacks={
+      state:structuredClone(s),pixels:structuredClone(received),points,originalPng:'A',settings:options,
+      read:async()=>{reads++;const v=structuredClone(hiddenNow?hidden:s);if(mode==='hidden-geometry'&&hiddenNow)v.bounds[2]+=1;
+        if(mode==='restored-identity'&&!hiddenNow&&restoreCalls)v.same=false;return v;},
+      decode:async(data,groups)=>{
+        const values=groups.map((group,index)=>group.map((_point,i)=>index<points.length?structuredClone(received[index][i]):[25,49,59]));
+        if(data==='B'){const backing=values.map(group=>group.map(()=>[25,49,59]));if(mode==='missing-hidden')backing.pop();return backing;}
+        if(mode==='original-mismatch'&&data==='A')values[0][0]=[8,8,8];
+        if(mode==='restored-pixel'&&data==='A-prime')values.at(-1)[0]=[8,8,8];
+        return values;
+      },
+      capture:async()=>{captureCount++;if(mode==='capture-fails'&&hiddenNow)throw Error('capture failure');return hiddenNow?'B':'A-prime';},
+      hide:async()=>{hideCalls++;hiddenNow=true;if(mode==='hide-fails')throw Error('hide failure');},
+      restore:async()=>{restoreCalls++;hiddenNow=false;if(mode==='restore-fails')throw Error('restore failure');},
+      settle:async()=>{},
+    };
+    return {callbacks,report:value=>{report=value;},failure:value=>{failure=value;},status:()=>({hiddenNow,hideCalls,restoreCalls,captureCount,reads,report,failure})};
+  };
+  const good=make();
+  await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(edgeError,good.callbacks,good.report,good.failure),error=>error===edgeError);
+  const receipt=good.status();
+  assert.equal(receipt.hideCalls,1);assert.equal(receipt.restoreCalls,1);assert.equal(receipt.hiddenNow,false);assert.equal(receipt.captureCount,2);
+  assert.ok(receipt.report&&!receipt.failure);
+  assert.deepEqual(receipt.report.original,receipt.report.restored);assert.deepEqual(receipt.report.original.slice(0,points.length),malformed);
+  assert.deepEqual(receipt.report.before,s);assert.deepEqual(receipt.report.after,s);
+  assert.equal(receipt.report.cornerGroups.length,4);assert.equal(receipt.report.cornerGroups[0].length,5);
+  for(const mode of ['hidden-geometry','restored-identity','original-mismatch','restored-pixel','capture-fails','hide-fails','missing-hidden','restore-fails']){
+    const bad=make(mode);
+    await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(edgeError,bad.callbacks,bad.report,bad.failure),error=>error===edgeError);
+    const outcome=bad.status();assert.equal(outcome.hiddenNow,false,mode);assert.ok(!outcome.report&&outcome.failure,mode);
+    if(mode!=='original-mismatch')assert.equal(outcome.restoreCalls,1,mode);
+  }
+  const corner=make('good',cornerBad);
+  await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(cornerError,corner.callbacks,corner.report,corner.failure),error=>error===cornerError);
+  assert.ok(corner.status().report&&!corner.status().failure);
+  assert.deepEqual(corner.status().report.original.slice(0,points.length),cornerBad);
+  const unrelated=make();
+  await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(otherError,unrelated.callbacks,unrelated.report,unrelated.failure),error=>error===otherError);
+  assert.equal(unrelated.status().hideCalls,0);assert.equal(unrelated.status().captureCount,0);assert.ok(!unrelated.status().report);
+  // Even a failed diagnostic output cannot replace the original error.
+  const logger=make();
+  await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(edgeError,logger.callbacks,()=>{throw Error('logger failed');},()=>{throw Error('logger failed again');}),error=>error===edgeError);
+  assert.equal(logger.status().restoreCalls,1);
+});

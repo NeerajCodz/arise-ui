@@ -188,6 +188,82 @@ export function verifyLargeRailPixelsWithReceipt(s,pixels,points,after,settings,
   }
 }
 
+// Diagnostic only. Shadow nothing: compare the exact corner coordinates
+// in the original unmodified PNG, against the same coordinates with only
+// this native rail's paint hidden, then again after exact restoration.
+function largeCornerBackingGroups(s,points) {
+  const directions=[[-1,-1],[1,-1],[1,1],[-1,1]];
+  const groups=points.slice(5).map(([point,exterior],index)=>{
+    const [x,y]=point,[dx,dy]=directions[index];
+    return [point,exterior,[x+dx*2,y],[x,y+dy*2],[x+dx*2,y+dy*2]];
+  });
+  assert.ok(groups.length===4&&groups.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'all predetermined same-coordinate corner backing points in viewport');
+  return groups;
+}
+
+async function collectLargeBackingReceipt({state,pixels,points,originalPng,settings,read,decode,capture,hide,restore,settle}) {
+  const cornerGroups=largeCornerBackingGroups(state,points),groups=[...points,...cornerGroups];
+  const validate=colors=>{
+    assert.ok(Array.isArray(colors)&&colors.length===groups.length&&colors.every((group,i)=>group.length===groups[i].length&&group.every(validRgb)),'complete original RGB backing samples');
+    return colors;
+  };
+  const original=validate(await decode(originalPng,groups));
+  assert.deepEqual(original.slice(0,points.length),pixels,'same original PNG coordinates and RGB');
+  assert.deepEqual(await read(),state,'same original native state immediately before backing probe');
+  let hiddenState,hidden;
+  try {
+    await hide();await settle();
+    hiddenState=await read();
+    const expectedHidden={...state,native:state.native.slice(),fillVisibility:'hidden'};
+    expectedHidden.native[4]=false; // visibility removes paint/hit, never geometry.
+    assert.deepEqual(hiddenState,expectedHidden,'backing-only phase retains original native host/ref/geometry and all non-paint state');
+    hidden=validate(await decode(await capture(),groups));
+    assert.deepEqual(await read(),hiddenState,'same backing-only native state before/after PNG');
+  } finally {
+    await restore();await settle();
+  }
+  const after=await read();
+  assert.deepEqual(after,state,'exact original native state restored after backing probe');
+  const restored=validate(await decode(await capture(),groups));
+  assert.deepEqual(await read(),state,'same restored native state before/after PNG');
+  assert.deepEqual(restored,original,'exact original A/A-prime physical sample restoration');
+  return {settings,before:state,hiddenState,after,points,cornerGroups,original,hidden,restored};
+}
+
+// Never accept a backing-only substitute or replace the original strict
+// physical error, even if the diagnostic cannot acquire or report evidence.
+export async function rethrowLargeBackingOnFailure(error,callbacks,
+  report=value=>console.error('Large same-coordinate backing diagnostic '+JSON.stringify(value)),
+  fail=value=>console.error('Large same-coordinate backing diagnostic unavailable '+JSON.stringify(value))) {
+  if(error?.code==='ERR_ASSERTION'&&/^physical capsule (?:edge [0-3] against actual adjacent backing|clipping corner [0-3] against actual exterior)$/.test(error.message)){
+    try {report(await collectLargeBackingReceipt(callbacks));}
+    catch(probeError){try {fail({error:error.message,diagnostic:String(probeError?.message??probeError)});}catch{}}
+  }
+  throw error;
+}
+
+// A reversible diagnostic lease on the already measured native host. No
+// display, layout, geometry, color or product style changes; restore the
+// exact original inline style attribute even if diagnostic collection fails.
+function setLargeBackingHidden(railSelector,key,hidden) {
+  const record=window[key],rail=record?.rail,fill=record?.fill;
+  if(hidden){
+    if(!(rail instanceof HTMLDivElement)||rail!==document.querySelector(railSelector)||
+      fill!==rail.querySelector(':scope > [data-arise-progress-fill]')||record.backingLease)
+      throw Error('actual original native Large rail unavailable for backing probe');
+    record.backingLease={style:rail.getAttribute('style')};
+    rail.style.setProperty('visibility','hidden','important');
+    if(getComputedStyle(rail).visibility!=='hidden'||getComputedStyle(fill).visibility!=='hidden')
+      throw Error('Large backing-only visibility unavailable');
+  }else{
+    if(!record?.backingLease)return;
+    const style=record.backingLease.style;
+    if(style===null)rail.removeAttribute('style');else rail.setAttribute('style',style);
+    delete record.backingLease;
+    if(rail.getAttribute('style')!==style)throw Error('Large backing inline snapshot not restored');
+  }
+}
+
 async function readPixels(png,width,height,points) {
   const image=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -249,8 +325,17 @@ export async function assertGalleryLargeProgress({send,evaluate,poll,settle,view
     const pixels=await call(readPixels,data,state.width,state.height,points);
     const after=await read();
     assert.deepEqual(after,state,'same native rail state before/after original screenshot');
-    const evidence=verifyLargeRailPixelsWithReceipt(state,pixels,points,after,expected);
-    receipts.push({width,variant,sample,forced,reduced,source:state.fill,track:state.track,...evidence});
+    try {
+      const evidence=verifyLargeRailPixelsWithReceipt(state,pixels,points,after,expected);
+      receipts.push({width,variant,sample,forced,reduced,source:state.fill,track:state.track,...evidence});
+    }catch(error){
+      await rethrowLargeBackingOnFailure(error,{state,pixels,points,originalPng:data,settings:expected,
+        read,settle,decode:(png,groups)=>call(readPixels,png,state.width,state.height,groups),
+        capture:async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data,'actual Large diagnostic PNG');return data;},
+        hide:()=>call(setLargeBackingHidden,railSelector,witness,true),
+        restore:()=>call(setLargeBackingHidden,railSelector,witness,false),
+      });
+    }
   };
   try{
     await viewport(1440);await setMedia(false,false);await scroll();
