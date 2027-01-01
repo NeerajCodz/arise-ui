@@ -500,6 +500,7 @@ async function main() {
     await poll('actual packed SDK initial canaries',async()=>{assertInitialConsumer(await evaluate('('+initialSnapshot.toString()+')()'));return true;},health);
     await assertBrowserFont(evaluate,'#angular-button','mono');
     await assertBrowserFont(evaluate,'#fallback-typography','body');
+    await (await import('./default-tooltip-browser.mjs')).assertPackedDefaultTooltip({send,evaluate,click,poll,health,viewport});
     console.log('PASS: actual default/angular lazy controls, System composition/provider, public control presence and offline font stack');
 
     const { assertPackedSpinnerMotion } = await import('./spinner-motion-browser.mjs');
@@ -969,6 +970,8 @@ async function main() {
     const { assertPackedCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
     await assertPackedCollapsibleMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed native Collapsible one-shot measured entry, focus/media cancellation, immediate close and caller ownership');
+
+    await (await import('./default-popover-entry-browser.mjs')).assertPackedDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,key,health});
 
     const leaseSnapshot=()=>evaluate('('+versionColorLeaseSnapshot.toString()+')()');
     const palette=await poll('actual VersionColor initial host baseline',async()=>{

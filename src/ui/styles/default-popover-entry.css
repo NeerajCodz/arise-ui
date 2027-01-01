@@ -1,0 +1,24 @@
+/* A quiet perimeter settling on first paint, never a host or exit
+ * animation. Keep the transparent pseudo mounted while preferences change. */
+@layer components {
+  :where([data-arise-default-popover-entry])::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--df-accent, #22d3ee);
+    pointer-events: none;
+    opacity: 0;
+    transition: none;
+  }
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    :where([data-arise-default-popover-entry="on"][data-state="open"])::after {
+      transition: opacity 180ms cubic-bezier(.2,.7,.3,1);
+    }
+    @starting-style {
+      :where([data-arise-default-popover-entry="on"][data-state="open"])::after {
+        opacity: .7;
+      }
+    }
+  }
+}

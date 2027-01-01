@@ -15,7 +15,7 @@ import { getLegacyFramePoints } from '../src/pages/legacy-frame-geometry.ts';
 import { assertGalleryRouteMotion, recordRouteMotion } from './gallery-route-motion-browser.mjs';
 import { assertVercelFieldControls } from './vercel-field-controls-browser-contract.mjs';
 import { assertMeterBrowser } from './meter-browser-contract.mjs';
-import { assertShowcasePreviewMotion } from './showcase-preview-motion-browser.mjs';
+import { assertShowcasePreviewMotion, assertUnreservedGalleryPreviewNotice } from './showcase-preview-motion-browser.mjs';
 import { assertHandlerLoadingMotion } from './handler-loading-browser-contract.mjs';
 import { assertCardSequentialTabReceipt, withCardSequentialTab } from './card-keyboard-focus-contract.mjs';
 
@@ -949,7 +949,7 @@ test('Resonance browser receipt rejects duplicate native fields, swapped bounds,
   ]) assert.throws(()=>assertResonanceReceipt(mutant,320,25,70),{code:'ERR_ASSERTION'});
 });
 
-test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 270_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -1419,6 +1419,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     }
     await selectCircuitType('outline');
     console.log('PASS: actual Circuit Card routes with visible pad/leg pixels, intact native border and caller images, trusted child click and forced-colors opt-out');
+    const cardNotice=await assertUnreservedGalleryPreviewNotice({evaluate,send},false);
+    console.log('PASS: Data Panel gallery retains original unreserved normal preference notice',JSON.stringify(cardNotice));
     await (await import('./data-panel-header-browser.mjs')).assertDataPanelHeader({send,evaluate,setMedia,click,poll,viewport,typeField,variantField:'.arise-docs-showcase-controls select:has(option[value="neutral"])',effectsButton});
     await (await import('./tech-panel-lights-browser.mjs')).assertGalleryTechPanelLights({send,evaluate,click,poll,settle,viewport,setMedia,typeField,variantField:'.arise-docs-showcase-controls select:has(option[value="neutral"])',effectsButton});
 
@@ -2002,6 +2004,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     console.log('PASS: actual Angular and Quantum Gate Accordion native disclosures, continuous 8px/2px and 12px/1px mixed cut rings, trusted focus and forced colors at 1440/320');
     await (await import('./pill-accordion-browser.mjs')).assertPillAccordion({send,evaluate,poll,settle,viewport,setMedia,visit});
     console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
+    await (await import('./default-popover-entry-browser.mjs')).assertGalleryDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
     console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
@@ -2132,6 +2135,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
 
+    await (await import('./default-tooltip-browser.mjs')).assertGalleryDefaultTooltip({send,evaluate,click,poll,viewport,setMedia,visit});
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
     console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
