@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {verifyHoloCheckboxState,holoCheckboxPoints,verifyHoloCheckboxPixels,holoGlyphClip,verifyHoloGlyphPixels} from '../holo-checkbox-browser.mjs';
+import {verifyHoloCheckboxState,holoCheckboxPoints,verifyHoloCheckboxPixels,holoGlyphClip,verifyHoloGlyphPixels,verifyHoloGlyphCapture} from '../holo-checkbox-browser.mjs';
 
 const ids=['checkbox-holo-frame','checkbox-holo-frame-mixed'];
 const fill=[0,221,255,255],ink=[10,14,20,255],white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204];
@@ -101,4 +101,32 @@ test('native Holo mixed hidden proxy recognizes only the initial Radix mount and
   assert.throws(()=>verifyHoloCheckboxState(fakeMixed,{...options,initialMixedProxy:true}),/native aria\/proxy state/);
   const submittedMixed=structuredClone(mounted);submittedMixed.data.push(['holo-mixed','yes']);
   assert.throws(()=>verifyHoloCheckboxState(submittedMixed,{...options,initialMixedProxy:true}),/FormData/);
+});
+
+test('Holo glyph failure diagnostic retains original guard exception, original/quiet/restored pixels and exact geometry',async()=>{
+  const [s,options]=fixture(false,false),mark=verifyHoloCheckboxState(s,options),clip=[100,200,5,5],w=5,h=5;
+  const quiet=Array.from({length:w*h},()=>fill.slice());
+  const before=quiet.map((p,i)=>[6,7,8,12].includes(i)?ink.slice():p.slice());
+  const restored=structuredClone(before),post={glyph:{matrix:[2/3,0,0,2/3,100,200],filter:'none',strokeWidth:'3px',strokeLinecap:'round'}};
+  let probes=0,reports=0,seen;
+  const inspect=async()=>{probes++;return post;};
+  const report=(receipt,error)=>{reports++;seen={receipt,error};};
+  assert.equal((await verifyHoloGlyphCapture(s,mark,clip,before,quiet,restored,inspect,report)).glyphPixels,4);
+  assert.deepEqual([probes,reports],[0,0],'successful physical witness performs no diagnostic work');
+  // The actual corrected hosted checked crop reported this guard color
+  // against cyan. Coordinate here is a controlled fixture, not a real receipt.
+  const bad=structuredClone(before);bad[4]=[1,186,216,255];
+  const badRestored=structuredClone(bad);
+  await assert.rejects(verifyHoloGlyphCapture(s,mark,clip,bad,quiet,badRestored,inspect,report),e=>e===seen.error&&/unchanged one-pixel guard/.test(e.message));
+  assert.deepEqual([probes,reports],[1,1]);
+  assert.deepEqual(seen.receipt.guard,[{index:4,crop:[4,0],point:[104,200],before:bad[4],quiet:quiet[4],restored:badRestored[4]}]);
+  assert.deepEqual([seen.receipt.state,seen.receipt.mark,seen.receipt.restoredDom],[s,mark,post]);
+  assert.deepEqual([seen.receipt.before,seen.receipt.quiet,seen.receipt.restored],[bad,quiet,badRestored]);
+  let original;
+  await assert.rejects(verifyHoloGlyphCapture(s,mark,clip,bad,quiet,badRestored,async()=>{throw Error('missing probe');},(receipt,error)=>{
+    original=error;assert.match(receipt.restoredDom.unavailable,/missing probe/);throw Error('failed reporter');
+  }),e=>e===original&&/unchanged one-pixel guard/.test(e.message));
+  const moved=structuredClone(before);moved[12]=fill.slice();
+  await assert.rejects(verifyHoloGlyphCapture(s,mark,clip,before,quiet,moved,inspect,report),e=>e===seen.error&&/exact restored native Holo glyph/.test(e.message));
+  assert.deepEqual(seen.receipt.restored,moved);
 });

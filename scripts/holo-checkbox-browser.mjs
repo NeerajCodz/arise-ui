@@ -191,6 +191,48 @@ export function verifyHoloGlyphPixels(before,quiet,restored,w,h,fill,ink){
   return {glyphPixels:count,glyphContrast:min};
 }
 
+// Failure-only receipt from the unchanged quiet/restore PNG oracle. Read the
+// restored native SVG's full geometry and computed paint without mutating it.
+function readHoloGlyphDiagnostic(selector){
+  const svg=document.querySelector(selector),glyph=svg?.querySelector('path,line,polyline'),host=svg?.closest('[role="checkbox"]');
+  if(!svg||!glyph||!host)return {unavailable:'restored native glyph not found'};
+  const box=node=>{const {left,top,right,bottom}=node.getBoundingClientRect();return [left,top,right,bottom];};
+  const matrix=node=>{const m=node.getScreenCTM?.();return m&&[m.a,m.b,m.c,m.d,m.e,m.f];};
+  const paint=node=>{
+    const css=getComputedStyle(node);
+    return {box:box(node),matrix:matrix(node),filter:css.filter,backdropFilter:css.backdropFilter,boxShadow:css.boxShadow,
+      transform:css.transform,transformOrigin:css.transformOrigin,clip:css.clipPath,mask:css.maskImage,overflow:css.overflow,
+      stroke:css.stroke,strokeWidth:css.strokeWidth,strokeLinecap:css.strokeLinecap,strokeLinejoin:css.strokeLinejoin,
+      strokeMiterlimit:css.strokeMiterlimit,strokeDasharray:css.strokeDasharray,vectorEffect:css.vectorEffect,
+      opacity:css.opacity,strokeOpacity:css.strokeOpacity,paintOrder:css.paintOrder};
+  };
+  const bbox=glyph.getBBox();
+  return {svg:{...paint(svg),viewBox:svg.getAttribute('viewBox'),width:svg.getAttribute('width'),height:svg.getAttribute('height')},
+    glyph:{...paint(glyph),tag:glyph.tagName,bbox:[bbox.x,bbox.y,bbox.width,bbox.height],
+      attributes:[...glyph.attributes].map(a=>[a.name,a.value])},indicator:paint(svg.parentElement),host:paint(host)};
+}
+const holoGlyphDiagnosticReporter=receipt=>console.error('Holo checkbox glyph failure diagnostic '+JSON.stringify(receipt));
+export async function verifyHoloGlyphCapture(state,mark,clip,before,quiet,restored,inspect,report=holoGlyphDiagnosticReporter){
+  try{
+    return verifyHoloGlyphPixels(before,quiet,restored,clip[2],clip[3],state.track,state.ink);
+  }catch(error){
+    // A diagnostic probe or reporter must never replace the primary strict error.
+    try{
+      let restoredDom;
+      try{restoredDom=await inspect();}catch(probe){restoredDom={unavailable:String(probe).slice(0,300)};}
+      const [x,y,w,h]=clip,guard=[];
+      for(let i=0;i<before.length;i++){
+        const col=i%w,row=Math.floor(i/w);
+        if((col===0||row===0||col===w-1||row===h-1)&&!equal(before[i],quiet[i])){
+          guard.push({index:i,crop:[col,row],point:[x+col,y+row],before:before[i],quiet:quiet[i],restored:restored[i]});
+        }
+      }
+      await report({error:String(error).slice(0,300),clip,guard,state,mark,restoredDom,before,quiet,restored},error);
+    }catch{}
+    throw error;
+  }
+}
+
 async function pngPixels(png,width,height,groups,clip){
   const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -244,7 +286,7 @@ export async function assertGalleryHoloCheckbox(api){
       await api.settle();
     }
     const restored=await png(null);assert.deepEqual(await read(id),state,'original native state restored');
-    return {...physical,...verifyHoloGlyphPixels(before.glyph,quiet.glyph,restored.glyph,clip[2],clip[3],state.track,state.ink)};
+    return {...physical,...await verifyHoloGlyphCapture(state,mark,clip,before.glyph,quiet.glyph,restored.glyph,()=>call(readHoloGlyphDiagnostic,target))};
   };
   const receipts=[],proxyLifecycle=[];
   const cycle=async(width,variant,forced,reduced,initialMixedProxy=false)=>{
