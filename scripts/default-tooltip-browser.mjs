@@ -274,6 +274,30 @@ async function runTooltip(api, opts) {
       await opts.setEffects(false);await reset();await enter();await finish('quiet');await close();await opts.setEffects(true);
     }
     if(opts.pointer){
+      // This fixture CSS describes the caller's after:content/animate-none
+      // contract without requiring the standalone SDK consumer to run Tailwind.
+      const toggleCallerAfter=async on=>{
+        await evaluate('((on)=>{const b=document.querySelector("#consumer-tooltip-caller-after");if(!b)throw Error("expected native caller toggle");if((b.getAttribute("aria-pressed")==="true")!==on)b.click();return true;})('+on+')');
+        await evaluate(sleepFrames);
+        assert.equal(await evaluate('document.querySelector("#consumer-tooltip-caller-after").getAttribute("aria-pressed")'),String(on));
+      };
+      const callerPaint=()=>evaluate('((selector)=>{const c=document.querySelector(selector);if(!c)return null;const s=getComputedStyle(c,"::after");return {enabled:c.hasAttribute("data-tooltip-caller-after"),content:s.content,animation:s.animationName,background:s.backgroundImage,position:s.position,pointer:s.pointerEvents};})('+JSON.stringify(opts.content)+')');
+      try {
+        await toggleCallerAfter(true);await reset();await enter();await finish('quiet');
+        assert.equal(await evaluate('window.__ariseTooltipProbe.pin()'),true);
+        const before=await snapshot();
+        assert.equal(before.t.focus,true);
+        assert.deepEqual(await callerPaint(),{enabled:true,content:'"Caller ink"',animation:'none',background:'none',position:'static',pointer:'auto'},'caller keeps their actual pseudo content without stock rim paint');
+        await toggleCallerAfter(false);await evaluate(rest(170));await finish('quiet');
+        const after=await snapshot();
+        assert.equal(await evaluate('window.__ariseTooltipNode===document.querySelector('+JSON.stringify(opts.content)+')'),true,'caller-class removal preserves exact native content node');
+        assert.ok(after.t.focus&&after.owned&&!after.c.marker,'same focused native disclosure, no stock replay');
+        assert.equal(after.t.id,before.t.id,'same native described-by association after caller class changes');
+        assert.equal((await callerPaint()).enabled,false,'caller variant actually removed');
+        await close();
+        await reset();await enter();await finish('normal');await close();
+        console.log('PASS: actual '+opts.surface+' Tooltip caller pseudo paint, same host/no replay and fresh stock entry at '+after.width+'px');
+      } finally {await toggleCallerAfter(false);}
       await reset(true);await enter();
       await wait('mounted native Tooltip animation is paused in-flight',async()=>{const s=await snapshot();return s.c?.marker&&s.pausedState==='paused';});
       await setMedia(false,true);

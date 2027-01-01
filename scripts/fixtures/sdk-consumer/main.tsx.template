@@ -91,6 +91,7 @@ function DefaultTooltipMotionCanary() {
   const [effects, setEffects] = useState<'on' | 'off'>('on');
   const [open, setOpen] = useState(false);
   const [initial, setInitial] = useState(false);
+  const [callerAfter, setCallerAfter] = useState(false);
   const bind = useCallback((node: HTMLDivElement | null) => {
     if (node) {
       node.dataset.tooltipRef = node.tagName;
@@ -98,13 +99,16 @@ function DefaultTooltipMotionCanary() {
     }
   }, []);
   return <section aria-label="Default Tooltip motion">
+    <style>{'.tooltip-consumer-caller[data-tooltip-caller-after]::after{content:"Caller ink";animation:none}'}</style>
     <button id="consumer-tooltip-effects" type="button" aria-pressed={effects==='on'}
       onClick={()=>setEffects(value=>value==='on'?'off':'on')}>Tooltip effects</button>
     <button id="consumer-tooltip-initial-toggle" type="button" onClick={()=>setInitial(value=>!value)}>Initial Tooltip</button>
     <TooltipProvider delayDuration={75} skipDelayDuration={0}>
       <Tooltip effects={effects} open={open} onOpenChange={setOpen} disableHoverableContent>
         <TooltipTrigger asChild><button id="consumer-tooltip-trigger" type="button">Tooltip command</button></TooltipTrigger>
-        <TooltipContent side="bottom" ref={bind} className="tooltip-consumer-caller"
+        <TooltipContent side="bottom" ref={bind}
+          className={callerAfter ? "tooltip-consumer-caller after:content-['Caller_ink'] after:animate-none" : "tooltip-consumer-caller"}
+          data-tooltip-caller-after={callerAfter ? '' : undefined}
           data-caller="owned" id="consumer-tooltip-content" style={{opacity:.72,transform:'scale(1)'}}>
           Native hint
         </TooltipContent>
@@ -114,6 +118,8 @@ function DefaultTooltipMotionCanary() {
         <TooltipContent id="consumer-tooltip-initial-content">Native initial hint</TooltipContent>
       </Tooltip>}
     </TooltipProvider>
+    <button id="consumer-tooltip-caller-after" type="button" aria-pressed={callerAfter}
+      onClick={()=>setCallerAfter(value=>!value)}>Caller pseudo</button>
   </section>;
 }
 
