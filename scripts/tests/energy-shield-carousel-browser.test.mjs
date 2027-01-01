@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {assertDefaultCarouselSample,compareEnergyShieldAfterOriginalFailure} from '../default-carousel-browser.mjs';
+import {assertDefaultCarouselSample,compareEnergyShieldAfterOriginalFailure,energyShieldNarrowOriginal} from '../default-carousel-browser.mjs';
 import {energyShieldRingProbes,assertEnergyShieldRingPixels,assertEnergyShieldPointedOutline,captureEnergyShieldFreshCycle,describeEnergyShieldFreshPair} from '../energy-shield-carousel-shape.mjs';
 
 const shape={width:32,height:32,ringAlpha:255,focusVisible:false,visualType:'default',utilities:[true,true,true,true,true],clipPath:'polygon(5% 25%, 50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)',ring:'polygon(evenodd, 5% 25%, 50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%, calc(5% + 1px) calc(25% + .5px), calc(5% + 1px) calc(75% - .5px), 50% calc(100% - 1px), calc(95% - 1px) calc(75% - .5px), calc(95% - 1px) calc(25% + .5px), 50% 1px, calc(5% + 1px) calc(25% + .5px))',ringWidth:'1px',filter:'none',ringPaint:'rgb(75, 112, 149)'};
@@ -114,7 +114,7 @@ test('Energy Shield strictly decodes Chromium nested CSSOM sums and products wit
 
 test('Energy Shield emits a separate physical diagnostic without replacing the original strict error',async()=>{
   for(const kind of ['pass','restoration','gap','reporter-fault']){
-    const selector='#energy-original',box={left:32.25,top:20.5,width:32,height:32},viewport=[1440,900],ink=[80,180,255,255];
+    const selector='#energy-original',box={left:32.25,top:20.5,width:32,height:32},viewport=[kind==='restoration'?320:1440,900],ink=[80,180,255,255];
     const probes=energyShieldRingProbes(box,1),edge=probes.findIndex(p=>p.painted);
     const paint=probes.map(p=>p.points.map(()=>p.painted?ink.slice(0,3):[25,30,40]));
     const quiet=probes.map(p=>p.points.map(()=>[25,30,40]));
@@ -122,9 +122,9 @@ test('Energy Shield emits a separate physical diagnostic without replacing the o
     const restored=paint.map((row,i)=>kind==='restoration'&&i===edge?quiet[edge]:row),captureRows=[paint,quiet,restored,restored];
     const state={box,viewport,dpr:1,ink,forced:false,focus:false,control:shape};
     let screenshots=0,hidden=false,cleanups=0,layoutReads=0;
-    let options;
+    let options,recorded;
     const messages=[];
-    const witness=assertEnergyShieldPointedOutline({selector,focused:false,settle:async()=>{},
+    const witness=energyShieldNarrowOriginal({selector,focused:false,settle:async()=>{},
       reportFailure:message=>{
         messages.push(message);
         if(kind==='reporter-fault')throw new Error('artificial closed diagnostic stream');
@@ -148,7 +148,7 @@ test('Energy Shield emits a separate physical diagnostic without replacing the o
         if(expression.includes('document.getElementById(marker)?.remove()')){hidden=false;cleanups++;return;}
         if(expression.includes('node.getAnimations()'))return;
         assert.fail('unexpected diagnostic evaluator call');
-      }});
+      }},error=>{assert.equal(hidden,false);assert.equal(cleanups,1);recorded=error;});
     if(kind==='pass')await witness;
     else {
       let strictError;
@@ -158,9 +158,16 @@ test('Energy Shield emits a separate physical diagnostic without replacing the o
       await assert.rejects(witness,error=>{
         assert.equal(error.code,strictError.code);
         assert.equal(error.message,strictError.message,'reporting must not change or replace the assertion');
+        if(kind==='restoration'){
+          assert.equal(error.operator,'deepStrictEqual');
+          assert.equal(error.message.split('\n',1)[0],'actual Energy Shield natural ring restores pixel-for-pixel');
+          assert.ok(error.message.includes('\n'),'Node includes the real actual/expected diff');
+          assert.equal(recorded,error,'the original exact 320 restoration error reaches fresh replay');
+        }
         return true;
       });
     }
+    if(kind!=='restoration')assert.equal(recorded,undefined,'non-restoration paths cannot request fresh replay');
     assert.equal(cleanups,1);
     assert.equal(screenshots,kind==='pass'?3:4);
     assert.equal(layoutReads,kind==='pass'?0:1);

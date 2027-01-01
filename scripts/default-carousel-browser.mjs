@@ -421,11 +421,13 @@ function energyShieldReplayPoll(poll,fresh){
   }):poll;
 }
 
-async function energyShieldNarrowOriginal(options,record){
+// These two narrow sites wrap the original strict paint oracle only.
+// Node appends the actual/expected diff to the restoration assertion message.
+export async function energyShieldNarrowOriginal(options,record){
   try {await assertEnergyShieldPointedOutline(options);}
   catch(error){
-    if(!options.focused&&error instanceof assert.AssertionError&&
-      error.message==='actual Energy Shield natural ring restores pixel-for-pixel')record?.(error);
+    if(!options.focused&&error instanceof assert.AssertionError&&error.code==='ERR_ASSERTION'&&
+      error.operator==='deepStrictEqual'&&error.message.split('\n',1)[0]==='actual Energy Shield natural ring restores pixel-for-pixel')record?.(error);
     throw error;
   }
 }
