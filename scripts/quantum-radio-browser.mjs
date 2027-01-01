@@ -167,14 +167,117 @@ async function proveQuantumRadioPaint({send,evaluate,settle},state,row) {
   return verifyQuantumRadioPixels(a,quiet,await shot(),row.ring.slice(0,3),row.mark.paint.slice(0,3));
 }
 
+
+// Failure-only evidence: retain the browser's raw CSSOM strings and canvas
+// conversion beside the original strict state. Do not substitute these values
+// for the normal acceptance oracle.
+function quantumRadioFailurePaint(ids) {
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+  const context=canvas.getContext('2d');
+  const decode=value=>{
+    context.clearRect(0,0,1,1);context.fillStyle='#010203';
+    const supported=CSS.supports('color',value);
+    if(supported){context.fillStyle=value;context.fillRect(0,0,1,1);}
+    return {value,supported,assigned:context.fillStyle,rgba:Array.from(context.getImageData(0,0,1,1).data)};
+  };
+  const swatch=document.createElement('i');
+  swatch.style.cssText='position:fixed;visibility:hidden;pointer-events:none;forced-color-adjust:none';
+  document.body.append(swatch);
+  const system={};
+  try{
+    for(const role of ['ButtonText','CanvasText','Highlight','GrayText','ButtonFace','Canvas']){
+      swatch.style.color=role;swatch.style.backgroundColor=role;
+      const style=getComputedStyle(swatch);
+      system[role]={color:decode(style.color),background:decode(style.backgroundColor)};
+    }
+  }finally{swatch.remove();}
+  const box=node=>{const b=node.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];};
+  const surface=style=>({background:decode(style.backgroundColor),opacity:style.opacity,
+    forcedColorAdjust:style.forcedColorAdjust,backgroundImage:style.backgroundImage,
+    blend:style.mixBlendMode,filter:style.filter});
+  const rows=ids.map((id,index)=>{
+    const node=document.getElementById(id);
+    if(!(node instanceof HTMLButtonElement))return null;
+    const style=getComputedStyle(node),ring=getComputedStyle(node,'::before');
+    const mark=node.querySelector('[data-quantum-radio-mark]');
+    const ancestors=[];
+    for(let a=node.parentElement;a&&ancestors.length<5;a=a.parentElement){
+      const computed=getComputedStyle(a);
+      ancestors.push({tag:a.tagName,box:box(a),...surface(computed)});
+    }
+    return {id,same:node===window.__ariseQuantumRadio?.nodes[index],box:box(node),
+      focused:node===document.activeElement&&node.matches(':focus-visible'),checked:node.getAttribute('aria-checked'),
+      host:surface(style),clip:style.clipPath,ring:surface(ring),ringClip:ring.clipPath,
+      renderColor:ring.getPropertyValue('--_cyber-render-color').trim(),
+      renderWidth:ring.getPropertyValue('--_cyber-render-width').trim(),
+      mark:mark&&{box:box(mark),...surface(getComputedStyle(mark))},ancestors};
+  });
+  return {rows,system,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches};
+}
+
+async function traceQuantumRadioFailure({send,evaluate,settle,read,call},last,selected,assertion) {
+  const report={last,assertion};
+  try{report.paint=await call(quantumRadioFailurePaint,ids);}catch(error){report.paintUnavailable=String(error);}
+  try{
+    const current=await read(),row=current?.rows.find(item=>item?.value===selected);
+    const prior=last?.rows.find(item=>item?.value===selected);
+    // A failure-only physical probe still belongs to the same native selected
+    // host and the same failed geometry/roles. No substitute receipt can pass.
+    if(!row||!prior||!row.same||!row.mark||!current.forced||current.width!==320
+      ||JSON.stringify(current)!==JSON.stringify(last)){
+      report.pixelsUnavailable='native forced state changed or was unavailable after failure';return report;
+    }
+    const viewport=[current.width,current.height],[l,t,r,b]=row.box,[ml,mt,mr,mb]=row.mark.box;
+    const x=Math.floor((l+r)/2),y=Math.floor((t+b)/2),mx=Math.floor((ml+mr)/2),my=Math.floor((mt+mb)/2);
+    const points=[
+      [0,1,2].map(i=>[x,Math.floor(t)+i]),[1,2,3].map(i=>[Math.ceil(r)-i,y]),
+      [1,2,3].map(i=>[x,Math.ceil(b)-i]),[0,1,2].map(i=>[Math.floor(l)+i,y]),
+      [-1,0,1].flatMap(dy=>[-1,0,1].map(dx=>[mx+dx,my+dy])),
+    ];
+    if(points.some(edge=>edge.some(([px,py])=>px<0||py<0||px>=viewport[0]||py>=viewport[1]))){
+      report.pixelsUnavailable='physical probe coordinates escaped the viewport';return report;
+    }
+    report.pixels={points};
+    const shot=async()=>{
+      const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+      if(!data)throw Error('real Quantum failure screenshot unavailable');
+      return call(radioPixels,data,viewport,points);
+    };
+    report.pixels.a=await shot();
+    await call(controlRadioPaint,row.id,witness,true);
+    try{await settle();report.pixels.quiet=await shot();}
+    finally{await call(controlRadioPaint,row.id,witness,false);await settle();}
+    report.pixels.restored=await shot();
+    report.pixels.sameNativeState=JSON.stringify(await read())===JSON.stringify(current);
+  }catch(error){report.pixelsUnavailable=String(error);}
+  return report;
+}
+
 export async function assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia}) {
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(value=>JSON.stringify(value)).join(',')+')');
   const read=()=>call(readQuantumRadio,formSelector,ids);
-  const receive=(width,selected,focus,forced=false,reduced=false)=>poll('actual Quantum radio '+selected+' @ '+width,async()=>{
-    const state=await read(),row=state?.rows.find(row=>row?.value===selected);
-    if(!row||row.checked!=='true'||state.rows.some(row=>row?.pending)||focus&&!row.focusVisible)return null;
-    verifyQuantumRadioState(state,{width,selected,focus,forced,reduced});return state;
-  });
+  const receive=async(width,selected,focus,forced=false,reduced=false)=>{
+    let last,assertion;
+    try{
+      return await poll('actual Quantum radio '+selected+' @ '+width,async()=>{
+        const state=await read(),row=state?.rows.find(row=>row?.value===selected);
+        if(forced&&width===320){last=state;assertion=null;}
+        if(!row||row.checked!=='true'||state.rows.some(row=>row?.pending)||focus&&!row.focusVisible)return null;
+        try{verifyQuantumRadioState(state,{width,selected,focus,forced,reduced});}
+        catch(error){if(forced&&width===320)assertion=String(error);throw error;}
+        return state;
+      });
+    }catch(error){
+      if(forced&&width===320){
+        try{
+          const report=await traceQuantumRadioFailure({send,evaluate,settle,read,call},last,selected,assertion);
+          console.error('Quantum forced radio strict failure diagnostic: '+JSON.stringify(report));
+        }catch(diagnostic){try{console.error('Quantum forced radio diagnostic unavailable: '+String(diagnostic));}catch{}}
+      }
+      throw error;
+    }
+  };
   const sendKey=(type,name,n)=>send('Input.dispatchKeyEvent',{type,...key(name,n)});
   const receipts=[];
   try {
