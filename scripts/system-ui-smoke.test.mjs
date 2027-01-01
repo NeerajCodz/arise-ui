@@ -29,7 +29,7 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
   assert.equal(canonical.length, 48, 'no new directory route or card');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/navigation-menu', '/ui/progress'];
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/select', '/ui/navigation-menu', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -42,12 +42,40 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Resource Meter Lab', '/ui/progress'],
     ['Resonance Range Lab', '/ui/slider'],
     ['Vercel Slider', '/ui/slider'],
+    ['Signal Channel Lab', '/ui/select'],
+    ['Vercel Combobox', '/ui/select'],
     ['Dossier Tree Lab', '/ui/navigation-menu'],
     ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
     ['Field Controls', '/ui/toggle-group'],
     ['System', '/ui/system'],
   ]) assert.deepEqual(routes(query), [route], query);
+});
+
+test('the Signal Channel oracle rejects non-native, unlinked or wrongly selected popup receipts', async () => {
+  const { assertSignalChannelFrame } = await import('./signal-channel-browser.mjs');
+  const contrast = [0,255,255,255], dark = [0,0,0,255];
+  const state = {
+    same:true,described:true,native:['INPUT','text','combobox','','TEXTAREA','channel','true',-1,true],
+    label:['Signal channel',true],width:320,height:900,page:320,forced:true,reduced:true,path:'/ui/select',
+    value:'echo',field:'aurora-relay',expanded:'true',triggerTab:-1,data:[['channel','aurora-relay']],
+    hit:true,inputBox:[16,220,220,264],focus:true,focusVisible:true,outline:['solid','2px',contrast],inputFill:dark,
+    popup:[[16,270,220,372],'listbox',true],options:[['Echo Relay',true],['Echo Gate',false]],
+    active:['Echo Gate',false,true,true,contrast,dark],system:[contrast,dark],
+  };
+  const expected={width:320,forced:true,reduced:true,focused:true,open:true,value:'echo',
+    selected:'aurora-relay',options:state.options,active:'Echo Gate'};
+  assert.doesNotThrow(()=>assertSignalChannelFrame(state,expected));
+  for(const wrong of [
+    {...state,same:false},
+    {...state,data:[['channel','echo']]},
+    {...state,popup:[[16,270,321,372],'listbox',true]},
+    {...state,popup:[[16,270,220,372],'listbox',false]},
+    {...state,focus:false},
+    {...state,active:['Echo Gate',true,true,true,contrast,dark]},
+    {...state,active:['Echo Gate',false,true,true,contrast,contrast]},
+    {...state,page:321},
+  ]) assert.throws(()=>assertSignalChannelFrame(wrong,expected));
 });
 
 // The strict-port preview's own stdout must announce this exact origin before
@@ -1754,13 +1782,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Seven Vercel labs use six existing links: both Input labs share Input,
-      // while the gallery-only Range and Dossier keep their original routes.
+      // Eight Vercel labs use seven original links; Input hosts two labs.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/navigation-menu','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/select','/ui/navigation-menu','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
-      await checkSearch(indexPath,genericAlias,6,genericRoutes);
+      await checkSearch(indexPath,genericAlias,genericRoutes.length,genericRoutes);
 
       await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
       await tab();
@@ -1777,11 +1804,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
           '/ui/toggle-group':['Field Controls Lab'],
           '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
           '/ui/slider':['Resonance Range Lab','Vercel Slider'],
+          '/ui/select':['Signal Channel Lab','Vercel Combobox'],
           '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes six canonical usable routes and all seven labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes seven canonical usable routes and all eight labs');
 
       // A named Dossier search resolves to one existing route; the later
       // actual Dossier browser witness covers its mounted interaction.
@@ -1983,6 +2011,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
 
     await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');
+
+    await (await import('./signal-channel-browser.mjs')).assertSignalChannelBrowser({send,evaluate,poll,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Signal Channel, trusted editable combobox, local form/reset, popup focus and forced/reduced at 1440/320');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
