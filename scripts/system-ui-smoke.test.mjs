@@ -1,3 +1,4 @@
+import './tests/tactical-badge-ink.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
@@ -32,7 +33,7 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
   assert.equal(canonical.length, 48, 'no new directory route or card');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/navigation-menu', '/ui/progress'];
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/select', '/ui/navigation-menu', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -45,12 +46,138 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Resource Meter Lab', '/ui/progress'],
     ['Resonance Range Lab', '/ui/slider'],
     ['Vercel Slider', '/ui/slider'],
+    ['Signal Channel Lab', '/ui/select'],
+    ['Vercel Combobox', '/ui/select'],
     ['Dossier Tree Lab', '/ui/navigation-menu'],
     ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
     ['Field Controls', '/ui/toggle-group'],
     ['System', '/ui/system'],
   ]) assert.deepEqual(routes(query), [route], query);
+});
+
+test('the Signal Channel oracle rejects non-native, unlinked or wrongly selected popup receipts', async () => {
+  const { assertSignalChannelFrame } = await import('./signal-channel-browser.mjs');
+  const contrast = [0,255,255,255], dark = [0,0,0,255];
+  const state = {
+    same:true,described:true,native:['INPUT','text','combobox','','TEXTAREA','channel','true',-1,true],
+    label:['Signal channel',true],width:320,height:900,page:320,forced:false,reduced:true,path:'/ui/select',
+    value:'echo',field:'aurora-relay',expanded:'true',triggerTab:-1,data:[['channel','aurora-relay']],
+    hit:true,inputBox:[16,220,220,264],focus:true,focusVisible:true,outline:['solid','2px',contrast],inputFill:dark,
+    popup:[[16,270,220,372],'listbox',true],options:[['Echo Relay',true],['Echo Gate',false]],
+    active:['Echo Gate',false,true,true,contrast,dark],system:[contrast,dark],
+  };
+  const expected={width:320,forced:false,reduced:true,focused:true,open:true,value:'echo',
+    selected:'aurora-relay',options:state.options,active:'Echo Gate'};
+  assert.doesNotThrow(()=>assertSignalChannelFrame(state,expected));
+  for(const wrong of [
+    {...state,same:false},
+    {...state,data:[['channel','echo']]},
+    {...state,popup:[[16,270,321,372],'listbox',true]},
+    {...state,popup:[[16,270,220,372],'listbox',false]},
+    {...state,focus:false},
+    {...state,active:['Echo Gate',true,true,true,contrast,dark]},
+    {...state,active:['Echo Gate',false,true,true,contrast,contrast]},
+    {...state,page:321},
+  ]) assert.throws(()=>assertSignalChannelFrame(wrong,expected));
+});
+
+test('Signal Channel forced paint proves system-role source-over focus, active native text and closed Escape without relaxing contrast', async () => {
+  const { assertSignalChannelFrame } = await import('./signal-channel-browser.mjs');
+  const highlight=[5,0,72,204],canvas=[255,255,255,255],ink=[0,0,0,255];
+  const state={same:true,described:true,native:['INPUT','text','combobox','','TEXTAREA','channel','true',-1,true],label:['Signal channel',true],width:320,height:900,page:305,forced:true,reduced:true,path:'/ui/select',value:'Aurora Relay',field:'aurora-relay',expanded:'true',triggerTab:-1,data:[['channel','aurora-relay']],hit:true,inputBox:[36,614.59375,169,658.59375],focus:true,focusVisible:true,outline:['solid','2px',highlight],inputFill:canvas,popup:[[36,665,169,850],'listbox',true],active:['Aurora Relay',false,true,true,highlight,canvas],system:[highlight,canvas]};
+  const expected={width:320,forced:true,reduced:true,focused:true,open:true,value:'Aurora Relay',selected:'aurora-relay',active:'Aurora Relay'};
+  
+  // Positive focus pixels are exact original Chrome 159 forced capture; the option
+  // crop is a classified synthetic control, not claimed as mounted evidence.
+  const resolve=(value,rgba)=>[value,rgba];
+  const swatches={Highlight:resolve('rgba(5, 0, 73, 0.8)',highlight),HighlightText:resolve('rgb(255, 255, 255)',canvas),
+    Canvas:resolve('rgb(255, 255, 255)',canvas),CanvasText:resolve('rgb(0, 0, 0)',ink)};
+  const frame={same:true,samePaintHosts:true,input:['INPUT','native-input','combobox-input','combobox'],focused:true,focusVisible:true,forced:true,
+    viewport:[320,900,1],inputBox:state.inputBox,expanded:'true',outline:['solid','2px','-2px',...swatches.Highlight],
+    fill:swatches.Canvas,border:Object.fromEntries(['top','right','bottom','left'].map(side=>[side,['solid','1px',...swatches.CanvasText]])),
+    forcedColorAdjust:'auto',popup:{box:state.popup[0],fill:swatches.Canvas,linked:true},
+    active:{node:['DIV','active-row','combobox-item','option'],box:[41,670,164,714],label:'Aurora Relay',linked:true,
+      background:swatches.Highlight,color:swatches.HighlightText,forcedColorAdjust:'none',
+      text:[{box:[49,685,142,701],color:swatches.HighlightText,label:'Aurora Relay'}]}};
+  const actualFill=[55,51,109,255],outer=[4,0,58,255];
+  const p=(point,rgba)=>({point,rgba,hit:true});
+  const edges=[
+    {side:'top',stroke:[p([102,615],outer)],backing:[p([102,620],canvas),p([102,622],canvas)]},
+    {side:'right',stroke:[p([167,636],actualFill),p([168,636],outer)],backing:[p([163,636],canvas),p([161,636],canvas)]},
+    {side:'bottom',stroke:[p([102,657],actualFill)],backing:[p([102,652],canvas),p([102,650],canvas)]},
+    {side:'left',stroke:[p([36,636],outer),p([37,636],actualFill)],backing:[p([42,636],canvas),p([44,636],canvas)]},
+  ];
+  const option={
+    row:[[44,692],[161,692],[102,673],[102,711]].map(point=>p(point,actualFill)),
+    backing:[[38,692],[166,692]].map(point=>p(point,canvas)),
+    glyphs:[{box:frame.active.text[0].box,count:1488,foreign:0,pixels:[{...p([55,689],canvas),count:2},{...p([57,689],actualFill),count:1486}]}],
+  };
+  const receipt={before:JSON.parse(JSON.stringify(frame)),after:JSON.parse(JSON.stringify(frame)),final:JSON.parse(JSON.stringify(frame)),swatches:JSON.parse(JSON.stringify(swatches)),png:{dimensions:[320,900],edges,option}};
+  const evidence=assertSignalChannelFrame(state,expected,receipt);
+  assert.equal(evidence.focus.length,4);
+  assert.ok(evidence.focus.every(edge=>edge.minimum>=11.3));
+  assert.ok(evidence.active.pairedContrast>=11.3 && evidence.active.text[0].best.ratio>=11.3);
+  const mutate=(fn)=>{const r=structuredClone(receipt);fn(r);assert.throws(()=>assertSignalChannelFrame(state,expected,r),{code:'ERR_ASSERTION'},String(fn));};
+  for(const fn of [
+    r=>{for(const f of [r.before,r.after,r.final]) f.same=false;},
+    r=>r.after.inputBox[0]++,
+    r=>{for(const f of [r.before,r.after,r.final]) f.samePaintHosts=false;},
+    r=>{for(const f of [r.before,r.after,r.final]) f.outline[3]='wrong-role';},
+    r=>{for(const f of [r.before,r.after,r.final]) f.border.top[3]=[255,255,255,255];},
+    r=>{for(const f of [r.before,r.after,r.final]) f.active.linked=false;},
+    r=>{for(const f of [r.before,r.after,r.final]) f.active.color[0]='wrong-role';},
+    r=>{for(const f of [r.before,r.after,r.final]) f.active.text[0].color[0]='wrong-role';},
+    r=>r.png.dimensions[0]=319,
+    r=>r.png.edges.pop(),
+    r=>r.png.edges[0].stroke[0].point[1]++,
+    r=>r.png.edges[0].stroke[0].rgba=[55,51,109,255],
+    r=>r.png.edges[1].stroke[0].rgba=canvas,
+    r=>r.png.edges[2].backing[0].rgba=ink,
+    r=>r.png.edges[3].stroke[0].hit=false,
+    r=>r.png.edges[3].stroke[0].rgba[3]=204,
+    r=>r.png.option=null,
+    r=>r.png.option.row[0].rgba=canvas,
+    r=>r.png.option.backing[0].rgba=ink,
+    r=>r.png.option.row[0].hit=false,
+    r=>r.png.option.glyphs[0].foreign=1,
+    r=>r.png.option.glyphs[0].count=1470,
+    r=>r.png.option.glyphs[0].pixels[0].rgba=actualFill,
+    r=>r.png.option.glyphs[0].pixels[0].rgba=[255,0,0,255],
+    r=>r.png.option.glyphs[0].pixels[0].point=[1,1],
+    r=>r.png.option.glyphs[0].pixels[0].count=1,
+  ])mutate(fn);
+  
+  // These keep all role/host/geometry fields consistent and change the actual
+  // contrast, so the numeric 3:1 and 4.5:1 limits cannot be bypassed by CSSOM.
+  const lowFocus=structuredClone(receipt),lowHighlight=[255,255,255,204];
+  lowFocus.swatches.Highlight=['rgba(255, 255, 255, 0.8)',lowHighlight];
+  for(const f of [lowFocus.before,lowFocus.after,lowFocus.final]) {
+    f.outline=['solid','2px','-2px',...lowFocus.swatches.Highlight];
+    f.active.background=lowFocus.swatches.Highlight;
+  }
+  for(const edge of lowFocus.png.edges) for(const stroke of edge.stroke) {
+    const dark=stroke.rgba[0]===outer[0];stroke.rgba=dark?[204,204,204,255]:canvas;
+  }
+  const lowFocusState={...state,outline:['solid','2px',lowHighlight],active:['Aurora Relay',false,true,true,lowHighlight,canvas],system:[lowHighlight,canvas]};
+  assert.throws(()=>assertSignalChannelFrame(lowFocusState,expected,lowFocus),/at least 3:1/);
+  const lowInk=structuredClone(receipt);
+  lowInk.swatches.HighlightText=['rgb(55, 51, 109)',actualFill];
+  for(const f of [lowInk.before,lowInk.after,lowInk.final]) {
+    f.active.color=lowInk.swatches.HighlightText;f.active.text[0].color=lowInk.swatches.HighlightText;
+  }
+  const lowInkState={...state,active:['Aurora Relay',false,true,true,highlight,actualFill],system:[highlight,actualFill]};
+  assert.throws(()=>assertSignalChannelFrame(lowInkState,expected,lowInk),/paired against actual composited option fill/);
+  assert.throws(()=>assertSignalChannelFrame(state,expected),/physical paint receipt/);
+  const closedState={...state,expanded:'false',popup:null,active:null},closedExpected={...expected,open:false,active:undefined};
+  const closed={...receipt,before:{...frame,expanded:'false',popup:null,active:null},png:{...receipt.png,option:null}};
+  closed.after=structuredClone(closed.before);closed.final=structuredClone(closed.before);
+  assert.doesNotThrow(()=>assertSignalChannelFrame(closedState,closedExpected,closed));
+  assert.throws(()=>assertSignalChannelFrame(closedState,closedExpected,{...closed,png:{...closed.png,option}}));
+  const normalState={...state,forced:false,outline:['solid','2px',ink],active:['Aurora Relay',false,true,true,ink,canvas],system:null};
+  assert.doesNotThrow(()=>assertSignalChannelFrame(normalState,{...expected,forced:false}));
+  assert.throws(()=>assertSignalChannelFrame({...normalState,outline:state.outline},{...expected,forced:false}),/opaque/);
+  assert.throws(()=>assertSignalChannelFrame({...normalState,active:state.active},{...expected,forced:false}),/opaque/);
 });
 
 // The strict-port preview's own stdout must announce this exact origin before
@@ -1300,6 +1427,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await visit('/ui/badge','!!document.querySelector(\'[data-showcase-family="holo-frame"] [data-holo-badge-visible-label]\')');
     await (await import('./holo-badge-solid-ink-browser.mjs')).assertGalleryHoloSolidBadge({send,evaluate,setMedia,poll,settle,viewport});
+    await (await import('./tactical-badge-ink-browser.mjs')).assertGalleryTacticalBadgeInk({send,evaluate,setMedia,poll,settle,viewport});
 
     await visit('/ui/input','!!document.querySelector(".arise-docs-showcase-controls.cyber-shape-frame")');
     await assertBrowserOutline(send,evaluate,{selector:'.arise-docs-showcase-controls.cyber-shape-frame',cuts:[12,12,12,12],stroke:1});
@@ -1881,13 +2009,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Seven Vercel labs use six existing links: both Input labs share Input,
-      // while the gallery-only Range and Dossier keep their original routes.
+      // Eight Vercel labs use seven original links; Input hosts two labs.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/navigation-menu','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/select','/ui/navigation-menu','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
-      await checkSearch(indexPath,genericAlias,6,genericRoutes);
+      await checkSearch(indexPath,genericAlias,genericRoutes.length,genericRoutes);
 
       await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
       await tab();
@@ -1904,11 +2031,12 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
           '/ui/toggle-group':['Field Controls Lab'],
           '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
           '/ui/slider':['Resonance Range Lab','Vercel Slider'],
+          '/ui/select':['Signal Channel Lab','Vercel Combobox'],
           '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes six canonical usable routes and all seven labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes seven canonical usable routes and all eight labs');
 
       // A named Dossier search resolves to one existing route; the later
       // actual Dossier browser witness covers its mounted interaction.
@@ -2117,6 +2245,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');
+
+    await (await import('./signal-channel-browser.mjs')).assertSignalChannelBrowser({send,evaluate,poll,viewport,setMedia,visit,click,tab});
+    console.log('PASS: actual Vercel Signal Channel, trusted editable combobox, local form/reset, popup focus and forced/reduced at 1440/320');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);

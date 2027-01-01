@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import './select-trigger-slot-ssr.test.tsx';
+import './signal-channel-lab-ssr.test.tsx';
 import './radio-group-slot-ssr.test.tsx';
 import './textarea-autogrow.test.tsx';
 import type { CSSProperties } from 'react';
@@ -76,3 +77,4 @@ import './quantum-accordion-ssr.test.tsx';
 import './pill-accordion-ssr.test.tsx';
 import './circuit-switch-ssr.test.tsx';
 import './neon-switch-ssr.test.tsx';
+import './tactical-badge-ink-ssr.test.tsx';

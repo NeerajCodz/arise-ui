@@ -8,18 +8,24 @@ export interface BadgeProps extends BadgeBaseProps {
   effects?: TacticalHudEffects;
 }
 
-const getVisualTypeStyles = (type: string = 'default') => {
+const getVisualTypeStyles = (type: string = 'default', variant?: string) => {
   switch (type) {
     case 'default':
       return 'bg-[var(--th-surface)] text-[var(--th-primary)]';
     case 'solid':
-      return 'bg-[var(--th-primary)] text-[var(--th-bg)] font-bold';
+    case 'inverse': {
+      // The active provider already pairs its opaque accent with readable ink.
+      // Keep the existing semantic paths separate, and let caller color utilities
+      // or inline paint outrank these zero-specificity stock declarations.
+      const semantic = variant === 'destructive' || variant === 'success' || variant === 'warning';
+      const ink = type === 'solid' && variant === 'destructive' ? '' : semantic
+        ? 'text-[var(--th-bg)]' : '[:where(&)]:text-[color:var(--df-accent-foreground,var(--th-bg))]';
+      return cn('bg-[var(--th-primary)]', ink, 'font-bold');
+    }
     case 'outline':
       return 'bg-transparent text-[var(--th-primary)]';
     case 'ghost':
       return 'bg-transparent border-none text-[var(--th-text-dim)] hover:bg-[var(--th-surface)]';
-    case 'inverse':
-      return 'bg-[var(--th-primary)] text-[var(--th-bg)] font-bold';
     case 'contrast':
       return 'bg-[var(--th-bg)] text-[var(--th-secondary)] font-bold';
     case 'soft':
@@ -45,10 +51,13 @@ const getVisualTypeStyles = (type: string = 'default') => {
   }
 };
 
-const getVariantStyles = (variant?: string) => {
+const getVariantStyles = (variant?: string, type?: string) => {
     if (!variant) return '';
     switch (variant) {
         case 'destructive':
+            // The stock danger fill is the same authored red in every provider.
+            // Its original white small text is below 4.5:1; black qualifies.
+            if (type === 'solid') return 'data-[type=solid]:bg-[var(--th-danger)] [:where(&)]:text-black';
             return 'text-[var(--th-danger)] data-[type=solid]:bg-[var(--th-danger)] data-[type=solid]:text-white';
         case 'success':
             return 'text-green-500 data-[type=solid]:bg-green-900 data-[type=solid]:text-green-300';
@@ -92,8 +101,8 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         style={componentStyle}
         className={cn(tacticalHudEffectsClass(effects), 
           'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-all duration-200',
-          getVisualTypeStyles(type),
-          getVariantStyles(variant),
+          getVisualTypeStyles(type, variant),
+          getVariantStyles(variant, type),
           getSizeStyles(size),
           className
         )}
