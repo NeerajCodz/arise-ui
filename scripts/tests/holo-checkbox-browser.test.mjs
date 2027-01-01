@@ -78,3 +78,27 @@ test('Holo native SVG witness covers complete measured path and guard, requires 
   assert.throws(()=>verifyHoloGlyphPixels(before,dirty,before,w,h,fill,ink),/quiet/);
   assert.throws(()=>verifyHoloGlyphPixels(transparent,quiet,transparent,w,h,fill,ink),/opaque/);
 });
+
+test('native Holo mixed hidden proxy recognizes only the initial Radix mount and requires actual post-transition reset',()=>{
+  const [mounted,ordinary]=fixture(false,true);
+  Object.assign(mounted,{width:1440,variant:'default',reduced:false,transition:'background-color'});
+  const options={...ordinary,width:1440,variant:'default',reduced:false};
+  mounted.rows[1].mixed=false;
+  mounted.events=[[ids[0],' ',true]];
+  assert.equal(verifyHoloCheckboxState(mounted,{...options,initialMixedProxy:true}).kind,'minus');
+  assert.throws(()=>verifyHoloCheckboxState(mounted,options),/native aria\/proxy state/);
+  const wrongInitial=structuredClone(mounted);wrongInitial.rows[1].mixed=true;
+  assert.throws(()=>verifyHoloCheckboxState(wrongInitial,{...options,initialMixedProxy:true}),/native aria\/proxy state/);
+  const afterFirstMixed=structuredClone(wrongInitial);
+  afterFirstMixed.events.push([ids[1],' ',true],[ids[1],' ',true]);
+  assert.equal(verifyHoloCheckboxState(afterFirstMixed,options).kind,'minus');
+  assert.throws(()=>verifyHoloCheckboxState(afterFirstMixed,{...options,initialMixedProxy:true}),/precede trusted mixed activation/);
+  const missingReset=structuredClone(afterFirstMixed);missingReset.rows[1].mixed=false;
+  assert.throws(()=>verifyHoloCheckboxState(missingReset,options),/native aria\/proxy state/);
+  const narrow=structuredClone(mounted);narrow.width=320;
+  assert.throws(()=>verifyHoloCheckboxState(narrow,{...options,width:320,initialMixedProxy:true}),/first mounted mixed proxy lifecycle only/);
+  const fakeMixed=structuredClone(mounted);fakeMixed.rows[1].aria='true';
+  assert.throws(()=>verifyHoloCheckboxState(fakeMixed,{...options,initialMixedProxy:true}),/native aria\/proxy state/);
+  const submittedMixed=structuredClone(mounted);submittedMixed.data.push(['holo-mixed','yes']);
+  assert.throws(()=>verifyHoloCheckboxState(submittedMixed,{...options,initialMixedProxy:true}),/FormData/);
+});

@@ -64,7 +64,7 @@ function readHoloCheckbox(formId,ids,key,id,install=false){
     transition:cs.transitionProperty,pending:host.getAnimations().some(a=>(a.pending||a.playState==='running')&&Number.isFinite(a.effect?.getComputedTiming().endTime))};
 }
 
-export function verifyHoloCheckboxState(s,{width,variant,states,id,forced=false,reduced=false,focus=true}){
+export function verifyHoloCheckboxState(s,{width,variant,states,id,forced=false,reduced=false,focus=true,initialMixedProxy=false}){
   const label='Holo checkbox '+width+'/'+variant+'/'+id;
   assert.ok(s,label+' actual native observation');
   assert.deepEqual([s.same,s.id,s.variant,s.width,s.dpr,s.forced,s.reduced,s.pending],[true,id,variant,width,1,forced,reduced,false],label+' settled native identity and media');
@@ -74,10 +74,19 @@ export function verifyHoloCheckboxState(s,{width,variant,states,id,forced=false,
   assert.ok(l>=6&&t>=6&&r<=width-6&&b<=s.height-6&&Math.abs(r-l-20)<.01&&Math.abs(b-t-20)<.01,label+' actual 20px stock square');
   assert.deepEqual([s.type,s.size,s.state,s.hit,s.focus],['default','md',wanted,true,focus],label+' native target/actual focus');
   assert.deepEqual(s.rows.map(row=>row.native),Array(2).fill(['BUTTON','button','checkbox','BUTTON',true,true]),label+' same two native labelled form controls');
+  // Radix Checkbox 1.3.3 initializes the hidden input's checked default to
+  // false for mixed; its BubbleInput effect assigns indeterminate only on a
+  // real checked-state transition. Require the observed initial property
+  // only before the first mixed activation, then require it after reset.
+  if(initialMixedProxy){
+    assert.deepEqual([width,variant,forced,reduced,states[1]],[1440,'default',false,false,'indeterminate'],label+' first mounted mixed proxy lifecycle only');
+    assert.ok(s.events.every(([target])=>target!==ids[1]),label+' initial mixed proxy must precede trusted mixed activation');
+  }
   s.rows.forEach((row,i)=>{
     const state=states[i];
+    const mixed=state==='indeterminate'&&!(initialMixedProxy&&i===1);
     assert.deepEqual([row.state,row.aria,row.proxy,row.checked,row.mixed],
-      [state,state==='indeterminate'?'mixed':String(state==='checked'),true,state==='checked',state==='indeterminate'],label+' native aria/proxy state');
+      [state,state==='indeterminate'?'mixed':String(state==='checked'),true,state==='checked',mixed],label+' native aria/proxy state');
   });
   assert.deepEqual(s.data,states.flatMap((state,i)=>state==='checked'?[[i===0?'holo-check':'holo-mixed','yes']]:[]),label+' browser FormData reflects only checked native controls');
   assert.deepEqual(s.radii,Array(4).fill('0px'));
@@ -237,30 +246,32 @@ export async function assertGalleryHoloCheckbox(api){
     const restored=await png(null);assert.deepEqual(await read(id),state,'original native state restored');
     return {...physical,...verifyHoloGlyphPixels(before.glyph,quiet.glyph,restored.glyph,clip[2],clip[3],state.track,state.ink)};
   };
-  const receipts=[];
-  const cycle=async(width,variant,forced,reduced)=>{
+  const receipts=[],proxyLifecycle=[];
+  const cycle=async(width,variant,forced,reduced,initialMixedProxy=false)=>{
     await api.viewport(width);await api.setMedia(forced,reduced);await select(variant);
     await api.click('#holo-checkbox-reset');await api.settle();
     await tab();
-    let settings={width,variant,forced,reduced,states:['unchecked','indeterminate']};
+    let settings={width,variant,forced,reduced,states:['unchecked','indeterminate'],initialMixedProxy};
     const before=await observe(ids[0],settings);await space();
     settings={...settings,states:['checked','indeterminate']};
     receipts.push({width,variant,forced,mark:'checked',...await capture(ids[0],settings)});
     await tab();receipts.push({width,variant,forced,mark:'mixed',...await capture(ids[1],settings)});
-    await space();settings={...settings,states:['checked','checked']};await observe(ids[1],settings);
+    await space();settings={...settings,states:['checked','checked'],initialMixedProxy:false};await observe(ids[1],settings);
     await space();settings={...settings,states:['checked','unchecked']};const after=await observe(ids[1],settings);
     assert.deepEqual(after.events.slice(before.events.length),[[ids[0],' ',true],[ids[1],' ',true],[ids[1],' ',true]],'actual trusted native Spaces');
     await api.click('#holo-checkbox-reset');await api.settle();
-    await scroll(ids[0]);await observe(ids[0],{...settings,states:['unchecked','indeterminate']},false);
+    await scroll(ids[0]);const reset=await observe(ids[0],{...settings,states:['unchecked','indeterminate']},false);
+    proxyLifecycle.push({width,variant,forced,beforeMixed:before.rows[1].mixed,resetMixed:reset.rows[1].mixed});
   };
   try{
     await api.viewport(1440);await api.setMedia(false,false);
     await api.visit('/ui/checkbox','Boolean(document.getElementById('+JSON.stringify(formId)+')?.querySelector("#checkbox-holo-frame-mixed"))');
     assert.ok((await read(ids[0],true))?.same,'actual mounted Holo native form controls');
-    await cycle(1440,'default',false,false);
+    await cycle(1440,'default',false,false,true);
     await cycle(320,'primary',false,true);
     await cycle(320,'primary',true,true);
     console.log('PASS: native Holo Checkbox physical square edge, distinct check/mixed marks, focus and trusted Space/FormData/reset '+JSON.stringify(receipts));
+    console.log('PASS: actual Radix Holo hidden mixed proxy before activation and after native reset '+JSON.stringify(proxyLifecycle));
   }finally{
     try{await api.evaluate('(()=>{window['+JSON.stringify(key)+']?.cleanup();delete window['+JSON.stringify(key)+'];})()');}
     finally{try{await select('default');}finally{try{await api.setMedia(false,false);}finally{await api.viewport(1440);await api.settle();}}}
