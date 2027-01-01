@@ -2,6 +2,7 @@ import './tests/tactical-badge-ink.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
+import './tests/large-progress-browser.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -2501,6 +2502,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     await assertGalleryProgressMotion({ evaluate, poll, setMedia, versions: VERSIONS });
     console.log('PASS: real 21-family generated Progress ranges keep transform-only cadence and static visible reduced/forced ranges');
     await (await import('./data-panel-progress-browser.mjs')).assertGalleryDataPanelProgress({send,evaluate,poll,settle,viewport,setMedia});
+    await (await import('./large-progress-browser.mjs')).assertGalleryLargeProgress({send,evaluate,poll,settle,viewport,setMedia});
 
     const { assertDigitalClockMotion } = await import('./digital-clock-motion-browser.mjs');
     await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
