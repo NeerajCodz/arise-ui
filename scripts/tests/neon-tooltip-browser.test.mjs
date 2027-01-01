@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {assertNeonTooltipPaint} from '../neon-tooltip-browser.mjs';
+
+function fixture(options={}){
+  const expected={width:1440,variant:'default',effects:false,reduced:false,forced:false,entry:false,...options};
+  const {width,variant,effects,reduced,forced,entry}=expected,black=[0,0,0,255],white=[255,255,255,255];
+  const primary=variant==='primary',accent=primary?[6,182,212,255]:[100,116,139,255];
+  const background=primary?accent:[30,41,59,255],paired=primary?black:[226,232,240,255],ring=primary?[8,145,178,255]:[148,163,184,255];
+  const system=[white,black,black],fill=forced?white:background,ink=forced?black:paired,edge=forced?black:ring,quiet=forced?white:[10,14,20,255];
+  const state={open:true,triggerTag:'BUTTON',contentTag:'DIV',ref:'DIV',sameTrigger:true,sameContent:true,focus:true,focusVisible:true,linked:true,role:'tooltip',label:'Tooltip content',hit:true,state:'instant-open',side:'top',width,height:900,page:width,dpr:1,
+    box:[80,190,240,222],triggerBox:[118,226,194,252],glyph:[94,199,226,213],scroll:[0,100],forced,reduced,effects,pending:false,opacity:'1',transition:entry?'opacity':'all',duration:entry?'0.15s':'0s',
+    border:Array(4).fill('2px'),radius:Array(4).fill('0px'),shadow:effects&&!forced?'rgb(6, 182, 212) 0px 0px 10px 0px':'none',textShadow:'none',textStroke:'0px',textTransform:'uppercase',adjust:'auto',accent,background,paired,ring,system,fill,ink,edge,
+    motion:entry?[['transitionrun','opacity',true,0],['transitionstart','opacity',true,0],['transitionend','opacity',true,.15]]:[],keys:[['Tab',true]]};
+  const pixels={edges:Array.from({length:8},()=>[...edge]),quiet:[[...quiet],[...quiet]],rows:Array.from({length:4},()=>({left:[...fill],right:[...fill],pixels:[...Array.from({length:8},()=>[...fill]),[...ink],[...ink]]}))};
+  return {state,pixels,expected,after:structuredClone(state)};
+}
+const verify=c=>assertNeonTooltipPaint(c.state,c.pixels,c.expected,c.after);
+function state(c,key,value){c.state[key]=value;c.after[key]=structuredClone(value);}
+
+test('Neon native Tooltip oracle admits stock qualified tube and glyph receipts in all media',()=>{
+  for(const settings of [{},{variant:'primary',effects:true,entry:true},{width:320,variant:'primary',effects:true,reduced:true},{width:320,variant:'primary',effects:true,reduced:true,forced:true}]){
+    const c=fixture(settings),r=verify(c);assert.ok(r.edge>=3&&r.pair>=4.5&&r.glyph>=4.5&&r.legible>=5);
+  }
+});
+test('Neon native Tooltip oracle rejects nonnative host, missing trusted Tab, changed screenshot state and physical defects',()=>{
+  const mutate=[
+    c=>state(c,'triggerTag','SPAN'),c=>state(c,'contentTag','SPAN'),c=>state(c,'ref','SPAN'),c=>state(c,'sameContent',false),c=>state(c,'sameTrigger',false),c=>state(c,'focusVisible',false),c=>state(c,'linked',false),c=>state(c,'role','alert'),
+    c=>state(c,'keys',[['Tab',false]]),c=>state(c,'state','closed'),c=>state(c,'pending',true),c=>state(c,'opacity','.5'),c=>{c.after.box[0]++},c=>state(c,'page',1441),c=>state(c,'triggerBox',[118,180,194,210]),c=>state(c,'border',['1px','2px','2px','2px']),c=>state(c,'radius',['2px','0px','0px','0px']),c=>state(c,'shadow','rgb(6, 182, 212) 0px 0px 10px 0px'),
+    c=>{c.pixels.edges.pop()},...Array.from({length:8},(_,i)=>c=>{c.pixels.edges[i]=[0,0,0,255]}),c=>{c.pixels.quiet[0]=[...c.state.edge]},c=>{c.pixels.rows[0].left=[0,0,0,255]},
+    c=>{c.pixels.rows[0].pixels[1]=[255,0,255,255]},c=>{c.pixels.rows.forEach(row=>row.pixels=row.pixels.map(()=>[...c.state.fill]))}
+  ];
+  for(const apply of mutate){const c=fixture();apply(c);assert.throws(()=>verify(c),{code:'ERR_ASSERTION'},String(apply));}
+});
+test('Neon stock entry proof rejects extra/replayed motion, untrusted timing and false forced roles',()=>{
+  const expected={variant:'primary',effects:true,entry:true};
+  for(const apply of [c=>state(c,'motion',[]),c=>state(c,'motion',[...c.state.motion,['transitionrun','opacity',true,0]]),c=>state(c,'motion',[['transitionrun','opacity',false,0],...c.state.motion.slice(1)]),c=>state(c,'duration','0.3s'),c=>state(c,'transition','all')]){
+    const c=fixture(expected);apply(c);assert.throws(()=>verify(c),{code:'ERR_ASSERTION'});
+  }
+  for(const apply of [c=>state(c,'motion',[['transitionstart','opacity',true,0]]),c=>state(c,'duration','0.15s'),c=>state(c,'edge',[8,145,178,255]),c=>state(c,'adjust','none')]){
+    const c=fixture({width:320,variant:'primary',effects:true,reduced:true,forced:true});apply(c);assert.throws(()=>verify(c),{code:'ERR_ASSERTION'});
+  }
+});
