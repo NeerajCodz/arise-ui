@@ -27,7 +27,8 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     .flatMap(category => category.components.map(component => '/ui/' + component.slug));
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/progress'];
+  assert.equal(canonical.length, 48, 'no new directory route or card');
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/navigation-menu', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -38,6 +39,8 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Local Manifest Picker', '/ui/input'],
     ['Vercel File Input', '/ui/input'],
     ['Resource Meter Lab', '/ui/progress'],
+    ['Dossier Tree Lab', '/ui/navigation-menu'],
+    ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
     ['Field Controls', '/ui/toggle-group'],
     ['System', '/ui/system'],
@@ -1722,13 +1725,13 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // The broad alias exposes four existing routes, not five new cards:
-      // both Input labs belong to one canonical Input entry.
+      // The six Vercel labs use five existing canonical links: both Input
+      // labs share Input, and the gallery-only Dossier stays on Navigation Menu.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/navigation-menu','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
-      await checkSearch(indexPath,genericAlias,4,genericRoutes);
+      await checkSearch(indexPath,genericAlias,5,genericRoutes);
 
       await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
       await tab();
@@ -1744,10 +1747,29 @@ test('built System UI on real Chrome/Chromium', { timeout: 240_000 }, async () =
           '/ui/button-group':['Operations Toolbar'],
           '/ui/toggle-group':['Field Controls Lab'],
           '/ui/input':['Number Input','Resource Quantity Lab','File Input','Local Manifest Picker'],
+          '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes four canonical usable routes and all five labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes five canonical usable routes and all six labs');
+
+      // A named Dossier search resolves to one existing route; the later
+      // actual Dossier browser witness covers its mounted interaction.
+      const dossierAlias='Dossier Tree Lab';
+      const openedDossierAlias=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(dossierAlias)+'&keep=1#catalog'});
+      assert.ok(!openedDossierAlias.errorText,openedDossierAlias.errorText);
+      await checkSearch(indexPath,dossierAlias,1,['/ui/navigation-menu']);
+      await evaluate('document.querySelector('+JSON.stringify('nav[aria-label="Primary"] a[aria-current="page"]')+').focus()');
+      await tab();
+      filter=await searchState();
+      assert.ok(filter.focus&&filter.focusVisible,'Dossier search input did not receive native keyboard focus');
+      await tab();
+      assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(clearSelector)+')'),true);
+      await tab();
+      const dossierLabel=await focusedAliasTarget('/ui/navigation-menu');
+      assert.match(await evaluate('document.activeElement?.textContent'), /^Navigation Menu/);
+      assert.match(dossierLabel,/Dossier Tree Lab/);
+      console.log('PASS: '+width+'px Dossier Tree discovery uses the original Navigation Menu link');
 
       // Narrow Field Controls remains a sole original Toggle Group link,
       // with the same trusted-key/route/return-focus witness.
