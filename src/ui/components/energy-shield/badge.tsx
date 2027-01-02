@@ -8,12 +8,16 @@ export interface BadgeProps extends BadgeBaseProps {
   effects?: EnergyShieldEffects;
 }
 
-const getVisualTypeStyles = (type: string = 'default') => {
+// Plasma 2 is a fixed opaque mint role, not the active semantic accent.
+const stockSolidVariants = new Set(['default', 'primary', 'secondary', 'accent', 'neutral', 'inverse', 'info']);
+const getVisualTypeStyles = (type: string = 'default', stockSolid = false) => {
   switch (type) {
     case 'default':
       return 'bg-[var(--es-surface)] border border-[var(--es-hex-line)] text-[var(--text-primary)]';
     case 'solid':
-      return 'bg-[var(--es-plasma-2)] border border-[var(--es-plasma-1)] text-[var(--es-plasma-2)] font-bold';
+      return stockSolid
+        ? '[:where(&)]:bg-[var(--es-plasma-2)] border [:where(&)]:border-[color:var(--es-plasma-1)] [:where(&)]:text-[color:var(--df-primary-foreground,#000000)] font-bold forced-colors:[:where(&)]:[forced-color-adjust:none] forced-colors:[:where(&)]:bg-[color:Canvas] forced-colors:[:where(&)]:text-[color:CanvasText] forced-colors:[:where(&)]:border-[color:CanvasText]'
+        : 'bg-[var(--es-plasma-2)] border border-[var(--es-plasma-1)] text-[var(--es-plasma-2)] font-bold';
     case 'outline':
       return 'bg-transparent border border-[var(--es-plasma-1)] text-[var(--es-plasma-1)]';
     case 'ghost':
@@ -76,6 +80,11 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
       : style;
 
     const isRemovable = removable || !!onRemove;
+    // Only ordinary passive stock labels own the paired mint ink. Keep
+    // semantic overrides, raw and caller-interactive hosts byte-exact.
+    const stockSolid = type === 'solid' && (variant == null || stockSolidVariants.has(variant)) &&
+      !isRemovable && !props.interactive && !props.onClick && props.role == null && props.tabIndex == null &&
+      props.dangerouslySetInnerHTML == null;
 
     return (
       <BadgeBase
@@ -87,8 +96,10 @@ export const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
         onRemove={onRemove}
         style={componentStyle}
         className={cn(energyShieldEffectsClass(effects), 
-          'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-all duration-200',
-          getVisualTypeStyles(type),
+          stockSolid
+            ? 'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-colors duration-200 motion-reduce:transition-none forced-colors:transition-none'
+            : 'inline-flex items-center justify-center font-sans uppercase tracking-wider transition-all duration-200',
+          getVisualTypeStyles(type, stockSolid),
           getVariantStyles(variant),
           getSizeStyles(size),
           className
