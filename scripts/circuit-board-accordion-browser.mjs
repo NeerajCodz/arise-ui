@@ -194,10 +194,40 @@ export function circuitFilterOwner(dom,action='read'){
     [owner,dom.group,row.item,row.button,row.icon,row.panel].every(e=>e.isConnected)&&document.activeElement===row.button&&document.hasFocus()&&
     row.button.matches(':focus-visible')&&matchMedia('(forced-colors: active)').matches;
   if(action==='install'){
-    if(lease||!held||owner.getAttribute('class')!==knownClass||owner.getAttribute('style')!==null||
-       getComputedStyle(owner).filter!==knownFilter||owner.getAnimations().some(a=>a.pending||a.playState==='running'))
-      throw Error('actual native Circuit ambient filter owner unavailable');
-    lease=window[token]={owner,group:dom.group,rows:dom.rows,raw:owner.getAttribute('style'),mutated:false};
+    const className=owner?.getAttribute('class')??null,rawStyle=owner?.getAttribute('style')??null;
+    const filter=owner?getComputedStyle(owner).filter:null,animations=owner?owner.getAnimations():[];
+    const animationGate=animations.map(a=>({pending:a.pending,playState:a.playState}));
+    const unavailable=!!lease||!held||className!==knownClass||rawStyle!==null||filter!==knownFilter||
+      animationGate.some(a=>a.pending||a.playState==='running');
+    if(unavailable){
+      // Capture only the failed pre-lease guard. The exact values above
+      // govern installation; no animation is awaited or relaxed here.
+      const rowMatches=(dom?.rows??[]).map((r,i)=>Object.keys(r).map(k=>[k,r[k]===trace?.rows?.[i]?.[k]]));
+      const connected=[['owner',owner],['group',dom?.group],['item',row?.item],['button',row?.button],['icon',row?.icon],['panel',row?.panel]]
+        .map(([role,node])=>[role,!!node?.isConnected]);
+      const identity={rowPresent:!!row,ownerPresent:!!owner,sameGroup:!!dom?.group&&trace?.group===dom.group,
+        rowMatches,rowsPresent:!!dom?.rows,connected,
+        activeButton:!!row&&document.activeElement===row.button,documentFocus:document.hasFocus(),
+        focusVisible:!!row?.button&&row.button.matches(':focus-visible'),forced:matchMedia('(forced-colors: active)').matches,
+        active:[document.activeElement?.tagName??null,document.activeElement?.id??null],leasePresent:!!lease};
+      const time=v=>v==null?null:typeof v==='number'&&Number.isFinite(v)?v:String(v);
+      const animationState=animations.map((a,i)=>{
+        const timing=a.effect?.getComputedTiming?.();
+        return {...animationGate[i],transitionProperty:a.transitionProperty??null,animationName:a.animationName??null,
+          currentTime:time(a.currentTime),startTime:time(a.startTime),timing:timing?{duration:time(timing.duration),delay:time(timing.delay),
+            endTime:time(timing.endTime),activeDuration:time(timing.activeDuration),progress:time(timing.progress)}:null};
+      });
+      const guard={leaseAbsent:!lease,rowPresent:identity.rowPresent,ownerPresent:identity.ownerPresent,sameGroup:identity.sameGroup,
+        sameRows:identity.rowsPresent&&rowMatches.every(r=>r.every(([,same])=>same)),allConnected:connected.every(([,value])=>value),
+        activeButton:identity.activeButton,documentFocus:identity.documentFocus,focusVisible:identity.focusVisible,forced:identity.forced,
+        held,classMatches:!!owner&&className===knownClass,styleNull:!!owner&&rawStyle===null,filterMatches:!!owner&&filter===knownFilter,
+        animationsSettled:!!owner&&!animationState.some(a=>a.pending||a.playState==='running')};
+      const describe=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {tag:node.tagName,id:node.id||null,box:[r.left,r.top,r.right,r.bottom]};};
+      return {installRejected:true,receipt:{guard,held,className,style:rawStyle,filter,animations:animationState,identity,
+        owner:describe(owner),group:describe(dom?.group),item:describe(row?.item),button:describe(row?.button),icon:describe(row?.icon),
+        viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY]}};
+    }
+    lease=window[token]={owner,group:dom.group,rows:dom.rows,raw:rawStyle,mutated:false};
   }
   const same=held&&!!lease&&lease.owner===owner&&lease.group===dom.group&&dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===lease.rows[i]?.[k]));
   if(action==='isolate'){
@@ -212,6 +242,36 @@ export function circuitFilterOwner(dom,action='read'){
     otherInline:Array.from(style).filter(key=>key!=='filter').map(key=>[key,style.getPropertyValue(key),style.getPropertyPriority(key)]),
     ownerClass:owner.getAttribute('class'),paint:[css.backgroundColor,css.backgroundImage,css.opacity,css.transform,css.transitionProperty,css.transitionDuration],
     ownerBox:box(owner),rootBox:box(dom.group),viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY]};
+}
+
+// Check that a rejection receipt cannot assert a fabricated failed guard.
+// These are diagnostic booleans, never permission to relax the lease.
+export function assertCircuitFilterInstallRejection(receipt){
+  const {guard,identity,animations}=receipt;
+  assert.ok(identity&&Array.isArray(identity.rowMatches)&&identity.rowMatches.length<=3&&identity.rowMatches.every(row=>Array.isArray(row)&&
+    row.every(entry=>Array.isArray(entry)&&entry.length===2&&typeof entry[0]==='string'&&typeof entry[1]==='boolean')));
+  assert.deepEqual(identity.connected.map(([role])=>role),['owner','group','item','button','icon','panel']);
+  assert.ok(identity.connected.every(([,value])=>typeof value==='boolean'));
+  for(const key of ['rowPresent','ownerPresent','sameGroup','rowsPresent','activeButton','documentFocus','focusVisible','forced','leasePresent'])
+    assert.equal(typeof identity[key],'boolean');
+  assert.ok(Array.isArray(identity.active)&&identity.active.length===2&&identity.active.every(v=>v===null||typeof v==='string'));
+  assert.ok(Array.isArray(animations)&&animations.length<=32&&animations.every(a=>typeof a.pending==='boolean'&&
+    ['idle','running','paused','finished'].includes(a.playState)&&[a.transitionProperty,a.animationName].every(v=>v===null||typeof v==='string')));
+  const time=v=>v===null||typeof v==='string'||(typeof v==='number'&&Number.isFinite(v));
+  assert.ok(animations.every(a=>time(a.currentTime)&&time(a.startTime)&&(a.timing===null||['duration','delay','endTime','activeDuration','progress'].every(k=>time(a.timing[k])))));
+  for(const key of ['className','style','filter'])assert.ok(receipt[key]===null||typeof receipt[key]==='string');
+  const core={rowPresent:identity.rowPresent,ownerPresent:identity.ownerPresent,sameGroup:identity.sameGroup,
+    sameRows:identity.rowsPresent&&identity.rowMatches.every(r=>r.every(([,same])=>same)),
+    allConnected:identity.connected.every(([,value])=>value),activeButton:identity.activeButton,
+    documentFocus:identity.documentFocus,focusVisible:identity.focusVisible,forced:identity.forced};
+  const held=Object.values(core).every(Boolean);
+  assert.deepEqual(guard,{leaseAbsent:!identity.leasePresent,...core,held,
+    classMatches:identity.ownerPresent&&receipt.className===circuitAmbientClass,
+    styleNull:identity.ownerPresent&&receipt.style===null,filterMatches:identity.ownerPresent&&receipt.filter===circuitNaturalFilter,
+    animationsSettled:identity.ownerPresent&&!animations.some(a=>a.pending||a.playState==='running')});
+  assert.equal(receipt.held,held);
+  assert.ok(!guard.leaseAbsent||!held||!guard.classMatches||!guard.styleNull||!guard.filterMatches||!guard.animationsSettled);
+  return true;
 }
 
 // The exact forced equality remains authoritative: this receipt may describe
@@ -281,6 +341,12 @@ async function reportCircuitForcedQuietFailure(error,input,coords,{readDepth,rea
           restored:proof.restored.pixels.slice(0,18)
         }),error);
       }catch(controlError){
+        if(controlError instanceof Error&&controlError.message==='actual native Circuit ambient filter owner unavailable'&&controlError.installReceipt){
+          try{
+            assertCircuitFilterInstallRejection(controlError.installReceipt);
+            await reportFailure('Circuit Accordion filter-only install rejection: '+JSON.stringify(controlError.installReceipt),error);
+          }catch{/* A malformed rejection receipt cannot replace the true error. */}
+        }
         try{await reportFailure('Circuit Accordion filter-only control did not prove cause: '+String(controlError?.message??controlError).slice(0,500),error);}catch{}
       }
     }
@@ -419,8 +485,13 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
             const sample=await call(readPixels,controlData,s.width,s.height,positions);
             return {owner,before:pre,after:post,pixels:sample};
           };
+          let rejectedInstall=false;
           try{
             const owner=await live(circuitFilterOwner,'install');
+            if(owner?.installRejected===true){
+              rejectedInstall=true;
+              throw Object.assign(Error('actual native Circuit ambient filter owner unavailable'),{installReceipt:owner.receipt});
+            }
             assert.deepEqual(evidence(await read()),before);
             const natural={owner,before,after,pixels};
             await live(circuitFilterOwner,'isolate');
@@ -430,7 +501,7 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
             const restoredOwner=await settledOwner('native ambient filter and original inline style restore',circuitNaturalFilter);
             const restored=await capture(restoredOwner);
             return {strips,positions,natural,isolated,restored};
-          }finally{await live(circuitFilterOwner,'clear');}
+          }finally{if(!rejectedInstall)await live(circuitFilterOwner,'clear');}
         }
       });}
     }

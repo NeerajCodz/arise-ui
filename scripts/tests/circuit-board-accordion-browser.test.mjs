@@ -400,3 +400,67 @@ test('PCB filter lease changes only one held native wrapper filter and restores 
   assert.equal(action('clear'),true);assert.equal(attrs.style,undefined);assert.equal(ctx.window.__ariseCircuitFilterOnlyControl,undefined);
   assert.deepEqual(calls,[['set','filter','none','important'],['remove','style'],['set','filter','none','important'],['remove','style']]);
 });
+
+
+// Failure-only rejection specimens: no real failed predicate is inferred
+// from the prior browser's generic install error.
+function rejectedLeaseFixture(){
+  const calls=[],attrs={class:ambientClass},values=new Map();
+  const box=()=>({left:28,top:436.59375,right:277,bottom:607.59375});
+  const style={setProperty(key,value,priority){calls.push(['set',key,value,priority]);},getPropertyValue:key=>values.get(key)?.[0]??'',
+    getPropertyPriority:key=>values.get(key)?.[1]??'', [Symbol.iterator](){return values.keys();}};
+  const node=(tagName,id)=>({tagName,id,isConnected:true,getBoundingClientRect:box});
+  const owner={...node('DIV',''),style,getAnimations:()=>[],getAttribute:k=>attrs[k]??null,
+    removeAttribute(k){calls.push(['remove',k]);},setAttribute(k,v){calls.push(['attribute',k,v]);}};
+  const group={...node('DIV','group'),parentElement:owner};
+  const button={...node('BUTTON','trigger'),matches:k=>k===':focus-visible'},item=node('DIV','item'),icon=node('svg','icon'),panel=node('DIV','panel'),heading=node('H3','heading');
+  const row={button,item,icon,panel,heading},dom={group,rows:[row]},trace={group,rows:[row]};
+  const ctx={dom,window:{__ariseCircuitAccordion:trace},document:{activeElement:button,hasFocus:()=>true},
+    innerWidth:320,innerHeight:900,devicePixelRatio:1,scrollX:0,scrollY:1900,matchMedia:()=>({matches:true}),
+    getComputedStyle:()=>({filter:naturalFilter})};
+  const read=()=>JSON.parse(JSON.stringify(runInNewContext('('+diagnostic.circuitFilterOwner.toString()+')(dom,"install")',ctx)));
+  return {calls,attrs,owner,group,row,dom,trace,ctx,read};
+}
+test('PCB unavailable filter install records each exact existing guard and animation state without installing or mutating a lease',()=>{
+  const mutations=[
+    ['classMatches',f=>{f.attrs.class='caller';}],['styleNull',f=>{f.attrs.style='opacity: 1;';}],
+    ['filterMatches',f=>{f.ctx.getComputedStyle=()=>({filter:'blur(1px)'});}],
+    ['animationsSettled',f=>{f.owner.getAnimations=()=>[{pending:true,playState:'running',transitionProperty:'filter',currentTime:125,startTime:500,effect:{getComputedTiming:()=>({duration:300,delay:0,endTime:300,activeDuration:300,progress:.416})}}];}],
+    ['sameGroup',f=>{f.ctx.window.__ariseCircuitAccordion={group:{},rows:[f.row]};}],
+    ['sameRows',f=>{f.ctx.window.__ariseCircuitAccordion={group:f.group,rows:[{...f.row,button:{}}]};}],
+    ['allConnected',f=>{f.row.panel.isConnected=false;}],['activeButton',f=>{f.ctx.document.activeElement={tagName:'BUTTON',id:'elsewhere'};}],
+    ['documentFocus',f=>{f.ctx.document.hasFocus=()=>false;}],['focusVisible',f=>{f.row.button.matches=()=>false;}],
+    ['forced',f=>{f.ctx.matchMedia=()=>({matches:false});}],['leaseAbsent',f=>{f.ctx.window.__ariseCircuitFilterOnlyControl={marker:'existing'};}]
+  ];
+  for(const [key,mutate] of mutations){
+    const f=rejectedLeaseFixture();mutate(f);
+    const existing=f.ctx.window.__ariseCircuitFilterOnlyControl,result=f.read();
+    assert.equal(result.installRejected,true);assert.equal(result.receipt.guard[key],false,key);
+    assert.equal(result.receipt.className,f.attrs.class);assert.equal(result.receipt.style,f.attrs.style??null);
+    assert.equal(result.receipt.filter,f.ctx.getComputedStyle().filter);
+    assert.equal(result.receipt.held, result.receipt.guard.held);
+    assert.deepEqual(f.calls,[],'no write on rejected native owner');
+    assert.equal(f.ctx.window.__ariseCircuitFilterOnlyControl,existing,'no new lease or existing lease deletion on rejection');
+    assert.equal(diagnostic.assertCircuitFilterInstallRejection(result.receipt),true);
+    if(key==='animationsSettled')assert.deepEqual(result.receipt.animations,[{pending:true,playState:'running',transitionProperty:'filter',animationName:null,
+      currentTime:125,startTime:500,timing:{duration:300,delay:0,endTime:300,activeDuration:300,progress:.416}}]);
+  }
+  const f=rejectedLeaseFixture();f.attrs.class='caller';const receipt=f.read().receipt;
+  const bad=structuredClone(receipt);bad.guard.classMatches=true;assert.throws(()=>diagnostic.assertCircuitFilterInstallRejection(bad),{code:'ERR_ASSERTION'});
+  const bad2=structuredClone(receipt);bad2.guard.held=false;assert.throws(()=>diagnostic.assertCircuitFilterInstallRejection(bad2),{code:'ERR_ASSERTION'});
+});
+test('PCB exact rejected install receipt is logged only with original qualified quiet failure and original A error identity',async()=>{
+  const f=filterControlFixture(),lease=rejectedLeaseFixture();lease.attrs.class='caller';const receipt=lease.read().receipt,logs=[];
+  const e=Object.assign(Error('actual native Circuit ambient filter owner unavailable'),{installReceipt:receipt});
+  await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.input,f.coords,{
+    readDepth:async()=>forcedControlDepth,readBacking:async()=>forcedControlBacking,controlFilter:async()=>{throw e;},reportFailure:line=>logs.push(line)
+  }),cause=>cause===f.error);
+  const prefix='Circuit Accordion filter-only install rejection: ';
+  const found=logs.find(line=>line.startsWith(prefix));assert.ok(found);assert.deepEqual(JSON.parse(found.slice(prefix.length)),receipt);
+  assert.ok(logs.some(line=>line.startsWith('Circuit Accordion original forced quiet backing failure witness: ')));
+  const forged=structuredClone(receipt);forged.guard.classMatches=true;const malformed=Object.assign(Error(e.message),{installReceipt:forged}),badLogs=[];
+  await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.input,f.coords,{
+    readDepth:async()=>forcedControlDepth,readBacking:async()=>forcedControlBacking,controlFilter:async()=>{throw malformed;},reportFailure:line=>badLogs.push(line)
+  }),cause=>cause===f.error);
+  assert.ok(!badLogs.some(line=>line.startsWith(prefix)));
+});
