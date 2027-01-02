@@ -83,3 +83,4 @@ import './raised-radio-ssr.test.tsx';
 import './terminal-window-input-ssr.test.tsx';
 import './neon-tooltip-ssr.test.tsx';
 import './energy-shield-badge-ink-ssr.test.tsx';
+import './compact-badge-ink-ssr.test.tsx';
