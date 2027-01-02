@@ -83,3 +83,83 @@ test('Holo Close cleanup preserves an original failure even when every restore a
  await assert.rejects(close.cleanupHoloCloseWitness(false,[step('delete'),step('media',cleanup),step('viewport',other)],()=>calls.push('log')),error=>error===cleanup);
  assert.deepEqual(calls,['delete','media','viewport']);
 });
+
+test('Holo first pointer-open diagnostics are failure-only and preserve the single original click/open error',async()=>{
+ assert.equal(typeof close.observeHoloPointerOpen,'function');
+ const primary=new Error('Timed out: Holo first native modal');
+ const calls=[],logs=[];
+ const step=(name,result,error)=>async()=>{calls.push(name);if(error)throw error;return result;};
+ const success=await close.observeHoloPointerOpen({
+   begin:step('before'),click:step('click'),afterClick:step('after'),opened:step('open','native state'),
+   describe:step('describe',{shouldNotPrint:true}),stop:step('stop'),log:value=>logs.push(value),
+ });
+ assert.equal(success,'native state');assert.deepEqual(calls,['before','click','after','open','stop']);assert.deepEqual(logs,[]);
+ calls.length=0;
+ const receipt={same:true,before:{type:'button',expanded:'false'},after:{expanded:'false'},events:[{type:'click',trusted:true,finalDefaultPrevented:false}],overlay:{open:0},ready:{familyCount:21}};
+ await assert.rejects(close.observeHoloPointerOpen({
+   begin:step('before'),click:step('click'),afterClick:step('after'),opened:step('open',null,primary),
+   describe:step('describe',receipt),stop:step('stop'),log:value=>{calls.push('log');logs.push(value);},
+ }),error=>error===primary);
+ assert.deepEqual(calls,['before','click','after','open','describe','log','stop']);
+ assert.equal(logs.length,1);assert.match(logs[0],/Holo first pointer-open diagnostic/);
+ assert(logs[0].includes(JSON.stringify(receipt)));
+ calls.length=0;logs.length=0;
+ const failure=name=>step(name,null,new Error(name+' diagnostic failure'));
+ await assert.rejects(close.observeHoloPointerOpen({
+   begin:step('before'),click:step('click'),afterClick:failure('after'),opened:step('open',null,primary),
+   describe:failure('describe'),stop:failure('stop'),log:async()=>{calls.push('log');throw new Error('log rejected');},
+ }),error=>error===primary);
+ assert.deepEqual(calls,['before','click','after','open','describe','log','stop']);
+ calls.length=0;
+ const clickError=new Error('Control obscured');
+ await assert.rejects(close.observeHoloPointerOpen({
+   begin:step('before'),click:step('click',null,clickError),afterClick:step('after'),opened:step('open'),
+   describe:step('describe'),stop:step('stop'),log:()=>calls.push('log'),
+ }),error=>error===clickError);
+ assert.deepEqual(calls,['before','click','describe','log','stop']);
+});
+
+test('Holo pointer observer must prove stale native controller disposal before rearming; failed cleanup never loses its receipt handle',()=>{
+ assert.equal(typeof close.stopHoloPointerDiagnostic,'function');
+ const key='__ariseHoloPointerDiagnostic',scope={},controller=new AbortController();
+ const receipt={stop:()=>{controller.abort();return controller.signal.aborted;}};
+ scope[key]=receipt;
+ assert.equal(close.stopHoloPointerDiagnostic(scope),true);
+ assert.equal(controller.signal.aborted,true);assert.equal(Object.hasOwn(scope,key),false);
+ assert.equal(close.stopHoloPointerDiagnostic(scope),true);
+ const failure=new Error('stale controller stop failed');
+ const stale={stop:()=>{throw failure;}};scope[key]=stale;
+ assert.throws(()=>close.stopHoloPointerDiagnostic(scope),error=>error===failure);
+ assert.strictEqual(scope[key],stale);
+ const unverified={stop:()=>false};scope[key]=unverified;
+ assert.throws(()=>close.stopHoloPointerDiagnostic(scope),/not aborted/);
+ assert.strictEqual(scope[key],unverified);
+ const next={stop:()=>true};const replaced={stop:()=>{scope[key]=next;return true;}};
+ scope[key]=replaced;
+ assert.throws(()=>close.stopHoloPointerDiagnostic(scope),/receipt changed/);
+ assert.strictEqual(scope[key],next);
+ const fixed={};Object.defineProperty(fixed,key,{value:receipt,configurable:false});
+ assert.throws(()=>close.stopHoloPointerDiagnostic(fixed));
+ assert.strictEqual(fixed[key],receipt);
+});
+test('failed stale preflight leaves diagnostics unavailable without reading stale records or retrying original pointer action',async()=>{
+ const primary=new Error('Timed out: Holo first native modal'),stale=new Error('previous controller did not abort');
+ const calls=[],logs=[];
+ const step=(name,result,error)=>async()=>{calls.push(name);if(error)throw error;return result;};
+ await assert.rejects(close.observeHoloPointerOpen({
+   begin:step('before',null,stale),click:step('click'),afterClick:step('stale-after','bad stale receipt'),
+   opened:step('open',null,primary),describe:step('stale-describe','bad stale receipt'),
+   stop:step('stop'),log:value=>{calls.push('log');logs.push(value);},
+ }),error=>error===primary);
+ assert.deepEqual(calls,['before','click','open','log','stop']);
+ assert.equal(logs.length,1);assert.match(logs[0],/previous controller did not abort/);
+ assert.match(logs[0],/"diagnosticAvailable":false/);
+ assert.match(logs[0],/"after":null/);assert.match(logs[0],/"receipt":null/);
+ assert.doesNotMatch(logs[0],/bad stale receipt/);
+ calls.length=0;logs.length=0;
+ assert.equal(await close.observeHoloPointerOpen({
+   begin:step('before',null,stale),click:step('click'),afterClick:step('stale-after'),opened:step('open','native state'),
+   describe:step('stale-describe'),stop:step('stop'),log:value=>logs.push(value),
+ }),'native state');
+ assert.deepEqual(calls,['before','click','open','stop']);assert.deepEqual(logs,[]);
+});

@@ -38,6 +38,76 @@ function closedHoloCloseIdentity(trigger,phase){
    modal:!entry.modal.isConnected,close:!entry.close.isConnected,backdrop:!entry.backdrop.isConnected,
    previousDisconnected:phase==='keyboard'?[held.pointer.modal,held.pointer.close,held.pointer.backdrop].every(el=>!el.isConnected):null};
 }
+// Passive bounded observation only. Keep the original native pointer-open
+// action and timeout; serialize this receipt only if that action fails.
+function beginHoloPointerDiagnostic(trigger){
+ if(window.__ariseHoloPointerDiagnostic!==undefined)throw Error('previous Holo pointer diagnostic was not disposed before rearming');
+ const held=window.__ariseHoloCloseIdentity?.trigger;
+ if(!held)throw Error('missing held original Holo trigger for diagnostic');
+ const controller=new AbortController(),events=[];
+ let dropped=0;
+ const describe=el=>el instanceof Element?{tag:el.tagName,id:el.id||null,
+   type:el.getAttribute('type'),nativeType:typeof el.type==='string'?el.type:null,
+   role:el.getAttribute('role'),expanded:el.getAttribute('aria-expanded'),
+   state:el.getAttribute('data-state'),controlsId:el.getAttribute('aria-controls'),
+   hasPopup:el.getAttribute('aria-haspopup'),disabled:el.matches(':disabled'),
+   family:el.closest('[data-showcase-family]')?.getAttribute('data-showcase-family')??null}:null;
+ const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom,r.width,r.height];};
+ const hit=(x,y)=>x>=0&&y>=0&&x<innerWidth&&y<innerHeight?document.elementFromPoint(x,y):null;
+ const snapshot=()=>{
+   const selected=[...document.querySelectorAll(trigger)],r=held.getBoundingClientRect(),
+     x=r.left+r.width/2,y=r.top+r.height/2,target=hit(x,y),controlId=held.getAttribute('aria-controls'),
+     controlled=controlId?document.getElementById(controlId):null,
+     families=[...document.querySelectorAll('[data-showcase-family]')],
+     buttons=[...document.querySelectorAll('[data-showcase-family] button')];
+   const style=getComputedStyle(held);
+   return {sameHeld:selected.length===1&&selected[0]===held,heldConnected:held.isConnected,
+     held:describe(held),selected:describe(selected[0]),controlled:describe(controlled),
+     controlledConnected:!!controlled?.isConnected,active:document.activeElement===held,
+     box:box(held),center:[x,y],centerHit:describe(target),centerHitsHeld:!!target&&held.contains(target),
+     pointerEvents:style.pointerEvents,display:style.display,visibility:style.visibility,
+     viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,
+     readiness:{path:location.pathname,familyCount:families.length,
+       uniqueFamilies:new Set(families.map(el=>el.getAttribute('data-showcase-family'))).size,
+       previewCount:document.querySelectorAll('[data-showcase-family] [data-showcase-preview]').length,
+       nativeButtonCount:buttons.length,dialogTriggerCount:buttons.filter(el=>el.getAttribute('aria-haspopup')==='dialog').length,
+       expandedAttrCount:buttons.filter(el=>el.hasAttribute('aria-expanded')).length,
+       controlsAttrCount:buttons.filter(el=>el.hasAttribute('aria-controls')).length,
+       selectedCount:selected.length,modalCount:document.querySelectorAll('[role="dialog"],[role="alertdialog"]').length}};
+ };
+ const capture=event=>{
+   if(events.length>=12){dropped++;return;}
+   const target=event.target,at=hit(event.clientX,event.clientY);
+   events.push({event,info:{type:event.type,trusted:event.isTrusted,
+     coords:[event.clientX,event.clientY],button:event.button,detail:event.detail,
+     target:describe(target),targetWithinHeld:target instanceof Node&&held.contains(target),
+     pathIncludesHeld:event.composedPath().includes(held),hit:describe(at),hitWithinHeld:!!at&&held.contains(at),
+     heldSame:held===document.querySelector(trigger),heldBox:box(held),
+     captureDefaultPrevented:event.defaultPrevented,bubbleDefaultPrevented:null}});
+ };
+ const bubble=event=>{const row=events.find(item=>item.event===event);if(row)row.info.bubbleDefaultPrevented=event.defaultPrevented;};
+ const receipt={before:null,after:null,mark:()=>{receipt.after=snapshot();return receipt.after;},
+   read:()=>({before:receipt.before,after:receipt.after,current:snapshot(),dropped,events:events.map(row=>({...row.info,finalDefaultPrevented:row.event.defaultPrevented}))}),
+   stop:()=>{controller.abort();return controller.signal.aborted;}};
+ window.__ariseHoloPointerDiagnostic=receipt;
+ receipt.before=snapshot();
+ for(const type of ['pointerdown','mousedown','pointerup','mouseup','click']){
+   document.addEventListener(type,capture,{capture:true,passive:true,signal:controller.signal});
+   document.addEventListener(type,bubble,{passive:true,signal:controller.signal});
+ }
+ return receipt.before;
+}
+function markHoloPointerAfterClick(){return window.__ariseHoloPointerDiagnostic?.mark()??null;}
+function readHoloPointerDiagnostic(){return window.__ariseHoloPointerDiagnostic?.read()??null;}
+export function stopHoloPointerDiagnostic(scope=window){
+ const key='__ariseHoloPointerDiagnostic',receipt=scope[key];
+ if(receipt===undefined)return true;
+ if(!receipt||typeof receipt.stop!=='function'||receipt.stop()!==true)
+   throw Error('previous Holo pointer diagnostic controller not aborted');
+ if(scope[key]!==receipt)throw Error('previous Holo pointer diagnostic receipt changed during stop');
+ if(!delete scope[key]||scope[key]!==undefined)throw Error('previous Holo pointer diagnostic receipt was not cleared');
+ return true;
+}
 function snapshot(trigger,selector,field,phase){
  const button=document.querySelector(selector), modal=button?.closest('[role="dialog"]');
  if(!button||!modal||document.querySelectorAll(selector).length!==1)throw Error('missing unique generated Close');
@@ -100,6 +170,28 @@ export async function cleanupHoloCloseWitness(failed,steps,log=(...args)=>consol
  if(!hasError)return;
  if(!failed)throw first;
  try{log('Holo Close cleanup failed after primary browser assertion:',String(first));}catch{}
+}
+
+export async function observeHoloPointerOpen({begin,click,afterClick,opened,describe,stop,log=value=>console.error(value)}){
+ const diagnosticErrors=[];
+ const message=error=>{try{return String(error);}catch{return '[unprintable diagnostic error]';}};
+ const attempt=async(label,action)=>{
+   try{return await action();}catch(error){diagnosticErrors.push({label,error:message(error)});return null;}
+ };
+ let diagnosticAvailable=false;
+ const before=await attempt('before',async()=>{const value=await begin();diagnosticAvailable=true;return value;});
+ let after=null;
+ try{
+   await click();
+   if(diagnosticAvailable)after=await attempt('afterClick',afterClick);
+   return await opened();
+ }catch(primary){
+   const receipt=diagnosticAvailable?await attempt('failure',describe):null;
+   try{await log('Holo first pointer-open diagnostic '+JSON.stringify({primary:message(primary),diagnosticAvailable,before,after,receipt,diagnosticErrors}));}catch{}
+   throw primary;
+ }finally{
+   await attempt('stop',stop);
+ }
 }
 
 function positions(s){
@@ -195,7 +287,22 @@ export async function assertGalleryHoloDialogClose({send,evaluate,click,poll,set
        assert.equal(await call(beginHoloCloseIdentity,trigger),true);
        // Pointer-open peer: native autofocus may land on Close, but pointer
        // modality must not paint the new keyboard-only outline.
-       await click(trigger);const openedPeer=await opened(width,'pointer',expected);
+       const openedPeer=await observeHoloPointerOpen({
+         begin:async()=>{
+           assert.equal(await call(stopHoloPointerDiagnostic),true,'previous Holo passive diagnostic cleanup before rearming');
+           return {trigger:await call(beginHoloPointerDiagnostic,trigger),overlay:await overlay()};
+         },
+         click:()=>click(trigger),
+         afterClick:async()=>({trigger:await call(markHoloPointerAfterClick),overlay:await overlay()}),
+         opened:()=>opened(width,'pointer',expected),
+         describe:async()=>{
+           const receipt={};
+           try{receipt.trigger=await call(readHoloPointerDiagnostic);}catch(error){receipt.triggerError=String(error);}
+           try{receipt.overlay=await overlay();}catch(error){receipt.overlayError=String(error);}
+           return receipt;
+         },
+         stop:()=>call(stopHoloPointerDiagnostic),
+       });
        await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:Math.floor((openedPeer.modal[0]+openedPeer.modal[2])/2),y:Math.floor((openedPeer.modal[1]+openedPeer.modal[3])/2)});
        await settle();
        const peer=await poll('Holo exact settled pointer peer',async()=>{const n=await read('pointer');return !n.finite?n:null;});
@@ -224,5 +331,5 @@ export async function assertGalleryHoloDialogClose({send,evaluate,click,poll,set
      }
    }
  }catch(error){failed=true;throw error;}
- finally{await cleanupHoloCloseWitness(failed,[()=>evaluate('delete window.__ariseHoloCloseIdentity'),()=>setMedia(false,false),()=>viewport(1440)]);}
+ finally{await cleanupHoloCloseWitness(failed,[()=>call(stopHoloPointerDiagnostic),()=>evaluate('delete window.__ariseHoloCloseIdentity'),()=>setMedia(false,false),()=>viewport(1440)]);}
 }
