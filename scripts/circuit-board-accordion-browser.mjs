@@ -63,9 +63,19 @@ function begin(dom){
 
 const valid=rgba=>Array.isArray(rgba)&&rgba.length===4&&rgba.every(x=>Number.isInteger(x)&&x>=0&&x<=255);
 const near=(a,b)=>a.slice(0,3).every((x,i)=>Math.abs(x-b[i])<=3);
+// The measured original native bottom focus occupied normalY-3/-2;
+// the remaining inner gap and exterior belong to the distinct 1px seam.
+// Keep a contiguous 5-cell seam strip and a separate exterior peer.
+export function circuitSeamStrips(box){
+  const [l,,right,b]=box,normalY=Math.round(b)-1;
+  return [.25,.75].map(p=>{
+    const x=Math.floor(l+(right-l)*p);
+    return {label:'bottom seam',kind:'seam',peer:[x,normalY+4],points:Array.from({length:5},(_,i)=>[x,normalY-1+i])};
+  });
+}
 export function assertCircuitStrip({before,after,kind,peer,pixels,label}){
   assert.ok(kind==='seam'||kind==='focus','known native strip kind');
-  const role=kind==='seam'?before.edge:before.focusInk,expected=kind==='seam'?[2]:[2,3];
+  const role=kind==='seam'?before.edge:before.focusInk,expected=kind==='seam'?[1]:[2,3];
   assert.deepEqual(before.shape,['none','0px','solid','1px','0px','0px','0px']);
   assert.deepEqual(before.focus.slice(0,3),['solid','2px','-3px']);
   if(before.forced){
@@ -96,10 +106,11 @@ export async function rethrowCircuitSeamContrastFailure(error,input,coords,{
     try{
       assert.deepEqual(after,before);
       assert.throws(()=>assertCircuitStrip(input),candidate=>candidate instanceof assert.AssertionError&&candidate.message===error.message);
-      const [l,,r,b]=before.box,normalY=Math.round(b)-1,x=coords.peer[0];
-      assert.ok([.25,.75].some(p=>x===Math.floor(l+(r-l)*p)));
-      assert.deepEqual(coords.peer,[x,normalY-3]);
-      assert.deepEqual(coords.points,Array.from({length:5},(_,i)=>[x,normalY-2+i]));
+      const normalY=Math.round(before.box[3])-1,x=coords.peer[0];
+      const original=circuitSeamStrips(before.box).find(q=>q.peer[0]===x);
+      assert.ok(original);
+      assert.deepEqual(coords.peer,original.peer);
+      assert.deepEqual(coords.points,original.points);
       const depthPoints=Array.from({length:13},(_,i)=>[x,normalY-8+i]);
       assert.ok(depthPoints.every(([px,py])=>px>=0&&px<before.width&&py>=0&&py<before.height));
       const depth=await readDepth(depthPoints);
@@ -107,7 +118,7 @@ export async function rethrowCircuitSeamContrastFailure(error,input,coords,{
       const at=point=>depth[point[1]-depthPoints[0][1]];
       assert.deepEqual(at(coords.peer),peer);
       for(const [i,point]of coords.points.entries())assert.deepEqual(at(point),pixels[i]);
-      const ratio=relativePixelContrast(pixels[2].slice(0,3),peer.slice(0,3));
+      const ratio=relativePixelContrast(pixels[1].slice(0,3),peer.slice(0,3));
       assert.equal(error.message,label+' real physical contrast '+ratio);
       await reportFailure('Circuit Accordion original seam contrast failure witness: '+JSON.stringify({
         label,before,after,role:before.edge,focusRole:before.focusInk,contrast:ratio,
@@ -174,12 +185,9 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
     const r=s.rows[0],before=evidence(s);assert.deepEqual(before.focus.slice(0,3),['solid','2px','-3px']);
     if(s.forced){assert.equal(before.focus[3],s.roles[0],'actual system Highlight');assert.deepEqual(before.focusInk,s.systemInk[0]);}
     else assert.deepEqual(before.focusInk,s.pcb[0]);
-    const [l,,right,b]=r.box,[bl,t,br]=r.buttonBox,[il,it,ir,ib]=r.iconBox;
-    const normalY=Math.round(b)-1,focusY=Math.round(t)+1,focusX=Math.floor((bl+br)/2);
-    const strips=[.25,.75].map(p=>{
-      const x=Math.floor(l+(right-l)*p);
-      return {label:'bottom seam',kind:'seam',peer:[x,normalY-3],points:Array.from({length:5},(_,i)=>[x,normalY-2+i])};
-    });
+    const [bl,t,br]=r.buttonBox,[il,it,ir,ib]=r.iconBox;
+    const focusY=Math.round(t)+1,focusX=Math.floor((bl+br)/2);
+    const strips=circuitSeamStrips(r.box);
     strips.push({label:'inset focus',kind:'focus',peer:[focusX,focusY+4],points:Array.from({length:5},(_,i)=>[focusX,focusY-2+i])});
     // The original mounted native chevron's own SVG, not a separate fixture.
     const x0=Math.ceil(il),y0=Math.ceil(it),x1=Math.floor(ir)-1,y1=Math.floor(ib)-1;
