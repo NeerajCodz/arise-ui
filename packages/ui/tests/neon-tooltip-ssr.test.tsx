@@ -4,7 +4,10 @@ import { VERSIONS } from '../../../src/ui/types/common';
 import { resolveShowcaseAmbientEffects, resolveTooltipAmbientEffectsClassName } from '../../../src/pages/showcases/_components/showcase-ambient-effects';
 import test from 'node:test';
 import * as React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup, renderToPipeableStream } from 'react-dom/server';
+import * as ambientEffects from '../../../src/pages/showcases/_components/showcase-ambient-effects';
+import { Button as PublicButton } from '../../../src/ui/handlers/button';
+import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
 import { compile } from 'tailwindcss';
 import { createVariantCssVariables } from '../../../src/ui/core/variant-style-provider';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '../../../src/ui/components/neon/tooltip';
@@ -137,4 +140,51 @@ test('locked Core emits the Neon ambient filter only on its trigger and retains 
   assert.match(route,/ambientEffectsClassName=\{resolveTooltipAmbientEffectsClassName\}/);
   assert.match(route,/data-neon-tooltip-trigger=\{version==='neon'\?'':undefined\}/);
   assert.match(grid,/min-h-\[200px\][^"\n]*overflow-hidden/,'original hidden tile boundary remains');
+});
+
+test('powered Neon Tooltip restores the real native semantic Button trigger intrinsic utility without changing the Button API',async()=>{
+  const helper=ambientEffects.resolveTooltipTriggerEffectsClassName;
+  const intrinsic='drop-shadow-[0_0_5px_var(--ne-primary)]';
+  const added=[intrinsic,'motion-reduce:transition-none','forced-colors:transition-none','forced-colors:[filter:none]'];
+  async function renderTrigger(variant: (typeof variants)[number], effects: 'on'|'off', scoped: boolean){
+    const className=scoped?helper?.('neon',effects):undefined;
+    const html=await renderPipeableToString(<TooltipProvider delayDuration={75}><Tooltip open>
+      <TooltipTrigger asChild><PublicButton version="neon" variant={variant} effects={effects} uiType="outline" size="sm" className={className} data-neon-tooltip-trigger="">Hover</PublicButton></TooltipTrigger>
+      <TooltipContent forceMount effects={effects}>Tooltip content</TooltipContent>
+    </Tooltip></TooltipProvider>,renderToPipeableStream,15_000,'Neon actual public trigger SSR');
+    const tag=html.match(/<button\b[^>]*data-neon-tooltip-trigger=""[^>]*>/)?.[0];
+    assert.ok(tag,'actual same native Button trigger');
+    const classValue=tag.match(/\bclass="([^"]*)"/)?.[1];assert.ok(classValue);
+    const tokens=classValue.replaceAll('&amp;','&').split(/\s+/).filter(Boolean);
+    assert.match(tag,/\btype="button"/);
+    const description=tag.match(/aria-describedby="([^"]+)"/)?.[1];assert.ok(description);
+    assert.ok(html.includes('id="'+description+'" role="tooltip"'),'actual native linked description');
+    return {tag,tokens,withoutClass:tag.replace(/\bclass="[^"]*"/,'')};
+  }
+  for(const variant of variants){
+    const baseline=await renderTrigger(variant,'on',false),powered=await renderTrigger(variant,'on',true);
+    assert.ok(!baseline.tokens.includes(intrinsic),variant+' actual generic semantic Button does not supply the direct outline text glow');
+    assert.ok(powered.tokens.includes(intrinsic),variant+' actual intrinsic 5px utility on the native powered trigger');
+    for(const utility of added)assert.ok(powered.tokens.includes(utility),variant+' '+utility);
+    assert.deepEqual(powered.tokens.filter(token=>!added.includes(token)),baseline.tokens,variant+' exact original native Button paint retained beyond scoped utility');
+    assert.equal(powered.withoutClass,baseline.withoutClass,variant+' exact native caller/description/DOM attributes');
+    const off=await renderTrigger(variant,'off',true),oldOff=await renderTrigger(variant,'off',false);
+    assert.deepEqual(off,oldOff,variant+' Effects Off remains exact');
+    assert.ok(!off.tokens.includes(intrinsic));
+  }
+  for(const version of VERSIONS){
+    assert.equal(helper?.(version,undefined),undefined,version+' no unspecified Effects');
+    assert.equal(helper?.(version,'off'),undefined,version+' Effects Off');
+    if(version==='neon')assert.deepEqual(helper?.(version,'on')?.split(/\s+/),added);
+    else assert.equal(helper?.(version,'on'),undefined,version+' no other family trigger leakage');
+  }
+  const actual=helper?.('neon','on')?.split(/\s+/)??[];
+  const css=(await compile('@theme { --spacing: 0.25rem; } @tailwind utilities;')).build([...actual,...resolveShowcaseAmbientEffects('neon',true,resolveTooltipAmbientEffectsClassName).split(/\s+/)]);
+  assert.match(css,/--tw-drop-shadow-size:\s*drop-shadow\(0 0 5px var\(--tw-drop-shadow-color, var\(--ne-primary\)\)\);/);
+  assert.match(css,/--tw-drop-shadow:\s*var\(--tw-drop-shadow-size\);/);
+  assert.match(css,/@media \(prefers-reduced-motion: reduce\)[\s\S]*?transition-property:\s*none;/,'static powered glow under reduced motion');
+  assert.match(css,/@media \(forced-colors: active\)[\s\S]*?transition-property:\s*none;/);
+  assert.match(css,/@media \(forced-colors: active\)[\s\S]*?filter:\s*none;/,'forced colors exclude intrinsic filter on the gallery trigger');
+  const route=readFileSync('src/pages/showcases/overlays/TooltipShowcase.tsx','utf8');
+  assert.match(route,/className=\{resolveTooltipTriggerEffectsClassName\(version, effects\)\}/,'actual gallery route applies this native trigger class');
 });
