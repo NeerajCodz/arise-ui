@@ -9,6 +9,7 @@ import './tests/matrix-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
+import './tests/circuit-board-accordion-browser.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -2388,6 +2389,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
     await (await import('./tech-panel-accordion-browser.mjs')).assertTechPanelAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
     console.log('PASS: actual Tech Panel Accordion native rack seam, native disclosure and owned motion at 1440/320, reduced and forced');
+    await (await import('./circuit-board-accordion-browser.mjs')).assertCircuitAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
+    console.log('PASS: actual Circuit Board native PCB disclosure seam, trusted focus/refs/keyboard and owned chevron at 1440/320, reduced and forced');
     await (await import('./default-popover-entry-browser.mjs')).assertGalleryDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});

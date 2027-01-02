@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import { relativePixelContrast } from './outline-pixel-contract.mjs';
+
+const root='main [data-showcase-family="circuit-board"] [data-showcase-preview] [data-type][data-orientation="vertical"]';
+const prior='main [data-showcase-family="border"] [data-showcase-preview]';
+const effects='button[aria-label="Effects"]';
+
+function native(root,prior){
+  const group=document.querySelector(root),previous=[...document.querySelectorAll(prior+' button')].at(-1);
+  if(!group||!previous)return null;
+  const rows=[...group.children].map(item=>{
+    const heading=item.querySelector(':scope > h3'),button=heading?.querySelector(':scope > button');
+    const icon=button?.querySelector(':scope > [data-circuit-accordion-indicator]');
+    const panel=document.getElementById(button?.getAttribute('aria-controls')||'');
+    return {item,heading,button,icon,panel};
+  });
+  return rows.length===3&&rows.every(r=>Object.values(r).every(Boolean))?{group,previous,rows}:null;
+}
+function snapshot(dom,effects){
+  if(!dom)return null;
+  const ctx=document.createElement('canvas').getContext('2d');
+  const rgba=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+  const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  const system=document.createElement('span');system.style.cssText='position:fixed;width:0;height:0;color:Highlight;border-color:CanvasText';document.body.append(system);
+  const roles=[getComputedStyle(system).color,getComputedStyle(system).borderTopColor];system.remove();
+  const sheet=getComputedStyle(dom.group);
+  const rows=dom.rows.map(({item,heading,button,icon,panel})=>{
+    const edge=getComputedStyle(item),trigger=getComputedStyle(button),mark=getComputedStyle(icon);
+    return {
+      tags:[item.tagName,heading.tagName,button.tagName,button.type,panel.tagName,panel.getAttribute('role')],
+      ids:[button.id,button.getAttribute('aria-controls'),panel.id,panel.getAttribute('aria-labelledby')],
+      state:[item.dataset.state,button.dataset.state,button.getAttribute('aria-expanded'),panel.dataset.state,panel.hidden,panel.getClientRects().length>0,item.contains(panel)],
+      disabled:button.disabled,active:document.activeElement===button&&button.matches(':focus-visible'),
+      refs:[item,button,panel].map(el=>el.dataset.circuitAccordionRef??null),
+      box:box(item),buttonBox:box(button),iconBox:box(icon),
+      shape:[edge.clipPath,edge.borderRadius,edge.borderBottomStyle,edge.borderBottomWidth,edge.borderTopWidth,edge.borderLeftWidth,edge.borderRightWidth],
+      edge:rgba(edge.borderBottomColor),text:rgba(trigger.color),stroke:rgba(mark.stroke),
+      focus:[trigger.outlineStyle,trigger.outlineWidth,trigger.outlineOffset,trigger.outlineColor],focusInk:rgba(trigger.outlineColor),filter:trigger.filter,
+      marker:[icon.localName,button.querySelectorAll('[data-circuit-accordion-indicator]').length,icon.getAttribute('aria-hidden'),icon.getAttribute('focusable')],
+      motion:[mark.rotate,mark.transitionProperty,mark.transitionDuration,icon.getAnimations().length,panel.getAnimations().length,button.getAnimations().length],
+    };
+  });
+  const trace=window.__ariseCircuitAccordion;
+  return {rows,rootRef:dom.group.dataset.circuitAccordionRef??null,rootType:dom.group.dataset.type,
+    sameHost:!!trace&&trace.group===dom.group&&dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===trace.rows[i][k])),
+    events:trace?.events??[],focused:document.hasFocus(),width:innerWidth,height:innerHeight,dpr:devicePixelRatio,
+    page:[document.documentElement.scrollWidth,document.documentElement.clientWidth],
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    effects:document.querySelector(effects).getAttribute('aria-pressed')==='true',
+    roles,systemInk:roles.map(rgba),
+    pcb:['--cb-trace-lit','--cb-trace','--cb-trace-dim'].map(name=>rgba(sheet.getPropertyValue(name).trim()))};
+}
+function begin(dom){
+  window.__ariseCircuitAccordion?.stop();
+  const events=[],types=['keydown','click','transitionrun','transitionend','transitioncancel'];
+  const targets=[dom.previous,...dom.rows.map(r=>r.button),...dom.rows.map(r=>r.icon)];
+  const listen=e=>{const index=targets.indexOf(e.target);if(index>=0)events.push([e.type,index,e.key??e.propertyName??null,e.isTrusted,e.type==='click'?e.detail:null]);};
+  for(const type of types)document.addEventListener(type,listen,true);
+  window.__ariseCircuitAccordion={group:dom.group,rows:dom.rows,events,stop(){for(const type of types)document.removeEventListener(type,listen,true);}};
+  dom.previous.focus();
+  return document.activeElement===dom.previous&&document.hasFocus();
+}
+
+const valid=rgba=>Array.isArray(rgba)&&rgba.length===4&&rgba.every(x=>Number.isInteger(x)&&x>=0&&x<=255);
+const near=(a,b)=>a.slice(0,3).every((x,i)=>Math.abs(x-b[i])<=3);
+export function assertCircuitStrip({before,after,kind,peer,pixels,label}){
+  assert.ok(kind==='seam'||kind==='focus','known native strip kind');
+  const role=kind==='seam'?before.edge:before.focusInk,expected=kind==='seam'?[2]:[2,3];
+  assert.deepEqual(before.shape,['none','0px','solid','1px','0px','0px','0px']);
+  assert.deepEqual(before.focus.slice(0,3),['solid','2px','-3px']);
+  if(before.forced){
+    assert.equal(before.focus[3],before.roles[0]);
+    assert.deepEqual(before.focusInk,before.systemInk[0]);
+    assert.deepEqual(before.edge,before.systemInk[1]);
+  }
+  assert.deepEqual(after,before,label+' native host/geometry/state changed across original PNG');
+  assert.ok(before.sameHost&&before.focused&&before.active&&before.dpr===1,label+' actual native trusted focus');
+  assert.ok(valid(role)&&role[3]>0&&valid(peer)&&peer[3]===255&&pixels.length===5&&pixels.every(p=>valid(p)&&p[3]===255),label+' real opaque screenshot and nonzero role');
+  const paint=role.slice(0,3).map((v,i)=>Math.round((v*role[3]+peer[i]*(255-role[3]))/255));
+  const observed=pixels.map((p,i)=>near(p,paint)?i:-1).filter(i=>i>=0);
+  assert.deepEqual(observed,expected,label+' exact physical paint cells '+JSON.stringify({role,peer,pixels,expected,observed}));
+  if(before.forced)for(const [i,pixel] of pixels.entries())if(!expected.includes(i))assert.deepEqual(pixel,peer,label+' forced quiet backing');
+  const ratios=observed.map(i=>relativePixelContrast(pixels[i].slice(0,3),peer.slice(0,3)));
+  for(const ratio of ratios)assert.ok(ratio>=3,label+' real physical contrast '+ratio);
+  return Math.min(...ratios);
+}
+function readPixels(data,width,height,positions){
+  return createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/png'})).then(bmp=>{
+    try{
+      if(bmp.width!==width||bmp.height!==height)throw Error('Wrong Circuit Accordion screenshot viewport');
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d');ctx.drawImage(bmp,0,0);
+      return positions.map(([x,y])=>[...ctx.getImageData(x,y,1,1).data]);
+    }finally{bmp.close();}
+  });
+}
+const mix=(a,b,p)=>a.slice(0,3).map((x,i)=>Math.round(x*p+b[i]*(1-p)));
+const evidence=s=>({sameHost:s.sameHost,focused:s.focused,active:s.rows[0].active,forced:s.forced,reduced:s.reduced,effects:s.effects,
+  dpr:s.dpr,width:s.width,height:s.height,rootType:s.rootType,box:s.rows[0].box,buttonBox:s.rows[0].buttonBox,iconBox:s.rows[0].iconBox,
+  refs:s.rows[0].refs,ids:s.rows[0].ids,state:s.rows[0].state,shape:s.rows[0].shape,focus:s.rows[0].focus,focusInk:s.rows[0].focusInk,
+  edge:s.rows[0].edge,text:s.rows[0].text,stroke:s.rows[0].stroke,motion:s.rows[0].motion,roles:s.roles,systemInk:s.systemInk});
+export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport,setMedia,click}){
+  const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
+  const live=(fn,...args)=>evaluate('('+fn.toString()+')(('+native.toString()+')('+[root,prior].map(x=>JSON.stringify(x)).join(',')+'),'+args.map(x=>JSON.stringify(x)).join(',')+')');
+  const read=()=>live(snapshot,effects);
+  const wait=(label,predicate)=>poll('Circuit Accordion '+label,async()=>{const s=await read();return s&&predicate(s)?s:null;});
+  const key=async name=>{
+    const [number,code]=({Tab:[9,'Tab'],ArrowDown:[40,'ArrowDown'],' ':[32,'Space']})[name];
+    const input={key:name,code,windowsVirtualKeyCode:number,nativeVirtualKeyCode:number};
+    await send('Input.dispatchKeyEvent',{type:'keyDown',...input,...(name===' '?{text:' ',unmodifiedText:' '}: {})});
+    await send('Input.dispatchKeyEvent',{type:'keyUp',...input});
+  };
+  function check(s,width,open){
+    assert.equal(s.width,width);assert.equal(s.dpr,1);assert.equal(s.rootType,'outline');assert.equal(s.rootRef,'DIV');
+    assert.ok(s.page[0]<=s.page[1]+1,'native PCB rows fit real viewport');assert.equal(s.rows.length,3);assert.ok(s.sameHost);
+    assert.deepEqual(s.rows[0].refs,['DIV','BUTTON','DIV'],'actual forwarded native refs');
+    const ids=[];
+    for(const [i,r] of s.rows.entries()){
+      const expanded=i===0&&open,[l,,right]=r.box;
+      assert.deepEqual(r.tags,['DIV','H3','BUTTON','button','DIV','region']);
+      assert.ok(r.ids[0]&&r.ids[1]);assert.deepEqual(r.ids.slice(2),[r.ids[1],r.ids[0]]);ids.push(...r.ids.slice(0,2));
+      assert.deepEqual(r.state,[expanded?'open':'closed',expanded?'open':'closed',String(expanded),expanded?'open':'closed',!expanded,expanded,true]);
+      assert.equal(r.disabled,i===2);assert.ok(l>=0&&right<=s.page[1]+1&&right-l>=32);
+      assert.deepEqual(r.shape,['none','0px','solid','1px','0px','0px','0px']);
+      assert.deepEqual(r.marker,['svg',1,'true','false']);
+      assert.deepEqual(r.motion.slice(4),[0,0],'no owned panel/host animation or retained exit');
+    }
+    assert.equal(new Set(ids).size,6);
+    const r=s.rows[0];
+    if(s.forced){
+      assert.deepEqual(r.edge,s.systemInk[1],'native forced PCB CanvasText edge');
+    }else{
+      assert.ok(near(r.edge,mix(s.pcb[0],s.pcb[1],.58)),'actual authored seam mix');
+      assert.ok(near(r.text,open?s.pcb[0]:mix(s.pcb[0],s.pcb[2],.70)),'actual authored closed/open label role');
+      assert.ok(near(r.stroke,s.pcb[0]),'owned actual chevron trace role');
+    }
+  }
+  async function paint(s){
+    const r=s.rows[0],before=evidence(s);assert.deepEqual(before.focus.slice(0,3),['solid','2px','-3px']);
+    if(s.forced){assert.equal(before.focus[3],s.roles[0],'actual system Highlight');assert.deepEqual(before.focusInk,s.systemInk[0]);}
+    else assert.deepEqual(before.focusInk,s.pcb[0]);
+    const [l,,right,b]=r.box,[bl,t,br]=r.buttonBox,[il,it,ir,ib]=r.iconBox;
+    const normalY=Math.round(b)-1,focusY=Math.round(t)+1,focusX=Math.floor((bl+br)/2);
+    const strips=[.25,.75].map(p=>{
+      const x=Math.floor(l+(right-l)*p);
+      return {label:'bottom seam',kind:'seam',peer:[x,normalY-3],points:Array.from({length:5},(_,i)=>[x,normalY-2+i])};
+    });
+    strips.push({label:'inset focus',kind:'focus',peer:[focusX,focusY+4],points:Array.from({length:5},(_,i)=>[focusX,focusY-2+i])});
+    // The original mounted native chevron's own SVG, not a separate fixture.
+    const x0=Math.ceil(il),y0=Math.ceil(it),x1=Math.floor(ir)-1,y1=Math.floor(ib)-1;
+    const glyph=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)glyph.push([x,y]);
+    assert.ok(glyph.length>=180,'native 16px chevron fits screenshot');
+    const glyphPeer=[x0+1,y0+1];
+    const positions=[...strips.flatMap(q=>[q.peer,...q.points]),glyphPeer,...glyph];
+    assert.ok(positions.every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height),'original native pixels in viewport');
+    const current=evidence(await read());assert.deepEqual(current,before,'native before screenshot settled');
+    const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    const after=evidence(await read());
+    const pixels=await call(readPixels,data,s.width,s.height,positions);
+    let cursor=0;
+    const ratios=strips.map(q=>{const peer=pixels[cursor++],strip=pixels.slice(cursor,cursor+=q.points.length);
+      return assertCircuitStrip({before,after,kind:q.kind,peer,pixels:strip,label:q.label+' @'+s.width});});
+    const peer=pixels[cursor++],patch=pixels.slice(cursor),stroke=r.stroke;
+    assert.ok(valid(peer)&&peer[3]===255&&valid(stroke)&&stroke[3]>0);
+    const ink=stroke.slice(0,3).map((x,i)=>Math.round((x*stroke[3]+peer[i]*(255-stroke[3]))/255));
+    // Diagonal 2/24 strokes at 16px have anti-aliased corners. A real
+    // core stroke must contribute >=80% of the native role at >=3:1 contrast.
+    const vec=ink.map((x,i)=>x-peer[i]),d=vec.reduce((n,x)=>n+x*x,0);
+    assert.ok(d>0,'actual glyph role is distinct from backing');
+    const marks=patch.filter(pixel=>{
+      if(!valid(pixel)||pixel[3]!==255)return false;
+      const delta=pixel.slice(0,3).map((v,i)=>v-peer[i]);
+      const a=delta.reduce((n,v,i)=>n+v*vec[i],0)/d;
+      const residual=Math.max(...delta.map((v,i)=>Math.abs(v-a*vec[i])));
+      return a>=.8&&a<=1.05&&residual<=3&&relativePixelContrast(pixel.slice(0,3),peer.slice(0,3))>=3;
+    });
+    assert.ok(marks.length>=4,'actual owned chevron has four role-bearing core pixels '+JSON.stringify({stroke,peer,marks:marks.length}));
+    const labelRatio=relativePixelContrast(r.text.slice(0,3),peer.slice(0,3));
+    assert.ok(labelRatio>=4.5,'actual label role against measured native backing');
+    console.log('Circuit Accordion '+s.width+'px '+(s.forced?'forced':s.reduced?'reduced':s.effects?'on':'off')+
+      ' native seam/focus physical '+ratios.map(n=>n.toFixed(2)).join('/')+':1; chevron '+marks.length+' core cells; label role '+labelRatio.toFixed(2)+':1');
+  }
+  async function exercise(width,mode){
+    assert.equal(await live(begin),true,'actual preceding native disclosure focused');
+    await key('Tab');
+    const first=await wait('trusted first PCB focus',x=>x.focused&&x.rows[0].active);
+    check(first,width,false);await paint(first);
+    await key('ArrowDown');await wait('second native row focus',x=>x.rows[1].active);
+    await key('ArrowDown');await wait('disabled native row skipped',x=>x.rows[0].active&&!x.rows[2].active);
+    const powered=mode==='on',endpoint=(s,open)=>s.rows[0].motion[0]===(open?'180deg':'none')&&s.rows[0].motion[3]===0;
+    const count=(s,n)=>s.events.filter(e=>e[0]==='transitionend'&&e[1]===4&&e[2]==='rotate'&&e[3]).length===n;
+    await key(' ');await settle();
+    const opened=powered?await wait('owned finite native opening rotation',s=>endpoint(s,true)&&count(s,1)):await read();
+    check(opened,width,true);assert.ok(endpoint(opened,true));
+    assert.equal(opened.rows[0].filter!=='none',powered||mode==='reduced','only owned powered ordinary glow, never forced/off');
+    if(powered)assert.deepEqual(opened.rows[0].motion.slice(1,3),['rotate','0.16s']);
+    if(mode==='reduced'||mode==='forced')assert.equal(opened.rows[0].motion[1],'none');
+    if(mode==='off')assert.equal(opened.rows[0].motion[2],'0s');
+    await key(' ');await settle();
+    const closed=powered?await wait('owned finite native closing rotation',s=>endpoint(s,false)&&count(s,2)):await read();
+    check(closed,width,false);assert.ok(endpoint(closed,false));
+    assert.deepEqual(closed.events.filter(e=>e[0]==='keydown'||e[0]==='click'),
+      [['keydown',0,'Tab',true,null],['keydown',1,'ArrowDown',true,null],['keydown',2,'ArrowDown',true,null],
+       ['keydown',1,' ',true,null],['click',1,null,true,0],['keydown',1,' ',true,null],['click',1,null,true,0]]);
+    assert.deepEqual(closed.events.filter(e=>e[0].startsWith('transition')),
+      powered?['transitionrun','transitionend','transitionrun','transitionend'].map(e=>[e,4,'rotate',true,null]):[]);
+  }
+  const enabled=()=>evaluate('document.querySelector('+JSON.stringify(effects)+').getAttribute("aria-pressed")==="true"');
+  const initial=await enabled();
+  const configure=async(width,mode)=>{
+    await viewport(width);await setMedia(mode==='forced',mode==='reduced');
+    if(await enabled()!==(mode!=='off'))await click(effects);
+    await wait('actual preference and powered mode',s=>s.effects===(mode!=='off')&&s.forced===(mode==='forced')&&s.reduced===(mode==='reduced')&&
+      s.rows[0].motion[0]==='none'&&s.rows[0].motion[3]===0);
+    await call(selector=>document.querySelector(selector).scrollIntoView({block:'center',behavior:'instant'}),root);
+    await settle();await exercise(width,mode);
+  };
+  try{
+    for(const [width,mode] of [[1440,'off'],[1440,'on'],[320,'reduced'],[320,'forced']])await configure(width,mode);
+  }finally{
+    await evaluate('window.__ariseCircuitAccordion?.stop(); delete window.__ariseCircuitAccordion;');
+    await setMedia(false,false);await viewport(1440);
+    if(await enabled()!==initial)await click(effects);
+  }
+}
