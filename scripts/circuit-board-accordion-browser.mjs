@@ -127,9 +127,96 @@ export function readCircuitForcedSeamBacking(dom,coords){
   };
 }
 
+const circuitNaturalFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+const circuitAmbientClass='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+
+// Revalidate the exact original coordinates and error. B can only establish
+// causality; the original A remains a failing strict browser gate.
+export function assertCircuitFilterOnlyControl({error,input,coords,strips,positions,natural,isolated,restored}){
+  const {before,after}=input;
+  assert.ok(error instanceof assert.AssertionError&&error.message.split('\n')[0]==='bottom seam @320 forced quiet backing'&&
+    error.operator==='deepStrictEqual'&&input.kind==='seam'&&input.label==='bottom seam @320');
+  assert.ok(before.width===320&&before.dpr===1&&before.forced&&!before.reduced&&before.effects&&before.rootType==='outline');
+  assert.deepEqual(after,before);
+  assert.throws(()=>assertCircuitStrip(input),candidate=>candidate instanceof assert.AssertionError&&candidate.message===error.message&&
+    candidate.operator===error.operator&&assert.deepEqual(candidate.actual,error.actual)===undefined&&assert.deepEqual(candidate.expected,error.expected)===undefined);
+  const original=circuitSeamStrips(before.box),index=original.findIndex(q=>q.peer[0]===coords.peer[0]);
+  assert.ok(index>=0);assert.deepEqual(coords,original[index]);
+  const [bl,t,br]=before.buttonBox,[il,it,ir,ib]=before.iconBox;
+  const focusY=Math.round(t)+1,focusX=Math.floor((bl+br)/2);
+  original.push({label:'inset focus',kind:'focus',peer:[focusX,focusY+4],points:Array.from({length:5},(_,i)=>[focusX,focusY-2+i])});
+  assert.deepEqual(strips,original);
+  const x0=Math.ceil(il),y0=Math.ceil(it),x1=Math.floor(ir)-1,y1=Math.floor(ib)-1,glyph=[];
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)glyph.push([x,y]);
+  assert.ok(glyph.length>=180);
+  assert.deepEqual(positions,[...original.flatMap(q=>[q.peer,...q.points]),[x0+1,y0+1],...glyph]);
+  assert.ok(positions.every(([x,y])=>x>=0&&x<before.width&&y>=0&&y<before.height));
+  for(const sample of [natural,isolated,restored]){
+    assert.deepEqual(sample.before,before);assert.deepEqual(sample.after,before);
+    assert.ok(sample.owner.same===true&&sample.owner.running===false&&sample.owner.ownerClass===circuitAmbientClass);
+    assert.deepEqual(sample.owner.viewport,[before.width,before.height,before.dpr]);
+    assert.ok(sample.pixels.length===positions.length&&sample.pixels.every(p=>valid(p)&&p[3]===255));
+  }
+  assert.equal(natural.owner.filter,circuitNaturalFilter);assert.equal(natural.owner.style,null);
+  assert.deepEqual(natural.owner.inlineFilter,['','']);assert.deepEqual(natural.owner.otherInline,[]);
+  assert.equal(isolated.owner.filter,'none');assert.equal(isolated.owner.style,'filter: none !important;');
+  assert.deepEqual(isolated.owner.inlineFilter,['none','important']);
+  const invariant=owner=>Object.fromEntries(Object.entries(owner).filter(([key])=>!['filter','style','inlineFilter'].includes(key)));
+  assert.deepEqual(invariant(isolated.owner),invariant(natural.owner),'only the scoped gallery filter may change');
+  assert.deepEqual(restored.owner,natural.owner,'original wrapper filter and exact inline style restored');
+  assert.deepEqual(restored.pixels,natural.pixels,'all original predetermined PNG samples restored exactly');
+  const offset=index*6;assert.deepEqual(natural.pixels.slice(offset,offset+6),[input.peer,...input.pixels]);
+  const ratios=original.map((q,i)=>{
+    const peer=isolated.pixels[i*6],pixels=isolated.pixels.slice(i*6+1,i*6+6);
+    assert.deepEqual(peer,[255,255,255,255],'real unfiltered white gallery backing');
+    return assertCircuitStrip({before:isolated.before,after:isolated.after,kind:q.kind,peer,pixels,label:q.label+' @320'});
+  });
+  return {ratios,restoredExact:true,pixelCount:positions.length,filter:natural.owner.filter};
+}
+
+// Lease only the direct, known ambient wrapper from ShowcaseTemplate. No
+// pointer/key/state/viewport/style changes other than the one filter lease;
+// restore the exact original style attribute even if a receipt later fails.
+export function circuitFilterOwner(dom,action='read'){
+  const token='__ariseCircuitFilterOnlyControl',trace=window.__ariseCircuitAccordion;
+  const knownClass='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+  const knownFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+  let lease=window[token];
+  if(action==='restore'||action==='clear'){
+    if(lease?.mutated){
+      if(lease.raw===null)lease.owner.removeAttribute('style');else lease.owner.setAttribute('style',lease.raw);
+      lease.mutated=false;
+    }
+    if(action==='clear'){delete window[token];return true;}
+  }
+  const row=dom?.rows[0],owner=dom?.group?.parentElement;
+  const held=!!row&&!!owner&&trace?.group===dom.group&&dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===trace.rows[i]?.[k]))&&
+    [owner,dom.group,row.item,row.button,row.icon,row.panel].every(e=>e.isConnected)&&document.activeElement===row.button&&document.hasFocus()&&
+    row.button.matches(':focus-visible')&&matchMedia('(forced-colors: active)').matches;
+  if(action==='install'){
+    if(lease||!held||owner.getAttribute('class')!==knownClass||owner.getAttribute('style')!==null||
+       getComputedStyle(owner).filter!==knownFilter||owner.getAnimations().some(a=>a.pending||a.playState==='running'))
+      throw Error('actual native Circuit ambient filter owner unavailable');
+    lease=window[token]={owner,group:dom.group,rows:dom.rows,raw:owner.getAttribute('style'),mutated:false};
+  }
+  const same=held&&!!lease&&lease.owner===owner&&lease.group===dom.group&&dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===lease.rows[i]?.[k]));
+  if(action==='isolate'){
+    if(!same||lease.mutated||owner.getAttribute('style')!==lease.raw||getComputedStyle(owner).filter!==knownFilter)
+      throw Error('native Circuit filter-only owner changed');
+    lease.mutated=true;owner.style.setProperty('filter','none','important');
+  }
+  if(!lease||!same)return null;
+  const style=owner.style,css=getComputedStyle(owner),box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  return {same:true,filter:css.filter,running:owner.getAnimations().some(a=>a.pending||a.playState==='running'),
+    style:owner.getAttribute('style'),inlineFilter:[style.getPropertyValue('filter'),style.getPropertyPriority('filter')],
+    otherInline:Array.from(style).filter(key=>key!=='filter').map(key=>[key,style.getPropertyValue(key),style.getPropertyPriority(key)]),
+    ownerClass:owner.getAttribute('class'),paint:[css.backgroundColor,css.backgroundImage,css.opacity,css.transform,css.transitionProperty,css.transitionDuration],
+    ownerBox:box(owner),rootBox:box(dom.group),viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY]};
+}
+
 // The exact forced equality remains authoritative: this receipt may describe
 // a failed non-seam cell, but cannot accept it or substitute another peer.
-async function reportCircuitForcedQuietFailure(error,input,coords,{readDepth,readBacking,reportFailure}){
+async function reportCircuitForcedQuietFailure(error,input,coords,{readDepth,readBacking,controlFilter,reportFailure}){
   const {before,after,kind,peer,pixels,label}=input;
   if(!(error instanceof assert.AssertionError)||kind!=='seam'||label!=='bottom seam @320'||
      typeof error.message!=='string'||error.message.split('\n')[0]!==label+' forced quiet backing'||error.operator!=='deepStrictEqual'||
@@ -177,6 +264,26 @@ async function reportCircuitForcedQuietFailure(error,input,coords,{readDepth,rea
       peer:{point:coords.peer,pixel:peer},strip:coords.points.map((point,i)=>({point,pixel:pixels[i]})),
       depth:depthPoints.map((point,i)=>({point,pixel:depth[i]})),backing
     }),error);
+    // The passive native receipt identifies exactly ShowcaseTemplate's
+    // direct ambient wrapper against a white, image-free backdrop.
+    const filters=backing.ancestors.map(row=>row.paint[6]);
+    const owned=backing.ancestors[1]?.role==='ancestor-1'&&filters[1]===circuitNaturalFilter&&
+      filters.every((filter,i)=>i===1||filter==='none')&&backing.rows.every(row=>row.paint[6]==='none')&&
+      backing.backdrop.paint[0]==='rgb(255, 255, 255)'&&backing.backdrop.paint[1]==='none'&&
+      [backing.backdrop.paint,backing.backdrop.before,backing.backdrop.after].every(paint=>paint[6]==='none');
+    if(owned&&typeof controlFilter==='function'){
+      try{
+        const proof=await controlFilter({error,input,coords});
+        const result=assertCircuitFilterOnlyControl({...proof,error,input,coords});
+        await reportFailure('Circuit Accordion filter-only causal witness: '+JSON.stringify({
+          before,coords,result,owners:[proof.natural.owner,proof.isolated.owner,proof.restored.owner],
+          strips:proof.strips,original:proof.natural.pixels.slice(0,18),isolated:proof.isolated.pixels.slice(0,18),
+          restored:proof.restored.pixels.slice(0,18)
+        }),error);
+      }catch(controlError){
+        try{await reportFailure('Circuit Accordion filter-only control did not prove cause: '+String(controlError?.message??controlError).slice(0,500),error);}catch{}
+      }
+    }
   }catch{/* A failed diagnostic cannot replace or accept the original error. */}
 }
 
@@ -184,10 +291,10 @@ async function reportCircuitForcedQuietFailure(error,input,coords,{readDepth,rea
 // already used by the strict strip oracle. Never adjust its coordinates,
 // source roles, one-/two-cell requirement, contrast floor or original error.
 export async function rethrowCircuitSeamContrastFailure(error,input,coords,{
-  readDepth,readBacking,reportFailure=line=>process.stderr.write(line+'\n')
+  readDepth,readBacking,controlFilter,reportFailure=line=>process.stderr.write(line+'\n')
 }={}){
   const {before,after,kind,peer,pixels,label}=input;
-  await reportCircuitForcedQuietFailure(error,input,coords,{readDepth,readBacking,reportFailure});
+  await reportCircuitForcedQuietFailure(error,input,coords,{readDepth,readBacking,controlFilter,reportFailure});
   if(error instanceof assert.AssertionError&&kind==='seam'&&label==='bottom seam @1440'&&before.width===1440&&
      !before.effects&&!before.reduced&&!before.forced&&error.message.startsWith(label+' real physical contrast ')){
     try{
@@ -295,7 +402,36 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
       try{ratios.push(assertCircuitStrip(input));}
       catch(error){await rethrowCircuitSeamContrastFailure(error,input,q,{
         readDepth:points=>call(readPixels,data,s.width,s.height,points),
-        readBacking:coords=>live(readCircuitForcedSeamBacking,coords)
+        readBacking:coords=>live(readCircuitForcedSeamBacking,coords),
+        controlFilter:async()=>{
+          const readOwner=()=>live(circuitFilterOwner,'read');
+          const settledOwner=async(label,filter)=>{
+            const qualified=value=>value?.same&&!value.running&&value.filter===filter;
+            await poll('Circuit Accordion failure-only '+label,async()=>qualified(await readOwner()));
+            await settle();const value=await readOwner();assert.ok(qualified(value),label);return value;
+          };
+          const capture=async owner=>{
+            const pre=evidence(await read());assert.deepEqual(pre,before);
+            assert.deepEqual(await readOwner(),owner);
+            const {data:controlData}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+            const post=evidence(await read());assert.deepEqual(post,before);
+            assert.deepEqual(await readOwner(),owner);
+            const sample=await call(readPixels,controlData,s.width,s.height,positions);
+            return {owner,before:pre,after:post,pixels:sample};
+          };
+          try{
+            const owner=await live(circuitFilterOwner,'install');
+            assert.deepEqual(evidence(await read()),before);
+            const natural={owner,before,after,pixels};
+            await live(circuitFilterOwner,'isolate');
+            const isolatedOwner=await settledOwner('native scoped ambient filter is isolated','none');
+            const isolated=await capture(isolatedOwner);
+            await live(circuitFilterOwner,'restore');
+            const restoredOwner=await settledOwner('native ambient filter and original inline style restore',circuitNaturalFilter);
+            const restored=await capture(restoredOwner);
+            return {strips,positions,natural,isolated,restored};
+          }finally{await live(circuitFilterOwner,'clear');}
+        }
       });}
     }
     const peer=pixels[cursor++],patch=pixels.slice(cursor),stroke=r.stroke;

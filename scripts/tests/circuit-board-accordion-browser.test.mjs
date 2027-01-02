@@ -298,3 +298,105 @@ test('PCB forced passive backing reader uses only the held native row, known bac
     assert.ok(!calls.some(c=>c[0]==='style'||c[0]==='hit'),'stale or missing known native backing never sampled');
   }
 });
+
+
+// Exact mounted first-strip A receipt, plus synthetic second-strip/focus
+// specimens for the control oracle. These are never claimed as mounted B/A′.
+const forcedNaturalFirst={"before":{"sameHost":true,"focused":true,"active":true,"forced":true,"reduced":false,"effects":true,"dpr":1,"width":320,"height":900,"rootType":"outline","box":[28,436.59375,277,493.59375],"buttonBox":[28,436.59375,277,492.59375],"iconBox":[261,456.59375,277,472.59375],"refs":["DIV","BUTTON","DIV"],"ids":["radix-_r_9j_","radix-_r_9k_","radix-_r_9k_","radix-_r_9j_"],"state":["closed","closed","false","closed",true,false,true],"shape":["none","0px","solid","1px","0px","0px","0px"],"focus":["solid","2px","-3px","rgba(5, 0, 73, 0.8)"],"focusInk":[5,0,72,204],"edge":[0,0,0,255],"text":[0,0,0,255],"stroke":[0,255,136,255],"motion":["none","none","0.16s",0,0,0],"roles":["rgba(5, 0, 73, 0.8)","rgb(0, 0, 0)"],"systemInk":[[5,0,72,204],[0,0,0,255]]},"after":{"sameHost":true,"focused":true,"active":true,"forced":true,"reduced":false,"effects":true,"dpr":1,"width":320,"height":900,"rootType":"outline","box":[28,436.59375,277,493.59375],"buttonBox":[28,436.59375,277,492.59375],"iconBox":[261,456.59375,277,472.59375],"refs":["DIV","BUTTON","DIV"],"ids":["radix-_r_9j_","radix-_r_9k_","radix-_r_9k_","radix-_r_9j_"],"state":["closed","closed","false","closed",true,false,true],"shape":["none","0px","solid","1px","0px","0px","0px"],"focus":["solid","2px","-3px","rgba(5, 0, 73, 0.8)"],"focusInk":[5,0,72,204],"edge":[0,0,0,255],"text":[0,0,0,255],"stroke":[0,255,136,255],"motion":["none","none","0.16s",0,0,0],"roles":["rgba(5, 0, 73, 0.8)","rgb(0, 0, 0)"],"systemInk":[[5,0,72,204],[0,0,0,255]]},"peer":{"point":[90,497],"pixel":[239,252,254,255]},"strip":[{"point":[90,492],"pixel":[240,253,254,255]},{"point":[90,493],"pixel":[0,0,0,255]},{"point":[90,494],"pixel":[240,253,254,255]},{"point":[90,495],"pixel":[239,252,254,255]},{"point":[90,496],"pixel":[239,252,254,255]}],"mismatch":{"index":0,"point":[90,492],"actual":[240,253,254,255],"expected":[239,252,254,255],"operator":"deepStrictEqual"}};
+const naturalFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+const ambientClass='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+function filterControlFixture(){
+  const before=forcedNaturalFirst.before,x=Math.floor((before.buttonBox[0]+before.buttonBox[2])/2),y=Math.round(before.buttonBox[1])+1;
+  const strips=[...diagnostic.circuitSeamStrips(before.box),{label:'inset focus',kind:'focus',peer:[x,y+4],points:Array.from({length:5},(_,i)=>[x,y-2+i])}];
+  const [il,it,ir,ib]=before.iconBox,x0=Math.ceil(il),y0=Math.ceil(it),x1=Math.floor(ir)-1,y1=Math.floor(ib)-1;
+  const glyph=[];for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++)glyph.push([xx,yy]);
+  const suffix=[[x0+1,y0+1],...glyph];
+  const positions=[...strips.flatMap(s=>[s.peer,...s.points]),...suffix];
+  const first=[forcedNaturalFirst.peer.pixel,...forcedNaturalFirst.strip.map(r=>r.pixel)];
+  const aPixels=[...first,...[white,white,black,white,white,white],...[white,white,white,actual,actual,white],...suffix.map(()=>white)].map(v=>[...v]);
+  const bPixels=[...[white,white,black,white,white,white],...[white,white,black,white,white,white],...[white,white,white,actual,actual,white],...suffix.map(()=>white)].map(v=>[...v]);
+  const owner={same:true,filter:naturalFilter,running:false,style:null,inlineFilter:['',''],otherInline:[],ownerClass:ambientClass,
+    paint:['rgba(255,255,255,0)','none','1','none','all','0.3s'],ownerBox:[28,436.59375,277,607.59375],
+    rootBox:[28,436.59375,277,607.59375],viewport:[320,900,1],scroll:[0,1900]};
+  const lease={owner,before,after:before,pixels:aPixels};
+  const natural=structuredClone(lease),isolated=structuredClone({...lease,pixels:bPixels,owner:{...owner,filter:'none',style:'filter: none !important;',inlineFilter:['none','important']}});
+  const restored=structuredClone(lease),input={kind:'seam',before:forcedNaturalFirst.before,after:forcedNaturalFirst.after,peer:first[0],pixels:first.slice(1),label:'bottom seam @320'};
+  let error;try{assertCircuitStrip(input);}catch(e){error=e;}
+  assert.ok(error instanceof assert.AssertionError);assert.equal(error.message.split('\n')[0],'bottom seam @320 forced quiet backing');
+  return {error,input,coords:strips[0],strips,positions,natural,isolated,restored};
+}
+test('PCB failure-only filter control requires exact A/B/A′ owner and all original predetermined pixels, with strict B seam/focus',()=>{
+  const f=filterControlFixture();assert.equal(typeof diagnostic.assertCircuitFilterOnlyControl,'function');
+  const r=diagnostic.assertCircuitFilterOnlyControl(f);
+  assert.deepEqual(r,{ratios:[21,21,11.309774587047812],restoredExact:true,pixelCount:f.positions.length,filter:naturalFilter});
+  assert.throws(()=>assertCircuitStrip(f.input),e=>e.message===f.error.message,'natural A still fails original forced oracle');
+});
+test('PCB filter-only causal witness rejects wrong owner/style/role, changed A′, substituted coordinates, weak B or wrong original error',()=>{
+  for(const mutate of [
+    f=>{f.natural.owner.filter='blur(2px)';},f=>{f.natural.owner.ownerClass='caller';},f=>{f.isolated.owner.filter=naturalFilter;},
+    f=>{f.isolated.owner.running=true;},f=>{f.isolated.owner.inlineFilter=['none',''];},f=>{f.isolated.owner.otherInline=[['opacity','0.5','']];},
+    f=>{f.isolated.owner.paint[2]='0.9';},f=>{f.isolated.owner.rootBox[0]++;},f=>{f.isolated.owner.same=false;},
+    f=>{f.isolated.after.state[0]='open';},f=>{f.isolated.before.active=false;},f=>{f.restored.owner.style='filter: none';},
+    f=>{f.restored.pixels.at(-1)[0]--;},f=>{f.natural.pixels[1][0]--;},f=>{f.positions[0][1]++;},f=>{f.strips[1].peer[0]++;},
+    f=>{f.isolated.pixels[2]=white;},f=>{f.isolated.pixels[8]=white;},f=>{f.isolated.pixels[5]=[254,255,255,255];},
+    f=>{f.isolated.pixels[15]=black;},f=>{f.error=new Error(f.error.message);},f=>{f.error.actual=[240,252,254,255];}
+  ]){
+    const f=filterControlFixture();mutate(f);assert.throws(()=>diagnostic.assertCircuitFilterOnlyControl(f),{code:'ERR_ASSERTION'});
+  }
+});
+
+
+// The actual passive CSSOM backing and original depth receipt are copied
+// from the same failing normal PR119 image. B/A′ specimens remain synthetic.
+const forcedControlBacking={"native":{"same":true,"focused":true,"active":true,"viewport":[320,900,1],"media":[true,false],"box":[28,436.59375,277,493.59375],"buttonBox":[28,436.59375,277,492.59375],"iconBox":[261,456.59375,277,472.59375],"refs":["DIV","BUTTON","DIV"],"ids":["radix-_r_9j_","radix-_r_9k_","radix-_r_9k_","radix-_r_9j_"],"state":["closed","closed","false","closed",true,false,true]},"rows":[{"role":"item","tag":"DIV","box":[28,436.59375,277,493.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","block","static","normal"]},{"role":"button","tag":"BUTTON","box":[28,436.59375,277,492.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgba(5, 0, 73, 0.8)","none","auto","flex","static","normal"]}],"ancestors":[{"role":"group","tag":"DIV","box":[28,436.59375,277,607.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","block","static","normal"]},{"role":"ancestor-1","tag":"DIV","box":[28,436.59375,277,607.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)","normal","none","none","rgb(0, 0, 0)","none","auto","block","static","normal"]},{"role":"ancestor-2","tag":"DIV","box":[28,436.59375,277,607.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","block","static","normal"]},{"role":"ancestor-3","tag":"DIV","box":[28,436.59375,277,607.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","flex","static","normal"]},{"role":"ancestor-4","tag":"DIV","box":[28,436.59375,277,607.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","flex","relative","normal"]},{"role":"ancestor-5","tag":"DIV","box":[12,420.59375,293,623.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","flex","relative","normal"]},{"role":"ancestor-6","tag":"DIV","box":[12,420.59375,293,623.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","block","relative","normal"]},{"role":"tile","tag":"DIV","box":[12,380.59375,293,623.59375],"paint":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","auto","block","relative","normal"]}],"backdrop":{"role":"backdrop","tag":"SPAN","box":[12,420.59375,293,623.59375],"paint":["rgb(255, 255, 255)","none","20px 20px","0% 0%","auto","1","none","normal","polygon(clamp(0px, 12px, 50%) 0px, calc(100% - clamp(0px, 12px, 50%)) 0px, 100% clamp(0px, 12px, 50%), 100% calc(100% - clamp(0px, 12px, 50%)), calc(100% - clamp(0px, 12px, 50%)) 100%, clamp(0px, 12px, 50%) 100%, 0px calc(100% - clamp(0px, 12px, 50%)), 0px clamp(0px, 12px, 50%), clamp(0px, 12px, 50%) 0px)","none","rgb(0, 0, 0)","none","none","block","absolute","normal"],"before":["rgb(0, 0, 0)","none","auto","0% 0%","none","1","none","normal","polygon(evenodd, clamp(0px, 12px, 50%) 0px, calc(100% - clamp(0px, 12px, 50%)) 0px, 100% clamp(0px, 12px, 50%), 100% calc(100% - clamp(0px, 12px, 50%)), calc(100% - clamp(0px, 12px, 50%)) 100%, clamp(0px, 12px, 50%) 100%, 0px calc(100% - clamp(0px, 12px, 50%)), 0px clamp(0px, 12px, 50%), clamp(0px, 12px, 50%) 0px, clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%) clamp(0px, 1px, 50%), clamp(0px, 1px, 50%) clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%), clamp(0px, 1px, 50%) calc(100% - clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%)), clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%) calc(100% - clamp(0px, 1px, 50%)), calc(100% - clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%)) calc(100% - clamp(0px, 1px, 50%)), calc(100% - clamp(0px, 1px, 50%)) calc(100% - clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%)), calc(100% - clamp(0px, 1px, 50%)) clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%), calc(100% - clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%)) clamp(0px, 1px, 50%), clamp(clamp(0px, 1px, 50%), clamp(0px, 12px, 50%) + (0.414214 * clamp(0px, 1px, 50%)), 50%) clamp(0px, 1px, 50%))","none","rgb(204, 247, 255)","none","none","block","absolute","\"\""],"after":["rgba(255, 255, 255, 0)","none","auto","0% 0%","auto","1","none","normal","none","none","rgb(0, 0, 0)","none","none","inline","static","none"]},"hits":[{"point":[90,497],"center":[90.5,497.5],"at":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"],"centerStack":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"]},{"point":[90,492],"center":[90.5,492.5],"at":["button:BUTTON","other:H3","item:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"],"centerStack":["button:BUTTON","other:H3","item:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"]},{"point":[90,493],"center":[90.5,493.5],"at":["other:BUTTON","other:H3","other:DIV","item:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"],"centerStack":["other:BUTTON","other:H3","other:DIV","item:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"]},{"point":[90,494],"center":[90.5,494.5],"at":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"],"centerStack":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"]},{"point":[90,495],"center":[90.5,495.5],"at":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"],"centerStack":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"]},{"point":[90,496],"center":[90.5,496.5],"at":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"],"centerStack":["other:BUTTON","other:H3","other:DIV","group:DIV","ancestor-1:DIV","ancestor-2:DIV","ancestor-3:DIV","ancestor-4:DIV","ancestor-5:DIV","ancestor-6:DIV","tile:DIV","other:DIV","other:DIV","other:DIV","other:MAIN","other:DIV","other:DIV","other:BODY","other:HTML"]}]};
+const forcedControlDepth=[[235,251,254,255],[236,251,254,255],[237,251,254,255],[238,252,254,255],[239,252,254,255],[52,51,109,255],[52,51,109,255],[240,253,254,255],[0,0,0,255],[240,253,254,255],[239,252,254,255],[239,252,254,255],[239,252,254,255]];
+test('PCB control runs only from the exact native forced failure and unique source-owned ambient wrapper',async()=>{
+  const f=filterControlFixture(),calls=[],logs=[];
+  await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.input,f.coords,{
+    readDepth:async()=>forcedControlDepth,readBacking:async()=>forcedControlBacking,
+    controlFilter:async request=>{calls.push(request);return f;},reportFailure:line=>logs.push(line)
+  }),e=>e===f.error);
+  assert.equal(calls.length,1);assert.equal(calls[0].error,f.error);assert.deepEqual(calls[0].coords,f.coords);
+  assert.equal(logs.length,2);assert.ok(logs[0].startsWith('Circuit Accordion original forced quiet backing failure witness: '));
+  assert.ok(logs[1].startsWith('Circuit Accordion filter-only causal witness: '));
+  for(const alter of [
+    b=>{b.ancestors[1].paint[6]='none';},b=>{b.ancestors[2].paint[6]=naturalFilter;},
+    b=>{b.rows[0].paint[6]='blur(1px)';},b=>{b.backdrop.paint[1]='linear-gradient(red,blue)';},
+    b=>{b.backdrop.paint[0]='rgb(239, 252, 254)';}
+  ]){
+    const backing=structuredClone(forcedControlBacking),calls=[];alter(backing);
+    await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.input,f.coords,{
+      readDepth:async()=>forcedControlDepth,readBacking:async()=>backing,
+      controlFilter:async()=>{calls.push(true);return f;},reportFailure:()=>{}
+    }),e=>e===f.error);assert.deepEqual(calls,[]);
+  }
+  await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.input,f.coords,{
+    readDepth:async()=>forcedControlDepth,readBacking:async()=>forcedControlBacking,
+    controlFilter:async()=>{throw Error('capture unavailable');},reportFailure:()=>{}
+  }),e=>e===f.error);
+});
+
+test('PCB filter lease changes only one held native wrapper filter and restores exact inline state even if later state is stale',()=>{
+  assert.equal(typeof diagnostic.circuitFilterOwner,'function');
+  const calls=[],attrs={class:ambientClass};
+  const values=new Map(),style={setProperty(key,value,priority){calls.push(['set',key,value,priority]);values.set(key,[value,priority]);attrs.style='filter: none !important;';},
+    getPropertyValue(key){return values.get(key)?.[0]??'';},getPropertyPriority(key){return values.get(key)?.[1]??'';},[Symbol.iterator](){return values.keys();}};
+  const box=()=>({left:28,top:436.59375,right:277,bottom:607.59375});
+  const owner={isConnected:true,style,getBoundingClientRect:box,getAnimations:()=>[],getAttribute:k=>attrs[k]??null,
+    removeAttribute(k){calls.push(['remove',k]);delete attrs[k];values.delete('filter');},
+    setAttribute(k,v){calls.push(['attribute',k,v]);attrs[k]=v;}};
+  const group={isConnected:true,parentElement:owner,getBoundingClientRect:box};
+  const button={isConnected:true,matches:key=>key===':focus-visible'},item={isConnected:true},icon={isConnected:true},panel={isConnected:true},row={button,item,icon,panel};
+  const dom={group,rows:[row]},trace={group,rows:[row]};
+  const ctx={dom,window:{__ariseCircuitAccordion:trace},document:{activeElement:button,hasFocus:()=>true},
+    innerWidth:320,innerHeight:900,devicePixelRatio:1,scrollX:0,scrollY:1900,matchMedia:()=>({matches:true}),
+    getComputedStyle:()=>({filter:values.has('filter')?'none':naturalFilter,backgroundColor:'transparent',backgroundImage:'none',opacity:'1',transform:'none',transitionProperty:'all',transitionDuration:'0.3s'})};
+  const action=name=>JSON.parse(JSON.stringify(runInNewContext('('+diagnostic.circuitFilterOwner.toString()+')(dom,'+JSON.stringify(name)+')',ctx)));
+  const a=action('install');assert.equal(a.filter,naturalFilter);assert.equal(a.style,null);
+  const b=action('isolate');assert.equal(b.filter,'none');assert.deepEqual(b.inlineFilter,['none','important']);
+  assert.deepEqual(action('restore'),a);assert.equal(action('clear'),true);
+  assert.deepEqual(calls,[['set','filter','none','important'],['remove','style']]);
+  action('install');action('isolate');ctx.document.activeElement={};assert.equal(action('read'),null);
+  assert.equal(action('clear'),true);assert.equal(attrs.style,undefined);assert.equal(ctx.window.__ariseCircuitFilterOnlyControl,undefined);
+  assert.deepEqual(calls,[['set','filter','none','important'],['remove','style'],['set','filter','none','important'],['remove','style']]);
+});
