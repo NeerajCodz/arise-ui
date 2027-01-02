@@ -341,15 +341,16 @@ test('Vercel discovery uses the original canonical directory and preserves the e
   assert.equal(slugs.length, 48);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual([...slugs].sort(), [...routed].sort());
-  assert.deepEqual([...showcaseSearchAliases.keys()], ['button-group', 'toggle-group', 'input', 'slider', 'select', 'tabs', 'navigation-menu', 'progress']);
+  assert.deepEqual([...showcaseSearchAliases.keys()], ['button-group', 'toggle-group', 'input', 'slider', 'select', 'tabs', 'pagination', 'navigation-menu', 'progress']);
   assert.deepEqual(showcaseSearchAliases.get('toggle-group'), ['Vercel UI SDK', 'Field Controls Lab']);
   assert.deepEqual(showcaseSearchAliases.get('slider'), ['Vercel UI SDK', 'Resonance Range Lab', 'Vercel Slider']);
   assert.deepEqual(showcaseSearchAliases.get('select'), ['Vercel UI SDK', 'Signal Channel Lab', 'Vercel Combobox']);
   assert.deepEqual(showcaseSearchAliases.get('tabs'), ['Vercel UI SDK', 'Relay Channels Lab', 'Vercel Tabs']);
+  assert.deepEqual(showcaseSearchAliases.get('pagination'), ['Vercel UI SDK', 'Archive Index Lab', 'Vercel Pagination']);
   assert.deepEqual(showcaseSearchAliases.get('navigation-menu'), ['Vercel UI SDK', 'Dossier Tree Lab', 'Vercel Tree']);
   const matched = query => filterShowcaseCategories(categories, query, showcaseSearchAliases)
     .flatMap(category => category.components.map(component => component.slug));
-  assert.deepEqual(matched('Vercel'), ['button-group', 'toggle-group', 'input', 'slider', 'select', 'tabs', 'navigation-menu', 'progress']);
+  assert.deepEqual(matched('Vercel'), ['button-group', 'toggle-group', 'input', 'slider', 'select', 'tabs', 'pagination', 'navigation-menu', 'progress']);
   assert.deepEqual(matched(' VERCEL UI SDK '), matched('Vercel'));
   for (const [name, slug] of [
     ['Operations Toolbar', 'button-group'], ['Field Controls Lab', 'toggle-group'],
@@ -359,6 +360,7 @@ test('Vercel discovery uses the original canonical directory and preserves the e
     ['Resonance Range Lab', 'slider'], ['Vercel Slider', 'slider'],
     ['Signal Channel Lab', 'select'], ['Vercel Combobox', 'select'],
     ['Relay Channels Lab', 'tabs'], ['Vercel Tabs', 'tabs'],
+    ['Archive Index Lab', 'pagination'], ['Vercel Pagination', 'pagination'],
   ]) assert.deepEqual(matched(name), [slug], name);
   assert.deepEqual(matched('not-a-real-route'), []);
   assert.match(index, /filterShowcaseCategories\(categories, query, showcaseSearchAliases\)/);
@@ -383,7 +385,7 @@ test('Vercel discovery uses the original canonical directory and preserves the e
   const end = readme.indexOf('### Resource measurements', start);
   assert.ok(start >= 0 && end > start, 'missing the Vercel UI SDK gallery directions');
   const instructions = readme.slice(start, end);
-  assert.match(instructions, /search for \x60Vercel\x60 to find eight existing showcase/);
+  assert.match(instructions, /search for \x60Vercel\x60 to find nine existing showcase/);
   assert.ok(instructions.includes('(http://localhost:3000/ui?q=Vercel)'));
   assert.ok(instructions.includes('(http://127.0.0.1:4173/ui?q=Vercel)'));
   for (const [labName, slug, anchor, exportName] of [
@@ -406,6 +408,15 @@ test('Vercel discovery uses the original canonical directory and preserves the e
   assert.match(relayLab, /<h2 id=\{title\}>Relay Channels Lab<\/h2>/);
   assert.match(relayLab, /from '@ui-sdk\/react\/tabs'/);
   assert.doesNotMatch(publicBarrel, /RelayChannelsLab|@ui-sdk\/react\/tabs/);
+  assert.ok(instructions.includes('[Archive Index Lab](http://localhost:3000/ui/pagination#archive-index-lab) | `Pagination` (gallery-only Vercel pagination; distinct from the Arise Pagination export)'));
+  const paginationPage = read('src/pages/showcases/navigation/PaginationShowcase.tsx');
+  const archiveLab = read('src/pages/showcases/navigation/ArchiveIndexLab.tsx');
+  assert.match(paginationPage, /from '@\/ui\/handlers\/pagination'/);
+  assert.match(paginationPage, /<ShowcaseTemplate[\s\S]*?<ArchiveIndexLab\s*\/>/);
+  assert.match(archiveLab, /<section id="archive-index-lab"/);
+  assert.match(archiveLab, /<h2 id=\{title\}>Archive Index Lab<\/h2>/);
+  assert.match(archiveLab, /from '@ui-sdk\/react\/pagination'/);
+  assert.doesNotMatch(publicBarrel, /ArchiveIndexLab|@ui-sdk\/react\/pagination/);
   const sliderPage = read('src/pages/showcases/inputs/SliderShowcase.tsx');
   assert.match(sliderPage, /from '@\/ui\/handlers\/slider'/);
   assert.match(sliderPage, /<ShowcaseTemplate[\s\S]*?<ResonanceRangeLab\s*\/>/);
