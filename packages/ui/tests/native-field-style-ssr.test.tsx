@@ -79,5 +79,6 @@ import './circuit-switch-ssr.test.tsx';
 import './neon-switch-ssr.test.tsx';
 import './matrix-switch-ssr.test.tsx';
 import './tactical-badge-ink-ssr.test.tsx';
+import './neon-tooltip-ssr.test.tsx';
 import './energy-shield-badge-ink-ssr.test.tsx';
 import './compact-badge-ink-ssr.test.tsx';

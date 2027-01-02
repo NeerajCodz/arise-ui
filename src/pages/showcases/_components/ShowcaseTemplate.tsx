@@ -10,6 +10,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ShowcaseHeader } from './ShowcaseHeader';
 import { ALL_VERSIONS, VersionGrid } from './VersionGrid';
 import type { ShowcasePreviewDirection, ShowcasePreviewRequest } from './showcase-preview-motion';
+import { resolveShowcaseAmbientEffects, type ShowcaseAmbientEffectsClassName } from './showcase-ambient-effects';
 
 export interface ShowcaseTemplateProps {
   /** Component name for display */
@@ -21,6 +22,8 @@ export interface ShowcaseTemplateProps {
   showEffectsControl?: boolean;
   /** Keep preference feedback in flow for native disclosures that close on scroll. */
   reservePreviewMotionNotice?: boolean;
+  /** Internal showcase-only ambient placement; default wrapper is unchanged. */
+  ambientEffectsClassName?: ShowcaseAmbientEffectsClassName;
   
   /** Default type */
   defaultType?: string;
@@ -52,6 +55,7 @@ export function ShowcaseTemplate({
   typeNotice,
   showEffectsControl = true,
   reservePreviewMotionNotice = false,
+  ambientEffectsClassName,
   defaultType,
   availableVariants,
   defaultVariant = 'default',
@@ -92,7 +96,7 @@ export function ShowcaseTemplate({
         effects: effectsEnabled ? 'on' : 'off',
       });
 
-      const effectClass = effectsEnabled ? 'transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]' : '';
+      const effectClass = resolveShowcaseAmbientEffects(version, effectsEnabled, ambientEffectsClassName);
 
       // Wrap with VariantStyleProvider to inject CSS variables
       return (
@@ -101,7 +105,7 @@ export function ShowcaseTemplate({
         </VariantStyleProvider>
       );
     },
-    [renderComponent, selectedType, selectedVariant, effectsEnabled]
+    [renderComponent, selectedType, selectedVariant, effectsEnabled, ambientEffectsClassName]
   );
 
   return (
