@@ -244,6 +244,75 @@ export function circuitFilterOwner(dom,action='read'){
     ownerBox:box(owner),rootBox:box(dom.group),viewport:[innerWidth,innerHeight,devicePixelRatio],scroll:[scrollX,scrollY]};
 }
 
+
+// The mounted forced witness measured one still-running, authored 300ms
+// color transition on the unique powered wrapper. Await only that exact
+// native animation before A, without changing a property, replaying or
+// leasing the wrapper. Unknown motion never gets a wait or a waiver.
+export async function awaitCircuitForcedColorOwner(dom,expected,rootSelector,effectsSelector){
+  const unavailable=reason=>({status:'unavailable',reason});
+  const trace=window.__ariseCircuitAccordion,group=dom?.group,owner=group?.parentElement,row=dom?.rows[0];
+  const knownClass='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+  const knownFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+  const scroll=[scrollX,scrollY];
+  const same=()=>{
+    if(!row||!owner||!group||dom.rows.length!==3||trace?.rows?.length!==3||
+      window.__ariseCircuitAccordion!==trace||trace.group!==group||group.parentElement!==owner||
+      document.querySelector(rootSelector)!==group||group.dataset.type!=='outline'||
+      !dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===trace.rows[i]?.[k]&&r[k]?.isConnected))||
+      !owner.isConnected||!group.isConnected||document.activeElement!==row.button||!document.hasFocus()||!row.button.matches(':focus-visible')||
+      window.__ariseCircuitFilterOnlyControl||innerWidth!==expected.width||innerHeight!==expected.height||devicePixelRatio!==expected.dpr||
+      scrollX!==scroll[0]||scrollY!==scroll[1]||!matchMedia('(forced-colors: active)').matches||
+      matchMedia('(prefers-reduced-motion: reduce)').matches||
+      document.querySelector(effectsSelector)?.getAttribute('aria-pressed')!=='true'||
+      owner.getAttribute('class')!==knownClass||owner.getAttribute('style')!==null)return false;
+    const css=getComputedStyle(owner);
+    return css.filter===knownFilter&&css.transitionProperty==='all'&&css.transitionDuration==='0.3s';
+  };
+  if(!expected||expected.width!==320||expected.dpr!==1||expected.forced!==true||expected.reduced!==false||
+    expected.effects!==true||expected.rootType!=='outline'||!expected.sameHost||!expected.focused||!expected.active||!same())
+    return unavailable('native owner and forced focus unavailable');
+  const animations=owner.getAnimations();
+  if(!animations.length)return {status:'already-settled'};
+  if(animations.length!==1)return unavailable('not one native owner transition');
+  const animation=animations[0],timing=animation.effect?.getComputedTiming?.();
+  const nativeColor=typeof CSSTransition==='function'&&animation instanceof CSSTransition&&
+    animation.transitionProperty==='color'&&animation.animationName==null&&animation.effect?.target===owner&&
+    !animation.pending&&animation.playbackRate===1&&Number.isFinite(animation.startTime)&&timing?.duration===300&&timing.delay===0&&
+    timing.endTime===300&&timing.activeDuration===300&&timing.iterations===1;
+  if(!nativeColor)return unavailable('unexpected or non-finite native owner motion');
+  if(animation.playState==='finished')return {status:'already-settled'};
+  const currentTime=animation.currentTime,originalEffect=animation.effect,originalStart=animation.startTime;
+  if(animation.playState!=='running'||!Number.isFinite(currentTime)||currentTime<0||currentTime>=300||
+    !Number.isFinite(timing.progress)||timing.progress<0||timing.progress>1)return unavailable('not the measured finite running color transition');
+  let timer;
+  try{
+    const finished=await Promise.race([
+      animation.finished.then(()=>true,()=>false),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(false),400);}),
+    ]);
+    if(!finished)return unavailable('native owner color transition did not finish naturally within its bound');
+    const after=owner.getAnimations();
+    if(!same()||animation.playState!=='finished'||animation.pending||animation.playbackRate!==1||
+      animation.transitionProperty!=='color'||animation.effect!==originalEffect||originalEffect.target!==owner||animation.startTime!==originalStart||
+      after.some(a=>a!==animation||a.pending||a.playState!=='finished'))
+      return unavailable('native owner or transition changed during settlement');
+    return {status:'finished',duration:300,currentTime};
+  }finally{if(timer!==undefined)clearTimeout(timer);}
+}
+
+
+export function assertCircuitForcedOwnerSettlement(value){
+  assert.ok(value&&typeof value==='object'&&['already-settled','finished'].includes(value.status),
+    'native forced owner was not naturally settled: '+JSON.stringify(value));
+  if(value.status==='already-settled')assert.deepEqual(Object.keys(value),['status']);
+  else{
+    assert.deepEqual(Object.keys(value).sort(),['currentTime','duration','status']);
+    assert.equal(value.duration,300);assert.ok(Number.isFinite(value.currentTime)&&value.currentTime>=0&&value.currentTime<300);
+  }
+  return true;
+}
+
 // Check that a rejection receipt cannot assert a fabricated failed guard.
 // These are diagnostic booleans, never permission to relax the lease.
 export function assertCircuitFilterInstallRejection(receipt){
@@ -456,6 +525,13 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
     const glyphPeer=[x0+1,y0+1];
     const positions=[...strips.flatMap(q=>[q.peer,...q.points]),glyphPeer,...glyph];
     assert.ok(positions.every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height),'original native pixels in viewport');
+    let ownerSettlement=null;
+    const ownerPreflight=s.width===320&&s.forced&&!s.reduced&&s.effects;
+    if(ownerPreflight){
+      try{ownerSettlement=await live(awaitCircuitForcedColorOwner,before,root,effects);}
+      catch(error){ownerSettlement={status:'unavailable',reason:String(error)};}
+      console.log('Circuit Accordion original forced owner pre-A settlement: '+JSON.stringify(ownerSettlement));
+    }
     const current=evidence(await read());assert.deepEqual(current,before,'native before screenshot settled');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const after=evidence(await read());
@@ -522,6 +598,13 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
     assert.ok(marks.length>=4,'actual owned chevron has four role-bearing core pixels '+JSON.stringify({stroke,peer,marks:marks.length}));
     const labelRatio=relativePixelContrast(r.text.slice(0,3),peer.slice(0,3));
     assert.ok(labelRatio>=4.5,'actual label role against measured native backing');
+    // The original physical seam/focus/glyph/label checks above remain
+    // authoritative. An unsuccessful pre-A wait cannot replace their error
+    // or falsely bless a successful capture as a settled owner.
+    if(ownerPreflight){
+      assertCircuitForcedOwnerSettlement(ownerSettlement);
+      console.log('Circuit Accordion original strict forced paint passed after '+ownerSettlement.status+' owner pre-A settlement');
+    }
     console.log('Circuit Accordion '+s.width+'px '+(s.forced?'forced':s.reduced?'reduced':s.effects?'on':'off')+
       ' native seam/focus physical '+ratios.map(n=>n.toFixed(2)).join('/')+':1; chevron '+marks.length+' core cells; label role '+labelRatio.toFixed(2)+':1');
   }
