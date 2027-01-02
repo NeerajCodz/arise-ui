@@ -1,6 +1,7 @@
 import './tests/archive-index-browser.test.mjs';
 import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
+import './tests/raised-radio-appearance.test.mjs';
 import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
 import './tests/compact-badge-ink.test.mjs';
@@ -1639,6 +1640,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     await (await import('./data-panel-checkbox-browser.mjs')).assertGalleryDataPanelCheckbox({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     await (await import('./holo-checkbox-browser.mjs')).assertGalleryHoloCheckbox({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     await (await import('./quantum-radio-browser.mjs')).assertGalleryQuantumRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
+    await (await import('./raised-radio-browser.mjs')).assertGalleryRaisedRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia});
 
 
     await visit('/ui/card','!!document.querySelector("[data-showcase-family=angular-corner] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=quantum-gate] .cyber-shape-frame-after") && !!document.querySelector("[data-showcase-family=honey-comb] .cyber-shape-frame-after")');
