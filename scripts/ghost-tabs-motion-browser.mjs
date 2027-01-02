@@ -66,6 +66,55 @@ export function assertGhostTabsMotion(state,{mode,width,selected,focused=true,ke
   return {mode,width,selected,events:state.events.length};
 }
 
+const finiteTransitionError='actual native finite state-color/background/shadow transition';
+
+// Serialize only the small, already-read native snapshot. The original
+// event buffers are bounded at 64; retain their exact order and counts.
+function ghostTabsFailureSnapshot(s){
+  if(!s||s.tabs.length!==3||s.panels.length!==3||s.keys.length>64||s.events.length>64)throw Error('unavailable bounded original Ghost snapshot');
+  const scalar=v=>{
+    if(v===null||v===undefined||typeof v==='boolean')return v??null;
+    if(typeof v==='number'&&Number.isFinite(v))return v;
+    if(typeof v==='string'&&v.length<=512)return v;
+    throw Error('unavailable original Ghost snapshot field');
+  };
+  const fields=(row,names)=>Object.fromEntries(names.map(name=>[name,scalar(row[name])]));
+  const style=['property','duration','timing','delay','color','background','shadow'];
+  const tabFields=['tag','type','role','text','selected','state','disabled','id','controls','tabIndex','focus','focusVisible',...style];
+  return {...fields(s,['same','noLeak','relay','path','effects','effectsAttribute','reduced','forced','width','dpr','client','page','pending','overflow']),
+    eventCount:s.events.length,keyCount:s.keys.length,root:fields(s.root,['tag',...style]),
+    list:fields(s.list,['tag','role','orientation',...style]),
+    tabs:s.tabs.map(t=>({...fields(t,tabFields),box:t.box.length===4?t.box.map(scalar):null})),
+    panels:s.panels.map(p=>fields(p,['tag','role','state','hidden','visible','id','labelledby','text','tabIndex',...style])),
+    keys:s.keys.map(k=>fields(k,['key','owner','trusted'])),
+    events:s.events.map(e=>fields(e,['type','owner','property','trusted','pseudo','elapsed']))};
+}
+
+// This is the original poll and assertion, with no additional read or retry.
+// Retain the exact last existing snapshot only for the measured timeout.
+export async function checkGhostTabsMotionWithDiagnostic({poll,read,settings,before,emit=console.error}){
+  const {mode,width,selected,focused=true,key,origin,from,changed=false}=settings;
+  const expected={mode,width,selected,focused,key,origin,from,changed};
+  const label='native Ghost Tabs '+mode+' '+width+' '+(key??'state')+' selected '+selected;
+  let last=null,lastFailure=null;
+  try{
+    return await poll(label,async()=>{
+      last=null;lastFailure=null;
+      const s=await read();last=s;
+      try{assertGhostTabsMotion(s,expected);}catch(error){lastFailure=error;throw error;}
+      return s;
+    });
+  }catch(original){
+    try{
+      if(mode==='on'&&changed&&last&&lastFailure?.code==='ERR_ASSERTION'&&lastFailure.message===finiteTransitionError&&
+        original.message.startsWith('Timed out: '+label+' (')&&original.message.includes(finiteTransitionError)){
+        emit('Ghost Tabs original finite transition timeout '+JSON.stringify({settings:expected,before:before?ghostTabsFailureSnapshot(before):null,after:ghostTabsFailureSnapshot(last)}));
+      }
+    }catch{}
+    throw original;
+  }
+}
+
 function observeGhostTabs(selector,effects,token){
   if(window[token])throw Error('Previous Ghost Tabs observer still held');
   const matches=[...document.querySelectorAll(selector)],list=matches[0],root=list?.parentElement;
@@ -87,7 +136,8 @@ function observeGhostTabs(selector,effects,token){
   };
   document.addEventListener('keydown',onKey,true);
   for(const kind of ['transitionrun','transitionend','transitioncancel'])root.addEventListener(kind,onTransition,true);
-  const style=node=>{const s=getComputedStyle(node);return {property:s.transitionProperty,duration:s.transitionDuration,timing:s.transitionTimingFunction};};
+  const style=(node,paint=false)=>{const s=getComputedStyle(node);return {property:s.transitionProperty,duration:s.transitionDuration,timing:s.transitionTimingFunction,
+    ...(paint?{delay:s.transitionDelay,color:s.color,background:s.backgroundColor,shadow:s.boxShadow}:{})};};
   const box=node=>{const r=node.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
   const attr=(node,key)=>node.getAttribute(key);
   const snapshot=()=>({
@@ -103,7 +153,7 @@ function observeGhostTabs(selector,effects,token){
     list:{tag:list.tagName,role:attr(list,'role'),orientation:attr(list,'aria-orientation'),...style(list)},
     tabs:tabs.map(n=>({tag:n.tagName,type:n.type,role:attr(n,'role'),text:n.textContent.trim(),selected:attr(n,'aria-selected'),
       state:attr(n,'data-state'),disabled:n.disabled,id:n.id,controls:attr(n,'aria-controls'),box:box(n),tabIndex:n.tabIndex,
-      focus:document.activeElement===n,focusVisible:n.matches(':focus-visible'),...style(n)})),
+      focus:document.activeElement===n,focusVisible:n.matches(':focus-visible'),...style(n,true)})),
     panels:panels.map(n=>({tag:n.tagName,role:attr(n,'role'),state:attr(n,'data-state'),hidden:n.hidden,visible:n.getClientRects().length>0,
       id:n.id,labelledby:attr(n,'aria-labelledby'),tabIndex:n.tabIndex,text:n.textContent.trim(),...style(n)})),
     keys:[...keys],events:[...events],overflow,
@@ -124,10 +174,11 @@ export async function assertGalleryGhostTabsMotion({send,evaluate,poll,settle,vi
   const expr='window['+JSON.stringify(observation)+']';
   const read=()=>evaluate(expr+'.snapshot()');
   const invoke=method=>evaluate(expr+'.'+method+'()');
-  const check=({mode,width,selected,focused=true,key,origin,from,changed=false})=>poll(
-    'native Ghost Tabs '+mode+' '+width+' '+(key??'state')+' selected '+selected,async()=>{
-      const s=await read();assertGhostTabsMotion(s,{mode,width,selected,focused,key,origin,from,changed});return s;
-    });
+  let lastAccepted=null;
+  const check=async settings=>{
+    const s=await checkGhostTabsMotionWithDiagnostic({poll,read,settings,before:lastAccepted});
+    lastAccepted=s;return s;
+  };
   const idle=()=>poll('original native Ghost Tab transitions idle',async()=>!(await read()).pending);
   const key=async name=>{
     const code=name==='ArrowRight'?39:37,args={key:name,code:name,windowsVirtualKeyCode:code,nativeVirtualKeyCode:code};

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertGhostTabsMotion } from '../ghost-tabs-motion-browser.mjs';
+import * as ghostMotion from '../ghost-tabs-motion-browser.mjs';
 
 const transition=(type,owner,property)=>({type,owner,property,trusted:true,pseudo:'',elapsed:type==='transitionend'?.15:0});
 const fixture=(mode='on',width=320,selected=1,key='ArrowRight',origin=0)=>{
@@ -54,4 +55,62 @@ test('Ghost Tabs requires genuine finite trusted owned transitions, and all quie
     const motion=fixture(mode);motion.tabs[1].duration='0.15s';assert.throws(()=>assertGhostTabsMotion(motion,expected(mode)));
     const event=fixture(mode);event.events=[transition('transitionrun',1,'color')];assert.throws(()=>assertGhostTabsMotion(event,expected(mode)));
   }
+});
+
+const actualMotionSettings={mode:'on',width:1440,selected:2,focused:true,key:'ArrowRight',origin:1,from:1,changed:true};
+const exactLabel='native Ghost Tabs on 1440 ArrowRight selected 2';
+const actualEventError='actual native finite state-color/background/shadow transition';
+const paintSnapshot=(s)=>{
+  for(const [i,t] of s.tabs.entries()){
+    t.color=i===1?'rgb(160, 180, 200)':'rgb(80, 90, 100)';
+    t.background=i===1?'rgba(255, 255, 255, 0.05)':'rgba(0, 0, 0, 0)';
+    t.shadow=i===1?'rgba(0, 0, 0, 0.1) 0px 1px 2px':'none';t.delay='0s';
+  }
+  return s;
+};
+test('Ghost targeted original finite transition timeout reports the final existing zero/overflow event chronology and both native selected snapshots',async()=>{
+  assert.equal(typeof ghostMotion.checkGhostTabsMotionWithDiagnostic,'function');
+  for(const count of [0,13]){
+    const before=paintSnapshot(fixture('on',1440,1,'Tab','previous'));
+    const after=paintSnapshot(fixture('on',1440,2,'ArrowRight',1));
+    after.events=Array.from({length:count},(_,i)=>transition(i%2?'transitionend':'transitionrun',i%2?1:2,'color'));
+    const earlier=structuredClone(after);earlier.events=Array.from({length:14},()=>transition('transitionrun',2,'color'));
+    const states=[earlier,after];let reads=0,calls=0;const reports=[];
+    const original=new Error('Timed out: '+exactLabel+' (AssertionError [ERR_ASSERTION]: '+actualEventError+')');
+    const poll=async(label,fn)=>{
+      assert.equal(label,exactLabel);for(let i=0;i<2;i++){calls++;await assert.rejects(fn(),error=>error.message===actualEventError);}throw original;
+    };
+    await assert.rejects(ghostMotion.checkGhostTabsMotionWithDiagnostic({poll,read:async()=>states[reads++],settings:actualMotionSettings,before,emit:s=>reports.push(s)}),error=>error===original);
+    assert.equal(calls,2);assert.equal(reads,2);assert.equal(reports.length,1);
+    const receipt=JSON.parse(reports[0].slice('Ghost Tabs original finite transition timeout '.length));
+    assert.deepEqual(receipt.settings,actualMotionSettings);
+    assert.equal(receipt.before.tabs[1].selected,'true');assert.equal(receipt.after.tabs[2].selected,'true');
+    assert.equal(receipt.before.tabs[1].id,'tab1');assert.equal(receipt.after.tabs[2].controls,'panel2');
+    assert.equal(receipt.before.tabs[1].color,'rgb(160, 180, 200)');
+    assert.equal(receipt.after.tabs[2].property,'color, background-color, box-shadow');
+    assert.equal(receipt.after.tabs[2].duration,'0.15s');
+    assert.equal(receipt.after.eventCount,count);assert.deepEqual(receipt.after.events,after.events);
+    assert.deepEqual(receipt.after.keys,[{key:'ArrowRight',owner:1,trusted:true}]);
+  }
+});
+test('Ghost diagnostic never adds a success check/read or logs non-target, stale or read error evidence; preserves every original failure',async()=>{
+  const before=paintSnapshot(fixture('on',1440,1,'Tab','previous')),good=paintSnapshot(fixture('on',1440,2,'ArrowRight',1));
+  good.events=[transition('transitionrun',2,'color'),transition('transitionend',2,'color')];
+  const call=ghostMotion.checkGhostTabsMotionWithDiagnostic;let reads=0,reports=0;
+  const emit=()=>reports++,read=async()=>{reads++;return good;};
+  assert.equal(await call({poll:async(label,fn)=>fn(),read,settings:actualMotionSettings,before,emit}),good);
+  assert.equal(reads,1);assert.equal(reports,0);
+  const bad=structuredClone(good);bad.events=[];
+  const original=new Error('Timed out: '+exactLabel+' (AssertionError [ERR_ASSERTION]: '+actualEventError+')');
+  const diagnosticOnly=async(label,fn)=>{await assert.rejects(fn());throw original;};
+  await assert.rejects(call({poll:diagnosticOnly,read:async()=>bad,settings:actualMotionSettings,before,emit:()=>{throw Error('logger failure');}}),e=>e===original);
+  const malformed=structuredClone(bad);Object.defineProperty(malformed.tabs[0],'color',{get(){throw Error('serialization fault');}});
+  await assert.rejects(call({poll:diagnosticOnly,read:async()=>malformed,settings:actualMotionSettings,before,emit}),e=>e===original);
+  const unrelated=structuredClone(bad);unrelated.same=false;
+  await assert.rejects(call({poll:diagnosticOnly,read:async()=>unrelated,settings:actualMotionSettings,before,emit}),e=>e===original);
+  let turn=0;
+  await assert.rejects(call({poll:async(label,fn)=>{await assert.rejects(fn());await assert.rejects(fn());throw original;},read:async()=>{if(turn++)throw Error('late native read failed');return bad;},settings:actualMotionSettings,before,emit}),e=>e===original);
+  const other=new Error('different poll failure');
+  await assert.rejects(call({poll:async(label,fn)=>{await assert.rejects(fn());throw other;},read:async()=>bad,settings:actualMotionSettings,before,emit}),e=>e===other);
+  assert.equal(reports,0);
 });
