@@ -1,5 +1,6 @@
 import './tests/archive-index-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
+import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
 import './tests/compact-badge-ink.test.mjs';
 import './tests/tech-panel-toggle-browser.test.mjs';
@@ -1629,6 +1630,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
     console.log('PASS: Default Input and Textarea native placeholder contrast at 1440px and 320px (min '
       + fieldContrast.toFixed(2) + ':1)');
+    await (await import('./terminal-window-input-browser.mjs')).assertGalleryTerminalInput({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
     await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
