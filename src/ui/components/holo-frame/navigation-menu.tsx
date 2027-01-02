@@ -42,24 +42,58 @@ const navigationMenuTriggerStyle = cva(
   'group inline-flex h-9 w-max items-center justify-center px-4 py-2 text-sm font-medium font-sans uppercase tracking-wider transition-colors hover:bg-[var(--hf-border-main)] hover:text-[var(--hf-bg)] focus:bg-[var(--hf-border-main)] focus:text-[var(--hf-bg)] focus:outline-none disabled:pointer-events-none disabled:opacity-50 data-[active]:bg-[var(--hf-border-main)] data-[active]:text-[var(--hf-bg)] data-[state=open]:bg-[var(--hf-border-main)] data-[state=open]:text-[var(--hf-bg)] ',
 );
 
+// The Holo border-main is the fixed opaque cyan, not the selected
+// variant accent. Pair it with the same dark stock ink as the Holo badge;
+// variant-mirrored --hf-bg can be nearly as bright as the cyan.
+const stockNavigationTriggerSkin = cn(
+  '[:where(&)]:inline-flex [:where(&)]:h-9 [:where(&)]:w-max [:where(&)]:items-center [:where(&)]:justify-center [:where(&)]:px-4 [:where(&)]:py-2 [:where(&)]:text-sm [:where(&)]:font-medium [:where(&)]:font-sans [:where(&)]:uppercase [:where(&)]:tracking-wider [:where(&)]:rounded-none',
+  '[@media(hover:hover)_and_(forced-colors:none)]:[:where(&:hover)]:bg-[var(--hf-border-main)] [@media(hover:hover)_and_(forced-colors:none)]:[:where(&:hover)]:text-[#0a0e14]',
+  '[:where(&:focus)]:bg-[var(--hf-border-main)] [:where(&:focus)]:text-[#0a0e14] [:where(&[data-active])]:bg-[var(--hf-border-main)] [:where(&[data-active])]:text-[#0a0e14] [:where(&[data-state=open])]:bg-[var(--hf-border-main)] [:where(&[data-state=open])]:text-[#0a0e14]',
+  '[:where(&:focus-visible)]:outline-solid [:where(&:focus-visible)]:outline-2 [:where(&:focus-visible)]:outline-offset-2 [:where(&:focus-visible)]:outline-[color:var(--hf-border-main)] disabled:pointer-events-none disabled:opacity-50',
+  'forced-colors:[:where(&)]:[forced-color-adjust:none] forced-colors:[:where(&)]:bg-[ButtonFace] forced-colors:[:where(&)]:text-[ButtonText]',
+  'forced-colors:[:where(&:focus)]:bg-[Highlight] forced-colors:[:where(&:focus)]:text-[HighlightText] forced-colors:[:where(&[data-active])]:bg-[Highlight] forced-colors:[:where(&[data-active])]:text-[HighlightText] forced-colors:[:where(&[data-state=open])]:bg-[Highlight] forced-colors:[:where(&[data-state=open])]:text-[HighlightText]',
+  'forced-colors:[:where(&:focus-visible)]:outline-[Highlight]'
+);
+const opaqueNavigationVariants = new Set(['default', 'primary', 'secondary', 'accent', 'neutral', 'inverse', 'success', 'warning', 'destructive', 'info']);
+
+type HoloNavigationTriggerProps = React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Trigger> & {
+  effects?: HoloFrameEffects;
+  variant?: string;
+  uiType?: string;
+  visualType?: string;
+};
+
 const NavigationMenuTrigger = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Trigger> & { effects?: HoloFrameEffects }
->(({ className, effects = 'on', children, ...props }, ref) => (
-  <NavigationMenuPrimitive.Trigger
-    ref={ref}
-    className={cn(holoFrameEffectsClass(effects), navigationMenuTriggerStyle(), 'group', className)}
-    style={{ } as React.CSSProperties}
-    {...props}
-  >
-    {children}
-    {' '}
-    <ChevronDownIcon
-      className="relative top-[1px] ml-1 h-3 w-3 transition duration-400 group-data-[state=open]:rotate-180"
-      aria-hidden="true"
-    />
-  </NavigationMenuPrimitive.Trigger>
-));
+  HoloNavigationTriggerProps
+>(({ className, effects = 'on', children, ...props }, ref) => {
+  const callerOwnsChildren = props.asChild || props.dangerouslySetInnerHTML != null;
+  const stock = !callerOwnsChildren &&
+    (props.visualType ?? props.uiType ?? 'default') === 'default' &&
+    (props.variant == null || opaqueNavigationVariants.has(props.variant));
+  return (
+    <NavigationMenuPrimitive.Trigger
+      ref={ref}
+      className={cn(holoFrameEffectsClass(effects), stock ? stockNavigationTriggerSkin : navigationMenuTriggerStyle(), 'group',
+        stock && effects !== 'off' && 'transition-colors motion-reduce:transition-none forced-colors:transition-none', className)}
+      style={{ } as React.CSSProperties}
+      {...props}
+    >
+      {callerOwnsChildren ? children : <>
+        {children}
+        {' '}
+        {stock ? <ChevronDownIcon
+          className={cn('relative top-[1px] ml-1 h-3 w-3 group-data-[state=open]:rotate-180',
+            effects !== 'off' && 'transition-transform duration-200 motion-reduce:transition-none forced-colors:transition-none')}
+          aria-hidden="true" focusable="false" data-holo-navigation-chevron=""
+        /> : <ChevronDownIcon
+          className="relative top-[1px] ml-1 h-3 w-3 transition duration-400 group-data-[state=open]:rotate-180"
+          aria-hidden="true"
+        />}
+      </>}
+    </NavigationMenuPrimitive.Trigger>
+  );
+});
 NavigationMenuTrigger.displayName = NavigationMenuPrimitive.Trigger.displayName;
 
 const NavigationMenuContent = React.forwardRef<
