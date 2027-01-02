@@ -148,6 +148,42 @@ export function verifyPillSliderPaint(s,pixels,settings){
   return {trackContrast:ratio(e,r),edgeContrast:Math.min(...perimeter),focusContrast:Math.min(...rings.map(r=>r.ratio)),perimeter,focusSource,actualFocus:rings.map(r=>r.pixels)};
 }
 
+// Failure-only diagnostics: a bounded tangent/normal neighborhood from
+// the original PNG. These coordinates never enter the physical oracle.
+function pillFocusFailurePoints(s,groups,vertical){
+  const axis=vertical?1:0,cross=1-axis;
+  return Object.fromEntries(Object.entries(groups).filter(([name])=>name.startsWith('focus')).map(([name,points])=>{
+    const along=points[0][axis],normal=points.map(p=>p[cross]),out=[];
+    for(let d=Math.min(...normal)-2;d<=Math.max(...normal)+2;d++){
+      for(let offset=-3;offset<=3;offset++){
+        const p=vertical?[d,along+offset]:[along+offset,d];
+        if(p.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<s.viewport[i]))out.push(p);
+      }
+    }
+    return [name,out];
+  }));
+}
+
+function readPillFocusFailureLayout(rootId,formId,session){
+  const held=window[session],root=document.getElementById(rootId),form=document.getElementById(formId);
+  const thumbs=root?[...root.querySelectorAll('[role="slider"]')]:[],thumb=thumbs[0];
+  if(!held||!thumb||held.root!==root||held.form!==form||thumbs.length!==held.thumbs.length||thumbs.some((n,i)=>n!==held.thumbs[i])||
+    root.querySelector('[data-pill-slider-track]')!==held.track||root.querySelector('[data-pill-slider-range]')!==held.range)return {same:false};
+  const inspect=node=>{
+    const r=node.getBoundingClientRect(),cs=getComputedStyle(node);
+    return {tag:node.tagName,box:[r.left,r.top,r.right,r.bottom],background:cs.backgroundColor,backgroundImage:cs.backgroundImage,
+      outline:[cs.outlineStyle,cs.outlineWidth,cs.outlineOffset,cs.outlineColor],
+      radius:[cs.borderTopLeftRadius,cs.borderTopRightRadius,cs.borderBottomRightRadius,cs.borderBottomLeftRadius],
+      shadow:cs.boxShadow,filter:cs.filter,backdropFilter:cs.backdropFilter,opacity:cs.opacity,transform:cs.transform,
+      overflow:[cs.overflowX,cs.overflowY],clip:cs.clipPath,blend:cs.mixBlendMode,isolation:cs.isolation,
+      transition:cs.transitionProperty,adjust:cs.forcedColorAdjust};
+  };
+  const chain=[];for(let node=thumb;node&&chain.length<12;node=node.parentElement)chain.push(inspect(node));
+  return {same:true,viewport:[innerWidth,innerHeight,devicePixelRatio],active:document.activeElement===thumb,focus:thumb.matches(':focus-visible'),
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    pending:thumb.getAnimations().some(a=>(a.pending||a.playState==='running')&&Number.isFinite(a.effect?.getComputedTiming().endTime)),chain};
+}
+
 async function pixelsFromPng(data,width,height,groups){
   const b=await createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -155,6 +191,26 @@ async function pixelsFromPng(data,width,height,groups){
     const c=document.createElement('canvas');c.width=width;c.height=height;const ctx=c.getContext('2d');ctx.drawImage(b,0,0);
     return Object.fromEntries(Object.entries(groups).map(([k,pts])=>[k,pts.map(([x,y])=>[...ctx.getImageData(x,y,1,1).data])]));
   }finally{b.close();}
+}
+
+// Always rejects with the original assertion. Only the exact failed round
+// focus oracle receives extra evidence; neither a new capture nor another
+// attempt at acceptance is available to this diagnostic.
+export async function reportPillFailure(error,{settings,s,after,groups,px,data,call,report=console.error}){
+  try{
+    report('Pill Slider physical failure '+JSON.stringify({settings,state:s,groups,pixels:px}));
+    if(error?.code==='ERR_ASSERTION'&&error.message==='two real consecutive native rounded focus pixels and measured clear backing'&&
+      error.actual===0&&error.expected===true&&error.operator==='=='){
+      try{
+        const nearby=pillFocusFailurePoints(s,groups,!!settings.vertical);
+        const layout=await call(readPillFocusFailureLayout,rootId,formId,session);
+        const neighborPixels=await call(pixelsFromPng,data,s.viewport[0],s.viewport[1],nearby);
+        report('Pill Slider same-PNG rounded focus diagnostic '+JSON.stringify({settings,before:s,after,layout,
+          original:Object.fromEntries(Object.entries(groups).filter(([name])=>name.startsWith('focus')).map(([name,points])=>[name,{points,pixels:px[name]}])),
+          nearby,neighborPixels}));
+      }catch(diagnosticError){report('Pill Slider rounded focus diagnostic unavailable '+String(diagnosticError));}
+    }
+  }finally{throw error;}
 }
 
 export async function assertGalleryPillSlider(api){
@@ -177,9 +233,10 @@ export async function assertGalleryPillSlider(api){
     const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data);
     const px=await call(pixelsFromPng,data,s.viewport[0],s.viewport[1],groups);
-    assert.deepEqual(await read(),s,'same live native Slider before/after real pixels');
+    const after=await read();
+    assert.deepEqual(after,s,'same live native Slider before/after real pixels');
     try{return {...settings,...verifyPillSliderPaint(s,px,settings)};}
-    catch(error){console.error('Pill Slider physical failure '+JSON.stringify({settings,state:s,groups,pixels:px}));throw error;}
+    catch(error){return reportPillFailure(error,{settings,s,after,groups,px,data,call});}
   };
   const receipts=[],orientationRebinds=[];
   const cycle=async(settings,actions)=>{
