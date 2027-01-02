@@ -61,3 +61,44 @@ test('Angular owned opacity entry rejects absent, synthetic, offscreen, retained
   const off=fixture({effects:false});off.s.trace=f.s.trace;assert.throws(()=>verifyAngularHoverTrace(off.before,off.s,'pointer',false));
   const keys=fixture({method:'keyboard'});keys.s.input.reverse();assert.throws(()=>verifyAngularHoverTrace(keys.before,keys.s,'keyboard',true));
 });
+
+import * as placement from '../angular-hover-entry-browser.mjs';
+
+const ambientFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+function placementFixture(modes={}){
+  const f=fixture(modes),s=f.s;
+  s.panel.box=[11,524,267,624];s.trigger.box=[80,492,198.53125,520];
+  const hidden={box:[48,406,294.59375,606],overflow:['hidden','hidden'],filter:'none',backdropFilter:'none'};
+  s.placement={nativeFixedWrapper:true,triggerOutsidePopup:true,reachedDocument:true,
+    ancestors:[{box:[80,492,262.59375,520],overflow:['visible','visible'],filter:'none',backdropFilter:'none'},hidden],hidden,
+    triggerFilter:s.effects&&!s.forced?ambientFilter:'none',
+    nativeHits:[{point:[12.5,574],hit:true},{point:[139,622.5],hit:true}]};
+  return f;
+}
+
+test('Angular actual fixed HoverCard placement keeps trigger-only ambient and both original protruding native edges hit-testable',()=>{
+  assert.equal(typeof placement.verifyAngularHoverPlacement,'function','missing strict Angular native popup placement oracle');
+  for(const modes of [{},{effects:false,method:'keyboard'},{width:320,method:'keyboard'},{width:320,reduced:true,method:'keyboard'},{width:320,reduced:true,forced:true,method:'keyboard'}]){
+    const f=placementFixture(modes),receipt=placement.verifyAngularHoverPlacement(f.s,f.settings);
+    assert.equal(receipt.filteredAncestors,0);assert.equal(receipt.triggerFilter,f.s.placement.triggerFilter);
+    assert.deepEqual(receipt.hiddenBox,f.s.placement.hidden.box);assert.deepEqual(receipt.nativeHits,f.s.placement.nativeHits);
+  }
+});
+
+test('Angular placement rejects the previously filtered/clipped native region, misplaced probes and altered trigger ambient paint',()=>{
+  assert.equal(typeof placement.verifyAngularHoverPlacement,'function','missing strict Angular native popup placement oracle');
+  const invalid=[
+    s=>{s.placement.ancestors[0].filter=ambientFilter;},s=>{s.placement.ancestors[0].backdropFilter='blur(4px)';},
+    s=>{s.placement.nativeFixedWrapper=false;},s=>{s.placement.triggerOutsidePopup=false;},s=>{s.placement.reachedDocument=false;},
+    s=>{s.placement.hidden.overflow[1]='visible';},s=>{s.placement.hidden.box[0]=0;},s=>{s.placement.hidden.box[3]=660;},
+    s=>{s.placement.hidden=null;},s=>{s.placement.hidden={...s.placement.hidden,box:[48,406,300,615]};},
+    s=>{s.placement.nativeHits[0].hit=false;},s=>{s.placement.nativeHits[1].hit=false;},s=>{s.placement.nativeHits[1].point[1]-=12;},
+    s=>{s.placement.triggerFilter='none';},s=>{s.placement.triggerFilter=ambientFilter.replace('12px','5px');},
+    s=>{s.placement.triggerFilter=ambientFilter+' '+ambientFilter;},s=>{s.placement.triggerFilter=ambientFilter.replace('0.35','0.75');}
+  ];
+  for(const mutate of invalid){const f=placementFixture();mutate(f.s);assert.throws(()=>placement.verifyAngularHoverPlacement(f.s,f.settings));}
+  for(const modes of [{effects:false,method:'keyboard'},{width:320,reduced:true,forced:true,method:'keyboard'}]){
+    const f=placementFixture(modes);f.s.placement.triggerFilter=ambientFilter;
+    assert.throws(()=>placement.verifyAngularHoverPlacement(f.s,f.settings));
+  }
+});

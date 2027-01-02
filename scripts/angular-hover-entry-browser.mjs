@@ -56,7 +56,20 @@ function readAngularHover(keyName,effectsSelector) {
   document.body.append(swatch);const system={};try{for(const role of ['Canvas','CanvasText']){swatch.style.color=role;system[role]=color(getComputedStyle(swatch).color);}}finally{swatch.remove();}
   const ancestors=[];for(let node=panel;node&&ancestors.length<8;node=node.parentElement){
     const cs=getComputedStyle(node);ancestors.push({tag:node.tagName,box:box(node),filter:cs.filter,overflow:[cs.overflowX,cs.overflowY],opacity:cs.opacity});}
-  return {...base,panel:{id:watch.id(panel),tag:panel.tagName,ref:panel.dataset.angularHoverContentRef,role:panel.getAttribute('role'),
+  // A fixed Popper wrapper still clips if an ancestor creates its containing
+  // block inside the original overflow-hidden tile. Prove the actual chain
+  // and both visible side midpoints without changing the native popup.
+  const placementAncestors=[];let ancestor=wrapper?.parentElement;
+  for(;ancestor&&placementAncestors.length<30;ancestor=ancestor.parentElement){
+    const cs=getComputedStyle(ancestor);placementAncestors.push({box:box(ancestor),filter:cs.filter,backdropFilter:cs.backdropFilter,overflow:[cs.overflowX,cs.overflowY]});
+  }
+  const [l,t,r,b]=box(panel),nativeHits=[[l+1.5,(t+b)/2],[(l+r)/2,b-1.5]].map(point=>
+    ({point,hit:document.elementsFromPoint(...point).includes(panel)}));
+  const placement={nativeFixedWrapper:!!wrapper&&getComputedStyle(wrapper).position==='fixed',
+    triggerOutsidePopup:!!wrapper?.parentElement?.contains(trigger)&&!trigger.contains(wrapper)&&!wrapper.contains(trigger),
+    reachedDocument:ancestor===null,ancestors:placementAncestors,hidden:placementAncestors.find(row=>row.overflow[0]==='hidden'&&row.overflow[1]==='hidden')??null,
+    triggerFilter:getComputedStyle(trigger).filter,nativeHits};
+  return {...base,placement,panel:{id:watch.id(panel),tag:panel.tagName,ref:panel.dataset.angularHoverContentRef,role:panel.getAttribute('role'),
     state:panel.dataset.state,side:panel.dataset.side,align:panel.dataset.align,box:box(panel),hit:hit(panel),text:panel.textContent.trim(),children:panel.childElementCount,
     marker:panel.getAttribute('data-arise-angular-hover-entry'),placed:!!wrapper&&getComputedStyle(wrapper).position==='fixed'&&
       !/translate\(0(?:px)?, -200%\)/.test(wrapper.style.transform)&&!!host.getPropertyValue('--radix-hover-card-content-transform-origin').trim(),
@@ -89,6 +102,24 @@ export function verifyAngularHoverFrame(s,{width,effects=true,forced=false,reduc
   const on=effects&&!forced&&!reduced;
   assert.deepEqual([p.entry.property,p.entry.duration],on?['opacity','0.16s']:['none','0s'],'only bounded ordinary decorative opacity transition');
   return p;
+}
+
+export function verifyAngularHoverPlacement(s,{width,effects=true,forced=false,reduced=false,method='pointer'}){
+  const p=s.placement;
+  assert.deepEqual([p.nativeFixedWrapper,p.triggerOutsidePopup,p.reachedDocument],[true,true,true],'actual native fixed sibling Angular HoverCard');
+  assert.ok(p.ancestors.length>0&&p.ancestors.every(row=>row.filter==='none'&&row.backdropFilter==='none'),'no filtered containing ancestor for actual native Angular HoverCard');
+  const hidden=p.ancestors.find(row=>row.overflow[0]==='hidden'&&row.overflow[1]==='hidden');
+  assert.ok(hidden&&same(p.hidden,hidden),'original hidden gallery tile remains');
+  if(effects&&!forced){
+    assert.equal((p.triggerFilter.match(/drop-shadow\(/g)??[]).length,1,'actual original scoped Angular ambient trigger glow');
+    assert.match(p.triggerFilter,/drop-shadow\(rgba\(34,\s*211,\s*238,\s*0\.35\) 0px 0px 12px\)/,'unchanged authored 12px cyan ambient');
+  }else assert.equal(p.triggerFilter,'none','no generated ambient for Effects off/forced');
+  const [l,t,r,b]=s.panel.box;
+  assert.deepEqual(p.nativeHits.map(hit=>hit.point),[[l+1.5,(t+b)/2],[(l+r)/2,b-1.5]],'native original left and bottom midpoint hit coordinates');
+  assert.ok(p.nativeHits.every(row=>row.hit===true),'both native Angular HoverCard left and bottom midpoints actually hit');
+  if(width===1440&&effects&&!forced&&!reduced&&method==='pointer')
+    assert.ok(p.nativeHits[0].point[0]<hidden.box[0]&&p.nativeHits[1].point[1]>hidden.box[3],'actual original left and bottom native popup protrude beyond the hidden tile and remain hit-testable');
+  return {triggerFilter:p.triggerFilter,filteredAncestors:0,hiddenBox:hidden.box,box:s.panel.box,nativeHits:p.nativeHits};
 }
 
 export function verifyAngularHoverTrace(before,after,method,expectsPulse){
@@ -198,7 +229,7 @@ export async function assertGalleryAngularHoverEntry({send,evaluate,poll,settle,
     const points=angularHoverFramePoints(s),{data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data);const pixels=await call(decodeAngularHover,data,s.width,s.height,points);
     assert.deepEqual(await read(),s,'same live native Angular HoverCard before/after original PNG');
-    try{receipts.push({...settings,node:s.panel.id,events,...verifyAngularHoverPixels(s,pixels)});}
+    try{receipts.push({...settings,node:s.panel.id,events,...verifyAngularHoverPixels(s,pixels),placement:verifyAngularHoverPlacement(s,settings)});}
     catch(error){console.log('Angular HoverCard original perimeter failure '+JSON.stringify({settings,state:s,points,pixels}));throw error;}
     return s;
   };

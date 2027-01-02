@@ -82,3 +82,38 @@ test('Angular HoverCard caller-owned motion, shape, Slot, raw, retained and nons
     }
   }
 });
+
+import { readFileSync } from 'node:fs';
+import { VERSIONS } from '../../../src/ui/types/common';
+import * as ambient from '../../../src/pages/showcases/_components/showcase-ambient-effects';
+
+test('Angular HoverCard gallery keeps ambient light only on its native trigger and preserves all existing scoped/default routes',async()=>{
+  const original='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+  const scope=ambient.resolveAngularHoverAmbientEffectsClassName;
+  assert.equal(typeof scope,'function','missing Angular HoverCard gallery-only ambient relocation');
+  for(const version of VERSIONS){
+    assert.equal(ambient.resolveShowcaseAmbientEffects(version,false,scope),'');
+    assert.equal(ambient.resolveShowcaseAmbientEffects(version,true),original);
+    const hover=ambient.resolveShowcaseAmbientEffects(version,true,scope);
+    if(version==='angular-corner'){
+      assert.notEqual(hover,original,'fixed Angular HoverCard must not have a filtered containing ancestor');
+      assert.match(hover,/\[&\s*_[^\]]*data-angular-hover-trigger-ref\]/);
+    }else assert.equal(hover,original,version+' unchanged powered HoverCard wrapper');
+    const tooltip=ambient.resolveShowcaseAmbientEffects(version,true,ambient.resolveTooltipAmbientEffectsClassName);
+    if(version==='neon')assert.ok(tooltip.includes('[&_[data-neon-tooltip-trigger]]:')&&!tooltip.includes('data-angular-hover-trigger-ref'));
+    else assert.equal(tooltip,original,version+' unchanged Tooltip wrapper');
+  }
+  const classes=ambient.resolveShowcaseAmbientEffects('angular-corner',true,scope).split(/\s+/);
+  const compiled=(await compile('@theme { --spacing: .25rem; } @tailwind utilities;')).build(classes);
+  assert.equal([...compiled.matchAll(/^\s*filter:/gm)].length,1,'only actual native trigger filter');
+  assert.match(compiled,/@media \(forced-colors:none\)\s*\{\s*& \[data-angular-hover-trigger-ref\]\s*\{\s*filter:/);
+  assert.match(compiled,/filter:\s*var\(--tw-blur,\) var\(--tw-brightness,\) var\(--tw-contrast,\) var\(--tw-grayscale,\) var\(--tw-hue-rotate,\) var\(--tw-invert,\) var\(--tw-saturate,\) var\(--tw-sepia,\) var\(--tw-drop-shadow,\) drop-shadow\(0 0 12px rgba\(34,211,238,0\.35\)\);/);
+  assert.doesNotMatch(compiled,/--tw-drop-shadow(?:-size)?:\s*drop-shadow\(/,'does not replace intrinsic trigger filter variables');
+  const route=readFileSync('src/pages/showcases/overlays/HoverCardShowcase.tsx','utf8'),template=readFileSync('src/pages/showcases/_components/ShowcaseTemplate.tsx','utf8');
+  const grid=readFileSync('src/pages/showcases/_components/VersionGrid.tsx','utf8');
+  assert.match(route,/ambientEffectsClassName=\{resolveAngularHoverAmbientEffectsClassName\}/);
+  assert.match(route,/node\.dataset\.angularHoverTriggerRef = node\.tagName/);
+  assert.match(route,/ref=\{version === 'angular-corner' \? angularHoverTriggerRef : undefined\}/);
+  assert.match(template,/const effectClass = resolveShowcaseAmbientEffects\(version, effectsEnabled, ambientEffectsClassName\);/);
+  assert.match(grid,/min-h-\[200px\][^"\n]*overflow-hidden/,'original gallery tile clipping remains');
+});
