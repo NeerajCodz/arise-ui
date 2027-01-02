@@ -1,4 +1,5 @@
 import './tests/archive-index-browser.test.mjs';
+import './tests/dossier-split-view-browser.test.mjs';
 import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
 import './tests/raised-radio-appearance.test.mjs';
@@ -47,7 +48,7 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
   const canonical = routes('');
   assert.equal(new Set(canonical).size, canonical.length, 'canonical showcase entries must remain unique');
   assert.equal(canonical.length, 48, 'no new directory route or card');
-  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/select', '/ui/tabs', '/ui/pagination', '/ui/navigation-menu', '/ui/progress'];
+  const vercelRoutes = ['/ui/button-group', '/ui/toggle-group', '/ui/input', '/ui/slider', '/ui/select', '/ui/tabs', '/ui/pagination', '/ui/navigation-menu', '/ui/scroll-area', '/ui/progress'];
   for (const route of vercelRoutes) assert.equal(canonical.filter(link => link === route).length, 1, route);
   assert.deepEqual(routes('Vercel'), vercelRoutes);
   assert.deepEqual(routes(' VERCEL UI SDK '), vercelRoutes);
@@ -66,6 +67,8 @@ test('Vercel discovery returns only existing canonical lab directories', () => {
     ['Vercel Tabs', '/ui/tabs'],
     ['Archive Index Lab', '/ui/pagination'],
     ['Vercel Pagination', '/ui/pagination'],
+    ['Dossier Split View Lab', '/ui/scroll-area'],
+    ['Vercel Resizable', '/ui/scroll-area'],
     ['Dossier Tree Lab', '/ui/navigation-menu'],
     ['Vercel Tree', '/ui/navigation-menu'],
     ['Field Controls Lab', '/ui/toggle-group'],
@@ -2170,9 +2173,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
       assert.ok(filter.focus&&filter.focusVisible,'clearing the gallery filter lost keyboard focus');
       console.log('PASS: '+width+'px real gallery URL search, native character typing, zero results and clear focus');
 
-      // Ten Vercel labs use nine original links; Input hosts two labs.
+      // Eleven Vercel labs use ten original links; Input hosts two labs.
       const genericAlias='Vercel';
-      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/select','/ui/tabs','/ui/pagination','/ui/navigation-menu','/ui/progress'];
+      const genericRoutes=['/ui/button-group','/ui/toggle-group','/ui/input','/ui/slider','/ui/select','/ui/tabs','/ui/pagination','/ui/navigation-menu','/ui/scroll-area','/ui/progress'];
       const generic=await send('Page.navigate',{url:origin+indexPath+'?q='+encodeURIComponent(genericAlias)+'&keep=1#catalog'});
       assert.ok(!generic.errorText,generic.errorText);
       await checkSearch(indexPath,genericAlias,genericRoutes.length,genericRoutes);
@@ -2196,10 +2199,11 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
           '/ui/tabs':['Relay Channels Lab','Vercel Tabs'],
           '/ui/pagination':['Archive Index Lab','Vercel Pagination'],
           '/ui/navigation-menu':['Dossier Tree Lab','Vercel Tree'],
+          '/ui/scroll-area':['Dossier Split View Lab','Vercel Resizable'],
           '/ui/progress':['Resource Meter Lab'],
         })[route])assert.ok(label.includes(lab),route+' is missing its '+lab+' discovery label');
       }
-      console.log('PASS: '+width+'px Vercel discovery exposes nine canonical usable routes and all ten labs');
+      console.log('PASS: '+width+'px Vercel discovery exposes ten canonical usable routes and all eleven labs');
 
       // A named Dossier search resolves to one existing route; the later
       // actual Dossier browser witness covers its mounted interaction.
@@ -2422,6 +2426,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
 
     await (await import('./archive-index-browser.mjs')).assertArchiveIndexBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab,families:VERSIONS});
     console.log('PASS: actual Vercel Archive Index, native button pagination, trusted page and endpoint presses, wrapped range, focus and current marker at 1440/320 and forced/reduced');
+
+    await (await import('./dossier-split-view-browser.mjs')).assertDossierSplitViewBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab,families:VERSIONS});
+    console.log('PASS: actual Vercel Dossier Split View, native separator keyboard and drag, constrained RTL/orientation, 1440/320 forced/reduced and cleanup');
 
     // Verify the actual lazy Progress route, not the separate System metric bars.
     await visit('/ui/progress', `document.querySelectorAll("main [data-showcase-family] [role=progressbar]").length === ${VERSIONS.length}`);
