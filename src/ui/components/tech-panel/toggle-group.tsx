@@ -4,7 +4,7 @@ import { ToggleGroupPrimitive } from '../_base/toggle-group';
 import { type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { techPanelEffectsClass, type TechPanelEffects } from './_effects';
-import { toggleVariants } from './toggle';
+import { techPanelToggleSkin, toggleVariants } from './toggle';
 
 
 const ToggleGroup = React.forwardRef<
@@ -48,9 +48,12 @@ const ToggleGroupItem = React.forwardRef<
     <ToggleGroupPrimitive.Item
       ref={ref}
       className={cn(techPanelEffectsClass(effects), 
-        toggleVariants({
+        techPanelToggleSkin({
           variant: resolveToggleStructure(context.visualType ?? visualType, context.variant || variant),
+          visualType: context.visualType ?? visualType,
+          semanticVariant: context.variant || variant,
           size: context.size || size,
+          callerOwnsHost: props.asChild || props.dangerouslySetInnerHTML != null,
         }),
         className
       )}
