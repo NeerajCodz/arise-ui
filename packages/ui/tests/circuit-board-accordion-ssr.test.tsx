@@ -7,6 +7,9 @@ import * as Circuit from '../../../src/ui/components/circuit-board/accordion';
 import { Accordion as Public } from '../../../src/ui/handlers/accordion';
 import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
 import theme from '../../../src/ui/config/components/circuit-board.json';
+import { readFileSync } from 'node:fs';
+import { VERSIONS } from '../../../packages/core/src/versions';
+import * as ambient from '../../../src/pages/showcases/_components/showcase-ambient-effects';
 
 const render=(node:React.ReactNode)=>renderPipeableToString(node,renderToPipeableStream);
 const part=(markup:string,id:string)=>{
@@ -156,4 +159,48 @@ test('isolated valid direct Circuit Item Slot and raw hosts retain the original 
   const tag=part(raw,'raw-item');assert.match(tag,/^<div /);
   assert.deepEqual(classes(tag),[...original,'caller-item'],'original valid direct raw item seam');
   assert.match(raw,/<i>Raw item<\/i>/);assert.doesNotMatch(tag,/data-circuit-accordion-item=/);
+});
+
+test('Circuit Accordion removes only the powered gallery owner filter under forced colors without a filter transition',async()=>{
+  const scope=ambient.resolveCircuitAccordionAmbientEffectsClassName;
+  const classes=ambient.resolveShowcaseAmbientEffects('circuit-board',true,scope).split(/\s+/);
+  const original='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+  const baseline=(await compile('@theme { --spacing: .25rem; } @tailwind utilities;')).build(original.split(/\s+/));
+  const compiled=(await compile('@theme { --spacing: .25rem; } @tailwind utilities;')).build(classes);
+  assert.match(baseline,/--tw-drop-shadow-size:\s*drop-shadow\(0 0 12px var\(--tw-drop-shadow-color, rgba\(34,211,238,0\.35\)\)\);/);
+  const forcedFilter=/@media \(forced-colors: active\)\s*\{\s*filter:\s*none;\s*\}/;
+  const forcedColor=/@media \(forced-colors: active\)\s*\{\s*transition-property:\s*color;\s*\}/;
+  assert.match(compiled,forcedFilter,'actual locked forced rule must disable the cyan ambient wrapper filter');
+  assert.match(compiled,forcedColor,'only finite color transition remains; filter must not interpolate on media change');
+  assert.deepEqual(classes,[...original.split(/\s+/),'forced-colors:[filter:none]','forced-colors:[transition-property:color]']);
+  const normal=compiled.replace(/^\.forced-colors[^\n]*\{\n(?:[^\n]*\n)*?^\}/gm,'').replace(/\n{2,}/g,'\n');
+  assert.equal(normal.replace(/\n/g,''),baseline.replace(/\n/g,''),'ordinary powered CSS byte-preserved aside from forced rules');
+  assert.ok(compiled.search(forcedFilter)>compiled.indexOf('--tw-drop-shadow-size:'));
+  assert.ok(compiled.search(forcedColor)>compiled.indexOf('transition-property: all;'));
+});
+
+test('Circuit Accordion ambient override is gallery-only and preserves all 21 family defaults and existing scoped routes',()=>{
+  const scope=ambient.resolveCircuitAccordionAmbientEffectsClassName;
+  const original='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
+  const own=original+' forced-colors:[filter:none] forced-colors:[transition-property:color]';
+  const tooltip='transition-all duration-300 [@media(forced-colors:none)]:[&_[data-neon-tooltip-trigger]]:[filter:var(--tw-blur,)_var(--tw-brightness,)_var(--tw-contrast,)_var(--tw-grayscale,)_var(--tw-hue-rotate,)_var(--tw-invert,)_var(--tw-saturate,)_var(--tw-sepia,)_var(--tw-drop-shadow,)_drop-shadow(0_0_12px_rgba(34,211,238,0.35))]';
+  const hover=tooltip.replace('data-neon-tooltip-trigger','data-angular-hover-trigger-ref');
+  assert.equal(VERSIONS.length,21);
+  assert.equal(typeof scope,'function');
+  for(const version of VERSIONS){
+    for(const override of [undefined,scope,ambient.resolveTooltipAmbientEffectsClassName,ambient.resolveAngularHoverAmbientEffectsClassName])
+      assert.equal(ambient.resolveShowcaseAmbientEffects(version,false,override),'',version+' Effects Off');
+    assert.equal(ambient.resolveShowcaseAmbientEffects(version,true),original,version+' default gallery unchanged');
+    assert.equal(ambient.resolveShowcaseAmbientEffects(version,true,scope),version==='circuit-board'?own:original,version+' scoped Accordion owner');
+    assert.equal(ambient.resolveShowcaseAmbientEffects(version,true,ambient.resolveTooltipAmbientEffectsClassName),version==='neon'?tooltip:original);
+    assert.equal(ambient.resolveShowcaseAmbientEffects(version,true,ambient.resolveAngularHoverAmbientEffectsClassName),version==='angular-corner'?hover:original);
+  }
+  const route=readFileSync('src/pages/showcases/layout/AccordionShowcase.tsx','utf8');
+  const template=readFileSync('src/pages/showcases/_components/ShowcaseTemplate.tsx','utf8');
+  const grid=readFileSync('src/pages/showcases/_components/VersionGrid.tsx','utf8');
+  assert.match(route,/ambientEffectsClassName=\{resolveCircuitAccordionAmbientEffectsClassName\}/);
+  assert.match(template,/const effectClass = resolveShowcaseAmbientEffects\(version, effectsEnabled, ambientEffectsClassName\);/);
+  assert.match(template,/<div className=\{effectClass\}>\{component\}<\/div>/);
+  assert.match(template,/\[renderComponent, selectedType, selectedVariant, effectsEnabled, ambientEffectsClassName\]/);
+  assert.match(grid,/min-h-\[200px\][^"\n]*overflow-hidden/);
 });

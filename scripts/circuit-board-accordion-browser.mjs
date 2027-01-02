@@ -252,8 +252,8 @@ export function circuitFilterOwner(dom,action='read'){
 export async function awaitCircuitForcedColorOwner(dom,expected,rootSelector,effectsSelector){
   const unavailable=reason=>({status:'unavailable',reason});
   const trace=window.__ariseCircuitAccordion,group=dom?.group,owner=group?.parentElement,row=dom?.rows[0];
-  const knownClass='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
-  const knownFilter='drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)';
+  const knownClass='transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)] forced-colors:[filter:none] forced-colors:[transition-property:color]';
+  let ownerProof=null;
   const scroll=[scrollX,scrollY];
   const same=()=>{
     if(!row||!owner||!group||dom.rows.length!==3||trace?.rows?.length!==3||
@@ -267,13 +267,16 @@ export async function awaitCircuitForcedColorOwner(dom,expected,rootSelector,eff
       document.querySelector(effectsSelector)?.getAttribute('aria-pressed')!=='true'||
       owner.getAttribute('class')!==knownClass||owner.getAttribute('style')!==null)return false;
     const css=getComputedStyle(owner);
-    return css.filter===knownFilter&&css.transitionProperty==='all'&&css.transitionDuration==='0.3s';
+    if(css.filter!=='none'||css.transitionProperty!=='color'||css.transitionDuration!=='0.3s')return false;
+    ownerProof={className:owner.getAttribute('class'),style:owner.getAttribute('style'),filter:css.filter,
+      transitionProperty:css.transitionProperty,transitionDuration:css.transitionDuration};
+    return true;
   };
   if(!expected||expected.width!==320||expected.dpr!==1||expected.forced!==true||expected.reduced!==false||
     expected.effects!==true||expected.rootType!=='outline'||!expected.sameHost||!expected.focused||!expected.active||!same())
     return unavailable('native owner and forced focus unavailable');
   const animations=owner.getAnimations();
-  if(!animations.length)return {status:'already-settled'};
+  if(!animations.length)return {status:'already-settled',owner:ownerProof};
   if(animations.length!==1)return unavailable('not one native owner transition');
   const animation=animations[0],timing=animation.effect?.getComputedTiming?.();
   const nativeColor=typeof CSSTransition==='function'&&animation instanceof CSSTransition&&
@@ -281,7 +284,7 @@ export async function awaitCircuitForcedColorOwner(dom,expected,rootSelector,eff
     !animation.pending&&animation.playbackRate===1&&Number.isFinite(animation.startTime)&&timing?.duration===300&&timing.delay===0&&
     timing.endTime===300&&timing.activeDuration===300&&timing.iterations===1;
   if(!nativeColor)return unavailable('unexpected or non-finite native owner motion');
-  if(animation.playState==='finished')return {status:'already-settled'};
+  if(animation.playState==='finished')return {status:'already-settled',owner:ownerProof};
   const currentTime=animation.currentTime,originalEffect=animation.effect,originalStart=animation.startTime;
   if(animation.playState!=='running'||!Number.isFinite(currentTime)||currentTime<0||currentTime>=300||
     !Number.isFinite(timing.progress)||timing.progress<0||timing.progress>1)return unavailable('not the measured finite running color transition');
@@ -297,7 +300,7 @@ export async function awaitCircuitForcedColorOwner(dom,expected,rootSelector,eff
       animation.transitionProperty!=='color'||animation.effect!==originalEffect||originalEffect.target!==owner||animation.startTime!==originalStart||
       after.some(a=>a!==animation||a.pending||a.playState!=='finished'))
       return unavailable('native owner or transition changed during settlement');
-    return {status:'finished',duration:300,currentTime};
+    return {status:'finished',duration:300,currentTime,owner:ownerProof};
   }finally{if(timer!==undefined)clearTimeout(timer);}
 }
 
@@ -305,9 +308,11 @@ export async function awaitCircuitForcedColorOwner(dom,expected,rootSelector,eff
 export function assertCircuitForcedOwnerSettlement(value){
   assert.ok(value&&typeof value==='object'&&['already-settled','finished'].includes(value.status),
     'native forced owner was not naturally settled: '+JSON.stringify(value));
-  if(value.status==='already-settled')assert.deepEqual(Object.keys(value),['status']);
+  assert.deepEqual(value.owner,{className:circuitAmbientClass+' forced-colors:[filter:none] forced-colors:[transition-property:color]',
+    style:null,filter:'none',transitionProperty:'color',transitionDuration:'0.3s'});
+  if(value.status==='already-settled')assert.deepEqual(Object.keys(value).sort(),['owner','status']);
   else{
-    assert.deepEqual(Object.keys(value).sort(),['currentTime','duration','status']);
+    assert.deepEqual(Object.keys(value).sort(),['currentTime','duration','owner','status']);
     assert.equal(value.duration,300);assert.ok(Number.isFinite(value.currentTime)&&value.currentTime>=0&&value.currentTime<300);
   }
   return true;

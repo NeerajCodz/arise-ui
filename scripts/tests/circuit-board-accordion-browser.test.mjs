@@ -466,6 +466,8 @@ test('PCB exact rejected install receipt is logged only with original qualified 
 });
 
 
+const correctedAmbientClass=ambientClass+' forced-colors:[filter:none] forced-colors:[transition-property:color]';
+const correctedOwnerProof={className:correctedAmbientClass,style:null,filter:'none',transitionProperty:'color',transitionDuration:'0.3s'};
 // The measured forced native owner was not yet at rest: exactly one running
 // color CSSTransition, 100.1ms of the authored 300ms, no pending/replay.
 function finiteColorFixture(){
@@ -477,10 +479,12 @@ function finiteColorFixture(){
   };
   dom.rows.push(extra(1),extra(2));trace.rows.push(dom.rows[1],dom.rows[2]);
   group.dataset={type:'outline'};
+  held.attrs.class=correctedAmbientClass;
   const liveEffects={getAttribute:key=>key==='aria-pressed'?'true':null};
   ctx.document.querySelector=key=>key==='circuit'?group:key==='effects'?liveEffects:null;
   ctx.matchMedia=query=>({matches:query==='(forced-colors: active)'});
-  ctx.getComputedStyle=()=>({filter:naturalFilter,transitionProperty:'all',transitionDuration:'0.3s'});
+  const computedOwner={filter:'none',transitionProperty:'color',transitionDuration:'0.3s'};
+  ctx.getComputedStyle=()=>computedOwner;
   let done,reject,awaited=0,timer,cleared=0;
   class CSSTransition{
     constructor(){this.pending=false;this.playState='running';this.transitionProperty='color';this.currentTime=100.1;this.startTime=500;
@@ -495,7 +499,7 @@ function finiteColorFixture(){
   const expected={width:320,height:900,dpr:1,forced:true,reduced:false,effects:true,rootType:'outline',sameHost:true,focused:true,active:true};
   const read=()=>runInNewContext('('+diagnostic.awaitCircuitForcedColorOwner.toString()+')(dom,expected,"circuit","effects")',{...ctx,expected});
   const settle=()=>{animation.playState='finished';animation.currentTime=300;list=[];done(animation);};
-  return {...held,animation,read,expected,settle,fail:()=>reject(Error('canceled')),expire:()=>timer?.(),list:value=>{list=value;},awaited:()=>awaited,cleared:()=>cleared};
+  return {...held,animation,read,expected,settle,computedOwner,fail:()=>reject(Error('canceled')),expire:()=>timer?.(),list:value=>{list=value;},awaited:()=>awaited,cleared:()=>cleared};
 }
 
 test('PCB pre-A settlement waits only one exact measured finite native color transition without a lease or mutation',async()=>{
@@ -503,10 +507,10 @@ test('PCB pre-A settlement waits only one exact measured finite native color tra
   assert.equal(f.awaited(),1,'actual color transition naturally awaited once');
   f.settle();
   const result=JSON.parse(JSON.stringify(await promise));
-  assert.equal(result.status,'finished');assert.equal(result.duration,300);assert.equal(result.currentTime,100.1);
+  assert.equal(result.status,'finished');assert.equal(result.duration,300);assert.equal(result.currentTime,100.1);assert.deepEqual(result.owner,correctedOwnerProof);
   assert.equal(f.cleared(),1);assert.deepEqual(f.calls,[]);assert.equal(f.ctx.window.__ariseCircuitFilterOnlyControl,undefined);
   const already=finiteColorFixture();already.list([]);
-  assert.deepEqual(JSON.parse(JSON.stringify(await already.read())),{status:'already-settled'});
+  assert.deepEqual(JSON.parse(JSON.stringify(await already.read())),{status:'already-settled',owner:correctedOwnerProof});
   assert.equal(already.awaited(),0);assert.deepEqual(already.calls,[]);
 });
 
@@ -520,11 +524,18 @@ test('PCB pre-A settlement never waits hostile/unrelated/replayed motion or unqu
     f=>f.list([f.animation,f.animation]),f=>f.animation.playState='paused',f=>f.attrs.class='wrong',
     f=>f.attrs.style='opacity: 1',f=>f.row.panel.isConnected=false,f=>f.ctx.document.activeElement={},
     f=>f.ctx.window.__ariseCircuitFilterOnlyControl={held:true},f=>f.expected.forced=false,
-    f=>f.ctx.matchMedia=()=>({matches:true}),f=>f.ctx.getComputedStyle=()=>({filter:'none',transitionProperty:'all',transitionDuration:'0.3s'}),
+    f=>f.ctx.matchMedia=()=>({matches:true}),f=>f.attrs.class=ambientClass,
+    f=>f.ctx.getComputedStyle=()=>({filter:naturalFilter,transitionProperty:'color',transitionDuration:'0.3s'}),
+    f=>f.ctx.getComputedStyle=()=>({filter:'none',transitionProperty:'all',transitionDuration:'0.3s'}),
+    f=>f.ctx.getComputedStyle=()=>({filter:'none',transitionProperty:'color, filter',transitionDuration:'0.3s'}),
+    f=>f.ctx.getComputedStyle=()=>({filter:'none',transitionProperty:'color',transitionDuration:'0.1s'}),
   ]){const f=finiteColorFixture();mutate(f);const result=await f.read();assert.equal(result.status,'unavailable');assert.equal(f.awaited(),0);assert.deepEqual(f.calls,[]);}
   for(const finish of [
     f=>{f.group.parentElement={};f.settle();},
     f=>{f.ctx.document.activeElement={};f.settle();},
+    f=>{f.attrs.class=ambientClass;f.settle();},
+    f=>{f.computedOwner.filter=naturalFilter;f.settle();},
+    f=>{f.computedOwner.transitionProperty='all';f.settle();},
   ]){
     const f=finiteColorFixture(),p=f.read();finish(f);const result=await p;assert.equal(result.status,'unavailable');assert.equal(f.awaited(),1);assert.deepEqual(f.calls,[]);
   }
@@ -535,10 +546,13 @@ test('PCB pre-A settlement never waits hostile/unrelated/replayed motion or unqu
 });
 
 test('PCB pre-A receipt cannot bless an unresolved or fabricated owner after original strict paint',()=>{
-  assert.equal(diagnostic.assertCircuitForcedOwnerSettlement({status:'already-settled'}),true);
-  assert.equal(diagnostic.assertCircuitForcedOwnerSettlement({status:'finished',duration:300,currentTime:100.1}),true);
+  assert.equal(diagnostic.assertCircuitForcedOwnerSettlement({status:'already-settled',owner:correctedOwnerProof}),true);
+  assert.equal(diagnostic.assertCircuitForcedOwnerSettlement({status:'finished',duration:300,currentTime:100.1,owner:correctedOwnerProof}),true);
   for(const value of [null,undefined,false,{}, {status:'unavailable',reason:'canceled'}, {status:'finished',duration:Infinity,currentTime:100},
-    {status:'finished',duration:300,currentTime:301}, {status:'finished',duration:300,currentTime:null}, {status:'already-settled',waited:true}])
+    {status:'finished',duration:300,currentTime:301}, {status:'finished',duration:300,currentTime:null}, {status:'already-settled',waited:true,owner:correctedOwnerProof},
+    {status:'already-settled'}, {status:'already-settled',owner:{...correctedOwnerProof,filter:naturalFilter}},
+    {status:'already-settled',owner:{...correctedOwnerProof,transitionProperty:'all'}},
+    {status:'finished',duration:300,currentTime:100.1,owner:{...correctedOwnerProof,className:ambientClass}}])
     assert.throws(()=>diagnostic.assertCircuitForcedOwnerSettlement(value),{code:'ERR_ASSERTION'});
 });
 

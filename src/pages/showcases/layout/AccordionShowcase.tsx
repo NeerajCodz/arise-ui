@@ -4,6 +4,7 @@
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/ui/handlers/accordion';
 import { ShowcaseTemplate } from '../_components';
+import { resolveCircuitAccordionAmbientEffectsClassName } from '../_components/showcase-ambient-effects';
 
 const ACCORDION_TYPES = ['default', 'outline'];
 
@@ -16,6 +17,7 @@ export function AccordionShowcase() {
   return (
     <ShowcaseTemplate
       componentName="Accordion"
+      ambientEffectsClassName={resolveCircuitAccordionAmbientEffectsClassName}
       availableTypes={ACCORDION_TYPES}
       defaultType="outline"
       columns={3}
