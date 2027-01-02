@@ -7,6 +7,9 @@ import { ShowcaseTemplate } from '../_components';
 import { DossierTreeLab } from './DossierTreeLab';
 
 const NAV_MENU_TYPES = ['default'];
+const holoNavigationRef = (node: HTMLButtonElement | null) => {
+  if (node) node.dataset.holoNavigationRef = node.tagName;
+};
 
 export function NavigationMenuShowcase() {
   return (
@@ -21,7 +24,7 @@ export function NavigationMenuShowcase() {
           <NavigationMenu version={version} variant={variant} effects={effects}>
             <NavigationMenuList>
               <NavigationMenuItem>
-                <NavigationMenuTrigger>Products</NavigationMenuTrigger>
+                <NavigationMenuTrigger ref={version === 'holo-frame' ? holoNavigationRef : undefined}>Products</NavigationMenuTrigger>
                 <NavigationMenuContent>
                   <NavigationMenuLink href="/products">All Products</NavigationMenuLink>
                   <NavigationMenuLink href="/featured">Featured</NavigationMenuLink>
