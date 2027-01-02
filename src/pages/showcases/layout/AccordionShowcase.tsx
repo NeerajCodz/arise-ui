@@ -6,6 +6,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { ShowcaseTemplate } from '../_components';
 
 const ACCORDION_TYPES = ['default', 'outline'];
+const markBorderAccordionRef = (node: HTMLElement | null) => { if (node) node.dataset.borderAccordionRef = node.tagName; };
 
 export function AccordionShowcase() {
   return (
@@ -24,13 +25,13 @@ export function AccordionShowcase() {
           collapsible
           className="w-full max-w-sm"
         >
-          <AccordionItem value="item-1">
-            <AccordionTrigger>Section 1</AccordionTrigger>
-            <AccordionContent>Content for section 1</AccordionContent>
+          <AccordionItem value="item-1" ref={version === 'border' ? markBorderAccordionRef : undefined}>
+            <AccordionTrigger ref={version === 'border' ? markBorderAccordionRef : undefined}>Section 1</AccordionTrigger>
+            <AccordionContent ref={version === 'border' ? markBorderAccordionRef : undefined}>Content for section 1</AccordionContent>
           </AccordionItem>
-          <AccordionItem value="item-2">
-            <AccordionTrigger>Section 2</AccordionTrigger>
-            <AccordionContent>Content for section 2</AccordionContent>
+          <AccordionItem value="item-2" ref={version === 'border' ? markBorderAccordionRef : undefined}>
+            <AccordionTrigger ref={version === 'border' ? markBorderAccordionRef : undefined}>Section 2</AccordionTrigger>
+            <AccordionContent ref={version === 'border' ? markBorderAccordionRef : undefined}>Content for section 2</AccordionContent>
           </AccordionItem>
           {version === 'tech-panel' && (
             <AccordionItem value="locked" disabled>

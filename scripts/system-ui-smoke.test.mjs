@@ -1,6 +1,7 @@
 import './tests/archive-index-browser.test.mjs';
 import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
+import './tests/border-accordion-browser.test.mjs';
 import './tests/raised-radio-appearance.test.mjs';
 import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
@@ -2397,6 +2398,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
     await (await import('./tech-panel-accordion-browser.mjs')).assertTechPanelAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
     console.log('PASS: actual Tech Panel Accordion native rack seam, native disclosure and owned motion at 1440/320, reduced and forced');
+    await (await import('./border-accordion-browser.mjs')).assertGalleryBorderAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
     await (await import('./default-popover-entry-browser.mjs')).assertGalleryDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await (await import('./angular-hover-entry-browser.mjs')).assertGalleryAngularHoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
