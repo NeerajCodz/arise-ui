@@ -279,3 +279,38 @@ test('Ghost measured original focus depth accepts exact inner ring and quiet gap
   const old=structuredClone(f.p);old.focus[1]=read(actual.original[1].focus.point);old.gap[1]=read(actual.original[1].gap.point);
   assert.throws(()=>verifyGhostSwitchPaint(f.s,old,structuredClone(f.s),f.settings),/actual independent outline role at all four sides and clear exterior gap/);
 });
+
+test('Ghost focus failure records only original physical coordinate native backing/hit-stack evidence and preserves the original error',async()=>{
+ const {s,p:pixels,settings}=fixture({focused:true});const points=ghostSwitchPoints(s);
+ const broken=structuredClone(pixels);broken.gap[1]=[40,40,46,255];
+ let original;try{verifyGhostSwitchPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+ assert.ok(original instanceof assert.AssertionError);
+ const before=structuredClone({s,broken,points,settings}),logs=[],calls=[];
+ const depth=async groups=>Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,v.map(()=>[28,28,34,255])]));
+ const exact={focus:points.focus,gap:points.gap,outside:points.outside};
+ const make=groups=>({identity:{same:true},nodes:[{tag:'DIV',box:[0,0,300,200],backgroundImage:'linear-gradient(90deg, transparent, rgb(26,39,47))'}],
+   hits:Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,v.map(([x,y])=>({point:[x,y],hitAt:[x+.5,y+.5],top:0,stack:[0],truncated:false}))])),ancestors:[0],related:[0]});
+ const read=async groups=>{calls.push(structuredClone(groups));return make(groups);};
+ await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,depth,logs.push.bind(logs),read),e=>e===original);
+ assert.deepEqual(calls,[exact],'only original focus, gap and outside cells are inspected once');
+ assert.deepEqual({s,broken,points,settings},before,'original captured state and coordinates never mutated');
+ const prefix="Ghost Switch focus failure original PNG ",receipt=JSON.parse(logs[0].slice(prefix.length));
+ assert.deepEqual(receipt.layout,make(exact));assert.equal(receipt.layoutError,null);assert(receipt.original.some(row=>!row.clearGap));
+ const logError=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,depth,logError.push.bind(logError),async()=>{throw Error('passive backing unavailable');}),e=>e===original);
+ const unavailable=JSON.parse(logError[0].slice(prefix.length));assert.equal(unavailable.layout,null);assert.match(unavailable.layoutError,/passive backing unavailable/);
+ const wrong=structuredClone(exact);wrong.gap[0][0]++;
+ const malformed=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,depth,malformed.push.bind(malformed),async()=>make(wrong)),e=>e===original);
+ assert.equal(JSON.parse(malformed[0].slice(prefix.length)).layout,null);assert.match(JSON.parse(malformed[0].slice(prefix.length)).layoutError,/original coordinate/);
+ const changed=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,depth,changed.push.bind(changed),async groups=>{groups.gap[0][0]++;return make(groups);}),e=>e===original);
+ assert.equal(JSON.parse(changed[0].slice(prefix.length)).layout,null);assert.match(JSON.parse(changed[0].slice(prefix.length)).layoutError,/original coordinate/);
+ assert.deepEqual({s,broken,points,settings},before,'even a faulty callback may not rewrite original acceptance coordinates');
+
+ const invalid=structuredClone(points);invalid.outside[0]=[-1,0];const bounded=[];
+ await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,invalid,settings,depth,bounded.push.bind(bounded),read),e=>e===original);
+ assert.equal(calls.length,1,'out-of-viewport layout points never read');assert.match(JSON.parse(bounded[0].slice(prefix.length)).layoutError,/outside original viewport/);
+ const unrelated=new assert.AssertionError({message:'other native focus failure',actual:false,expected:true,operator:'=='});
+ await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(unrelated,s,broken,points,settings,depth,()=>{throw Error('unexpected log');},read),e=>e===unrelated);
+ assert.equal(calls.length,1,'no passive layout read for unrelated assertion');
+ await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,depth,()=>{throw Error('logger fails');},read),e=>e===original);
+ assert.equal(calls.length,2,'secondary logger failure never replaces original error');
+});

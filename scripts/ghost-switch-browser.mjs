@@ -191,7 +191,67 @@ function isGhostFocusFailure(error,settings){
     error.actual===false&&error.expected===true&&error.message.split('\n',1)[0]===expectedMessage;
 }
 
-export async function rethrowGhostFocusFailure(error,s,p,points,settings,readDepth,log=console.error){
+
+function readGhostFocusBacking(groups,expected){
+  const root=document.getElementById('switch-ghost'),thumb=root?.querySelector(':scope > [data-state]'),demo=root?.closest('[data-ghost-switch-demo]');
+  const form=root?.form,palette=demo?.querySelector('select'),proxy=form?.elements.namedItem('ghost-signal'),held=window.__ariseGhostSwitch;
+  const effects=document.querySelector('.arise-docs-showcase-controls button[aria-label="Effects"]');
+  if(!root||!thumb||!form||!demo||!palette||!effects||!held)throw Error('original native Ghost backing host missing');
+  const target=root,controls=[thumb,palette,proxy].filter(Boolean);
+  const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];};
+  const identity=()=>{const s=getComputedStyle(root);return {
+    same:held.root===root&&held.thumb===thumb&&held.form===form&&held.proxy===proxy&&held.palette===palette&&root.isConnected&&thumb.isConnected,
+    viewport:[innerWidth,innerHeight,devicePixelRatio],box:box(root),thumbBox:box(thumb),
+    checked:root.getAttribute('aria-checked'),state:[root.dataset.state,thumb.dataset.state],
+    focus:document.activeElement===root&&root.matches(':focus-visible'),outline:[s.outlineStyle,s.outlineWidth,s.outlineOffset],
+    variant:demo.dataset.ghostSwitchVariant,palette:palette.value,effects:effects.getAttribute('aria-pressed')==='true',
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    pending:[root,thumb].some(el=>el.getAnimations().some(a=>a.pending||a.playState==='running')),events:held.events.length,
+    scroll:[scrollX,scrollY],outlineColor:s.outlineColor
+  };};
+  const before=identity();
+  for(const [key,value] of Object.entries(expected))if(JSON.stringify(before[key])!==JSON.stringify(value))
+    throw Error('original Ghost native backing state drift '+key);
+
+  // Passive CSSOM and hit-stack receipt only. No probe elements, mutations,
+  // scroll, pointer moves, screenshot or alternative coordinates.
+  const nodes=[],seen=new Map();let recordsTruncated=false;
+  const bounds=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  const shortened=value=>typeof value==='string'?value.slice(0,800):value;
+  const paint=s=>({backgroundColor:s.backgroundColor,backgroundImage:shortened(s.backgroundImage),
+    backgroundImageTruncated:s.backgroundImage.length>800,backgroundSize:s.backgroundSize,backgroundPosition:s.backgroundPosition,
+    backgroundRepeat:s.backgroundRepeat,backgroundAttachment:s.backgroundAttachment,backgroundOrigin:s.backgroundOrigin,backgroundClip:s.backgroundClip,
+    opacity:s.opacity,position:s.position,zIndex:s.zIndex,pointerEvents:s.pointerEvents,display:s.display,visibility:s.visibility,
+    overflow:[s.overflowX,s.overflowY],clipPath:shortened(s.clipPath),transform:s.transform,filter:s.filter,backdropFilter:s.backdropFilter,
+    mixBlendMode:s.mixBlendMode,isolation:s.isolation,forcedColorAdjust:s.forcedColorAdjust,boxShadow:shortened(s.boxShadow),
+    outline:[s.outlineStyle,s.outlineWidth,s.outlineOffset,s.outlineColor],border:[s.borderTopWidth,s.borderTopColor]});
+  const record=el=>{
+    if(!el)return null;
+    if(seen.has(el))return seen.get(el);
+    if(nodes.length>=64){recordsTruncated=true;return null;}
+    const id=nodes.length;seen.set(el,id);
+    const pseudo=name=>{const p=getComputedStyle(el,name);return {content:shortened(p.content),width:p.width,height:p.height,
+      inset:[p.top,p.right,p.bottom,p.left],...paint(p)};};
+    nodes.push({tag:el.tagName,id:el.id,className:shortened(String(el.className?.baseVal??el.className??'')),
+      role:el.getAttribute('role'),label:el.getAttribute('aria-label'),family:el.getAttribute('data-showcase-family'),state:el.getAttribute('data-state'),
+      parent:el.parentElement?{tag:el.parentElement.tagName,id:el.parentElement.id,className:shortened(String(el.parentElement.className??''))}:null,
+      box:bounds(el),paint:paint(getComputedStyle(el)),before:pseudo('::before'),after:pseudo('::after')});
+    return id;
+  };
+  const ancestors=[];let tail=target;
+  for(;tail&&ancestors.length<16;tail=tail.parentElement)ancestors.push(record(tail));
+  const related=Object.fromEntries(Object.entries({parentChildren:[...root.parentElement?.children??[]],
+    formChildren:[...form.children],demoChildren:[...demo.children],controls}).map(([name,rows])=>
+      [name,{count:rows.length,nodes:rows.slice(0,16).map(record)}]));
+  const hits=Object.fromEntries(Object.entries(groups).map(([name,rows])=>[name,rows.map(([x,y])=>{
+    const hitAt=[x+.5,y+.5],stack=document.elementsFromPoint(...hitAt);
+    return {point:[x,y],hitAt,top:record(document.elementFromPoint(...hitAt)),stack:stack.slice(0,12).map(record),truncated:stack.length>12};
+  })]));
+  if(JSON.stringify(identity())!==JSON.stringify(before))throw Error('native focus backing state changed during passive CSSOM receipt');
+  return {identity:before,nodes,ancestors,ancestorsTruncated:!!tail,related,hits,recordsTruncated};
+}
+
+export async function rethrowGhostFocusFailure(error,s,p,points,settings,readDepth,log=console.error,readLayout){
   if(!isGhostFocusFailure(error,settings))throw error;
   try{
     const expectedFocus=s.forced?s.system.Highlight:s.roles.edge;
@@ -218,10 +278,27 @@ export async function rethrowGhostFocusFailure(error,s,p,points,settings,readDep
         nearRole:near(pixels[side][j],original[i].composed),gapContrast:contrast(pixels[side][j],p.gap[i]),
         outsideContrast:contrast(pixels[side][j],p.outside[i]),nearGap:near(pixels[side][j],p.gap[i]),nearOutside:near(pixels[side][j],p.outside[i])}))}));
     }catch(failure){depthError=String(failure?.message??failure);}
+    let layout=null,layoutError=null;
+    if(readLayout)try{
+      // Copy only the original three coordinate groups. No new samples,
+      // coordinate adjustment, screenshot, or truth-value for acceptance.
+      const groups=Object.fromEntries(['focus','gap','outside'].map(key=>[key,points[key].map(point=>[...point])]));
+      assert.ok(Object.values(groups).every(rows=>rows.length===specs.length&&rows.every(([x,y])=>
+        Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&y>=0&&x<s.width&&y<s.height)),
+        'Ghost Switch passive layout outside original viewport');
+      const result=await readLayout(structuredClone(groups));
+      assert.ok(result?.identity&&Array.isArray(result.nodes)&&result.hits,'Ghost Switch passive layout receipt incomplete');
+      for(const [key,rows] of Object.entries(groups)){
+        assert.deepEqual(result.hits[key]?.map(row=>row.point),rows,'Ghost Switch passive layout original coordinate mismatch');
+        assert.deepEqual(result.hits[key]?.map(row=>row.hitAt),rows.map(([x,y])=>[x+.5,y+.5]),'Ghost Switch passive layout original coordinate center mismatch');
+      }
+      layout=result;
+    }catch(failure){layoutError=String(failure?.message??failure);}
     log('Ghost Switch focus failure original PNG '+JSON.stringify({
       settings,width:s.width,height:s.height,dpr:s.dpr,box:s.box,thumbBox:s.thumbBox,radius:s.radius,border:s.border,
       native:s.native,form:s.form,state:s.state,same:s.same,focus:s.focus,outline:s.outline,focusInk:s.focusInk,
-      track:s.track,ink:s.ink,roles:s.roles,system:s.system,shadow:s.shadow,expectedFocus,original,depth,depthError
+      track:s.track,ink:s.ink,roles:s.roles,system:s.system,shadow:s.shadow,expectedFocus,original,depth,depthError,
+      ...(readLayout?{layout,layoutError}:{})
     }));
   }catch{/* A decoder, role calculation or logger failure must not replace the original assertion. */}
   throw error;
@@ -291,7 +368,12 @@ export async function assertGalleryGhostSwitch({send,evaluate,poll,settle,setMed
     try{receipt.push({...expected,...verifyGhostSwitchPaint(s,pixels,after,expected)});}
     catch(error){
       const readDepth=groups=>call(pngPixels,data,s.width,s.height,groups);
-      if(isGhostFocusFailure(error,expected))await rethrowGhostFocusFailure(error,s,pixels,points,expected,readDepth);
+      if(isGhostFocusFailure(error,expected))await rethrowGhostFocusFailure(error,s,pixels,points,expected,readDepth,console.error,
+        groups=>call(readGhostFocusBacking,groups,{
+          same:s.same,viewport:[s.width,s.height,s.dpr],box:s.box,thumbBox:s.thumbBox,checked:s.checked,state:s.state,
+          focus:s.focus,outline:s.outline,variant:s.variant,palette:s.palette[0],effects:s.effects,forced:s.forced,reduced:s.reduced,
+          pending:s.pending,events:s.events.length
+        }));
       await rethrowGhostRimFailure(error,s,pixels,points,expected,readDepth);
     }
     return s;
