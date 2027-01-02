@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as React from 'react';
 import './alert-slot-dependency.test.mjs';
 import './alert-dialog-adapter-ssr.test.tsx';
+import '../../../../../packages/ui/tests/border-menubar-choice-ssr.test.tsx';
 import { renderToStaticMarkup, renderToPipeableStream } from 'react-dom/server';
 import {
   Menubar, MenubarMenu, MenubarTrigger, MenubarContent,

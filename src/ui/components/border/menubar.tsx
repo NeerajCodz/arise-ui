@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
-import { MenubarBase, MenubarCheckboxItemBase, MenubarContentBase, MenubarGroupBase, MenubarItemBase, MenubarLabelBase, MenubarMenuBase, MenubarPortalBase, MenubarRadioGroupBase, MenubarRadioItemBase, MenubarSeparatorBase, MenubarShortcutBase, MenubarSubBase, MenubarSubContentBase, MenubarSubTriggerBase, MenubarTriggerBase } from '@/ui/components/_base/menubar';
-import { Check, ChevronRight, Circle } from 'lucide-react';
+import { MenubarBase, MenubarCheckboxItemBase, MenubarContentBase, MenubarGroupBase, MenubarItemBase, MenubarItemIndicatorBase, MenubarLabelBase, MenubarMenuBase, MenubarPortalBase, MenubarRadioGroupBase, MenubarRadioItemBase, MenubarSeparatorBase, MenubarShortcutBase, MenubarSubBase, MenubarSubContentBase, MenubarSubTriggerBase, MenubarTriggerBase } from '@/ui/components/_base/menubar';
+import { Check, ChevronRight, Circle, Minus } from 'lucide-react';
 import * as React from 'react';
 
 const MenubarMenu = MenubarMenuBase;
@@ -98,46 +98,65 @@ const MenubarItem = React.forwardRef<React.ComponentRef<typeof MenubarItemBase>,
 );
 MenubarItem.displayName = 'MenubarItem';
 
+// The native ItemIndicator owns checked/indeterminate presence. A nested
+// MenuItem would register another action and paint a check even when unchecked.
+const choiceFocus = 'focus:[outline:2px_solid_var(--color-accent-foreground)] focus:[outline-offset:-2px] forced-colors:focus:[outline-color:Highlight]';
+const indicatorSlot = 'absolute left-2 flex h-3.5 w-3.5 items-center justify-center pointer-events-none';
+const checkboxMark = '[&[data-state=checked]>[data-border-menu-check]]:block [&[data-state=indeterminate]>[data-border-menu-mixed]]:block';
+
 const MenubarCheckboxItem = React.forwardRef<React.ComponentRef<typeof MenubarCheckboxItemBase>, React.ComponentPropsWithoutRef<typeof MenubarCheckboxItemBase>>(
-  ({ className, children, checked, ...props }, ref) => (
-    <MenubarCheckboxItemBase
-      ref={ref}
-      className={cn(
-        'relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        className
-      )}
-      checked={checked}
-      {...props}
-    >
-      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-        <MenubarItemBase>
-          <Check className="h-4 w-4" />
-        </MenubarItemBase>
-      </span>
-      {children}
-    </MenubarCheckboxItemBase>
-  )
+  ({ className, children, checked, ...props }, ref) => {
+    const ownsMark = !props.asChild && props.dangerouslySetInnerHTML == null;
+    return (
+      <MenubarCheckboxItemBase
+        ref={ref}
+        className={cn(
+          'relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+          ownsMark && !className && !props.style && choiceFocus,
+          className
+        )}
+        checked={checked}
+        {...props}
+      >
+        {ownsMark ? <>
+          <span data-border-menu-indicator-slot="" aria-hidden="true" className={indicatorSlot}>
+            <MenubarItemIndicatorBase data-border-menu-indicator="" className={checkboxMark}>
+              <Check data-border-menu-check="" className="hidden h-4 w-4" aria-hidden="true" focusable="false" />
+              <Minus data-border-menu-mixed="" className="hidden h-4 w-4" aria-hidden="true" focusable="false" />
+            </MenubarItemIndicatorBase>
+          </span>
+          {children}
+        </> : children}
+      </MenubarCheckboxItemBase>
+    );
+  }
 );
 MenubarCheckboxItem.displayName = 'MenubarCheckboxItem';
 
 const MenubarRadioItem = React.forwardRef<React.ComponentRef<typeof MenubarRadioItemBase>, React.ComponentPropsWithoutRef<typeof MenubarRadioItemBase>>(
-  ({ className, children, ...props }, ref) => (
-    <MenubarRadioItemBase
-      ref={ref}
-      className={cn(
-        'relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
-        className
-      )}
-      {...props}
-    >
-      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-        <MenubarItemBase>
-          <Circle className="h-2 w-2 fill-current" />
-        </MenubarItemBase>
-      </span>
-      {children}
-    </MenubarRadioItemBase>
-  )
+  ({ className, children, ...props }, ref) => {
+    const ownsMark = !props.asChild && props.dangerouslySetInnerHTML == null;
+    return (
+      <MenubarRadioItemBase
+        ref={ref}
+        className={cn(
+          'relative flex cursor-default select-none items-center rounded-none py-1.5 pl-8 pr-2 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+          ownsMark && !className && !props.style && choiceFocus,
+          className
+        )}
+        {...props}
+      >
+        {ownsMark ? <>
+          <span data-border-menu-indicator-slot="" aria-hidden="true" className={indicatorSlot}>
+            <MenubarItemIndicatorBase data-border-menu-indicator="">
+              <Circle data-border-menu-radio="" className="h-2 w-2 fill-current" aria-hidden="true" focusable="false" />
+            </MenubarItemIndicatorBase>
+          </span>
+          {children}
+        </> : children}
+      </MenubarRadioItemBase>
+    );
+  }
 );
 MenubarRadioItem.displayName = 'MenubarRadioItem';
 
