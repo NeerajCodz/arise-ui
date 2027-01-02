@@ -201,7 +201,72 @@ export function verifyTacticalSliderPaint(s,p,after,settings){
 // Failure-only receipt for the original strict independent thumb focus test.
 // The callback decodes bounded perpendicular cells from the same original
 // PNG bytes. Never recapture, search for acceptance or change the oracle.
-export async function rethrowTacticalFocusFailure(error,s,p,points,settings,readDepth,log=console.error){
+
+function readTacticalFocusBacking(groups,expected){
+  const root=document.querySelector('#slider-tactical-hud'),demo=root?.closest('[data-tactical-slider-demo]'),form=root?.closest('form');
+  const track=root?.querySelector(':scope > .overflow-hidden'),range=track?.querySelector(':scope > [data-orientation]');
+  const thumbs=[...root?.querySelectorAll('[role=slider]')??[]],mode=demo?.querySelector('[data-tactical-range-mode]'),
+    direction=demo?.querySelector('select[aria-label="Tactical direction"]'),palette=demo?.querySelector('select[aria-label="Tactical palette"]');
+  const held=window.__ariseTacticalSlider,target=thumbs[expected.index];
+  if(!root||!demo||!form||!track||!range||!target||!mode||!direction||!palette||!held)throw Error('original native Tactical backing host missing');
+  const inputs=[...form.elements].filter(e=>e instanceof HTMLInputElement&&e.name.startsWith('hud-range')),controls=[track,range,...thumbs,mode,direction,palette,...inputs];
+  const box=el=>{const b=el.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];};
+  const identity=()=>{const s=getComputedStyle(target);return {
+    sameRoot:held.root===root&&root.isConnected,sameParts:held.track===track&&held.range===range&&held.form===form&&held.mode===mode&&held.direction===direction&&held.palette===palette,
+    sameThumbs:held.thumbs.length===thumbs.length&&thumbs.every((t,i)=>held.thumbs[i]===t&&t.isConnected),
+    sameInputs:held.inputs.length===inputs.length&&inputs.every((t,i)=>held.inputs[i]===t&&t.isConnected),
+    index:expected.index,viewport:[innerWidth,innerHeight,devicePixelRatio],rootBox:box(root),trackBox:box(track),rangeBox:box(range),thumbBox:box(target),
+    orientation:root.dataset.orientation,values:thumbs.map(t=>t.getAttribute('aria-valuenow')),
+    focuses:thumbs.map(t=>document.activeElement===t&&t.matches(':focus-visible')),
+    outline:[s.outlineStyle,parseFloat(s.outlineWidth),parseFloat(s.outlineOffset)],
+    variant:demo.dataset.tacticalSliderVariant,mode:[mode.getAttribute('aria-pressed'),mode.type],controls:[direction.value,palette.value],
+    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    pending:thumbs.map(t=>t.getAnimations().some(a=>a.pending||a.playState==='running')),events:held.events.length,
+    scroll:[scrollX,scrollY],outlineColor:s.outlineColor
+  };};
+  const before=identity();
+  for(const [key,value] of Object.entries(expected))if(JSON.stringify(before[key])!==JSON.stringify(value))
+    throw Error('original Tactical native backing state drift '+key);
+
+  // Passive CSSOM and hit-stack receipt only. No probe elements, mutations,
+  // scroll, pointer moves, screenshot or alternative coordinates.
+  const nodes=[],seen=new Map();let recordsTruncated=false;
+  const bounds=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  const shortened=value=>typeof value==='string'?value.slice(0,800):value;
+  const paint=s=>({backgroundColor:s.backgroundColor,backgroundImage:shortened(s.backgroundImage),
+    backgroundImageTruncated:s.backgroundImage.length>800,backgroundSize:s.backgroundSize,backgroundPosition:s.backgroundPosition,
+    backgroundRepeat:s.backgroundRepeat,backgroundAttachment:s.backgroundAttachment,backgroundOrigin:s.backgroundOrigin,backgroundClip:s.backgroundClip,
+    opacity:s.opacity,position:s.position,zIndex:s.zIndex,pointerEvents:s.pointerEvents,display:s.display,visibility:s.visibility,
+    overflow:[s.overflowX,s.overflowY],clipPath:shortened(s.clipPath),transform:s.transform,filter:s.filter,backdropFilter:s.backdropFilter,
+    mixBlendMode:s.mixBlendMode,isolation:s.isolation,forcedColorAdjust:s.forcedColorAdjust,boxShadow:shortened(s.boxShadow),
+    outline:[s.outlineStyle,s.outlineWidth,s.outlineOffset,s.outlineColor],border:[s.borderTopWidth,s.borderTopColor]});
+  const record=el=>{
+    if(!el)return null;
+    if(seen.has(el))return seen.get(el);
+    if(nodes.length>=64){recordsTruncated=true;return null;}
+    const id=nodes.length;seen.set(el,id);
+    const pseudo=name=>{const p=getComputedStyle(el,name);return {content:shortened(p.content),width:p.width,height:p.height,
+      inset:[p.top,p.right,p.bottom,p.left],...paint(p)};};
+    nodes.push({tag:el.tagName,id:el.id,className:shortened(String(el.className?.baseVal??el.className??'')),
+      role:el.getAttribute('role'),label:el.getAttribute('aria-label'),family:el.getAttribute('data-showcase-family'),state:el.getAttribute('data-state'),
+      parent:el.parentElement?{tag:el.parentElement.tagName,id:el.parentElement.id,className:shortened(String(el.parentElement.className??''))}:null,
+      box:bounds(el),paint:paint(getComputedStyle(el)),before:pseudo('::before'),after:pseudo('::after')});
+    return id;
+  };
+  const ancestors=[];let tail=target;
+  for(;tail&&ancestors.length<16;tail=tail.parentElement)ancestors.push(record(tail));
+  const related=Object.fromEntries(Object.entries({parentChildren:[...root.parentElement?.children??[]],
+    formChildren:[...form.children],demoChildren:[...demo.children],controls}).map(([name,rows])=>
+      [name,{count:rows.length,nodes:rows.slice(0,16).map(record)}]));
+  const hits=Object.fromEntries(Object.entries(groups).map(([name,rows])=>[name,rows.map(([x,y])=>{
+    const hitAt=[x+.5,y+.5],stack=document.elementsFromPoint(...hitAt);
+    return {point:[x,y],hitAt,top:record(document.elementFromPoint(...hitAt)),stack:stack.slice(0,12).map(record),truncated:stack.length>12};
+  })]));
+  if(JSON.stringify(identity())!==JSON.stringify(before))throw Error('native focus backing state changed during passive CSSOM receipt');
+  return {identity:before,nodes,ancestors,ancestorsTruncated:!!tail,related,hits,recordsTruncated};
+}
+
+export async function rethrowTacticalFocusFailure(error,s,p,points,settings,readDepth,log=console.error,readLayout){
   if(!(error instanceof assert.AssertionError)||error.code!=='ERR_ASSERTION'||error.operator!=='=='||
     error.actual!==false||error.expected!==true||
     error.message.split('\n',1)[0]!=='actual independent focused native thumb outline and quiet gap on both perpendicular sides')throw error;
@@ -230,11 +295,28 @@ export async function rethrowTacticalFocusFailure(error,s,p,points,settings,read
         nearRole:near(pixels[side][j],original[i].composed),gapContrast:contrast(pixels[side][j],p.gap[i]),
         outsideContrast:contrast(pixels[side][j],p.outside[i]),nearGap:near(pixels[side][j],p.gap[i]),nearOutside:near(pixels[side][j],p.outside[i])}))}));
     }catch(failure){depthError=String(failure?.message??failure);}
+    let layout=null,layoutError=null;
+    if(readLayout)try{
+      // Copy only the original three coordinate groups. No new samples,
+      // coordinate adjustment, screenshot, or truth-value for acceptance.
+      const groups=Object.fromEntries(['focus','gap','outside'].map(key=>[key,points[key].map(point=>[...point])]));
+      assert.ok(Object.values(groups).every(rows=>rows.length===specs.length&&rows.every(([x,y])=>
+        Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&y>=0&&x<s.width&&y<s.height)),
+        'Tactical Slider passive layout outside original viewport');
+      const result=await readLayout(structuredClone(groups));
+      assert.ok(result?.identity&&Array.isArray(result.nodes)&&result.hits,'Tactical Slider passive layout receipt incomplete');
+      for(const [key,rows] of Object.entries(groups)){
+        assert.deepEqual(result.hits[key]?.map(row=>row.point),rows,'Tactical Slider passive layout original coordinate mismatch');
+        assert.deepEqual(result.hits[key]?.map(row=>row.hitAt),rows.map(([x,y])=>[x+.5,y+.5]),'Tactical Slider passive layout original coordinate center mismatch');
+      }
+      layout=result;
+    }catch(failure){layoutError=String(failure?.message??failure);}
     log('Tactical Slider focus failure original PNG '+JSON.stringify({
       settings,width:s.width,height:s.height,dpr:s.dpr,rootBox:s.rootBox,track:s.track,range:s.range,thumbs:s.thumbs,focusedIndex:index,
       native:s.native,rootLabel:s.rootLabel,variant:s.variant,mode:s.mode,controls:s.controls,peers:s.peers,
       sameRoot:s.sameRoot,sameParts:s.sameParts,sameThumbs:s.sameThumbs,sameInputs:s.sameInputs,inputs:s.inputs,data:s.data,
-      forced:s.forced,reduced:s.reduced,roles:s.roles,system:s.system,role,original,depth,depthError
+      forced:s.forced,reduced:s.reduced,roles:s.roles,system:s.system,role,original,depth,depthError,
+      ...(readLayout?{layout,layoutError}:{})
     }));
   }catch{/* Decoder, role calculation or logger failure cannot replace the original assertion. */}
   throw error;
@@ -305,7 +387,17 @@ export async function assertGalleryTacticalSlider({send,evaluate,poll,settle,cli
     const pixels=await call(readPixels,data,s.width,s.height,points);
     const after=await read(false);
     try{receipts.push({...settings,...verifyTacticalSliderPaint(s,pixels,after,settings)});}
-    catch(error){await rethrowTacticalFocusFailure(error,s,pixels,points,settings,groups=>call(readPixels,data,s.width,s.height,groups));}
+    catch(error){
+      const index=settings.focused??0;
+      await rethrowTacticalFocusFailure(error,s,pixels,points,settings,groups=>call(readPixels,data,s.width,s.height,groups),console.error,
+        groups=>call(readTacticalFocusBacking,groups,{
+          sameRoot:s.sameRoot,sameParts:s.sameParts,sameThumbs:s.sameThumbs,sameInputs:s.sameInputs,index,viewport:[s.width,s.height,s.dpr],
+          rootBox:s.rootBox,trackBox:s.track.box,rangeBox:s.range.box,thumbBox:s.thumbs[index].paint.box,orientation:s.native[2],
+          values:s.thumbs.map(t=>t.value),focuses:s.thumbs.map(t=>t.focus),outline:s.thumbs[index].paint.outline,
+          variant:s.variant,mode:s.mode,controls:s.controls,forced:s.forced,reduced:s.reduced,
+          pending:s.thumbs.map(t=>t.paint.pending),events:s.events.length
+        }));
+    }
     return s;
   };
   const arrow=async(before,code,settings)=>{
