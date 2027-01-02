@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { relativePixelContrast } from './outline-pixel-contract.mjs';
 
 const selector='[data-showcase-family="holo-frame"] button[data-holo-navigation-ref]';
+const typeToggleSelector='[data-showcase-family="holo-frame"] [data-holo-navigation-type-toggle]';
 const effectsSelector='.arise-docs-showcase-controls button[aria-label="Effects"]';
 const variantSelector='.arise-docs-showcase-controls select:has(option[value="primary"])';
 const lease='__ariseHoloNavigationNative';
@@ -76,10 +77,10 @@ async function readOriginalPNG(data,width,height,points){
     return {focus:points.focus.map(row=>({samples:row.samples.map(at),quiet:row.quiet.map(at)})),fill:points.fill.map(at),glyph:points.glyph.map(at)};
   }finally{image.close();}
 }
-export function verifyHoloNavigationPaint(s,p,after,{width,open,forced=false,reduced=false}){
+export function verifyHoloNavigationPaint(s,p,after,{width,open,forced=false,reduced=false,nativeType}){
   assert.deepEqual(after,s,'same actual Holo native host/state before/after original PNG');
   assert.deepEqual([s.same,s.native,s.root,s.active,s.focus,s.hit,s.variant,s.effects,s.unobscured,s.width,s.dpr,s.forced,s.reduced,s.pending],
-    [true,['BUTTON',null,'submit','BUTTON',false,0,String(open),open?'open':'closed','Products'],['NAV','horizontal'],'trigger',true,true,'primary',false,true,width,1,forced,reduced,false]);
+    [true,['BUTTON',nativeType??null,nativeType??'submit','BUTTON',false,0,String(open),open?'open':'closed','Products'],['NAV','horizontal'],'trigger',true,true,'primary',false,true,width,1,forced,reduced,false]);
   assert.ok(s.linked,'native aria-controls exists');
   if(open)assert.deepEqual(s.content,[s.linked,true,true,['/products','/featured']],'actual native expanded content id, heading and links');
   else assert.equal(s.content,null,'initial native content closed');
@@ -145,6 +146,15 @@ export async function assertGalleryHoloNavigation({send,evaluate,poll,settle,vis
   const effects=()=>evaluate('document.querySelector('+JSON.stringify(effectsSelector)+')?.getAttribute("aria-pressed")==="true"');
   const setVariant=async(value)=>{await call((selector,value)=>{const field=document.querySelector(selector);if(!(field instanceof HTMLSelectElement)||![...field.options].some(o=>o.value===value))throw Error('actual Holo navigation variant');if(field.value!==value){field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));}},variantSelector,value);await settle();};
   const setEffects=async(value)=>{if(await effects()!==value){await click(effectsSelector);await poll('actual Holo nav Effects '+value,async()=>await effects()===value);}};
+  const setNativeType=async(explicit)=>{
+    const nativeType=explicit?'button':null;
+    const current=await read();
+    if(current?.native[1]!==nativeType)await click(typeToggleSelector);
+    await poll('same native Holo trigger explicit type '+String(explicit),async()=>{
+      const s=await read();
+      return s?.same&&s.native[1]===nativeType&&s.native[2]===(explicit?'button':'submit')&&s.native[6]==='false';
+    });
+  };
   const move=()=>send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'none',buttons:0,x:0,y:0});
   const view=()=>call(selector=>document.querySelector(selector).scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}),selector);
   const key=async(name,code,n,text)=>{const data={key:name,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};await send('Input.dispatchKeyEvent',{type:'keyDown',...data,...(text?{text,unmodifiedText:text}:{})});await send('Input.dispatchKeyEvent',{type:'keyUp',...data});};
@@ -188,16 +198,19 @@ export async function assertGalleryHoloNavigation({send,evaluate,poll,settle,vis
     await setMedia(true,true);verifyHoloChevronMotion(await wait(true),{forced:true,reduced:true});
     await setEffects(false);await move();
     await poll('actual Holo nav closed after outside Effects',async()=>{const s=await read();return s?.same&&s.native[6]==='false';});
-    await viewport(320);await setMedia(false,true);await enter();
+    await setNativeType(true);await viewport(320);await setMedia(false,true);await enter();
     const beforeSpace=(await read()).events.length;
     await key(' ','Space',32,' ');
-    const narrow=await capture({width:320,open:true,reduced:true});
+    const narrow=await capture({width:320,open:true,reduced:true,nativeType:'button'});
     assertHoloNavActivation(narrow.events.slice(beforeSpace),' ');
-    await setMedia(true,true);await capture({width:320,open:true,reduced:true,forced:true});
+    await setMedia(true,true);await capture({width:320,open:true,reduced:true,forced:true,nativeType:'button'});
     await escape();
     console.log('PASS: actual Holo NavigationMenu native open glyph, independent keyboard outline, trusted Tab/Enter/Space/ArrowDown/Escape, finite chevron and static preferences '+JSON.stringify(receipt));
   }finally{
-    try{const s=await read();if(s?.native[6]==='true'){await click(selector);await move();}}
+    try{
+      const s=await read();if(s?.native[6]==='true'){await click(selector);await move();}
+      const current=await read();if(current?.same&&current.native[1]==='button')await setNativeType(false);
+    }
     finally{
       await call(lease=>{window[lease]?.stop();delete window[lease];},lease);
       await setMedia(false,false);await viewport(1440);

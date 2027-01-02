@@ -3,10 +3,10 @@ import test from 'node:test';
 import { verifyHoloNavigationPaint, verifyHoloChevronMotion, assertHoloNavActivation, assertHoloNavEscapeReceipt } from '../holo-navigation-browser.mjs';
 
 const cyan=[0,221,255,255],dark=[10,14,20,255],quiet=[25,49,59,255],white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],highlightPaint=[55,51,109,255];
-const fixture=({width=1440,open=true,forced=false,reduced=false}={})=>{
+const fixture=({width=1440,open=true,forced=false,reduced=false,nativeType}={})=>{
   const back=forced?white:quiet,source=forced?highlight:cyan,ink=forced?white:dark,fill=forced?highlightPaint:cyan;
-  const settings={width,open,forced,reduced};
-  const s={same:true,events:[],motion:[],native:['BUTTON',null,'submit','BUTTON',false,0,String(open),open?'open':'closed','Products'],root:['NAV','horizontal'],
+  const settings={width,open,forced,reduced,...(nativeType?{nativeType}:{})};
+  const s={same:true,events:[],motion:[],native:['BUTTON',nativeType??null,nativeType??'submit','BUTTON',false,0,String(open),open?'open':'closed','Products'],root:['NAV','horizontal'],
     linked:'nav-content',content:open?['nav-content',true,true,['/products','/featured']]:null,active:'trigger',focus:true,hit:true,variant:'primary',effects:false,unobscured:true,width,height:900,page:width,dpr:1,
     forced,reduced,bounds:[40,100,176,136],text:[56,110,130,126],icon:[143,112,155,124],palette:cyan,system:{Canvas:white,ButtonFace:white,ButtonText:black,Highlight:highlight,HighlightText:white},
     fill:source,ink,glyph:ink,radius:[0,0,0,0].map(n=>n+'px'),outline:['solid','2px','2px',source],adjust:forced?'none':'auto',
@@ -68,4 +68,19 @@ test('Holo native trusted key activation and linked content Escape reject synthe
   const escape=[['keydown','ArrowDown',true,'trigger'],['keydown','Escape',true,'/products']];
   assert.doesNotThrow(()=>assertHoloNavEscapeReceipt(escape));
   for(const bad of [[...escape].reverse(),[escape[0]],[['keydown','ArrowDown',false,'trigger'],escape[1]],[escape[0],['keydown','Escape',true,'/featured']]])assert.throws(()=>assertHoloNavEscapeReceipt(bad));
+});
+
+
+test('Holo native typed focus receipt preserves explicit HTML type without weakening omitted identity',()=>{
+  for(const nativeType of ['button','submit','reset']){
+    const f=fixture({width:320,reduced:true,forced:true,nativeType});
+    assert.ok(verify(f).glyph>=4.5);
+    for(const mutate of [
+      x=>{x.s.native[1]=null;x.after.native=x.s.native;},
+      x=>{x.s.native[2]=nativeType==='submit'?'button':'submit';x.after.native=x.s.native;},
+      x=>{delete x.settings.nativeType;},
+    ]){const bad=structuredClone(f);mutate(bad);assert.throws(()=>verify(bad));}
+  }
+  const omitted=fixture({open:false});assert.ok(verify(omitted).focus>=3);
+  omitted.settings.nativeType='button';assert.throws(()=>verify(omitted));
 });
