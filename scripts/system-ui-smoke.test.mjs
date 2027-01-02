@@ -16,6 +16,7 @@ import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
 import './tests/ghost-checkbox-browser.test.mjs';
+import './tests/tactical-slider-appearance.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -2411,6 +2412,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
 
     await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');
+    await (await import('./tactical-slider-browser.mjs')).assertGalleryTacticalSlider({send,evaluate,poll,settle,click,viewport,setMedia});
 
     await (await import('./signal-channel-browser.mjs')).assertSignalChannelBrowser({send,evaluate,poll,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Signal Channel, trusted editable combobox, local form/reset, popup focus and forced/reduced at 1440/320');
