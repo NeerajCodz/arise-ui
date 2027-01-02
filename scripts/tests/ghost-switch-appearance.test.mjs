@@ -122,3 +122,51 @@ test('Ghost rim diagnostic never runs on unrelated assertions, and unavailable d
   assert.equal(reads,2,'out-of-viewport depth is not decoded');
   assert.match(JSON.parse(bounded[0].slice('Ghost Switch rim failure original PNG '.length)).depthError,/outside original viewport/);
 });
+
+test('Ghost 2px native rim uses the predefined nearest snapped inner cardinal cells, not outer AA or a searched match',()=>{
+  for(const [fraction,expected] of [
+    [0,[[62,101],[82,112],[62,122],[41,112]]],
+    [.1875,[[62,101],[82,112],[62,122],[41,112]]],
+    [.5,[[62,102],[83,112],[62,123],[42,112]]],
+    [.59375,[[62,102],[83,112],[62,123],[42,112]]],
+  ]){
+    const {s}=fixture();s.box=[40+fraction,100+fraction,84+fraction,124+fraction];s.thumbBox=[42+fraction,102+fraction,62+fraction,122+fraction];
+    const points=ghostSwitchPoints(s);assert.deepEqual(points.edges,expected,'exact snapped native geometry at fraction '+fraction);
+    const [l,t,r,b]=s.box,x=Math.floor((l+r)/2),y=Math.floor((t+b)/2),[L,T,R,B]=s.box.map(Math.round);
+    const outer=[[x,T],[R-1,y],[x,B-1],[L,y]],beyond=[[x,T+2],[R-3,y],[x,B-3],[L+2,y]];
+    for(const [i,p] of points.edges.entries()){assert.notDeepEqual(p,outer[i],'no outer antialiased cell');assert.notDeepEqual(p,beyond[i],'no cell beyond 2px rim');}
+    const {edges,...unchanged}=points,[pl,pt,pr,pb]=s.thumbBox;
+    // Preserve every other original PNG probe group exactly; only the four
+    // cardinal rim coordinates are corrected, never the physical oracle.
+    const expectedOther={thumb:[[Math.floor((pl+pr)/2),Math.floor((pt+pb)/2)]],track:[[Math.floor((pr+r)/2),y]],
+      trackBacking:[[Math.floor((pr+r)/2),Math.floor(t)-7]],outside:[[x,Math.floor(t)-7],[Math.ceil(r)+7,y],[x,Math.ceil(b)+7],[Math.floor(l)-7,y]],
+      focus:[[x,Math.floor(t)-3],[Math.ceil(r)+2,y],[x,Math.ceil(b)+2],[Math.floor(l)-3,y]],
+      gap:[[x,Math.floor(t)-1],[Math.ceil(r),y],[x,Math.ceil(b)],[Math.floor(l)-1,y]],
+      corners:[[Math.floor(l)+1,Math.floor(t)+1],[Math.ceil(r)-2,Math.floor(t)+1],[Math.ceil(r)-2,Math.ceil(b)-2],[Math.floor(l)+1,Math.ceil(b)-2]],
+      cornerBacking:[[Math.floor(l)-2,Math.floor(t)+1],[Math.ceil(r)+1,Math.floor(t)+1],[Math.ceil(r)+1,Math.ceil(b)-2],[Math.floor(l)-2,Math.ceil(b)-2]]};
+    assert.deepEqual(unchanged,expectedOther,'all non-rim groups preserved');
+  }
+});
+
+test('Ghost measured original rim depth accepts its true inner cell but rejects outer/inside alternatives with the unchanged physical role criterion',()=>{
+  // Exact cardinal/depth pixels from original PNG diagnostic run
+  // 53253040074/job164914498345, native box as recorded. Other fixture groups
+  // are synthetic controls; this is not represented as a new browser capture.
+  const actual={"box":[621.1875,494,665.1875,518],"thumbBox":[623.1875,496,643.1875,516],"expectedEdge":[148,163,184,255],"original":[{"edge":{"point":[643,495],"rgba":[148,163,184,255]},"outside":{"point":[643,487],"rgba":[28,28,34,255]}},{"edge":{"point":[664,506],"rgba":[142,156,176,255]},"outside":{"point":[673,506],"rgba":[28,28,34,255]}},{"edge":{"point":[643,516],"rgba":[148,163,184,255]},"outside":{"point":[643,525],"rgba":[28,28,34,255]}},{"edge":{"point":[622,506],"rgba":[148,163,184,255]},"outside":{"point":[614,506],"rgba":[28,28,34,255]}}],"pixels":[["643,495",[148,163,184,255]],["664,506",[142,156,176,255]],["643,516",[148,163,184,255]],["622,506",[148,163,184,255]],["643,487",[28,28,34,255]],["673,506",[28,28,34,255]],["643,525",[28,28,34,255]],["614,506",[28,28,34,255]],["643,492",[26,38,47,255]],["643,493",[28,28,34,255]],["643,494",[148,163,184,255]],["643,496",[29,35,47,255]],["643,497",[29,35,47,255]],["643,498",[29,35,47,255]],["643,499",[29,35,47,255]],["667,506",[28,28,34,255]],["666,506",[28,28,34,255]],["665,506",[28,28,34,255]],["663,506",[148,163,184,255]],["662,506",[39,46,59,255]],["661,506",[29,35,47,255]],["660,506",[29,35,47,255]],["643,519",[28,28,34,255]],["643,518",[28,28,34,255]],["643,517",[148,163,184,255]],["643,515",[29,35,47,255]],["643,514",[29,35,47,255]],["643,513",[29,35,47,255]],["643,512",[28,40,53,255]],["619,506",[28,28,34,255]],["620,506",[28,28,34,255]],["621,506",[142,156,177,255]],["623,506",[208,215,223,255]],["624,506",[226,232,240,255]],["625,506",[226,232,240,255]],["626,506",[226,232,240,255]]]};
+  const f=fixture({focused:false});f.s.box=actual.box;f.s.thumbBox=actual.thumbBox;
+  const points=ghostSwitchPoints(f.s);assert.deepEqual(points.edges,[[643,495],[663,506],[643,516],[622,506]]);
+  const map=new Map(actual.pixels);const read=point=>{const value=map.get(point.join(','));assert.ok(value,'measured same-original pixel');return value;};
+  assert.deepEqual(points.outside,actual.original.map(p=>p.outside.point),'identical original outside coordinates');
+  f.p.edges=points.edges.map(read);f.p.outside=points.outside.map(read);
+  assert.ok(f.p.edges.every(p=>JSON.stringify(p)===JSON.stringify(actual.expectedEdge)));
+  const measured=verifyGhostSwitchPaint(f.s,f.p,structuredClone(f.s),f.settings);
+  assert.equal(measured.edgeContrast,6.613,'all four actual inner-role pairs preserve the exact original comparator');
+  for(const coordinate of [[664,506],[662,506]]){
+    const wrong=structuredClone(f.p);wrong.edges[1]=read(coordinate);
+    assert.throws(()=>verifyGhostSwitchPaint(f.s,wrong,structuredClone(f.s),f.settings),/four actual physical capsule rim sides/);
+  }
+  // A qualifying pixel in a different neighbouring cell cannot repair or
+  // substitute a wrong sampled candidate: no search or tolerance relaxation.
+  const shifted=structuredClone(f.p);shifted.edges[1]=read([664,506]);
+  assert.throws(()=>verifyGhostSwitchPaint(f.s,shifted,structuredClone(f.s),f.settings),/four actual physical capsule rim sides/);
+});

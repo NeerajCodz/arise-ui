@@ -79,10 +79,13 @@ export function ghostSwitchPoints(s){
   const [l,t,r,b]=s.box,[pl,pt,pr,pb]=s.thumbBox;
   const x=Math.floor((l+r)/2),y=Math.floor((t+b)/2),tx=Math.floor((pl+pr)/2),ty=Math.floor((pt+pb)/2);
   const trackX=Math.floor(s.checked==='true'?(l+pl)/2:(pr+r)/2);
-  // Predetermine the fully interior cells of the 2px capsule rim, and the
-  // fully interior cells of its exterior 2px focus ring. Fractional outer
-  // cells may be partially covered; the midpoint cells below are not.
-  const edges=[[x,Math.floor(t)+1],[Math.ceil(r)-2,y],[x,Math.ceil(b)-2],[Math.floor(l)+1,y]];
+  // Predetermine the inner cell of each native 2px rim from the nearest
+  // snapped box edge. At DPR1 the inner intervals are [L+1,L+2) and
+  // [R-2,R-1), equally on the vertical axis. Do not search pixels: the
+  // measured fractional .1875 outer cell was antialiased, while these
+  // symmetric inner cells match all four original native rim roles.
+  const [L,T,R,B]=s.box.map(Math.round);
+  const edges=[[x,T+1],[R-2,y],[x,B-2],[L+1,y]];
   const outside=[[x,Math.floor(t)-7],[Math.ceil(r)+7,y],[x,Math.ceil(b)+7],[Math.floor(l)-7,y]];
   const focus=[[x,Math.floor(t)-3],[Math.ceil(r)+2,y],[x,Math.ceil(b)+2],[Math.floor(l)-3,y]];
   const gap=[[x,Math.floor(t)-1],[Math.ceil(r),y],[x,Math.ceil(b)],[Math.floor(l)-1,y]];
