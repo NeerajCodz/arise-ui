@@ -7,7 +7,7 @@ const black=[0,0,0,255],white=[255,255,255,255],dark=[28,28,34,255],cyan=[128,23
 const families=['angular-corner','default','pill'];
 const over=(a,b)=>[...b.slice(0,3).map((n,i)=>Math.round((a[i]*a[3]+n*(255-a[3]))/255)),255];
 function fixture({width=1440,variant='primary',reduced=false,forced=false}={}){
-  const left=width===320?20:100,top=180,available=width===320?[15,305]:[80,480],w=width===320?[86,36,36,36,66]:[116,36,36,36,80];
+  const compact=width<480,left=compact?54.5:100,top=180,available=compact?[28,277]:[80,480],w=compact?Array(5).fill(36):[116,36,36,36,80];
   const roles=variant==='warning'?{dim:[217,119,6,255],accent:[234,179,8,255],edge:cyan,pair:black}:
     {dim:[8,145,178,255],accent:[6,182,212,255],edge:cyan,pair:black};
   const system={Canvas:white,CanvasText:black,Highlight:highlight,LinkText:link},quiet=forced?white:dark;
@@ -17,8 +17,12 @@ function fixture({width=1440,variant='primary',reduced=false,forced=false}={}){
     const outer='polygon('+corner+'px 0px, calc(100% - '+corner+'px) 0px, 100% '+corner+'px, 100% calc(100% - '+corner+'px), calc(100% - '+corner+'px) 100%, '+corner+'px 100%, 0px calc(100% - '+corner+'px), 0px '+corner+'px, '+corner+'px 0px)';
     x+=size+4;
     return {tag:'A',href:'#',label:i===0?'Go to previous page':i===4?'Go to next page':null,current:i===2?'page':null,
-      text:['Previous','1','2','3','Next'][i],tab:0,box,glyph:[cx-5,top+7,cx+5,top+29],labelBox:i===0||i===4?[cx-15,top+8,cx+15,top+28]:null,
-      padding:i===0?[10,16]:i===4?[16,10]:[0,0],font:['Orbitron',i===0||i===4?'14px':'16px','700','.7px'],
+      text:['Previous','1','2','3','Next'][i],tab:0,box,glyph:[cx-5,top+7,cx+5,top+29],
+      labelBox:i===0||i===4?(compact?[cx,top,cx+1,top+1]:[cx-15,top+8,cx+15,top+28]):null,
+      labelStyle:i===0||i===4?{position:compact?'absolute':'static',overflow:Array(2).fill(compact?'hidden':'visible'),
+        clipPath:compact?'inset(50%)':'none',whitespace:'nowrap',display:'block',visibility:'visible'}:null,
+      iconBox:i===0||i===4?[cx-8,top+10,cx+8,top+26]:null,iconHit:i===0||i===4?true:null,
+      padding:i===0?(compact?[10,10]:[10,16]):i===4?(compact?[10,10]:[16,10]):[0,0],font:['Orbitron',i===0||i===4?'14px':'16px','700','.7px'],
       active:i===3,focus:i===3,hit:true,hover:false,bg:i===2?(forced?white:roles.dim):[0,0,0,0],ink:forced?link:i===2?roles.pair:cyan,
       ring:forced?(i===3?highlight:black):i===2?roles.accent:i===3?roles.edge:[0,0,0,0],clip:outer,
       ringClip:'polygon(evenodd, '+outer.slice(8,-1)+', 8px 2px, 2px 8px, 8px 2px)',pointer:'none',content:'""',cut:Array(4).fill(corner),
@@ -98,4 +102,18 @@ test('Angular forced quiet original exterior and focused interior require indepe
     s=>{s.quietLayers[0].background=gray;},s=>{s.quietLayers[0].filter='brightness(90%)';},
     s=>{s.system.Canvas=[255,255,255,200];},s=>{s.rows[3].bg=gray;},
   ]){const s=structuredClone(f.s);mutate(s);assert.throws(()=>verifyAngularPaginationState(s,f.settings),{code:'ERR_ASSERTION'});}
+});
+
+test('Angular compact native endpoints prove actual 196px fit, retained label clipping and visible 16px icons without relaxing original layout',()=>{
+  const narrow=fixture({width:320,variant:'warning',reduced:true}),desktop=fixture();
+  verifyAngularPaginationLayout(narrow.s,narrow.settings);verifyAngularPaginationLayout(desktop.s,desktop.settings);
+  for(const change of [
+    s=>{s.rows[0].box[2]++;},s=>{s.rows[4].padding=[16,10];},
+    s=>{s.rows[0].labelStyle.position='static';},s=>{s.rows[0].labelStyle.clipPath='none';},s=>{s.rows[4].labelStyle.overflow=['visible','visible'];},
+    s=>{s.rows[4].labelStyle.display='none';},s=>{s.rows[0].labelStyle.visibility='hidden';},s=>{s.rows[4].labelBox[2]+=15;},
+    s=>{s.rows[0].label=null;},s=>{s.rows[4].text='';},s=>{s.rows[0].iconHit=false;},s=>{s.rows[4].iconBox[2]++;},
+    s=>{s.list[2]+=5;},s=>{s.listWidth+=5;},s=>{s.rootScroll+=10;},s=>{s.rows[0].hit=false;}
+  ]){const bad=structuredClone(narrow.s);change(bad);assert.throws(()=>verifyAngularPaginationLayout(bad,narrow.settings),{code:'ERR_ASSERTION'});}
+  const badDesktop=structuredClone(desktop.s);badDesktop.rows[0].labelStyle.position='absolute';badDesktop.rows[0].labelStyle.clipPath='inset(50%)';
+  assert.throws(()=>verifyAngularPaginationLayout(badDesktop,desktop.settings),/original desktop endpoint label/);
 });

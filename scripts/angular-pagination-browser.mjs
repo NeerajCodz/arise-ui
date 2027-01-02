@@ -49,9 +49,14 @@ function observe(install=false){
   const rows=links.map((a,i)=>{
     const s=getComputedStyle(a),pseudo=getComputedStyle(a,'::before'),r=box(a),cx=(r[0]+r[2])/2,cy=(r[1]+r[3])/2;
     const range=document.createRange();range.selectNodeContents(a);
-    const glyph=box(range),label=a.querySelector('span');
+    const glyph=box(range),label=a.querySelector('span'),icon=a.querySelector('svg'),labelCss=label&&getComputedStyle(label);
+    const iconBox=icon?box(icon):null;
+    const iconHit=iconBox&&a.contains(document.elementFromPoint((iconBox[0]+iconBox[2])/2,(iconBox[1]+iconBox[3])/2));
     return {tag:a.tagName,href:a.getAttribute('href'),label:a.getAttribute('aria-label'),current:a.getAttribute('aria-current'),
       text:a.textContent?.trim(),tab:a.tabIndex,box:r,glyph,labelBox:label?box(label):null,
+      labelStyle:labelCss?{position:labelCss.position,overflow:[labelCss.overflowX,labelCss.overflowY],clipPath:labelCss.clipPath,
+        whitespace:labelCss.whiteSpace,display:labelCss.display,visibility:labelCss.visibility}:null,
+      iconBox,iconHit,
       padding:[s.paddingLeft,s.paddingRight].map(parseFloat),font:[s.fontFamily,s.fontSize,s.fontWeight,s.letterSpacing],
       active:document.activeElement===a,focus:document.activeElement===a&&a.matches(':focus-visible'),hit:a.contains(document.elementFromPoint(cx,cy)),hover:a.matches(':hover'),
       bg:decode(s.backgroundColor),ink:decode(s.color),ring:decode(pseudo.backgroundColor),clip:s.clipPath,ringClip:pseudo.clipPath,
@@ -93,9 +98,26 @@ export function verifyAngularPaginationLayout(s,{width,variant,forced=false,redu
     a.box[0]>=0&&a.box[1]>=0&&a.box[2]<=s.width&&a.box[3]<=s.height&&approx(a.box[3]-a.box[1],36)),
     label+' every actual anchor is visible, hit-testable and 36px high');
   assert.ok(s.rows.slice(1,4).every(a=>approx(a.box[2]-a.box[0],36)),label+' original numeric squares');
-  assert.deepEqual(s.rows[0].padding,[10,16],label+' original medium Previous padding');
-  assert.deepEqual(s.rows[4].padding,[16,10],label+' original medium Next padding');
-  assert.ok(s.rows[0].font[1]==='14px'&&s.rows[4].font[1]==='14px'&&s.rows[0].labelBox&&s.rows[4].labelBox,label+' original endpoint typography and visible labels');
+  const endpoints=[s.rows[0],s.rows[4]],compact=width<480;
+  assert.deepEqual(endpoints.map(a=>a.padding),compact?[[10,10],[10,10]]:[[10,16],[16,10]],
+    label+' exact stock narrow symmetric or original desktop asymmetric endpoint padding');
+  for(const endpoint of endpoints){
+    const {box,iconBox,labelBox,labelStyle}=endpoint;
+    assert.ok(endpoint.font[1]==='14px'&&labelBox&&labelStyle&&iconBox&&endpoint.iconHit&&
+      approx(iconBox[2]-iconBox[0],16)&&approx(iconBox[3]-iconBox[1],16)&&iconBox[0]>=box[0]&&iconBox[2]<=box[2]&&iconBox[1]>=box[1]&&iconBox[3]<=box[3],
+      label+' original endpoint font and actual visible 16px native icon');
+    assert.ok(labelStyle.display!=='none'&&labelStyle.visibility==='visible',label+' native authored endpoint label is retained');
+    if(compact){
+      assert.ok(approx(box[2]-box[0],36)&&approx(labelBox[2]-labelBox[0],1)&&approx(labelBox[3]-labelBox[1],1)&&
+        labelStyle.position==='absolute'&&labelStyle.overflow.every(v=>v==='hidden')&&labelStyle.clipPath==='inset(50%)'&&
+        labelStyle.whitespace==='nowrap',label+' real 36px compact anchor with only the authored label visually clipped');
+    }else{
+      assert.ok(labelBox[2]-labelBox[0]>1&&labelBox[3]-labelBox[1]>1&&labelStyle.position==='static'&&labelStyle.clipPath==='none',
+        label+' original desktop endpoint label stays visibly in-flow');
+    }
+  }
+  if(compact)assert.ok(approx(s.list[2]-s.list[0],196)&&approx(s.listWidth,196),
+    label+' exact original five 36px native controls and four 4px gaps fit measured gallery');
   assert.deepEqual(s.rows.map(a=>a.cut),[6,8,8,8,6].map(c=>Array(4).fill(c)),label+' preserved resolved endpoint and icon cuts');
   assert.ok(s.rows.every(a=>a.pointer==='none'&&
     /^polygon\((?!evenodd,|nonzero,).+\)$/.test(a.clip)&&contour(a.ringClip).startsWith('polygon(evenodd,'+contour(a.clip).slice(8,-1)+',')&&
@@ -233,15 +255,15 @@ export async function assertGalleryAngularPagination({send,evaluate,poll,settle,
   const receipts=[];let failure;
   try{
     assert.ok((await read(true))?.same,'original native Angular Pagination mounted after existing Archive lab');
-    // Measure both exact stock row widths before a possible layout failure.
-    // No responsive or font change is inferred by this receipt.
+    // Observe both exact stock row widths before any original physical capture.
+    // The new compact endpoints must prove real narrow layout, not infer it.
     const geometry=[];
     for(const target of settings){
       await viewport(target.width);await setMedia(false,!!target.reduced);await pick(target.variant);await inView();
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});await settle();
       const s=await poll('actual Angular Pagination stock row layout',async()=>{const row=await read(false);return row?.same&&row.variant===target.variant?row:null;});
       console.log('Angular Pagination original native layout '+JSON.stringify({width:s.width,variant:s.variant,available:s.available,list:s.list,root:s.root,clip:s.clipBox,
-        rootScroll:s.rootScroll,rootClient:s.rootClient,gap:s.gap,anchors:s.rows.map(a=>({box:a.box,font:a.font,labelBox:a.labelBox,padding:a.padding,hit:a.hit,cut:a.cut}))}));
+        rootScroll:s.rootScroll,rootClient:s.rootClient,gap:s.gap,anchors:s.rows.map(a=>({box:a.box,font:a.font,labelBox:a.labelBox,labelStyle:a.labelStyle,iconBox:a.iconBox,iconHit:a.iconHit,padding:a.padding,hit:a.hit,cut:a.cut}))}));
       geometry.push(s);
     }
     geometry.forEach((s,i)=>verifyAngularPaginationLayout(s,settings[i]));
