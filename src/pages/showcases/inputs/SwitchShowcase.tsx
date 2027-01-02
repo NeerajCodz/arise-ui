@@ -4,9 +4,11 @@
 
 import { useState, type ComponentProps } from 'react';
 import { Switch } from '@/ui/handlers/switch';
+import type { Variant } from '@/ui/types/common';
 import { ShowcaseTemplate } from '../_components';
 
 const SWITCH_TYPES = ['default', 'outline'];
+const SWITCH_VARIANTS: Variant[] = ['default', 'primary', 'secondary', 'success', 'warning', 'destructive', 'info', 'neutral', 'inverse', 'accent'];
 const OUTLINE_FAMILIES = new Set(['border','circuit-board']);
 
 function markMatrixSwitch(node: HTMLButtonElement | null) {
@@ -38,6 +40,7 @@ export function SwitchShowcase() {
     <ShowcaseTemplate
       componentName="Switch"
       availableTypes={SWITCH_TYPES}
+      availableVariants={SWITCH_VARIANTS}
       defaultType="default"
       typeNotice="Outline is available in Border and Circuit Board; other families keep their default style."
       columns={5}
