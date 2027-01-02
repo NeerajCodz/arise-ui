@@ -1,5 +1,6 @@
 import './tests/archive-index-browser.test.mjs';
 import './tests/dossier-split-view-browser.test.mjs';
+import './tests/meter-resource-status.test.mjs';
 import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
 import './tests/raised-radio-appearance.test.mjs';
@@ -1634,7 +1635,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 390_000 }, async () =
     await (await import('./number-input-browser.mjs')).assertNumberInputBrowser({send,evaluate,click,settle,viewport,poll});
     await (await import('./file-input-browser.mjs')).assertFileInputBrowser({send,evaluate,click,settle,viewport,poll,choosers:fileChoosers});
     await visit('/ui/progress','!!document.querySelector("#meter-resource-lab [role=meter]")');
-    await assertMeterBrowser({send,evaluate,click,settle,viewport,poll});
+    await assertMeterBrowser({send,evaluate,click,settle,viewport,poll,galleryStatus:true});
 
     const { assertDefaultFieldPlaceholderPaint } = await import('./default-field-placeholder-browser.mjs');
     const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });

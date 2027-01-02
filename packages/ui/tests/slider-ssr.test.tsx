@@ -27,6 +27,7 @@ import './collapsible-motion-ssr.test.tsx';
 import './default-popover-entry.test.tsx';
 import './angular-hover-card-entry-ssr.test.tsx';
 import '../../../src/ui/components/default/__tests__/meter.test.tsx';
+import './meter-resource-lab-ssr.test.tsx';
 import './number-input-native-ssr.test.tsx';
 import './file-input-native-ssr.test.tsx';
 

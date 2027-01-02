@@ -4,6 +4,7 @@ import { Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from '@aris
 /** A real controlled measurement, not a task-progress bar or simulated slider. */
 export function MeterResourceLab() {
   const [reading, setReading] = useState(40);
+  const [hasChanged, setHasChanged] = useState(false);
   const [refTags, setRefTags] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const label = useRef<HTMLSpanElement>(null);
@@ -34,12 +35,15 @@ export function MeterResourceLab() {
         </Meter>
         <div className="flex min-w-0 flex-wrap gap-2">
           {([[0, 'Deplete'], [68, 'Recover'], [100, 'Restore']] as const).map(([next, text]) => (
-            <button key={next} id={'meter-set-' + next} type="button" onClick={() => setReading(next)}
+            <button key={next} id={'meter-set-' + next} type="button" onClick={() => { setReading(next); setHasChanged(true); }}
               className="min-h-11 min-w-11 rounded-sm border border-primary/70 px-3 font-semibold text-foreground hover:border-accent focus-visible:outline-2 focus-visible:outline-accent">
               {text}
             </button>
           ))}
         </div>
+        <p id="meter-resource-status" role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {hasChanged ? 'Mana reserve: ' + reading + '%' : ''}
+        </p>
         <Meter id="meter-sensor" value={12.5} min={-20} max={45} locale="de-DE"
           format={{ maximumFractionDigits: 1 }} getValueLabel={(_, detail) => 'Temperature ' + detail.formatted + ' °C'}>
           <Meter.Label>Sensor temperature</Meter.Label>
