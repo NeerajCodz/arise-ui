@@ -15,7 +15,7 @@ const holoNavigationRef = (node: HTMLButtonElement | null) => {
 function HoloNavigationPreview({ variant, effects }: Pick<ComponentProps<typeof NavigationMenu>, 'variant' | 'effects'>) {
   const [explicit, setExplicit] = useState(false);
   return (
-    <div className="w-full min-w-0 flex flex-col items-center gap-2">
+    <div className="w-full min-w-0 flex flex-col items-center gap-3">
       <button type="button" data-holo-navigation-type-toggle="" aria-pressed={explicit}
         className="arise-docs-showcase-field px-2 py-1 text-xs" onClick={() => setExplicit(value => !value)}>
         Native type: {explicit ? 'button' : 'implicit'}
