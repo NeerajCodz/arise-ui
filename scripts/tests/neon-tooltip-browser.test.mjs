@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {assertNeonTooltipPaint, assertNeonTooltipPaintWithReceipt, assertNeonTooltipAmbientPlacement} from '../neon-tooltip-browser.mjs';
+import * as neonBrowser from '../neon-tooltip-browser.mjs';
 
 function fixture(options={}){
   const expected={width:1440,variant:'default',effects:false,reduced:false,forced:false,entry:false,...options};
@@ -126,4 +127,45 @@ test('Neon ambient placement rejects the exact clipped powered scope and preserv
   const off=structuredClone(corrected);
   off.placement.triggerFilter='none';
   assert.equal(assertNeonTooltipAmbientPlacement(off,{...mode,effects:false,entry:false}).filteredAncestors,0);
+});
+
+test('Neon placement failure receipt exposes actual trigger paint and preserves strict acceptance and error identity',async()=>{
+  const verifyPlacement=neonBrowser.assertNeonTooltipAmbientPlacementWithReceipt??(async(layout,mode)=>assertNeonTooltipAmbientPlacement(layout,mode));
+  const mode={width:1440,variant:'primary',effects:true,reduced:false,forced:false,entry:true};
+  const hidden={box:[860,405,1106,605],filter:'none',backdropFilter:'none',overflow:['hidden','hidden']};
+  const good={sameTrigger:true,sameContent:true,focus:true,focusVisible:true,box:[855,447,1002,484],
+    placement:{nativeFixedWrapper:true,triggerOutsidePopup:true,triggerFilter:'drop-shadow(rgb(6, 182, 212) 0px 0px 5px) drop-shadow(rgba(34, 211, 238, 0.35) 0px 0px 12px)',
+      ancestors:[hidden],reachedDocument:true,hidden,leftNativeHits:[true,true,true]}};
+  const prefix='Neon Tooltip ambient placement failure witness: ';
+  const evidence={sameTrigger:true,focus:true,marker:true,filter:'drop-shadow(rgb(6, 182, 212) 0px 0px 5px)',
+    transition:['all','0.15s','0s'],animations:[],ordinaryMedia:true,props:{'--tw-drop-shadow':'drop-shadow(0 0 5px rgb(6, 182, 212))'},rules:{matches:[],visited:3}};
+  const events=[];
+  assert.deepEqual(await verifyPlacement(good,mode,{readTrigger:()=>{events.push('read');return evidence;},reportFailure:()=>events.push('report')}),assertNeonTooltipAmbientPlacement(good,mode));
+  assert.deepEqual(events,[],'success does not acquire additional diagnostic data');
+  for(const kind of ['one-shadow','left-miss','read-fault','reporter-fault']){
+    const bad=structuredClone(good);
+    if(kind==='left-miss')bad.placement.leftNativeHits[0]=false;
+    else bad.placement.triggerFilter=evidence.filter;
+    let original,reported,receipt;try{assertNeonTooltipAmbientPlacement(bad,mode);}catch(error){original=error;}
+    assert.ok(original,'strict placement must still fail');
+    const calls=[];
+    await assert.rejects(verifyPlacement(bad,mode,{
+      readTrigger:async()=>{calls.push('read');if(kind==='read-fault')throw new Error('probe unavailable');return evidence;},
+      reportFailure:(line,error)=>{calls.push('report');reported=error;assert.ok(line.startsWith(prefix));receipt=JSON.parse(line.slice(prefix.length));if(kind==='reporter-fault')throw new Error('reporter unavailable');}
+    }),error=>{
+      assert.equal(error,reported,'the original strict AssertionError object is rethrown');
+      assert.equal(error.code,original.code);assert.equal(error.message,original.message);return true;
+    });
+    assert.deepEqual(calls,['read','report']);
+    assert.deepEqual(receipt.expected,mode);assert.deepEqual(receipt.placement,bad.placement);
+    assert.deepEqual(receipt.trigger,kind==='read-fault'?{unavailable:'Error: probe unavailable'}:evidence);
+  }
+  const bad=structuredClone(good);bad.placement.triggerFilter=evidence.filter;
+  let original;try{assertNeonTooltipAmbientPlacement(bad,mode);}catch(error){original=error;}
+  for(const readTrigger of [()=>{const cyclic={};cyclic.self=cyclic;return cyclic;},()=>{throw {toString(){throw new Error('unprintable diagnostic');}};}])
+    await assert.rejects(verifyPlacement(bad,mode,{readTrigger,reportFailure:()=>assert.fail('unserializable receipt')}),error=>{
+      assert.equal(error.code,original.code);assert.equal(error.message,original.message);return true;
+    });
+  let reported;
+  await assert.rejects(verifyPlacement(bad,mode,{readTrigger:()=>evidence,reportFailure:async(_line,error)=>{reported=error;throw new Error('async reporter fault');}}),error=>error===reported);
 });
