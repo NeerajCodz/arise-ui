@@ -1,5 +1,6 @@
 import './tests/archive-index-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
+import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
 import './tests/angular-hover-entry-browser.test.mjs';
 import './tests/tech-panel-toggle-browser.test.mjs';
@@ -8,6 +9,7 @@ import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
 import './tests/matrix-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
+import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -1627,6 +1629,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     const fieldContrast = await assertDefaultFieldPlaceholderPaint({ evaluate, visit, viewport, poll });
     console.log('PASS: Default Input and Textarea native placeholder contrast at 1440px and 320px (min '
       + fieldContrast.toFixed(2) + ':1)');
+    await (await import('./terminal-window-input-browser.mjs')).assertGalleryTerminalInput({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     const { assertGalleryDefaultCheckboxMark } = await import('./default-checkbox-mark-browser.mjs');
     await assertGalleryDefaultCheckboxMark({send,evaluate,poll,settle,click,visit,viewport,setMedia});
     console.log('PASS: real Default gallery Checkbox physical checkmark, checked ink and trusted Space at 1440px and 320px, forced/reduced marker');
@@ -2528,6 +2531,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
 
     await (await import('./default-tooltip-browser.mjs')).assertGalleryDefaultTooltip({send,evaluate,click,poll,viewport,setMedia,visit});
+    await (await import('./neon-tooltip-browser.mjs')).assertGalleryNeonTooltip({send,evaluate,click,poll,settle,viewport,setMedia,visit});
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
     console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
