@@ -198,6 +198,48 @@ export function verifyTacticalSliderPaint(s,p,after,settings){
     focusContrast:+Math.min(...p.focus.map((pixel,i)=>contrast(pixel,p.gap[i]))).toFixed(3),quiet,range:p.range[0],focus,trackRole:s.track.bracket,thumbRole:s.thumbs[0].paint.bracket};
 }
 
+// Failure-only receipt for the original strict independent thumb focus test.
+// The callback decodes bounded perpendicular cells from the same original
+// PNG bytes. Never recapture, search for acceptance or change the oracle.
+export async function rethrowTacticalFocusFailure(error,s,p,points,settings,readDepth,log=console.error){
+  if(!(error instanceof assert.AssertionError)||error.code!=='ERR_ASSERTION'||error.operator!=='=='||
+    error.actual!==false||error.expected!==true||
+    error.message.split('\n',1)[0]!=='actual independent focused native thumb outline and quiet gap on both perpendicular sides')throw error;
+  try{
+    const index=settings.focused??0,thumb=s.thumbs[index],role=thumb.paint.outlineInk;
+    const specs=s.native[2]==='vertical'?[['left',[1,0]],['right',[-1,0]]]:[['top',[0,1]],['bottom',[0,-1]]];
+    const original=specs.map(([side],i)=>{
+      const focus=p.focus[i],gap=p.gap[i],outside=p.outside[i],composed=over(role,gap);
+      const nearRole=near(focus,composed),gapContrast=contrast(focus,gap),outsideContrast=contrast(focus,outside),clearGap=near(gap,outside);
+      return {side,focus:{point:points.focus[i],rgba:focus},gap:{point:points.gap[i],rgba:gap},outside:{point:points.outside[i],rgba:outside},
+        composed,nearRole,gapContrast,outsideContrast,clearGap,qualified:nearRole&&gapContrast>=3&&outsideContrast>=3&&clearGap};
+    });
+    // Fixed perpendicular offsets centered on each ORIGINAL focus cell;
+    // cover its adjacent gap, measured quiet exterior, and thumb-side cells.
+    const offsets=[-5,-4,-3,-2,-1,0,1,2,3,4,5];
+    let depth=null,depthError=null;
+    try{
+      const groups=Object.fromEntries(specs.map(([side,direction],i)=>[side,offsets.map(offset=>
+        points.focus[i].map((coordinate,j)=>coordinate+offset*direction[j]))]));
+      assert.ok(Object.values(groups).flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&y>=0&&x<s.width&&y<s.height),
+        'Tactical Slider focus depth outside original viewport');
+      const pixels=await readDepth(groups);
+      assert.ok(specs.every(([side])=>pixels?.[side]?.length===offsets.length&&pixels[side].every(opaque)),
+        'incomplete original Tactical Slider PNG focus perpendicular depth');
+      depth=specs.map(([side],i)=>({side,samples:offsets.map((offset,j)=>({offset,point:groups[side][j],rgba:pixels[side][j],
+        nearRole:near(pixels[side][j],original[i].composed),gapContrast:contrast(pixels[side][j],p.gap[i]),
+        outsideContrast:contrast(pixels[side][j],p.outside[i]),nearGap:near(pixels[side][j],p.gap[i]),nearOutside:near(pixels[side][j],p.outside[i])}))}));
+    }catch(failure){depthError=String(failure?.message??failure);}
+    log('Tactical Slider focus failure original PNG '+JSON.stringify({
+      settings,width:s.width,height:s.height,dpr:s.dpr,rootBox:s.rootBox,track:s.track,range:s.range,thumbs:s.thumbs,focusedIndex:index,
+      native:s.native,rootLabel:s.rootLabel,variant:s.variant,mode:s.mode,controls:s.controls,peers:s.peers,
+      sameRoot:s.sameRoot,sameParts:s.sameParts,sameThumbs:s.sameThumbs,sameInputs:s.sameInputs,inputs:s.inputs,data:s.data,
+      forced:s.forced,reduced:s.reduced,roles:s.roles,system:s.system,role,original,depth,depthError
+    }));
+  }catch{/* Decoder, role calculation or logger failure cannot replace the original assertion. */}
+  throw error;
+}
+
 async function readPixels(png,width,height,groups){
   const image=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -261,7 +303,10 @@ export async function assertGalleryTacticalSlider({send,evaluate,poll,settle,cli
     const points=tacticalSliderPoints(s),{data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data,'actual original Tactical HUD Slider PNG');
     const pixels=await call(readPixels,data,s.width,s.height,points);
-    receipts.push({...settings,...verifyTacticalSliderPaint(s,pixels,await read(false),settings)});return s;
+    const after=await read(false);
+    try{receipts.push({...settings,...verifyTacticalSliderPaint(s,pixels,after,settings)});}
+    catch(error){await rethrowTacticalFocusFailure(error,s,pixels,points,settings,groups=>call(readPixels,data,s.width,s.height,groups));}
+    return s;
   };
   const arrow=async(before,code,settings)=>{
     await key(code);const s=await capture(settings);verifyTacticalArrow(before,s,code,settings.focused??0,settings.values);return s;

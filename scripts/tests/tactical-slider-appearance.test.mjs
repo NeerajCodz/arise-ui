@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tacticalSliderPoints, verifyTacticalSliderState, verifyTacticalSliderPaint, verifyTacticalArrow, verifyTacticalSingle, verifyTacticalSecondThumbTransition } from '../tactical-slider-browser.mjs';
+import * as focusDiagnostic from '../tactical-slider-browser.mjs';
 
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],green=[0,255,170,255],pip=[0,204,136,255],dark=[28,28,34,255];
 const over=(a,b)=>[...b.slice(0,3).map((n,i)=>Math.round((a[i]*a[3]+n*(255-a[3]))/255)),255];
@@ -99,4 +100,75 @@ test('Tactical original single native form and independent second-thumb Tab/step
    s=>{s[2].events[2][3]=0;},s=>{s[2].thumbs[1].value='75';},s=>{s[2].data[1][1]='75';},
    s=>{s[2].sameInputs=false;},s=>{s[3].events[3][1]='ArrowRight';},s=>{s[3].inputs[1][2]='80';},s=>{s[3].sameThumbs=false;},
  ]){const damaged=structuredClone(stages);mutate(damaged);assert.throws(()=>verifyTacticalSecondThumbTransition(...damaged),{code:'ERR_ASSERTION'});}
+});
+
+test('Tactical failure-only focus receipt preserves the exact original error, both perpendicular focus/gap/outside predicates and same-PNG depth',async()=>{
+ const {s,settings,pixels}=fixture({fractional:true}),points=tacticalSliderPoints(s),broken=structuredClone(pixels);
+ broken.focus[0]=broken.outside[0];broken.gap[1]=[40,40,46,255];
+ let original;try{verifyTacticalSliderPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+ assert.ok(original instanceof assert.AssertionError);
+ assert.deepEqual([original.code,original.operator,original.actual,original.expected,original.message.split('\n')[0]],
+   ['ERR_ASSERTION','==',false,true,'actual independent focused native thumb outline and quiet gap on both perpendicular sides']);
+ assert.equal(typeof focusDiagnostic.rethrowTacticalFocusFailure,'function','actual failure-only focus diagnostic');
+ const before=structuredClone({s,broken,points,settings}),calls=[],logs=[];
+ const specs=[['top',[0,1]],['bottom',[0,-1]]],offsets=[-5,-4,-3,-2,-1,0,1,2,3,4,5];
+ const read=async groups=>{calls.push(structuredClone(groups));return Object.fromEntries(specs.map(([side],i)=>[side,groups[side].map((_,j)=>[11+i,j,20,255])]));};
+ await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,points,settings,read,logs.push.bind(logs)),error=>error===original);
+ assert.deepEqual({s,broken,points,settings},before,'original capture inputs never mutated');
+ assert.equal(calls.length,1,'only one additional bounded decode of supplied original PNG');
+ const exactGroups=Object.fromEntries(specs.map(([side,direction],i)=>[side,offsets.map(offset=>points.focus[i].map((n,j)=>n+offset*direction[j]))]));
+ assert.deepEqual(calls[0],exactGroups,'exact predetermined perpendicular cells at original focus samples');
+ const prefix='Tactical Slider focus failure original PNG ';assert.equal(logs.length,1);assert.ok(logs[0].startsWith(prefix));
+ const receipt=JSON.parse(logs[0].slice(prefix.length));
+ assert.deepEqual([receipt.rootBox,receipt.track,receipt.range,receipt.thumbs,receipt.focusedIndex,receipt.role,receipt.native,receipt.inputs,receipt.data],
+   [s.rootBox,s.track,s.range,s.thumbs,0,s.thumbs[0].paint.outlineInk,s.native,s.inputs,s.data]);
+ assert.deepEqual(receipt.original.map(row=>row.qualified),[false,false]);
+ assert.deepEqual([receipt.original[0].nearRole,receipt.original[0].gapContrast,receipt.original[0].outsideContrast,receipt.original[0].clearGap],[false,1,1,true]);
+ assert.ok(receipt.original[1].nearRole&&receipt.original[1].gapContrast>=3&&receipt.original[1].outsideContrast>=3&&!receipt.original[1].clearGap);
+ for(const [i,row] of receipt.original.entries()){
+   assert.deepEqual([row.side,row.focus.point,row.focus.rgba,row.gap.point,row.gap.rgba,row.outside.point,row.outside.rgba,row.composed],
+     [specs[i][0],points.focus[i],broken.focus[i],points.gap[i],broken.gap[i],points.outside[i],broken.outside[i],s.thumbs[0].paint.outlineInk]);
+ }
+ assert.equal(receipt.depthError,null);assert.equal(receipt.depth.length,2);
+ for(const [i,row] of receipt.depth.entries()){
+   assert.equal(row.side,specs[i][0]);assert.deepEqual(row.samples.map(x=>x.offset),offsets);
+   assert.deepEqual(row.samples.map(x=>x.point),exactGroups[row.side]);
+   assert.deepEqual(row.samples.map(x=>x.rgba),exactGroups[row.side].map((_,j)=>[11+i,j,20,255]));
+ }
+});
+
+test('Tactical forced vertical second-thumb failure records exact source-over and bounded left/right rows; unavailable or unrelated diagnostic never replaces original throw',async()=>{
+ const {s,settings,pixels}=fixture({width:320,variant:'inverse',orientation:'vertical',focused:1,reduced:true,forced:true,fractional:true});
+ const points=tacticalSliderPoints(s),broken=structuredClone(pixels);broken.focus[0]=[5,0,72,255];
+ let original;try{verifyTacticalSliderPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+ assert.ok(original);assert.equal(typeof focusDiagnostic.rethrowTacticalFocusFailure,'function');
+ let calls=0,writes=0;const read=async()=>{calls++;throw Error('original Tactical focus decoder unavailable');},log=()=>{writes++;};
+ for(const error of [Error(original.message),new assert.AssertionError({message:original.message,actual:false,expected:true,operator:'==='}),
+   new assert.AssertionError({message:'other native focus failure',actual:false,expected:true,operator:'=='})]){
+   await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(error,s,broken,points,settings,read,log),e=>e===error);
+ }
+ assert.deepEqual([calls,writes],[0,0],'no unrelated diagnostic work');
+ const prefix='Tactical Slider focus failure original PNG ',logs=[];
+ await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,points,settings,read,logs.push.bind(logs)),e=>e===original);
+ assert.equal(calls,1);const receipt=JSON.parse(logs[0].slice(prefix.length));
+ assert.deepEqual(receipt.role,s.system.Highlight);assert.equal(receipt.focusedIndex,1);
+ assert.deepEqual(receipt.original.map(row=>row.side),['left','right']);
+ assert.deepEqual(receipt.original[0].composed,over(s.system.Highlight,white));
+ assert.equal(receipt.original[0].nearRole,false);assert.equal(receipt.original[0].qualified,false);assert.equal(receipt.original[1].qualified,true);
+ assert.equal(receipt.depth,null);assert.match(receipt.depthError,/Tactical focus decoder unavailable/);
+ const offsets=[-5,-4,-3,-2,-1,0,1,2,3,4,5],validReads=[];
+ const valid=async groups=>{validReads.push(structuredClone(groups));return Object.fromEntries(Object.entries(groups).map(([k,rows])=>[k,rows.map(()=>white)]));};
+ const validLogs=[];
+ await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,points,settings,valid,validLogs.push.bind(validLogs)),e=>e===original);
+ assert.deepEqual(validReads,[{left:offsets.map(n=>[points.focus[0][0]+n,points.focus[0][1]]),right:offsets.map(n=>[points.focus[1][0]-n,points.focus[1][1]])}]);
+ const validReceipt=JSON.parse(validLogs[0].slice(prefix.length));
+ assert.deepEqual(validReceipt.depth.map(row=>row.side),['left','right']);
+ await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,points,settings,read,()=>{throw Error('logger failed');}),e=>e===original);
+ assert.equal(calls,2);
+ const outside=structuredClone(points);outside.focus[0]=[0,points.focus[0][1]];const bounded=[];
+ await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,outside,settings,read,bounded.push.bind(bounded)),e=>e===original);
+ assert.equal(calls,2,'out of viewport depth never read');assert.match(JSON.parse(bounded[0].slice(prefix.length)).depthError,/outside original viewport/);
+ const malformed=async groups=>Object.fromEntries(Object.keys(groups).map(side=>[side,[[30,30,30,255]]]));
+ const incomplete=[];await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,points,settings,malformed,incomplete.push.bind(incomplete)),e=>e===original);
+ assert.match(JSON.parse(incomplete[0].slice(prefix.length)).depthError,/incomplete original Tactical Slider PNG/);
 });
