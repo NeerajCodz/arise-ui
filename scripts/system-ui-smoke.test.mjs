@@ -11,6 +11,7 @@ import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
 import './tests/compact-progress-browser.test.mjs';
 import './tests/matrix-switch-appearance.test.mjs';
+import './tests/glass-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
@@ -2386,6 +2387,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     await assertGalleryNeonSwitch({send, evaluate, poll, settle, setMedia, viewport});
     const { assertGalleryMatrixSwitch } = await import('./matrix-switch-browser.mjs');
     await assertGalleryMatrixSwitch({send, evaluate, poll, settle, setMedia, viewport});
+    await (await import('./glass-switch-browser.mjs')).assertGalleryGlassSwitch({send,evaluate,poll,settle,setMedia,viewport,visit,click});
 
     const { assertGalleryCollapsibleMotion } = await import('./collapsible-motion-browser.mjs');
     await assertGalleryCollapsibleMotion({ evaluate, click, poll, settle, setMedia, visit, families: VERSIONS });
