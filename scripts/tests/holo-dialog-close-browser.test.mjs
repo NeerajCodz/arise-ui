@@ -163,3 +163,91 @@ test('failed stale preflight leaves diagnostics unavailable without reading stal
  }),'native state');
  assert.deepEqual(calls,['before','click','open','stop']);assert.deepEqual(logs,[]);
 });
+
+test('Holo trusted native CDP activation emits exactly one text-bearing Enter or Space down and unchanged keyup; Escape remains unchanged',async()=>{
+ assert.equal(typeof close.dispatchHoloNativeKey,'function');
+ for(const [key,code,n,text] of [['Enter','Enter',13,'\r'],[' ','Space',32,' '],['Escape','Escape',27,null]]){
+   const calls=[];
+   await close.dispatchHoloNativeKey(async(method,args)=>calls.push([method,args]),key,code,n);
+   const common={key,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};
+   assert.deepEqual(calls,[
+     ['Input.dispatchKeyEvent',{type:'keyDown',...common,...(text===null?{}:{text,unmodifiedText:text})}],
+     ['Input.dispatchKeyEvent',{type:'keyUp',...common}],
+   ]);
+ }
+ const primary=new Error('native dispatch failed'),calls=[];
+ await assert.rejects(close.dispatchHoloNativeKey(async(method,args)=>{calls.push([method,args]);throw primary;},'Enter','Enter',13),error=>error===primary);
+ assert.equal(calls.length,1,'no retry or synthetic click on native dispatch failure');
+});
+test('Holo keyboard reopen trace preserves one actual key action, original open and primary error; successful native opening records the passive trigger trace',async()=>{
+ assert.equal(typeof close.observeHoloKeyboardOpen,'function');
+ const primary=new Error('Timed out: Holo first native modal'),stale=new Error('previous controller did not abort');
+ const calls=[],logs=[];
+ const step=(name,result,error)=>async()=>{calls.push(name);if(error)throw error;return result;};
+ const receipt={trigger:{before:{sameHeld:true},current:{sameHeld:true},events:[{type:'keypress',trusted:true}]},overlay:{open:1}};
+ const props={begin:step('before',{same:true}),key:step('key'),afterKey:step('after'),opened:step('open','native state'),
+   describe:step('describe',receipt),stop:step('stop'),log:value=>{calls.push('log');logs.push(value);}};
+ assert.equal(await close.observeHoloKeyboardOpen(props),'native state');
+ assert.deepEqual(calls,['before','key','after','open','describe','log','stop']);
+ assert.equal(logs.length,1);assert.match(logs[0],/Holo keyboard-open diagnostic/);assert(logs[0].includes(JSON.stringify(receipt)));
+ calls.length=0;logs.length=0;
+ await assert.rejects(close.observeHoloKeyboardOpen({...props,opened:step('open',null,primary),describe:step('describe',receipt)}),error=>error===primary);
+ assert.deepEqual(calls,['before','key','after','open','describe','log','stop']);assert.match(logs[0],/Timed out: Holo first native modal/);
+ calls.length=0;logs.length=0;
+ await assert.rejects(close.observeHoloKeyboardOpen({...props,begin:step('before',null,stale),afterKey:step('stale-after'),
+   opened:step('open',null,primary),describe:step('stale-describe'),stop:step('stop',null,stale)}),error=>error===primary);
+ assert.deepEqual(calls,['before','key','open','log','stop']);assert.match(logs[0],/"diagnosticAvailable":false/);
+ assert.doesNotMatch(logs[0],/stale-describe/);
+ calls.length=0;logs.length=0;
+ const keyFailure=new Error('native dispatch failed');
+ await assert.rejects(close.observeHoloKeyboardOpen({...props,key:step('key',null,keyFailure),describe:step('describe',null,stale),
+   stop:step('stop',null,stale),log:async()=>{calls.push('log');throw Error('logger failed');}}),error=>error===keyFailure);
+ assert.deepEqual(calls,['before','key','describe','log','stop']);
+ calls.length=0;
+ assert.equal(await close.observeHoloKeyboardOpen({...props,describe:step('describe',null,stale),stop:step('stop',null,stale),
+   log:async()=>{calls.push('log');throw Error('logger failed');}}),'native state');
+ assert.deepEqual(calls,['before','key','after','open','describe','log','stop']);
+});
+test('Holo keyboard receipt only recognizes a trusted original native Enter/keypress/click trigger and actual linked open dialog, not stale, scripted or unrelated activation',()=>{
+ assert.equal(typeof close.holoKeyboardActivationTraced,'function');
+ const before={sameHeld:true,heldConnected:true,active:true,held:{tag:'BUTTON',nativeType:'button',expanded:'false',state:'closed',controlsId:'dialog-id'}};
+ const current={sameHeld:true,heldConnected:true,held:{tag:'BUTTON',nativeType:'button',expanded:'true',state:'open',controlsId:'dialog-id'},
+   controlledConnected:true,controlled:{id:'dialog-id',role:'dialog'}};
+ const held={trusted:true,heldSame:true,targetWithinHeld:true,pathIncludesHeld:true,targetIsHeld:true,targetWithinControlledModal:false};
+ const events=[
+   {...held,type:'keydown',key:'Enter',code:'Enter',repeat:false,charCode:0},
+   {...held,type:'keypress',key:'Enter',code:'Enter',repeat:false,charCode:13},
+   {...held,type:'click',key:null,code:null,detail:0,charCode:null},
+   {...held,type:'keyup',key:'Enter',code:'Enter',repeat:false,charCode:0,targetWithinHeld:false,pathIncludesHeld:false,targetIsHeld:false,targetWithinControlledModal:true},
+ ];
+ const receipt={trigger:{before,current,events,dropped:0}};
+ assert.equal(close.holoKeyboardActivationTraced(receipt),true);
+ assert.equal(close.holoKeyboardActivationTraced({...receipt,trigger:{...receipt.trigger,events:[...events.slice(0,3),{...events[3],targetWithinHeld:true,pathIncludesHeld:true,targetIsHeld:true,targetWithinControlledModal:false}]}}),true);
+ for(const mutate of [
+   x=>x.trigger.before.active=false,x=>x.trigger.before.held.nativeType='submit',x=>x.trigger.before.held.expanded='true',
+   x=>x.trigger.current.sameHeld=false,x=>x.trigger.current.held.controlsId='different',x=>x.trigger.current.controlledConnected=false,
+   x=>x.trigger.current.controlled.role='alertdialog',x=>x.trigger.events[0].trusted=false,x=>x.trigger.events[1].key=' ',
+   x=>x.trigger.events[1].targetIsHeld=false,x=>x.trigger.events[2].detail=1,x=>x.trigger.events[2].trusted=false,
+   x=>x.trigger.events[3].targetWithinControlledModal=false,x=>x.trigger.events.pop(),x=>x.trigger.events.push(events[0]),x=>x.trigger.dropped=1,
+ ]){const bad=structuredClone(receipt);mutate(bad);assert.equal(close.holoKeyboardActivationTraced(bad),false);}
+ assert.equal(close.holoKeyboardActivationTraced(null),false);
+});
+
+test('independent Holo native CR proof rejects wrong or reordered trusted activation despite linked current state',()=>{
+ const before={sameHeld:true,heldConnected:true,active:true,held:{tag:'BUTTON',nativeType:'button',expanded:'false',state:'closed',controlsId:'dialog-id'}};
+ const current={sameHeld:true,heldConnected:true,held:{tag:'BUTTON',nativeType:'button',expanded:'true',state:'open',controlsId:'dialog-id'},controlledConnected:true,controlled:{id:'dialog-id',role:'dialog'}};
+ const held={trusted:true,heldSame:true,targetWithinHeld:true,pathIncludesHeld:true,targetIsHeld:true,targetWithinControlledModal:false};
+ const events=[
+   {...held,type:'keydown',key:'Enter',code:'Enter',repeat:false,charCode:0},
+   {...held,type:'keypress',key:'Enter',code:'Enter',repeat:false,charCode:13},
+   {...held,type:'click',key:null,code:null,detail:0,charCode:null},
+   {...held,type:'keyup',key:'Enter',code:'Enter',repeat:false,charCode:0,targetWithinHeld:false,pathIncludesHeld:false,targetIsHeld:false,targetWithinControlledModal:true},
+ ];
+ const receipt={trigger:{before,current,events,dropped:0}};
+ assert.equal(close.holoKeyboardActivationTraced(receipt),true);
+ const badChar=structuredClone(receipt);badChar.trigger.events[1].charCode=32;
+ const badOrder=structuredClone(receipt);badOrder.trigger.events=[...events.slice(0,2),events[3],events[2]];
+ const badEarlyUp=structuredClone(receipt);badEarlyUp.trigger.events=[events[0],events[3],events[1],events[2]];
+ const got=[badChar,badOrder,badEarlyUp].map(x=>close.holoKeyboardActivationTraced(x));
+ assert.deepEqual(got,[false,false,false],'wrong CR and wrong chronological Enter trace cannot prove trusted activation');
+});

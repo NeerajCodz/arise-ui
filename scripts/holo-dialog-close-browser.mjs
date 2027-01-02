@@ -38,9 +38,10 @@ function closedHoloCloseIdentity(trigger,phase){
    modal:!entry.modal.isConnected,close:!entry.close.isConnected,backdrop:!entry.backdrop.isConnected,
    previousDisconnected:phase==='keyboard'?[held.pointer.modal,held.pointer.close,held.pointer.backdrop].every(el=>!el.isConnected):null};
 }
-// Passive bounded observation only. Keep the original native pointer-open
-// action and timeout; serialize this receipt only if that action fails.
-function beginHoloPointerDiagnostic(trigger){
+// Passive bounded observation only. Pointer diagnostics remain failure-only;
+// the keyboard reopening also records its actual held native activation.
+function beginHoloPointerDiagnostic(trigger,input='pointer'){
+ if(!['pointer','keyboard'].includes(input))throw Error('invalid native Holo diagnostic input');
  if(window.__ariseHoloPointerDiagnostic!==undefined)throw Error('previous Holo pointer diagnostic was not disposed before rearming');
  const held=window.__ariseHoloCloseIdentity?.trigger;
  if(!held)throw Error('missing held original Holo trigger for diagnostic');
@@ -78,12 +79,17 @@ function beginHoloPointerDiagnostic(trigger){
  const capture=event=>{
    if(events.length>=12){dropped++;return;}
    const target=event.target,at=hit(event.clientX,event.clientY);
+   const keyboard=input==='keyboard'?(()=>{
+     const id=held.getAttribute('aria-controls'),controlled=id?document.getElementById(id):null;
+     return {key:event.key??null,code:event.code??null,charCode:event.charCode??null,repeat:event.repeat??null,
+       targetIsHeld:target===held,targetWithinControlledModal:!!controlled?.isConnected&&controlled.getAttribute('role')==='dialog'&&target instanceof Node&&controlled.contains(target)};
+   })():{};
    events.push({event,info:{type:event.type,trusted:event.isTrusted,
      coords:[event.clientX,event.clientY],button:event.button,detail:event.detail,
      target:describe(target),targetWithinHeld:target instanceof Node&&held.contains(target),
      pathIncludesHeld:event.composedPath().includes(held),hit:describe(at),hitWithinHeld:!!at&&held.contains(at),
      heldSame:held===document.querySelector(trigger),heldBox:box(held),
-     captureDefaultPrevented:event.defaultPrevented,bubbleDefaultPrevented:null}});
+     captureDefaultPrevented:event.defaultPrevented,bubbleDefaultPrevented:null,...keyboard}});
  };
  const bubble=event=>{const row=events.find(item=>item.event===event);if(row)row.info.bubbleDefaultPrevented=event.defaultPrevented;};
  const receipt={before:null,after:null,mark:()=>{receipt.after=snapshot();return receipt.after;},
@@ -91,7 +97,7 @@ function beginHoloPointerDiagnostic(trigger){
    stop:()=>{controller.abort();return controller.signal.aborted;}};
  window.__ariseHoloPointerDiagnostic=receipt;
  receipt.before=snapshot();
- for(const type of ['pointerdown','mousedown','pointerup','mouseup','click']){
+ for(const type of input==='keyboard'?['keydown','keypress','keyup','click']:['pointerdown','mousedown','pointerup','mouseup','click']){
    document.addEventListener(type,capture,{capture:true,passive:true,signal:controller.signal});
    document.addEventListener(type,bubble,{passive:true,signal:controller.signal});
  }
@@ -194,6 +200,63 @@ export async function observeHoloPointerOpen({begin,click,afterClick,opened,desc
  }
 }
 
+export async function dispatchHoloNativeKey(send,key,code,n){
+ const args={key,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};
+ const text=key==='Enter'?'\r':key===' '?' ':null;
+ await send('Input.dispatchKeyEvent',{type:'keyDown',...args,...(text===null?{}:{text,unmodifiedText:text})});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',...args});
+}
+
+export function holoKeyboardActivationTraced(receipt){
+ const r=receipt?.trigger,before=r?.before,current=r?.current,events=r?.events;
+ if(!before?.sameHeld||!before.heldConnected||!before.active||before.held?.tag!=='BUTTON'||
+   before.held.nativeType!=='button'||before.held.expanded!=='false'||before.held.state!=='closed'||!before.held.controlsId||
+   !current?.sameHeld||!current.heldConnected||current.held?.tag!=='BUTTON'||current.held.nativeType!=='button'||
+   current.held.expanded!=='true'||current.held.state!=='open'||current.held.controlsId!==before.held.controlsId||
+   !current.controlledConnected||current.controlled?.id!==before.held.controlsId||current.controlled.role!=='dialog'||
+   r.dropped!==0||!Array.isArray(events)||events.length!==4)return false;
+ const types=['keydown','keypress','click','keyup'];
+ if(!events.every((event,i)=>event?.type===types[i]&&event.trusted===true&&event.heldSame===true))return false;
+ const [down,press,click,up]=events;
+ const held=event=>event.targetIsHeld===true&&event.targetWithinHeld===true&&event.pathIncludesHeld===true;
+ const enter=event=>event.key==='Enter'&&event.code==='Enter'&&event.repeat===false;
+ // The actual native Chromium Enter activation is character-bearing and
+ // chronological, not merely four trusted events somewhere in the trace.
+ return held(down)&&enter(down)&&held(press)&&enter(press)&&press.charCode===13&&held(click)&&click.detail===0&&
+   enter(up)&&(held(up)||up.targetWithinControlledModal===true);
+}
+
+// The dispatch and opened() remain the one original native keyboard action
+// and strict original poll. Trace availability or logging cannot mask that
+// outcome; the raw successful receipt supplies independent native evidence.
+export async function observeHoloKeyboardOpen({begin,key,afterKey,opened,describe,stop,log=value=>console.error(value)}){
+ const diagnosticErrors=[];
+ const message=error=>{try{return String(error);}catch{return '[unprintable diagnostic error]';}};
+ const attempt=async(label,action)=>{
+   try{return await action();}catch(error){diagnosticErrors.push({label,error:message(error)});return null;}
+ };
+ let diagnosticAvailable=false;
+ const before=await attempt('before',async()=>{const value=await begin();diagnosticAvailable=true;return value;});
+ let after=null;
+ const emit=async(primary,failed)=>{
+   const receipt=diagnosticAvailable?await attempt(failed?'failure':'success',describe):null;
+   try{await log('Holo keyboard-open diagnostic '+JSON.stringify({primary:failed?message(primary):null,
+     diagnosticAvailable,before,after,receipt,trustedActivation:holoKeyboardActivationTraced(receipt),diagnosticErrors}));}catch{}
+ };
+ try{
+   await key();
+   if(diagnosticAvailable)after=await attempt('afterKey',afterKey);
+   const state=await opened();
+   await emit(null,false);
+   return state;
+ }catch(primary){
+   await emit(primary,true);
+   throw primary;
+ }finally{
+   await attempt('stop',stop);
+ }
+}
+
 function positions(s){
  const [l,t,r,b]=s.box,[ml,mt,mr,mb]=s.modal;
  const xx=Math.floor((l+r)/2),yy=Math.floor((t+b)/2);
@@ -254,7 +317,7 @@ export async function assertGalleryHoloDialogClose({send,evaluate,click,poll,set
  const read=phase=>call(snapshot,trigger,selector,field,phase);
  const config={role:'dialog',title:'Dialog Title',description:'This is a dialog description with some sample text.'};
  const capture=async()=>{const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert(data);return data;};
- const key=async(key,code,n)=>{const args={key,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};await send('Input.dispatchKeyEvent',{type:'keyDown',...args});await send('Input.dispatchKeyEvent',{type:'keyUp',...args});};
+ const key=(key,code,n)=>dispatchHoloNativeKey(send,key,code,n);
  const shut=async phase=>{
    await poll('Holo Close native dismissal and trigger focus return',async()=>{assertOverlayClosed(await overlay());return true;});
    assertHoloCloseClosedIdentity(await call(closedHoloCloseIdentity,trigger,phase),phase);
@@ -313,7 +376,22 @@ export async function assertGalleryHoloDialogClose({send,evaluate,click,poll,set
        await key('Escape','Escape',27);await shut('pointer');
        // Actual returned trigger is already the active element. Trusted
        // Enter opens a distinct real Radix modal and must auto-focus its Close.
-       await key('Enter','Enter',13);const focused=await opened(width,'keyboard',expected);
+       const focused=await observeHoloKeyboardOpen({
+         begin:async()=>{
+           assert.equal(await call(stopHoloPointerDiagnostic),true,'previous Holo passive diagnostic cleanup before keyboard rearming');
+           return {trigger:await call(beginHoloPointerDiagnostic,trigger,'keyboard'),overlay:await overlay()};
+         },
+         key:()=>key('Enter','Enter',13),
+         afterKey:async()=>({trigger:await call(markHoloPointerAfterClick),overlay:await overlay()}),
+         opened:()=>opened(width,'keyboard',expected),
+         describe:async()=>{
+           const receipt={};
+           try{receipt.trigger=await call(readHoloPointerDiagnostic);}catch(error){receipt.triggerError=String(error);}
+           try{receipt.overlay=await overlay();}catch(error){receipt.overlayError=String(error);}
+           return receipt;
+         },
+         stop:()=>call(stopHoloPointerDiagnostic),
+       });
        await tab();await settle();const trapped=await read('keyboard');
        assertHoloCloseCaptureState(focused,trapped,width,'keyboard',expected);
        assert.deepEqual(trapped.box,peer.box);assert.deepEqual(trapped.modal,peer.modal);
