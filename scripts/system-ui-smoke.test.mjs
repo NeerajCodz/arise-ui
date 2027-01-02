@@ -17,6 +17,7 @@ import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
 import './tests/ghost-checkbox-browser.test.mjs';
+import './tests/ghost-tabs-motion-browser.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -2421,6 +2422,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
 
     await (await import('./relay-channels-browser.mjs')).assertRelayChannelsBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Relay Channels, trusted manual focus and selection, linked tabs and panels, measured indicator at 1440/320 and forced/reduced');
+    await (await import('./ghost-tabs-motion-browser.mjs')).assertGalleryGhostTabsMotion({send,evaluate,poll,settle,viewport,setMedia,click,tab});
 
     await (await import('./archive-index-browser.mjs')).assertArchiveIndexBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab,families:VERSIONS});
     console.log('PASS: actual Vercel Archive Index, native button pagination, trusted page and endpoint presses, wrapped range, focus and current marker at 1440/320 and forced/reduced');
