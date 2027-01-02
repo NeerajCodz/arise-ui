@@ -19,11 +19,9 @@ const restingInk = 'text-[color:color-mix(in_srgb,var(--cb-trace-lit)_70%,var(--
 
 const AccordionItem = React.forwardRef<React.ComponentRef<typeof AccordionPrimitive.Item>, AccordionItemBaseProps>(
   ({ className, ...props }, ref) => {
-    if (props.asChild || props.dangerouslySetInnerHTML != null) {
-      return <AccordionItemBase ref={ref} className={className} {...props} />;
-    }
-    // Direct caller-painted leaves keep their previous composition.
-    if (className || props.style) {
+    // Valid direct Slot/raw and caller-painted Items keep their previous
+    // composition. The public handler still bypasses these owned leaves.
+    if (props.asChild || props.dangerouslySetInnerHTML != null || className || props.style) {
       return <AccordionItemBase ref={ref} className={cn('border-b border-[var(--cb-trace)]', className)} {...props} />;
     }
     return <AccordionItemBase ref={ref} data-circuit-accordion-item="" className={traceSeam} {...props} />;

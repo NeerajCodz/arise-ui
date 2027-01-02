@@ -136,3 +136,24 @@ test('direct Circuit ordinary hosts and direct caller-owned native Slot preserve
   assert.match(part(raw,'slot-item'),/^<article /);assert.match(part(raw,'slot-region'),/^<section /);
   link(part(raw,'slot-trigger'),part(raw,'slot-region'));assert.doesNotMatch(raw,/data-circuit-accordion-(?:item|indicator)=/);
 });
+
+test('isolated valid direct Circuit Item Slot and raw hosts retain the original authored dim seam',()=>{
+  const original=['border-b','border-[var(--cb-trace)]'];
+  for(const owned of ['', 'caller-item']){
+    const html=renderToStaticMarkup(<Circuit.Accordion type="single" defaultValue="slot">
+      <Circuit.AccordionItem value="slot" asChild className={owned||undefined}>
+        <article data-pcb-probe="slot-item">Native caller Slot</article>
+      </Circuit.AccordionItem>
+    </Circuit.Accordion>);
+    const tag=part(html,'slot-item');assert.match(tag,/^<article /);
+    assert.deepEqual(classes(tag),owned?[...original,owned]:original,'original valid direct Slot item seam');
+    assert.match(html,/>Native caller Slot<\/article>/);
+    assert.doesNotMatch(tag,/data-circuit-accordion-item=/);
+  }
+  const raw=renderToStaticMarkup(<Circuit.Accordion type="single" defaultValue="raw">
+    <Circuit.AccordionItem value="raw" data-pcb-probe="raw-item" className="caller-item" dangerouslySetInnerHTML={{__html:'<i>Raw item</i>'}} />
+  </Circuit.Accordion>);
+  const tag=part(raw,'raw-item');assert.match(tag,/^<div /);
+  assert.deepEqual(classes(tag),[...original,'caller-item'],'original valid direct raw item seam');
+  assert.match(raw,/<i>Raw item<\/i>/);assert.doesNotMatch(tag,/data-circuit-accordion-item=/);
+});
