@@ -16,6 +16,7 @@ import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
 import './tests/ghost-checkbox-browser.test.mjs';
+import './tests/holo-dialog-close-browser.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -2374,6 +2375,9 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     await overlayCase('angular-corner',{role:'dialog',title:'Sheet Title',description:'Sheet description and content goes here.',shape:'angular'},'Close');
     await setMedia(false,false);
     console.log('PASS: real gallery dialogs, alerts, drawer and sheet portals, single backdrops, close actions and returned focus');
+
+    await (await import('./holo-dialog-close-browser.mjs')).assertGalleryHoloDialogClose({send,evaluate,click,poll,settle,tab,setMedia,viewport,visit});
+    console.log('PASS: actual Holo Frame Dialog native keyboard and pointer Close, focus return and normal/forced original PNG outline pixels at 1440/320');
 
     await (await import('./context-menu-submenu-browser.mjs')).assertGalleryContextSubmenu({ send, evaluate, poll, settle, viewport, setMedia, visit });
     console.log('PASS: actual Angular Context Menu submenu native keys, portals, continuous cut perimeter and forced/reduced paint at 1440/320');
