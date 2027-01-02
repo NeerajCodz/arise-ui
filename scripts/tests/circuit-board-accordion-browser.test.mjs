@@ -147,3 +147,154 @@ test('PCB corrected seam still rejects absent, displaced, doubled, wrong-role, b
     p=>{p.before.edge=p.after.edge=[80,80,80,255];p.peer=[65,65,65,255];p.pixels=[p.peer,p.before.edge,p.peer,p.peer,p.peer];}
   ]){const p=ordinary();mutate(p);assert.throws(()=>assertCircuitStrip(p),{code:'ERR_ASSERTION'});}
 });
+
+
+// Synthetic application of the actual forced quiet-channel mismatch recorded by
+// ordinary PR119 run 53245119931. Geometry and index are fixtures; the next
+// mounted failure-only receipt is needed to identify the real backing.
+function forcedQuietFault(index=0){
+  const p=proof('seam'),peer=[239,252,254,255],different=[240,253,254,255];
+  Object.assign(p.before,{width:320,height:900,forced:true,reduced:false,effects:true,rootType:'outline',
+    box:[28,420.59375,277,477.59375],buttonBox:[28,420.59375,277,476.59375],iconBox:[261,440,277,456],
+    refs:['DIV','BUTTON','DIV'],ids:['trigger','panel','panel','trigger'],
+    state:['closed','closed','false','closed',true,false,true]});
+  p.after=structuredClone(p.before);p.peer=peer;p.pixels=[peer,black,peer,peer,peer].map(x=>[...x]);p.pixels[index]=different;
+  p.label='bottom seam @320';
+  const coords={label:'bottom seam',kind:'seam',peer:[90,481],points:[[90,476],[90,477],[90,478],[90,479],[90,480]]};
+  const points=Array.from({length:13},(_,i)=>[90,469+i]);
+  const depth=points.map(point=>point[1]===coords.peer[1]?peer:point[1]>=476&&point[1]<=480?p.pixels[point[1]-476]:peer).map(x=>[...x]);
+  const native={same:true,focused:true,active:true,viewport:[320,900,1],media:[true,false],box:p.before.box,buttonBox:p.before.buttonBox,
+    iconBox:p.before.iconBox,refs:p.before.refs,ids:p.before.ids,state:p.before.state};
+  const paint=Array(16).fill('unknown');
+  const measured={native,rows:[{role:'item',tag:'DIV',box:p.before.box,paint},{role:'button',tag:'BUTTON',box:p.before.buttonBox,paint}],
+    ancestors:[{role:'group',tag:'DIV',box:[28,420,277,680],paint},{role:'tile',tag:'DIV',box:[12,400,293,700],paint}],
+    backdrop:{role:'backdrop',tag:'SPAN',box:[12,400,293,700],paint,before:paint,after:paint},
+    hits:[coords.peer,...coords.points].map(point=>({point,center:point.map(n=>n+.5),at:['tile:DIV'],centerStack:['tile:DIV']}))};
+  let error;try{assertCircuitStrip(p);}catch(cause){error=cause;}
+  assert.ok(error instanceof assert.AssertionError);assert.equal(error.message.split('\n')[0],'bottom seam @320 forced quiet backing');
+  assert.deepEqual(error.actual,different);assert.deepEqual(error.expected,peer);
+  return {p,coords,points,depth,error,measured:structuredClone(measured),index};
+}
+test('PCB forced quiet failure records the original PNG mismatch index and exact passive native backing, without accepting',async()=>{
+  for(const index of [0,3]){
+    const f=forcedQuietFault(index),reads=[],backings=[],logs=[];
+    await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.p,f.coords,{
+      readDepth:async requested=>{reads.push(requested);return f.depth;},
+      readBacking:async requested=>{backings.push(requested);return f.measured;},
+      reportFailure:line=>logs.push(line)
+    }),cause=>cause===f.error);
+    assert.deepEqual(reads,[f.points]);assert.deepEqual(backings,[f.coords]);assert.equal(logs.length,1);
+    const prefix='Circuit Accordion original forced quiet backing failure witness: ';
+    assert.ok(logs[0].startsWith(prefix));const r=JSON.parse(logs[0].slice(prefix.length));
+    assert.deepEqual(r.before,f.p.before);assert.deepEqual(r.after,f.p.after);
+    assert.deepEqual(r.mismatch,{index,point:f.coords.points[index],actual:f.error.actual,expected:f.error.expected,operator:'deepStrictEqual'});
+    assert.deepEqual(r.peer,{point:f.coords.peer,pixel:f.p.peer});
+    assert.deepEqual(r.strip,f.coords.points.map((point,i)=>({point,pixel:f.p.pixels[i]})));
+    assert.deepEqual(r.depth,f.points.map((point,i)=>({point,pixel:f.depth[i]})));
+    assert.deepEqual(r.backing,f.measured);
+    assert.throws(()=>assertCircuitStrip(f.p),cause=>cause.message===f.error.message,'original strict equality remains authoritative');
+  }
+});
+test('PCB forced quiet diagnostic rejects fabricated state, error, coordinates, pixels and passive backing without displacing original error',async()=>{
+  for(const mutate of [
+    f=>{f.error=new Error(f.error.message);},
+    f=>{f.error.actual=[239,253,254,255];},
+    f=>{f.error.expected=[240,252,254,255];},
+    f=>{f.error.operator='deepEqual';},
+    f=>{f.p.before.width=f.p.after.width=1440;},
+    f=>{f.p.before.forced=f.p.after.forced=false;},
+    f=>{f.p.before.reduced=f.p.after.reduced=true;},
+    f=>{f.p.before.effects=f.p.after.effects=false;},
+    f=>{f.p.before.rootType=f.p.after.rootType='default';},
+    f=>{f.p.after.box[0]++;},
+    f=>{f.p.pixels[1]=white;},
+    f=>{f.coords.peer[1]--;},
+    f=>{f.coords.points[0][0]++;},
+    f=>{f.depth[0][3]=128;},
+    f=>{f.depth[12]=white;},
+    f=>{f.depth[7]=white;},
+    f=>{f.depth.pop();},
+    f=>{f.measured.native.same=false;},
+    f=>{f.measured.native.box[0]++;},
+    f=>{f.measured.rows[0].role='button';},
+    f=>{f.measured.ancestors.pop();},
+    f=>{f.measured.backdrop.tag='DIV';},
+    f=>{f.measured.hits[0].center[1]++;},
+    f=>{f.measured.hits[0].at=[];}
+  ]){
+    const f=forcedQuietFault(),logs=[];mutate(f);
+    // The captured AssertionError is always rethrown by identity, even when
+    // an adverse receipt spoils the diagnostic preconditions or the read.
+    await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.p,f.coords,{
+      readDepth:async()=>f.depth,readBacking:async()=>f.measured,reportFailure:line=>logs.push(line)
+    }),cause=>cause===f.error);assert.deepEqual(logs,[]);
+  }
+  for(const [readDepth,readBacking,reportFailure]of [
+    [async()=>{throw Error('PNG decode');},async()=>null,()=>{}],
+    [async f=>f,async()=>{throw Error('passive DOM');},()=>{}],
+    [async f=>f,async f=>f,()=>{throw Error('logger');}]
+  ]){
+    const f=forcedQuietFault();
+    await assert.rejects(()=>diagnostic.rethrowCircuitSeamContrastFailure(f.error,f.p,f.coords,{
+      readDepth:()=>readDepth(f.depth),readBacking:()=>readBacking(f.measured),reportFailure
+    }),cause=>cause===f.error);
+  }
+});
+
+
+import { runInNewContext } from 'node:vm';
+test('PCB forced passive backing reader uses only the held native row, known backdrop, bounded ancestors and predetermined hit cells',()=>{
+  const f=forcedQuietFault(),calls=[];
+  function element(role,tag,box,parent=null){
+    return {role,tagName:tag,parentElement:parent,dataset:{},
+      getBoundingClientRect(){calls.push(['box',role]);return {left:box[0],top:box[1],right:box[2],bottom:box[3]};}};
+  }
+  const tile=element('tile','DIV',[12,400,293,700]);
+  const container=element('container','DIV',[12,420,293,700],tile);
+  const backdrop=element('backdrop','SPAN',[12,420,293,700],container);
+  const preview=element('preview','DIV',[28,420,277,680],container);
+  const group=element('group','DIV',[28,420,277,680],preview);
+  const item=element('item','DIV',f.p.before.box,group);
+  const heading=element('heading','H3',f.p.before.buttonBox,item);
+  const button=element('button','BUTTON',f.p.before.buttonBox,heading);
+  const icon=element('icon','svg',f.p.before.iconBox,button);
+  const panel=element('panel','DIV',[0,0,0,0],item);
+  item.dataset={state:'closed',circuitAccordionRef:'DIV'};
+  button.dataset={state:'closed',circuitAccordionRef:'BUTTON'};
+  panel.dataset={state:'closed',circuitAccordionRef:'DIV'};
+  button.id='trigger';panel.id='panel';panel.hidden=true;
+  button.matches=selector=>{assert.equal(selector,':focus-visible');return true;};
+  button.getAttribute=name=>({'aria-controls':'panel','aria-expanded':'false'})[name];
+  panel.getAttribute=name=>({'aria-labelledby':'trigger'})[name];
+  panel.getClientRects=()=>[];
+  item.contains=el=>el===panel;
+  group.closest=selector=>{assert.equal(selector,'[data-showcase-family="circuit-board"]');calls.push(['tile']);return tile;};
+  tile.querySelectorAll=selector=>{assert.equal(selector,':scope > div > .arise-docs-version-backdrop');calls.push(['backdrop']);return [backdrop];};
+  const row={item,heading,button,icon,panel},dom={group,rows:[row]},trace={group,rows:[row]};
+  const ctx={dom,coords:f.coords,window:{__ariseCircuitAccordion:trace},innerWidth:320,innerHeight:900,devicePixelRatio:1,
+    matchMedia:query=>({matches:query==='(forced-colors: active)'}),
+    document:{activeElement:button,hasFocus:()=>true,elementsFromPoint:(x,y)=>{calls.push(['hit',x,y]);return [button,item,group,container,tile];}},
+    getComputedStyle:(el,pseudo)=>{calls.push(['style',el.role,pseudo||null]);return new Proxy({}, {get:(_,key)=>String(key)});}};
+  const read=()=>JSON.parse(JSON.stringify(runInNewContext('('+diagnostic.readCircuitForcedSeamBacking.toString()+')(dom,coords)',ctx)));
+  assert.equal(typeof diagnostic.readCircuitForcedSeamBacking,'function');
+  const result=read();
+  assert.deepEqual(result.native,f.measured.native);
+  assert.deepEqual(result.ancestors.map(el=>el.role),['group','ancestor-1','ancestor-2','tile']);
+  assert.deepEqual(result.rows.map(el=>el.role),['item','button']);
+  assert.equal(result.backdrop.tag,'SPAN');assert.equal(result.backdrop.paint.length,16);
+  assert.deepEqual(calls.filter(c=>c[0]==='style'),[
+    ['style','item',null],['style','button',null],['style','group',null],['style','preview',null],['style','container',null],['style','tile',null],
+    ['style','backdrop',null],['style','backdrop','::before'],['style','backdrop','::after']
+  ]);
+  assert.deepEqual(calls.filter(c=>c[0]==='hit'),[f.coords.peer,...f.coords.points].flatMap(point=>[
+    ['hit',...point],['hit',...point.map(n=>n+.5)]]));
+  assert.ok(result.hits.every(r=>r.at.includes('button:BUTTON')&&r.at.includes('ancestor-2:DIV')&&!r.at.some(x=>x.includes('backdrop'))));
+  for(const alter of [
+    ()=>{ctx.window.__ariseCircuitAccordion={group,rows:[{...row,button:{}}]};return ()=>{ctx.window.__ariseCircuitAccordion=trace;};},
+    ()=>{const old=tile.querySelectorAll;tile.querySelectorAll=()=>[];return ()=>{tile.querySelectorAll=old;};},
+    ()=>{const old=backdrop.parentElement;backdrop.parentElement=element('wrong','DIV',[0,0,1,1]);return ()=>{backdrop.parentElement=old;};}
+  ]){
+    calls.length=0;const restore=alter();assert.equal(read(),null);restore();
+    assert.ok(!calls.some(c=>c[0]==='style'||c[0]==='hit'),'stale or missing known native backing never sampled');
+  }
+});

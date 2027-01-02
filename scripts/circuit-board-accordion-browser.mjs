@@ -94,13 +94,100 @@ export function assertCircuitStrip({before,after,kind,peer,pixels,label}){
   for(const ratio of ratios)assert.ok(ratio>=3,label+' real physical contrast '+ratio);
   return Math.min(...ratios);
 }
+// Read only the held Circuit row, its ancestors to the known gallery
+// tile, and that tile's one authored backdrop. A pointer-events:none
+// backdrop may not appear in hit stacks, so identify it independently.
+export function readCircuitForcedSeamBacking(dom,coords){
+  const trace=window.__ariseCircuitAccordion,row=dom?.rows[0];
+  if(!row||trace?.group!==dom.group||!dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===trace.rows[i]?.[k])))return null;
+  const tile=dom.group.closest('[data-showcase-family="circuit-board"]');
+  const backdrops=tile?.querySelectorAll(':scope > div > .arise-docs-version-backdrop');
+  if(backdrops?.length!==1)return null;
+  const backdrop=backdrops[0];
+  const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+  const fields=['backgroundColor','backgroundImage','backgroundSize','backgroundPosition','forcedColorAdjust','opacity','filter','mixBlendMode',
+    'clipPath','boxShadow','borderBottomColor','transform','pointerEvents','display','position','content'];
+  const paint=(el,pseudo)=>{const css=getComputedStyle(el,pseudo);return fields.map(key=>css[key]);};
+  const describe=(role,el)=>({role,tag:el.tagName,box:box(el),paint:paint(el)});
+  const chain=[];
+  for(let el=dom.group;el&&chain.length<12;el=el.parentElement){chain.push(el);if(el===tile)break;}
+  if(chain.at(-1)!==tile||!chain.includes(backdrop.parentElement))return null;
+  const {item,button,panel,icon}=row;
+  const nodes=new Map([[item,'item'],[button,'button'],[backdrop,'backdrop'],...chain.map((el,i)=>[el,el===dom.group?'group':el===tile?'tile':'ancestor-'+i])]);
+  const stack=point=>document.elementsFromPoint(...point).map(el=>(nodes.get(el)||'other')+':'+el.tagName);
+  return {
+    native:{same:true,focused:document.hasFocus(),active:document.activeElement===button&&button.matches(':focus-visible'),
+      viewport:[innerWidth,innerHeight,devicePixelRatio],media:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches],
+      box:box(item),buttonBox:box(button),iconBox:box(icon),refs:[item,button,panel].map(el=>el.dataset.circuitAccordionRef??null),
+      ids:[button.id,button.getAttribute('aria-controls'),panel.id,panel.getAttribute('aria-labelledby')],
+      state:[item.dataset.state,button.dataset.state,button.getAttribute('aria-expanded'),panel.dataset.state,panel.hidden,panel.getClientRects().length>0,item.contains(panel)]},
+    rows:[describe('item',item),describe('button',button)],ancestors:chain.map(el=>describe(nodes.get(el),el)),
+    backdrop:{...describe('backdrop',backdrop),before:paint(backdrop,'::before'),after:paint(backdrop,'::after')},
+    hits:[coords.peer,...coords.points].map(point=>{const center=point.map(n=>n+.5);return {point,center,at:stack(point),centerStack:stack(center)};})
+  };
+}
+
+// The exact forced equality remains authoritative: this receipt may describe
+// a failed non-seam cell, but cannot accept it or substitute another peer.
+async function reportCircuitForcedQuietFailure(error,input,coords,{readDepth,readBacking,reportFailure}){
+  const {before,after,kind,peer,pixels,label}=input;
+  if(!(error instanceof assert.AssertionError)||kind!=='seam'||label!=='bottom seam @320'||
+     typeof error.message!=='string'||error.message.split('\n')[0]!==label+' forced quiet backing'||error.operator!=='deepStrictEqual'||
+     before?.width!==320||before.forced!==true||before.reduced!==false||before.effects!==true||before.rootType!=='outline')return;
+  try{
+    assert.deepEqual(after,before);
+    assert.deepEqual(before.state,['closed','closed','false','closed',true,false,true]);
+    assert.throws(()=>assertCircuitStrip(input),candidate=>candidate instanceof assert.AssertionError&&candidate.message===error.message&&
+      candidate.operator===error.operator&&assert.deepEqual(candidate.actual,error.actual)===undefined&&assert.deepEqual(candidate.expected,error.expected)===undefined);
+    const original=circuitSeamStrips(before.box).find(q=>q.peer[0]===coords.peer[0]);
+    assert.deepEqual(coords,original);
+    const index=pixels.findIndex((pixel,i)=>i!==1&&pixel.some((n,j)=>n!==peer[j]));
+    assert.ok(index>=0);assert.deepEqual(error.actual,pixels[index]);assert.deepEqual(error.expected,peer);
+    const normalY=Math.round(before.box[3])-1,x=coords.peer[0];
+    const depthPoints=Array.from({length:13},(_,i)=>[x,normalY-8+i]);
+    assert.ok(depthPoints.every(([px,py])=>px>=0&&px<before.width&&py>=0&&py<before.height));
+    const depth=await readDepth(depthPoints);
+    assert.ok(Array.isArray(depth)&&depth.length===depthPoints.length&&depth.every(p=>valid(p)&&p[3]===255));
+    const at=point=>depth[point[1]-depthPoints[0][1]];
+    assert.deepEqual(at(coords.peer),peer);
+    for(const [i,point]of coords.points.entries())assert.deepEqual(at(point),pixels[i]);
+
+    const backing=await readBacking(coords);
+    assert.deepEqual(backing.native,{same:true,focused:before.focused,active:before.active,
+      viewport:[before.width,before.height,before.dpr],media:[before.forced,before.reduced],
+      box:before.box,buttonBox:before.buttonBox,iconBox:before.iconBox,refs:before.refs,ids:before.ids,state:before.state});
+    const strings=(value,length)=>Array.isArray(value)&&value.length===length&&value.every(v=>typeof v==='string');
+    const rect=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1];
+    const describe=row=>row&&typeof row.role==='string'&&typeof row.tag==='string'&&rect(row.box)&&strings(row.paint,16);
+    assert.ok(backing.rows.length===2&&backing.rows.every(describe));
+    assert.deepEqual(backing.rows.map(r=>[r.role,r.tag,r.box]),[['item','DIV',before.box],['button','BUTTON',before.buttonBox]]);
+    assert.ok(backing.ancestors.length>=2&&backing.ancestors.length<=12&&backing.ancestors.every(describe));
+    assert.equal(backing.ancestors[0].role,'group');assert.equal(backing.ancestors.at(-1).role,'tile');
+    assert.ok(describe(backing.backdrop)&&backing.backdrop.role==='backdrop'&&backing.backdrop.tag==='SPAN'&&
+      strings(backing.backdrop.before,16)&&strings(backing.backdrop.after,16));
+    const locations=[coords.peer,...coords.points];
+    assert.equal(backing.hits.length,locations.length);
+    for(const [i,hit] of backing.hits.entries()){
+      assert.deepEqual([hit.point,hit.center],[locations[i],locations[i].map(n=>n+.5)]);
+      assert.ok([hit.at,hit.centerStack].every(stack=>Array.isArray(stack)&&stack.length>0&&stack.every(v=>typeof v==='string')));
+    }
+    await reportFailure('Circuit Accordion original forced quiet backing failure witness: '+JSON.stringify({
+      label,before,after,role:before.edge,focusRole:before.focusInk,
+      mismatch:{index,point:coords.points[index],actual:error.actual,expected:error.expected,operator:error.operator},
+      peer:{point:coords.peer,pixel:peer},strip:coords.points.map((point,i)=>({point,pixel:pixels[i]})),
+      depth:depthPoints.map((point,i)=>({point,pixel:depth[i]})),backing
+    }),error);
+  }catch{/* A failed diagnostic cannot replace or accept the original error. */}
+}
+
 // Failure-only evidence: decode a bounded depth from the same original PNG
 // already used by the strict strip oracle. Never adjust its coordinates,
 // source roles, one-/two-cell requirement, contrast floor or original error.
 export async function rethrowCircuitSeamContrastFailure(error,input,coords,{
-  readDepth,reportFailure=line=>process.stderr.write(line+'\n')
+  readDepth,readBacking,reportFailure=line=>process.stderr.write(line+'\n')
 }={}){
   const {before,after,kind,peer,pixels,label}=input;
+  await reportCircuitForcedQuietFailure(error,input,coords,{readDepth,readBacking,reportFailure});
   if(error instanceof assert.AssertionError&&kind==='seam'&&label==='bottom seam @1440'&&before.width===1440&&
      !before.effects&&!before.reduced&&!before.forced&&error.message.startsWith(label+' real physical contrast ')){
     try{
@@ -207,7 +294,8 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
       const input={before,after,kind:q.kind,peer,pixels:strip,label:q.label+' @'+s.width};
       try{ratios.push(assertCircuitStrip(input));}
       catch(error){await rethrowCircuitSeamContrastFailure(error,input,q,{
-        readDepth:points=>call(readPixels,data,s.width,s.height,points)
+        readDepth:points=>call(readPixels,data,s.width,s.height,points),
+        readBacking:coords=>live(readCircuitForcedSeamBacking,coords)
       });}
     }
     const peer=pixels[cursor++],patch=pixels.slice(cursor),stroke=r.stroke;
