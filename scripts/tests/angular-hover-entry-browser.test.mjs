@@ -102,3 +102,18 @@ test('Angular placement rejects the previously filtered/clipped native region, m
     assert.throws(()=>placement.verifyAngularHoverPlacement(f.s,f.settings));
   }
 });
+
+test('Angular measured narrow flush placement rejects before PNG; four-pixel inset preserves every original geometry probe',()=>{
+  const f=fixture({width:320,method:'keyboard'}),s=f.s;
+  // Actual native rects from normal PR 118 run 53241242914. The proposed
+  // four-pixel rect below is a model only, not another browser receipt.
+  s.page=305;s.trigger.box=[28,508.09375,146.53125,536.09375];s.panel.box=[0,540,256,640];
+  assert.throws(()=>verifyAngularHoverFrame(s,f.settings),/actual full angular preview fits/);
+  assert.throws(()=>angularHoverFramePoints(s),/original angular geometry probes within viewport/);
+  s.panel.box=[4,540,260,640];verifyAngularHoverFrame(s,f.settings);
+  const points=angularHoverFramePoints(s);
+  const all=[...points.edges.flatMap(edge=>edge.flatMap(row=>[...row.samples,...row.backings])),...points.corners.flat()];
+  assert.deepEqual([points.edges.length,points.edges.flat().length,points.corners.length],[8,24,4]);
+  assert.deepEqual([Math.min(...all.map(p=>p[0])),Math.max(...all.map(p=>p[0]))],[1,263]);
+  for(const x of [0,1,2,3]){const bad=structuredClone(s);bad.panel.box=[x,540,x+256,640];assert.throws(()=>verifyAngularHoverFrame(bad,f.settings),/actual full angular preview fits/);}
+});

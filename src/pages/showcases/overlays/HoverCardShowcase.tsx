@@ -31,7 +31,8 @@ export function HoverCardShowcase() {
               @username
             </Button>
           </HoverCardTrigger>
-          <HoverCardContent ref={version === 'angular-corner' ? angularHoverContentRef : undefined}>
+          <HoverCardContent ref={version === 'angular-corner' ? angularHoverContentRef : undefined}
+            collisionPadding={version === 'angular-corner' ? 4 : undefined}>
             <div className="space-y-2">
               <h4 className="text-sm font-semibold">@username</h4>
               <p className="text-sm">

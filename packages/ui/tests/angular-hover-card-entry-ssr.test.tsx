@@ -117,3 +117,12 @@ test('Angular HoverCard gallery keeps ambient light only on its native trigger a
   assert.match(template,/const effectClass = resolveShowcaseAmbientEffects\(version, effectsEnabled, ambientEffectsClassName\);/);
   assert.match(grid,/min-h-\[200px\][^"\n]*overflow-hidden/,'original gallery tile clipping remains');
 });
+
+test('Angular HoverCard gallery passes the minimum original probe clearance only to the native Angular preview',async()=>{
+  const route=readFileSync('src/pages/showcases/overlays/HoverCardShowcase.tsx','utf8');
+  assert.match(route,/<HoverCardContent\s+ref=\{version === 'angular-corner' \? angularHoverContentRef : undefined\}\s+collisionPadding=\{version === 'angular-corner' \? 4 : undefined\}>/,
+    'native Angular gallery collision padding must leave the original four-pixel frame/probe clearance');
+  const actual=await renderPublic('on',{collisionPadding:4});
+  await assertStock(actual,true);
+  assert.doesNotMatch(host(actual),/collisionpadding/i,'native Popper consumes the collision prop rather than leaking it to the DOM');
+});
