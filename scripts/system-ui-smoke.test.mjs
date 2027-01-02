@@ -1,4 +1,5 @@
 import './tests/archive-index-browser.test.mjs';
+import './tests/angular-pagination-browser.test.mjs';
 import './tests/dossier-split-view-browser.test.mjs';
 import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
@@ -2424,6 +2425,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
 
     await (await import('./archive-index-browser.mjs')).assertArchiveIndexBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab,families:VERSIONS});
     console.log('PASS: actual Vercel Archive Index, native button pagination, trusted page and endpoint presses, wrapped range, focus and current marker at 1440/320 and forced/reduced');
+    await (await import('./angular-pagination-browser.mjs')).assertGalleryAngularPagination({send,evaluate,poll,settle,viewport,setMedia,tab,families:VERSIONS});
 
     await (await import('./dossier-split-view-browser.mjs')).assertDossierSplitViewBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab,families:VERSIONS});
     console.log('PASS: actual Vercel Dossier Split View, native separator keyboard and drag, constrained RTL/orientation, 1440/320 forced/reduced and cleanup');
