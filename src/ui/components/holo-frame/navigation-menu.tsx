@@ -4,6 +4,7 @@ import { cva } from 'class-variance-authority';
 import { ChevronDownIcon } from '../_base/navigation-menu';
 import { cn } from '@/lib/utils';
 import { holoFrameEffectsClass, type HoloFrameEffects } from './_effects';
+import { isNativeButtonType } from '../_base/button-native-type';
 
 const NavigationMenu = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Root>,
@@ -61,15 +62,19 @@ type HoloNavigationTriggerProps = React.ComponentPropsWithoutRef<typeof Navigati
   variant?: string;
   uiType?: string;
   visualType?: string;
+  /** Internal public dispatch marker; never forwarded to a native host. */
+  __ariseHoloNativeTypeDefault?: boolean;
 };
 
 const NavigationMenuTrigger = React.forwardRef<
   React.ComponentRef<typeof NavigationMenuPrimitive.Trigger>,
   HoloNavigationTriggerProps
->(({ className, effects = 'on', children, ...props }, ref) => {
+>(({ className, effects = 'on', children, __ariseHoloNativeTypeDefault, ...props }, ref) => {
   const callerOwnsChildren = props.asChild || props.dangerouslySetInnerHTML != null;
+  const visual = props.visualType ?? props.uiType ?? 'default';
+  const nativeDefault = __ariseHoloNativeTypeDefault === true && isNativeButtonType(props.type) && visual === props.type;
   const stock = !callerOwnsChildren &&
-    (props.visualType ?? props.uiType ?? 'default') === 'default' &&
+    (visual === 'default' || nativeDefault) &&
     (props.variant == null || opaqueNavigationVariants.has(props.variant));
   return (
     <NavigationMenuPrimitive.Trigger

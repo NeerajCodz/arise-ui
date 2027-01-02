@@ -7,6 +7,7 @@ import { NavigationMenu, NavigationMenuList, NavigationMenuItem, NavigationMenuT
 import { createVariantCssVariables } from '../../../src/ui/core/variant-style-provider';
 import * as Public from '../../../src/ui/handlers/navigation-menu';
 import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
+import { VersionContext } from '../../../src/ui/core/version-context';
 
 const NativeTrigger=NavigationMenuTrigger as React.ComponentType<React.ComponentProps<typeof NavigationMenuTrigger> & {variant?:string;uiType?:string;visualType?:string}>;
 const variants=['default','primary','secondary','accent','neutral','inverse','success','warning','destructive','info'] as const;
@@ -118,4 +119,51 @@ test('Holo public lazy navigation routes real stock and caller Slot trigger thro
   assert.match(await css(stock),/:where\(&\[data-state="?open"?\]\)\s*\{\s*color: #0a0e14;/);
   assert.match(leaf,/caller-leaf/);assert.match(leaf,/aria-expanded="false"/);assert.match(html,/<em>Caller<\/em>/);
   assert.equal([...html.matchAll(/data-holo-navigation-chevron=""/g)].length,1,'only owned native trigger generates chevron');
+});
+
+
+test('Holo public implicit visual default distinguishes real native button, submit and reset types without changing legacy aliases',async()=>{
+  const renderTyped=(props:Record<string,unknown>,child:React.ReactNode='Products')=>renderPipeableToString(
+    <VersionContext.Provider value={{version:'holo-frame',setVersion:()=>{}}}>
+      <Public.NavigationMenu version="holo-frame" variant="primary" defaultValue="products">
+        <Public.NavigationMenuList><Public.NavigationMenuItem value="products">
+          <Public.NavigationMenuTrigger id="native" {...props}>{child}</Public.NavigationMenuTrigger>
+          <Public.NavigationMenuContent><Public.NavigationMenuLink href="/products">All Products</Public.NavigationMenuLink></Public.NavigationMenuContent>
+        </Public.NavigationMenuItem></Public.NavigationMenuList>
+      </Public.NavigationMenu>
+    </VersionContext.Provider>,renderToPipeableStream,15_000,'Holo typed public navigation SSR');
+  const assertStock=async(html:string,type?:string)=>{
+    const button=trigger(html);
+    assert.deepEqual([attr(button,'type'),attr(button,'aria-expanded'),attr(button,'data-state')],[type,'true','open']);
+    assert.match(await css(button),/:where\(&\[data-state="?open"?\]\)\s*\{\s*color: #0a0e14;/);
+    assert.equal([...html.matchAll(/data-holo-navigation-chevron=""/g)].length,1);
+    assert.doesNotMatch(html,/__ariseHoloNativeTypeDefault/i);
+  };
+  await assertStock(await renderTyped({}));
+  for(const type of ['button','submit','reset'])await assertStock(await renderTyped({type}),type);
+  await assertStock(await renderTyped({type:'button',uiType:'default'}),'button');
+  await assertStock(await renderTyped({type:'submit',visualType:'default'}),'submit');
+  await assertStock(await renderTyped({type:'button',version:undefined}),'button'); // actual global fallback
+  const caller=await renderTyped({type:'button',className:'h-12 bg-[#123456] text-[#abcdef]',style:{color:'#112233'}});
+  await assertStock(caller,'button');assert.match(trigger(caller),/h-12 bg-\[#123456\] text-\[#abcdef\]/);
+  assert.match(trigger(caller),/style="color:#112233"/);
+  for(const [props,child,generated] of [
+    [{type:'submit',uiType:'outline'},'Products',true],
+    [{type:'reset',visualType:'unstyled'},'Products',true],
+    [{type:'button',uiType:'button'},'Products',true],
+    [{type:'reset',visualType:'reset'},'Products',true],
+    [{type:'button',variant:'warning-soft'},'Products',true],
+    [{type:'button',variant:'operator-custom'},'Products',true],
+    [{type:'button',asChild:true},<button type="button"><em>Caller</em></button>,false],
+    [{type:'reset',dangerouslySetInnerHTML:{__html:'<i>Raw</i>'}},null,false],
+  ] as const){
+    const html=await renderTyped(props,child),button=trigger(html);
+    assert.equal(attr(button,'type'),props.type);
+    assert.ok(classes(button).includes('data-[state=open]:text-[var(--hf-bg)]'));
+    assert.doesNotMatch(html,/data-holo-navigation-chevron|__ariseHoloNativeTypeDefault/i);
+    assert.equal(/<svg\b/.test(html),generated);
+  }
+  const other=await renderTyped({type:'reset',version:'energy-shield'});
+  assert.equal(attr(trigger(other),'type'),'reset');
+  assert.doesNotMatch(other,/data-holo-navigation-chevron|__ariseHoloNativeTypeDefault/i);
 });
