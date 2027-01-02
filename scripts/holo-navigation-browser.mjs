@@ -120,6 +120,44 @@ export function verifyHoloNavigationPaint(s,p,after,{width,open,forced=false,red
   assert.ok(glyph>=4.5,'actual native focused/open glyph contrast');
   return {glyph:+glyph.toFixed(3),legible:pixels.length,focus:+Math.min(...edges).toFixed(3),fill:p.fill[0],source};
 }
+// Failure-only evidence from the existing original PNG and its existing
+// before/after native state. The strict physical oracle remains authoritative.
+export function rethrowHoloNavigationFocusContrastFailure(error,s,p,after,settings,points,log=console.error){
+  if(error instanceof assert.AssertionError&&error.message==='actual independent native outline/backing and gap contrast'&&
+     settings.width===1440&&settings.open===false&&!settings.forced&&!settings.reduced&&settings.nativeType===undefined){
+    try{
+      assert.deepEqual(after,s);
+      assert.deepEqual(points.focus,holoNavPoints(s).focus);
+      // Reject manufactured diagnostics that do not reproduce the exact
+      // original failure from these same already-decoded native pixels.
+      assert.throws(()=>verifyHoloNavigationPaint(s,p,after,settings),candidate=>
+        candidate instanceof assert.AssertionError&&candidate.message===error.message);
+      const rows=p.focus.map((row,index)=>{
+        const coords=points.focus[index];
+        assert.equal(row.samples.length,coords.samples.length);
+        assert.equal(row.quiet.length,coords.quiet.length);
+        assert.ok([...row.samples,...row.quiet].every(opaque));
+        const samples=coords.samples.map((point,i)=>({point,pixel:row.samples[i]}));
+        const quiet=coords.quiet.map((point,i)=>({point,pixel:row.quiet[i]}));
+        const matches=row.samples.map((pixel,i)=>near(pixel,s.palette)?i:-1).filter(i=>i>=0);
+        const validGap=matches.length===2&&matches[1]-matches[0]===1&&matches[0]>=1&&matches[1]+2<row.samples.length;
+        const gapIndices=validGap?[matches[1]+1,matches[1]+2]:[];
+        const pairs=validGap?matches.flatMap(i=>[...gapIndices.map(j=>samples[j]),...quiet].map(backing=>
+          ({ink:samples[i],backing,contrast:contrast(samples[i].pixel,backing.pixel)}))):[];
+        return {scan:index===0?'top':'left',samples,quiet,matches,gapIndices,pairs,
+          minimumContrast:pairs.length?Math.min(...pairs.map(pair=>pair.contrast)):null};
+      });
+      assert.ok(rows.some(row=>row.minimumContrast!==null&&row.minimumContrast<3));
+      const native={identity:s.native,root:s.root,linked:s.linked,content:s.content,active:s.active,focus:s.focus,hit:s.hit,
+        variant:s.variant,effects:s.effects,width:s.width,height:s.height,dpr:s.dpr,unobscured:s.unobscured,
+        bounds:s.bounds,text:s.text,icon:s.icon,palette:s.palette,system:s.system,fill:s.fill,ink:s.ink,glyph:s.glyph,
+        radius:s.radius,outline:s.outline,adjust:s.adjust,chevron:s.chevron,pending:s.pending};
+      log('Holo Navigation original focus contrast failure: '+JSON.stringify({settings,native,sameNativeState:true,rows}));
+    }catch{/* Diagnostic failure cannot replace the original strict paint error. */}
+  }
+  throw error;
+}
+
 export function assertHoloNavActivation(events,key){
   const keyIndex=events.findIndex(e=>JSON.stringify(e)===JSON.stringify(['keydown',key,true,'trigger']));
   assert.ok(keyIndex>=0&&events.slice(keyIndex+1).some(e=>JSON.stringify(e)===JSON.stringify(['click',null,true,'trigger'])),'trusted native Holo key and subsequent activation');
@@ -169,7 +207,10 @@ export async function assertGalleryHoloNavigation({send,evaluate,poll,settle,vis
     assert.ok([...points.glyph,...points.fill,...points.focus.flatMap(r=>[...r.samples,...r.quiet])].every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height),'Holo original native paint coordinates visible');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const p=await call(readOriginalPNG,data,s.width,s.height,points);
-    receipt.push({...settings,...verifyHoloNavigationPaint(s,p,await read(),settings)});return s;
+    const after=await read();
+    try{receipt.push({...settings,...verifyHoloNavigationPaint(s,p,after,settings)});}
+    catch(error){rethrowHoloNavigationFocusContrastFailure(error,s,p,after,settings,points);}
+    return s;
   };
   const escape=async()=>{
     const before=(await read()).events.length;

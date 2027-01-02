@@ -84,3 +84,73 @@ test('Holo native typed focus receipt preserves explicit HTML type without weake
   const omitted=fixture({open:false});assert.ok(verify(omitted).focus>=3);
   omitted.settings.nativeType='button';assert.throws(()=>verify(omitted));
 });
+
+import * as diagnostic from '../holo-navigation-browser.mjs';
+
+const closedFocusFault=()=>{
+  const f=fixture({open:false});
+  // The original cyan core remains exact and contiguous, but an inward
+  // neighbor is too bright to satisfy the original strict contrast floor.
+  f.p.focus[0].samples[4]=[0,185,220,255];
+  const points={focus:[
+    {samples:[[108,94],[108,95],[108,96],[108,97],[108,98],[108,99]],quiet:[[108,92],[108,93]]},
+    {samples:[[34,118],[35,118],[36,118],[37,118],[38,118],[39,118]],quiet:[[32,118],[33,118]]},
+  ]};
+  let original;
+  try{verify(f);}catch(error){original=error;}
+  assert.ok(original instanceof assert.AssertionError);
+  assert.equal(original.message,'actual independent native outline/backing and gap contrast');
+  return {f,points,original};
+};
+
+test('Holo failure-only contrast diagnostic preserves the exact original throw and records original focus coordinates and all physical pair contrasts',()=>{
+  const {f,points,original}=closedFocusFault(),logged=[];
+  assert.equal(typeof diagnostic.rethrowHoloNavigationFocusContrastFailure,'function','missing failure-only original PNG diagnostic');
+  assert.throws(()=>diagnostic.rethrowHoloNavigationFocusContrastFailure(original,f.s,f.p,f.after,f.settings,points,value=>logged.push(value)),error=>error===original);
+  assert.equal(logged.length,1);
+  const prefix='Holo Navigation original focus contrast failure: ';
+  assert.ok(logged[0].startsWith(prefix));
+  const receipt=JSON.parse(logged[0].slice(prefix.length));
+  assert.deepEqual(receipt.settings,f.settings);
+  assert.deepEqual(receipt.native.bounds,f.s.bounds);
+  assert.deepEqual(receipt.native.outline,f.s.outline);
+  assert.deepEqual(receipt.native.palette,f.s.palette);
+  assert.deepEqual(receipt.native.system,f.s.system);
+  assert.equal(receipt.sameNativeState,true);
+  assert.deepEqual(receipt.rows.map(row=>row.scan),['top','left']);
+  for(const [i,row] of receipt.rows.entries()){
+    assert.deepEqual(row.samples,points.focus[i].samples.map((point,j)=>({point,pixel:f.p.focus[i].samples[j]})));
+    assert.deepEqual(row.quiet,points.focus[i].quiet.map((point,j)=>({point,pixel:f.p.focus[i].quiet[j]})));
+    assert.deepEqual(row.matches,[2,3]);
+    assert.deepEqual(row.gapIndices,[4,5]);
+    assert.equal(row.pairs.length,8);
+    assert.ok(row.pairs.every(pair=>typeof pair.contrast==='number'&&pair.contrast>=1));
+  }
+  assert.ok(receipt.rows[0].minimumContrast<3&&receipt.rows[1].minimumContrast>=3);
+  assert.deepEqual(receipt.rows[0].pairs[0].ink,{point:[108,96],pixel:cyan});
+  assert.deepEqual(receipt.rows[0].pairs[0].backing,{point:[108,98],pixel:[0,185,220,255]});
+});
+
+test('Holo contrast diagnostic does not displace the real error or emit a fabricated receipt',()=>{
+  assert.equal(typeof diagnostic.rethrowHoloNavigationFocusContrastFailure,'function','missing failure-only original PNG diagnostic');
+  const mutators=[
+    x=>{x.original=new Error(x.original.message);},
+    x=>{x.f.settings.width=320;},
+    x=>{x.f.settings.open=true;},
+    x=>{x.f.settings.forced=true;},
+    x=>{x.f.settings.reduced=true;},
+    x=>{x.f.settings.nativeType='button';},
+    x=>{x.f.after.native[6]='true';},
+    x=>{x.points.focus[0].samples[0][1]--;},
+    x=>{x.f.p.focus[0].samples[4][3]=204;},
+    x=>{x.f.p.focus[0].samples[4]=quiet;},
+    x=>{x.f.p.focus[0].samples[2]=quiet;},
+  ];
+  for(const mutate of mutators){
+    const x=closedFocusFault(),logged=[];mutate(x);
+    assert.throws(()=>diagnostic.rethrowHoloNavigationFocusContrastFailure(x.original,x.f.s,x.f.p,x.f.after,x.f.settings,x.points,value=>logged.push(value)),error=>error===x.original);
+    assert.deepEqual(logged,[]);
+  }
+  const {f,points,original}=closedFocusFault();
+  assert.throws(()=>diagnostic.rethrowHoloNavigationFocusContrastFailure(original,f.s,f.p,f.after,f.settings,points,()=>{throw new Error('logger failed');}),error=>error===original);
+});
