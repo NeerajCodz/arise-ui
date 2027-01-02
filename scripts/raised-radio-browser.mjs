@@ -20,14 +20,59 @@ function shadowLayers(value) {
   return layers.every(layer=>layer?.every(Number.isFinite))?layers.filter(layer=>layer.some(n=>n!==0)):null;
 }
 
-function readRaised(formSelector,ids,install=false) {
+// Passive chronology only: no focus, DOM writes, layout read or timers. The
+// bounded trace is copied into the existing observation and stripped before
+// the original readiness and physical equality oracles see that observation.
+export function observeRaisedFocusTransitions(doc,forced,reduced,limit=96){
+  const events=[];let sequence=0;
+  const describe=node=>typeof node?.tagName==='string'?{
+    tag:node.tagName,id:node.id||null,role:node.getAttribute('role'),tab:node.tabIndex??null
+  }:null;
+  const record=(event,name=event.type,media=false)=>{
+    try{
+      if(name==='keydown'&&event.key!=='Tab')return;
+      const entry={sequence:++sequence,event:name,key:name==='keydown'?event.key:null,
+        button:typeof event.button==='number'?event.button:null,trusted:event.isTrusted===true,
+        target:media?null:describe(event.target),related:media?null:describe(event.relatedTarget),
+        active:describe(doc.activeElement),forced:forced.matches,reduced:reduced.matches};
+      if(events.length>=limit)events.shift();
+      events.push(entry);
+    }catch{/* A passive diagnostic cannot interrupt native event handling. */}
+  };
+  const types=['pointerdown','pointerup','keydown','focusin','focusout'];
+  const native=event=>record(event),forcedChange=event=>record(event,'media:forced',true),reducedChange=event=>record(event,'media:reduced',true);
+  for(const type of types)doc.addEventListener(type,native,{capture:true,passive:true});
+  forced.addEventListener('change',forcedChange,{passive:true});
+  reduced.addEventListener('change',reducedChange,{passive:true});
+  return {snapshot:()=>events.slice(),cleanup:()=>{
+    for(const type of types)doc.removeEventListener(type,native,true);
+    forced.removeEventListener('change',forcedChange);reduced.removeEventListener('change',reducedChange);
+  }};
+}
+
+export function createRaisedReadinessTrace(read,emit=console.error){
+  let lastTrace=[];
+  return {read:async(...args)=>{
+    const observation=await read(...args);
+    if(!observation){lastTrace=[];return observation;}
+    const {transitionTrace,...native}=observation;lastTrace=transitionTrace??[];
+    return native;
+  },emitFailure:line=>{
+    emit(line);
+    emit('FAILURE RECEIPT: original Raised transition chronology '+JSON.stringify(lastTrace));
+  }};
+}
+
+function readRaised(formSelector,ids,install=false,observeTransitions) {
   const form=document.querySelector(formSelector),group=form?.querySelector('[role=radiogroup]');
   if(!(form instanceof HTMLFormElement)||!group)return null;
   if(install){
     const keys=[],on=event=>keys.push([event.type,event.key??null,event.target.id,event.isTrusted]);
+    const transitions=observeTransitions(document,matchMedia('(forced-colors: active)'),matchMedia('(prefers-reduced-motion: reduce)'));
     form.addEventListener('keydown',on);form.addEventListener('click',on);
-    window.__ariseRaisedRadio={nodes:ids.map(id=>document.getElementById(id)),keys,cleanup:()=>{
-      form.removeEventListener('keydown',on);form.removeEventListener('click',on);
+    window.__ariseRaisedRadio={nodes:ids.map(id=>document.getElementById(id)),keys,transitions,cleanup:()=>{
+      try{form.removeEventListener('keydown',on);form.removeEventListener('click',on);}
+      finally{transitions.cleanup();}
     }};
   }
   const held=window.__ariseRaisedRadio;
@@ -64,7 +109,7 @@ function readRaised(formSelector,ids,install=false) {
   return {width:innerWidth,height:innerHeight,page:document.documentElement.scrollWidth,dpr:devicePixelRatio,scroll:[scrollX,scrollY],
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     group:group.getAttribute('role'),orientation:group.getAttribute('aria-orientation'),required:group.getAttribute('aria-required'),label:group.getAttribute('aria-label'),
-    form:[...new FormData(form)],valid:form.checkValidity(),system,rows,keys:held?.keys??[]};
+    form:[...new FormData(form)],valid:form.checkValidity(),system,rows,keys:held?.keys??[],transitionTrace:held?.transitions.snapshot()??[]};
 }
 
 export function probesFor(row){
@@ -215,10 +260,12 @@ export async function waitForRaisedNativeRadio({poll,settle,read},{width,selecte
 
 export async function assertGalleryRaisedRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
-  const read=(install=false)=>call(readRaised,selector,ids,install);
+  const {read,emitFailure}=createRaisedReadinessTrace((install=false)=>install
+    ? evaluate('('+readRaised.toString()+')('+JSON.stringify(selector)+','+JSON.stringify(ids)+',true,('+observeRaisedFocusTransitions.toString()+'))')
+    : call(readRaised,selector,ids,install));
   const key=async(name,code,n,text)=>{const payload={key:name,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};await send('Input.dispatchKeyEvent',{type:'keyDown',...payload,...(text?{text,unmodifiedText:text}:{})});await send('Input.dispatchKeyEvent',{type:'keyUp',...payload});};
   const selectedRow=(s)=>s.rows.find(row=>row.checked==='true');
-  const wait=settings=>waitForRaisedNativeRadio({poll,settle,read},settings);
+  const wait=settings=>waitForRaisedNativeRadio({poll,settle,read},settings,emitFailure);
   const enter=async()=>{
     await call(selector=>{
       const group=document.querySelector(selector+' [role=radiogroup]');

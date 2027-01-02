@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as raisedTransitions from '../raised-radio-browser.mjs';
 import { assertRaisedRadioPaint, assertRaisedPress, assertRaisedRadioPaintWithRimReceipt, probesFor, waitForRaisedNativeRadio } from '../raised-radio-browser.mjs';
 
 const blue=[6,182,212,255],grey=[100,116,139,255],rim=[148,163,184,255],cyanRim=[8,145,178,255];
@@ -174,4 +175,90 @@ test('Raised readiness diagnostic rejects every original readiness defect, unrel
   await assert.rejects(waitForRaisedNativeRadio({settle:async()=>{},read:async()=>{reads++;return null;},
     poll:async(_label,probe)=>{assert.equal(await probe(),null);throw timeout;}},settings,()=>{throw Error('logger fault');}),error=>error===timeout);
   assert.equal(reads,1,'even a logger fault cannot cause an extra read');
+});
+
+function transitionTarget(tag,id='',role=null,tab=-1){
+  return {tagName:tag,id,tabIndex:tab,getAttribute:key=>key==='role'?role:null};
+}
+function transitionEvents(){
+  const listeners=new Map();
+  return {
+    activeElement:null,listeners,
+    addEventListener(type,fn,options){assert.equal(options.passive,true);assert.ok(!listeners.has(type));listeners.set(type,{fn,capture:!!options.capture});},
+    removeEventListener(type,fn,capture=false){assert.equal(listeners.get(type)?.fn,fn);assert.equal(listeners.get(type)?.capture,!!capture);listeners.delete(type);},
+    dispatch(type,details={}){listeners.get(type)?.fn({type,isTrusted:true,...details});}
+  };
+}
+test('Raised passive transition observer records exact pointer, Tab, focus and media chronology with bounded cleanup',()=>{
+  assert.equal(typeof raisedTransitions.observeRaisedFocusTransitions,'function','native transition observer missing');
+  const doc=transitionEvents(),forced=transitionEvents(),reduced=transitionEvents();
+  forced.matches=false;reduced.matches=true;
+  const previous=transitionTarget('BUTTON','prior','button',0),selected=transitionTarget('BUTTON','r2-raised','radio',0),root=transitionTarget('DIV','raised-group','radiogroup',0);
+  // Browser installs this exact self-contained function source in the existing CDP read.
+  const browserObserver=Function('return ('+raisedTransitions.observeRaisedFocusTransitions.toString()+')')();
+  const watch=browserObserver(doc,forced,reduced,6);
+  assert.deepEqual([...doc.listeners.keys()],['pointerdown','pointerup','keydown','focusin','focusout']);
+  assert.ok([...doc.listeners.values()].every(x=>x.capture));
+  doc.activeElement=selected;
+  doc.dispatch('pointerdown',{target:selected,button:0});
+  doc.dispatch('pointerup',{target:selected,button:0});
+  doc.dispatch('keydown',{target:selected,key:'ArrowDown'});
+  doc.activeElement=previous;doc.dispatch('focusout',{target:selected,relatedTarget:previous});
+  doc.dispatch('keydown',{target:previous,key:'Tab'});
+  doc.activeElement=root;doc.dispatch('focusin',{target:root,relatedTarget:previous});
+  doc.activeElement=selected;doc.dispatch('focusin',{target:selected,relatedTarget:root});
+  forced.matches=true;forced.dispatch('change',{matches:true});
+  const events=watch.snapshot(),summary=events.map(x=>[x.sequence,x.event,x.target?.id??null,x.related?.id??null,x.active?.id??null,x.key,x.trusted,x.forced,x.reduced]);
+  assert.deepEqual(summary,[
+    [2,'pointerup','r2-raised',null,'r2-raised',null,true,false,true],
+    [3,'focusout','r2-raised','prior','prior',null,true,false,true],
+    [4,'keydown','prior',null,'prior','Tab',true,false,true],
+    [5,'focusin','raised-group','prior','raised-group',null,true,false,true],
+    [6,'focusin','r2-raised','raised-group','r2-raised',null,true,false,true],
+    [7,'media:forced',null,null,'r2-raised',null,true,true,true],
+  ]);
+  assert.equal(events[0].button,0);
+  assert.deepEqual(events[4].active,{tag:'BUTTON',id:'r2-raised',role:'radio',tab:0});
+  doc.activeElement=previous;reduced.matches=false;reduced.dispatch('change',{matches:false,isTrusted:false});
+  assert.equal(events.at(-1).sequence,7,'prior returned chronology not live mutable array');
+  assert.deepEqual(watch.snapshot().at(-1),{sequence:8,event:'media:reduced',key:null,button:null,trusted:false,target:null,related:null,active:{tag:'BUTTON',id:'prior',role:'button',tab:0},forced:true,reduced:false});
+  watch.cleanup();
+  assert.deepEqual([doc.listeners.size,forced.listeners.size,reduced.listeners.size],[0,0,0]);
+  doc.dispatch('focusin',{target:selected});assert.equal(watch.snapshot().at(-1).sequence,8,'no leaked passive listeners');
+});
+
+test('Raised passive trace uses only the existing observation, original readiness and exact error identity',async()=>{
+  assert.equal(typeof raisedTransitions.createRaisedReadinessTrace,'function','failure-only transition adapter missing');
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:true};
+  const success=fixture(settings).s,failure=copy(success);failure.rows[2].focused=false;failure.rows[2].focusVisible=false;
+  const initial=[{sequence:1,event:'focusin',active:{id:'r2-raised'}}],later=[...initial,{sequence:2,event:'media:forced',active:{id:'prior'}}];
+  const logs=[];let reads=0,settles=0,polls=0;
+  const originalTimeout=new Error('Timed out: actual Raised native radio 320 option2');
+  const originalRead=async()=>[
+    {...success,transitionTrace:initial},
+    {...failure,transitionTrace:later},
+  ][reads++];
+  const trace=raisedTransitions.createRaisedReadinessTrace(originalRead,line=>logs.push(line));
+  const before=await trace.read();
+  assert.deepEqual(before,success);
+  assert.deepEqual(Object.keys(before),Object.keys(success),'no diagnostic property reaches native equality or paint');
+  assert.equal(before.rows,success.rows,'original native row object retained');
+  assert.deepEqual(logs,[]);
+  const api={read:trace.read,settle:async()=>{settles++;},poll:async(_label,probe)=>{polls++;assert.equal(await probe(),null);throw originalTimeout;}};
+  await assert.rejects(waitForRaisedNativeRadio(api,settings,trace.emitFailure),e=>e===originalTimeout);
+  assert.deepEqual([reads,settles,polls,logs.length],[2,1,1,2]);
+  assert.deepEqual(JSON.parse(logs[0].slice('FAILURE RECEIPT: original Raised native readiness '.length)).last,failure);
+  assert.deepEqual(JSON.parse(logs[1].slice('FAILURE RECEIPT: original Raised transition chronology '.length)),later);
+  // Failed observer logging cannot replace the strict timeout or add a read.
+  let adverseReads=0;
+  const loggerFault=raisedTransitions.createRaisedReadinessTrace(async()=>{adverseReads++;return {...failure,transitionTrace:later};},line=>{if(line.includes('chronology'))throw Error('trace logger fault');});
+  await assert.rejects(waitForRaisedNativeRadio({...api,read:loggerFault.read},settings,loggerFault.emitFailure),e=>e===originalTimeout);
+  assert.equal(adverseReads,1);
+  // Success and unrelated failures never emit transition receipts.
+  logs.length=0;reads=0;const passing=raisedTransitions.createRaisedReadinessTrace(async()=>{reads++;return {...success,transitionTrace:later};},line=>logs.push(line));
+  const accepted=await waitForRaisedNativeRadio({read:passing.read,settle:async()=>{},poll:async(_label,probe)=>probe()},settings,passing.emitFailure);
+  assert.deepEqual(accepted,success);assert.deepEqual([reads,logs.length],[1,0]);
+  const unrelated=new Error('unrelated failed read');
+  await assert.rejects(waitForRaisedNativeRadio({read:passing.read,settle:async()=>{},poll:async(_label,probe)=>{await probe();throw unrelated;}},settings,passing.emitFailure),e=>e===unrelated);
+  assert.equal(logs.length,0);
 });
