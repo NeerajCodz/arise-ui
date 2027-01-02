@@ -40,6 +40,17 @@ type PaginationLinkProps = {
 } & Pick<ButtonProps, 'size'> &
   React.ComponentProps<typeof PaginationAnchor>;
 
+function hasNativeTarget(props: PaginationLinkProps): boolean {
+  const target = props.to ?? props.href;
+  // A real link has an href (including the native empty href) or a valid
+  // legacy Router partial path. Do not treat a nonlink current marker as stock.
+  const partial = target != null && typeof target === 'object' && !Array.isArray(target) &&
+    (Object.getPrototypeOf(target) === Object.prototype || Object.getPrototypeOf(target) === null) &&
+    Object.keys(target).every(key => key === 'pathname' || key === 'search' || key === 'hash') &&
+    [target.pathname, target.search, target.hash].every(value => value === undefined || typeof value === 'string');
+  return typeof target === 'string' || partial;
+}
+
 // Only stock numeric current links may borrow an existing qualified provider
 // ink. The dim fill is opaque, but the authored hover is a 30% overlay on the
 // gallery. Keep its original bright role except inverse, which needs white.
@@ -82,13 +93,30 @@ function stockCurrentInk(className: string | undefined, props: PaginationLinkPro
 // The public compound handler sends the historical default size alias.
 // Restore the Angular Button CVA's md dimensions only: importing its
 // separate 12px corner utility would replace Pagination's original 6px cut.
-function endpointSizeClass(className: string | undefined, props: PaginationLinkProps, stockClass: string) {
+function stockEndpoint(className: string | undefined, props: PaginationLinkProps, stockClass: string) {
   const paint = props as PaginationLinkProps & { variant?: string; effects?: string; uiType?: string; visualType?: string };
-  if ((className?.trim() && className.trim() !== stockClass) || Object.keys(props.style ?? {}).length ||
+  return !((className?.trim() && className.trim() !== stockClass) || Object.keys(props.style ?? {}).length ||
       props.dangerouslySetInnerHTML != null || (paint.visualType ?? paint.uiType ?? paint.type ?? 'default') !== 'default' ||
       (paint.effects != null && paint.effects !== 'on' && paint.effects !== 'off') ||
-      !['default','primary','secondary','accent','neutral','inverse','success','warning','destructive','info'].includes(paint.variant ?? 'default')) return '';
-  return (props as { size?: string }).size === 'default' ? 'h-9 px-4 text-sm' : '';
+      !['default','primary','secondary','accent','neutral','inverse','success','warning','destructive','info'].includes(paint.variant ?? 'default'));
+}
+function endpointSizeClass(className: string | undefined, props: PaginationLinkProps, stockClass: string) {
+  return stockEndpoint(className, props, stockClass) && (props as { size?: string }).size === 'default' ? 'h-9 px-4 text-sm' : '';
+}
+
+// Preserve the native anchor and its existing accessible label. At a narrow
+// viewport the two stock endpoint labels remain in the accessibility tree,
+// but their visual footprint no longer pushes the numeric row out of bounds.
+// Explicit other sizes, caller-owned labels/roles/classes/styles and legacy
+// nonlinks keep their original desktop and narrow presentation.
+const compactEndpointClass = 'max-[480px]:w-9 max-[480px]:min-w-9 max-[480px]:px-2.5';
+function compactEndpoint(className: string | undefined, props: PaginationLinkProps, stockClass: string, label: string) {
+  const size = (props as { size?: string }).size;
+  const owns = (key: string) => Object.prototype.hasOwnProperty.call(props, key);
+  return stockEndpoint(className, props, stockClass) && (size === undefined || size === 'default') &&
+    hasNativeTarget(props) && !props.isActive &&
+    (!owns('aria-label') || props['aria-label'] === label) &&
+    !['role','aria-current','aria-labelledby','aria-hidden','hidden','tabIndex'].some(owns);
 }
 
 const PaginationLink = ({
@@ -115,33 +143,35 @@ PaginationLink.displayName = 'PaginationLink';
 const PaginationPrevious = ({
   className,
   ...props
-}: React.ComponentProps<typeof PaginationLink>) => (
-  <PaginationLink
+}: React.ComponentProps<typeof PaginationLink>) => {
+  const compact = compactEndpoint(className, props, 'gap-1 pl-2.5', 'Go to previous page');
+  return <PaginationLink
     aria-label="Go to previous page"
     size="md"
-    className={cn('gap-1 pl-2.5', endpointSizeClass(className, props, 'gap-1 pl-2.5'), className)}
+    className={cn('gap-1 pl-2.5', endpointSizeClass(className, props, 'gap-1 pl-2.5'), compact && compactEndpointClass, className)}
     {...props}
   >
     <ChevronLeft className="h-4 w-4" />
-    <span>Previous</span>
-  </PaginationLink>
-);
+    <span className={compact ? 'max-[480px]:sr-only' : undefined}>Previous</span>
+  </PaginationLink>;
+};
 PaginationPrevious.displayName = 'PaginationPrevious';
 
 const PaginationNext = ({
   className,
   ...props
-}: React.ComponentProps<typeof PaginationLink>) => (
-  <PaginationLink
+}: React.ComponentProps<typeof PaginationLink>) => {
+  const compact = compactEndpoint(className, props, 'gap-1 pr-2.5', 'Go to next page');
+  return <PaginationLink
     aria-label="Go to next page"
     size="md"
-    className={cn('gap-1 pr-2.5', endpointSizeClass(className, props, 'gap-1 pr-2.5'), className)}
+    className={cn('gap-1 pr-2.5', endpointSizeClass(className, props, 'gap-1 pr-2.5'), compact && compactEndpointClass, className)}
     {...props}
   >
-    <span>Next</span>
+    <span className={compact ? 'max-[480px]:sr-only' : undefined}>Next</span>
     <ChevronRight className="h-4 w-4" />
-  </PaginationLink>
-);
+  </PaginationLink>;
+};
 PaginationNext.displayName = 'PaginationNext';
 
 const PaginationEllipsis = ({

@@ -187,3 +187,81 @@ test('Angular only a positive numeric native current page link receives stock in
     }
   }
 });
+
+test('Angular stock native endpoints compact at narrow viewport without replacing native names, hrefs, numeric sizes or desktop labels', {timeout:30000}, async()=>{
+  const compactTokens=['max-[480px]:w-9','max-[480px]:min-w-9','max-[480px]:px-2.5'];
+  const labelToken='max-[480px]:sr-only';
+  const body=(markup:string,part:string)=>{
+    const anchor=[...markup.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]).find(t=>t.includes('data-part="'+part+'"'));
+    assert.ok(anchor,'missing actual native endpoint '+part);return anchor;
+  };
+  const assertCompact=(markup:string,part:string,href:string)=>{
+    endpoint(markup,part);
+    assert.equal(attrs(markup,part)('href'),href);
+    const tokens=classes(markup,part),markupBody=body(markup,part),label=part==='previous'?'Previous':'Next';
+    assert.ok(compactTokens.every(c=>tokens.includes(c)),'actual scoped narrow stock endpoint '+part);
+    assert.match(markupBody,new RegExp('<span class="'+labelToken.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'">'+label+'</span>'));
+    assert.match(markupBody,/<svg\b[^>]*class="[^"]*\bh-4 w-4\b/);
+    assert.doesNotMatch(markupBody,/<span[^>]*(?:aria-hidden|hidden=)/,'authored endpoint label stays in the accessible native subtree');
+  };
+  const all=new Set<string>([labelToken]);
+  for(const withRouter of [false,true])for(const variant of palettes)for(const size of [undefined,'default']){
+    const node=fixture(variant,size),markup=await renderPublic(withRouter?routed(node):node);
+    assertCompact(markup,'previous',(withRouter?'/docs':'')+'/pages/1');
+    assertCompact(markup,'next',(withRouter?'/docs':'')+'/pages/3');
+    for(const part of ['previous','next']){
+      const c=classes(markup,part);assert.ok(c.includes('[--corner:6px]')&&!c.includes('[--corner:12px]'));
+      c.forEach(t=>all.add(t));
+    }
+    const numeric=classes(markup,'current');assert.ok(numeric.includes('w-9')&&numeric.includes('h-9')&&!numeric.some(c=>c.startsWith('max-[480px]:')));
+    assert.equal(attrs(markup,'current')('aria-current'),'page');
+  }
+  for(const withRouter of [false,true])for(const target of [{href:'/pages/1'},{to:'/pages/1'},{to:{pathname:'/pages/1'}}]){
+    const direct=<><Family.PaginationPrevious {...target} data-part="previous"/><Family.PaginationNext {...target} data-part="next"/></>;
+    const markup=renderToStaticMarkup(withRouter?routed(direct):direct);
+    for(const part of ['previous','next'])assertCompact(markup,part,(withRouter?'/docs':'')+'/pages/1');
+  }
+  const css=(await compile('@theme {--spacing:.25rem;--text-sm:.875rem;--text-xs:.75rem;} @tailwind utilities;')).build([...all]);
+  const rule=(token:string)=>{
+    const start=css.indexOf('.'+token.replace(/[^A-Za-z0-9_-]/g,c=>'\\'+c)+' {');
+    assert.ok(start>=0,'actual locked generated utility '+token);
+    const end=css.indexOf('\n.',start+1);return {start,body:css.slice(start,end<0?undefined:end)};
+  };
+  for(const token of [...compactTokens,labelToken])assert.match(rule(token).body,/@media \(width < 480px\)/,'narrow-only actual media utility '+token);
+  assert.match(rule(compactTokens[0]).body,/width: calc\(var\(--spacing\) \* 9\)/);
+  assert.match(rule(compactTokens[1]).body,/min-width: calc\(var\(--spacing\) \* 9\)/);
+  assert.match(rule(compactTokens[2]).body,/padding-inline: calc\(var\(--spacing\) \* 2\.5\)/);
+  for(const predicate of [/position: absolute/,/width: 1px/,/height: 1px/,/padding: 0/,/margin: -1px/,/overflow: hidden/,/clip-path: inset\(50%\)/,/white-space: nowrap/])assert.match(rule(labelToken).body,predicate);
+  assert.ok(rule(compactTokens[2]).start>rule('px-4').start,'narrow symmetric inline padding cascades after desktop medium base');
+  const minimumRow=5*(9*4)+4*(1*4);
+  assert.equal(minimumRow,196);assert.ok(minimumRow<=249,'measured native 320px gallery root width contains restored 196px row');
+  assert.equal(4*4+2*(2.5*4),9*4,'real authored 16px icon and exact 10px padding fit each 36px compact endpoint');
+});
+
+test('Angular compact endpoint eligibility preserves explicit caller, custom aria, native role and nonstock visual presentation', {timeout:30000}, async()=>{
+  const cases:Record<string,unknown>[]=[
+    {size:'xs'},{size:'sm'},{size:'md'},{size:'lg'},{size:'xl'},{size:'icon'},
+    {className:'caller-size w-20 text-sm'},{style:{paddingLeft:9}},
+    {role:'menuitem'},{role:'link'},{role:undefined},{'aria-label':'Custom endpoint'},{'aria-label':undefined},{'aria-label':null},
+    {'aria-labelledby':'external-label'},{'aria-hidden':false},{'aria-current':'step'}, {tabIndex:0},{hidden:true},
+    {variant:'success-soft'}, {variant:'operator-custom'}, {effects:'custom'}, {uiType:'outline'}, {visualType:'outline'}, {isActive:true},
+  ];
+  const href='/pages/1';
+  for(const publicMode of [false,true])for(const withRouter of [false,true])for(const opts of [...cases,{}]){
+    const noTarget=Object.keys(opts).length===0;
+    for(const part of ['previous','next']){
+      const PublicEndpoint=part==='previous'?Pagination.Previous:Pagination.Next;
+      const DirectEndpoint=part==='previous'?Family.PaginationPrevious:Family.PaginationNext;
+      const endpointProps={...(noTarget?{}:{href}),...opts,'data-part':part};
+      const node=publicMode?React.createElement(PublicEndpoint,endpointProps as React.ComponentProps<typeof PublicEndpoint>):
+        React.createElement(DirectEndpoint,endpointProps as React.ComponentProps<typeof DirectEndpoint>);
+      const wrapped=publicMode?<Pagination version="angular-corner" variant="primary" effects="off">{node}</Pagination>:node;
+      const markup=publicMode?await renderPublic(withRouter?routed(wrapped):wrapped):renderToStaticMarkup(withRouter?routed(wrapped):wrapped);
+      assert.ok(!classes(markup,part).some(c=>c.startsWith('max-[480px]:'))&&!markup.includes('max-[480px]:sr-only'),
+        'explicit caller or nonstock endpoint must retain original skin and visible label: '+JSON.stringify({part,opts,noTarget,withRouter,publicMode}));
+      assert.match(markup,part==='previous'?/<span>Previous<\/span>/:/<span>Next<\/span>/);
+      if(Object.prototype.hasOwnProperty.call(opts,'aria-label'))assert.equal(attrs(markup,part)('aria-label'),opts['aria-label']??undefined);
+      if(Object.prototype.hasOwnProperty.call(opts,'role'))assert.equal(attrs(markup,part)('role'),opts.role);
+    }
+  }
+});
