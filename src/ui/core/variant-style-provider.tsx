@@ -49,6 +49,19 @@ function neonChoiceSurfaceInk(surface: string, preferred: string): string {
   return accentInk(surface);
 }
 
+// Holo's portaled Close draws its focus outline on the opaque or soft
+// dialog surface, not the dark gallery backing. Keep authored foreground
+// when it qualifies; bright stock surfaces need the existing neutral pair.
+// Soft stock surfaces retain their opaque authored ink over the modal's
+// black/80 backing. Unknown caller paints are not contrast-certified.
+function holoDialogCloseFocusInk(surface: string, preferred: string): string {
+  const backing = luminanceOfOpaqueHex(surface);
+  const ink = luminanceOfOpaqueHex(preferred);
+  if (backing === undefined) return preferred;
+  if (ink !== undefined && contrastRatio(backing, ink) >= 3) return preferred;
+  return accentInk(surface);
+}
+
 // Tactical default Cards own an 80% surface, not the entire document. These
 // samples are the bundled dark canvas, plain gallery and brightest cyan grid
 // crossing. Do not infer contrast on arbitrary or translucent backings.
@@ -202,6 +215,9 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
     // the choice indicator and selected tab text need separate foregrounds.
     // Translucent variants retain their authored text; we do not claim
     // backdrop-independent contrast for those colors.
+    ...(tokenPrefix === 'hf' ? {
+      '--hf-dialog-close-focus': holoDialogCloseFocusInk(surface, text),
+    } : {}),
     ...(tokenPrefix === 'ne' ? {
       '--ne-choice-selected-foreground': luminanceOfOpaqueHex(accentPrimary) === undefined ? text : accentForeground,
       '--ne-choice-surface-foreground': neonChoiceSurfaceInk(colors.background || '#0a0b14', text),
