@@ -193,10 +193,72 @@ async function pixelsFromPng(data,width,height,groups){
   }finally{b.close();}
 }
 
+// Same-coordinate outline-only diagnostic, never an alternate witness.
+// The original PNG has already supplied the normal groups and bounded
+// neighboring focus profile. Hide only the held thumb's outline color,
+// preserve all native state and layout, then require exact A/A-prime.
+async function collectPillOutlineBacking({settings,s,groups,px,data,call,backing},layout,nearby,neighborPixels){
+  assert.ok(layout.same&&layout.active&&layout.focus&&!layout.pending,'same native focused held thumb before outline backing');
+  const scan=Object.assign({},groups,Object.fromEntries(Object.entries(nearby).map(([name,points])=>['nearby:'+name,points])));
+  const original=Object.assign({},px,Object.fromEntries(Object.entries(neighborPixels).map(([name,colors])=>['nearby:'+name,colors])));
+  const validate=pixels=>{
+    assert.deepEqual(Object.keys(pixels),Object.keys(scan));
+    for(const [name,points] of Object.entries(scan))assert.ok(pixels[name]?.length===points.length&&pixels[name].every(opaque),'complete opaque original/backing Pill '+name);
+    return pixels;
+  };
+  validate(original);
+  const readLayout=()=>call(readPillFocusFailureLayout,rootId,formId,session);
+  const decode=png=>call(pixelsFromPng,png,s.viewport[0],s.viewport[1],scan);
+  assert.deepEqual(await backing.read(),s,'same original native Pill state immediately before outline backing');
+  assert.deepEqual(await readLayout(),layout,'same original native Pill layout immediately before outline backing');
+  let hiddenState,hiddenLayout,quiet;
+  try{
+    await backing.paint(true);await backing.settle();
+    hiddenState=await backing.read();hiddenLayout=await readLayout();
+    const expectedState=structuredClone(s);expectedState.thumbs[0].outline[3]=[0,0,0,0];
+    assert.deepEqual(hiddenState,expectedState,'transparent outline retains all native identity, focus, geometry and roles');
+    const expectedLayout=structuredClone(layout);
+    expectedLayout.chain[0].outline[3]=hiddenLayout.chain[0].outline[3];
+    assert.deepEqual(hiddenLayout,expectedLayout,'outline-only backing preserves every other native layout field');
+    quiet=validate(await decode(await backing.capture()));
+    assert.deepEqual(await backing.read(),hiddenState,'same outline-only native state before/after backing PNG');
+    assert.deepEqual(await readLayout(),hiddenLayout,'same outline-only native layout before/after backing PNG');
+  }finally{
+    await backing.paint(false);await backing.settle();
+  }
+  const after=await backing.read();
+  assert.deepEqual(after,s,'exact original native Pill state restored');
+  assert.deepEqual(await readLayout(),layout,'exact original native Pill layout restored');
+  const restored=validate(await decode(await backing.capture()));
+  assert.deepEqual(await backing.read(),s,'same restored native state before/after original A-prime PNG');
+  assert.deepEqual(await readLayout(),layout,'same restored native layout before/after original A-prime PNG');
+  assert.deepEqual(restored,original,'exact original Pill A/A-prime including the nearby focus profile');
+  return {settings,before:s,after,layout,hiddenState,hiddenLayout,groups:scan,original,backing:quiet,restored};
+}
+
+export function setPillOutlineBacking(rootId,formId,session,hidden){
+  const held=window[session],root=document.getElementById(rootId),form=document.getElementById(formId),thumb=held?.thumbs[0];
+  if(hidden){
+    const live=root?[...root.querySelectorAll('[role="slider"]')]:[];
+    if(!held||root!==held.root||form!==held.form||live.length!==held.thumbs.length||live.some((node,i)=>node!==held.thumbs[i])||
+      root.querySelector('[data-pill-slider-track]')!==held.track||root.querySelector('[data-pill-slider-range]')!==held.range||
+      !(thumb instanceof HTMLSpanElement)||!thumb.isConnected||document.activeElement!==thumb||!thumb.matches(':focus-visible')||held.outlineBacking)
+      throw Error('actual original native focused Pill thumb unavailable for outline backing');
+    held.outlineBacking={thumb,style:thumb.getAttribute('style')};
+    thumb.style.setProperty('outline-color','transparent','important');
+  }else{
+    if(!held?.outlineBacking)return;
+    const {thumb,style}=held.outlineBacking;
+    if(style===null)thumb.removeAttribute('style');else thumb.setAttribute('style',style);
+    delete held.outlineBacking;
+    if(thumb.getAttribute('style')!==style)throw Error('native Pill outline inline snapshot not restored');
+  }
+}
+
 // Always rejects with the original assertion. Only the exact failed round
 // focus oracle receives extra evidence; neither a new capture nor another
 // attempt at acceptance is available to this diagnostic.
-export async function reportPillFailure(error,{settings,s,after,groups,px,data,call,report=console.error}){
+export async function reportPillFailure(error,{settings,s,after,groups,px,data,call,backing,report=console.error}){
   try{
     report('Pill Slider physical failure '+JSON.stringify({settings,state:s,groups,pixels:px}));
     if(error?.code==='ERR_ASSERTION'&&error.message==='two real consecutive native rounded focus pixels and measured clear backing'&&
@@ -208,6 +270,12 @@ export async function reportPillFailure(error,{settings,s,after,groups,px,data,c
         report('Pill Slider same-PNG rounded focus diagnostic '+JSON.stringify({settings,before:s,after,layout,
           original:Object.fromEntries(Object.entries(groups).filter(([name])=>name.startsWith('focus')).map(([name,points])=>[name,{points,pixels:px[name]}])),
           nearby,neighborPixels}));
+        if(backing){
+          try{
+            const receipt=await collectPillOutlineBacking({settings,s,groups,px,data,call,backing},layout,nearby,neighborPixels);
+            report('Pill Slider same-coordinate outline backing diagnostic '+JSON.stringify(receipt));
+          }catch(backingError){report('Pill Slider outline backing diagnostic unavailable '+String(backingError));}
+        }
       }catch(diagnosticError){report('Pill Slider rounded focus diagnostic unavailable '+String(diagnosticError));}
     }
   }finally{throw error;}
@@ -236,7 +304,14 @@ export async function assertGalleryPillSlider(api){
     const after=await read();
     assert.deepEqual(after,s,'same live native Slider before/after real pixels');
     try{return {...settings,...verifyPillSliderPaint(s,px,settings)};}
-    catch(error){return reportPillFailure(error,{settings,s,after,groups,px,data,call});}
+    catch(error){
+      return reportPillFailure(error,{settings,s,after,groups,px,data,call,backing:{
+        read,settle:async()=>{
+          await api.settle();await api.poll('settled Pill outline backing lease',async()=>{const state=await read();return state?.same&&state.thumbs.every(t=>!t.pending)?state:null;});
+        },paint:hidden=>call(setPillOutlineBacking,rootId,formId,session,hidden),
+        capture:async()=>{const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data,'actual Pill outline diagnostic PNG');return data;},
+      }});
+    }
   };
   const receipts=[],orientationRebinds=[];
   const cycle=async(settings,actions)=>{

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
-import {pillSliderPoints,verifyPillSliderState,verifyPillSliderPaint,reportPillFailure} from '../pill-slider-browser.mjs';
+import {pillSliderPoints,verifyPillSliderState,verifyPillSliderPaint,reportPillFailure,setPillOutlineBacking} from '../pill-slider-browser.mjs';
 
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],composited=[55,51,109,255],back=[25,49,59,255];
 function fixture({forced=false,vertical=false,rtl=false,variant='primary'}={}){
@@ -103,4 +103,101 @@ test('Pill round focus diagnostic reads only the original PNG and passive held h
   await assert.rejects(invoke(failure,{call:async(fn,...args)=>{if(fn.name==='pixelsFromPng')throw diagnosticFailure;return call(fn,...args);}}),error=>error===failure);
   assert.match(reports.at(-1),/diagnostic unavailable Error: unavailable original PNG/);
   await assert.rejects(invoke(failure,{report:()=>{throw Error('logging denied');}}),error=>error===failure);
+});
+
+
+test('Pill failure-only outline backing lease uses same coordinates and requires exact original restoration',async()=>{
+  const [s,settings]=fixture({variant:'default'}),groups=pillSliderPoints(s),px=structuredClone(pixels(s,settings));
+  px.focus0[0]=white;
+  let originalError;try{verifyPillSliderPaint(s,px,settings);}catch(error){originalError=error;}
+  assert.equal(originalError?.message,'two real consecutive native rounded focus pixels and measured clear backing');
+  const originalLayout={same:true,viewport:[settings.width,900,1],active:true,focus:true,forced:false,reduced:false,pending:false,
+    chain:[{tag:'SPAN',box:s.thumbs[0].box.slice(),outline:['solid','2px','2px','rgb(148, 163, 184)'],radius:['999px','999px','999px','999px']}]};
+  const make=(mode='good')=>{
+    let hidden=false,paintCalls=[],captures=0,reported=[],layoutRead=0,decoded=[];
+    const read=async()=>{
+      const state=structuredClone(s);
+      if(hidden)state.thumbs[0].outline[3]=[0,0,0,0];
+      if(mode==='hidden-identity'&&hidden)state.same=false;
+      if(mode==='hidden-geometry'&&hidden)state.thumbs[0].box[2]++;
+      if(mode==='restored-identity'&&!hidden&&paintCalls.length===2)state.same=false;
+      return state;
+    };
+    const call=async(fn,...args)=>{
+      if(fn.name==='readPillFocusFailureLayout'){
+        layoutRead++;const layout=structuredClone(originalLayout);
+        if(hidden)layout.chain[0].outline[3]='rgba(0, 0, 0, 0)';
+        if(mode==='hidden-layout'&&hidden)layout.chain[0].box[2]++;
+        return layout;
+      }
+      assert.equal(fn.name,'pixelsFromPng');
+      const [data,w,h,coords]=args;decoded.push(data);
+      assert.deepEqual([w,h],s.viewport.slice(0,2));
+      const result=Object.fromEntries(Object.entries(coords).map(([name,points])=>[name,points.map((_,i)=>data!=='A'&&name in px?structuredClone(px[name][i]):back.slice())]));
+      if(data==='B')for(const name in result)if(name.startsWith('focus')||name.startsWith('nearby:focus'))result[name]=result[name].map(()=>back.slice());
+      if(mode==='missing-backing'&&data==='B')result.focus0.pop();
+      if(mode==='restore-pixel'&&data==='A-prime')result['nearby:focus0'][0]=white;
+      return result;
+    };
+    const backing={read,settle:async()=>{},paint:async value=>{paintCalls.push(value);hidden=value;if(mode==='hide-fault'&&value)throw Error('hide failed');if(mode==='restore-fault'&&!value)throw Error('restore failed');},
+      capture:async()=>{captures++;if(mode==='capture-fault'&&hidden)throw Error('capture failed');return hidden?'B':'A-prime';}};
+    const invoke=(error,report=line=>reported.push(line))=>reportPillFailure(error,{settings,s,after:structuredClone(s),groups,px,data:'A',call,backing,report});
+    return {invoke,status:()=>({hidden,paintCalls,captures,reported,decoded,layoutRead})};
+  };
+  const good=make();await assert.rejects(good.invoke(originalError),error=>error===originalError);
+  const result=good.status();assert.deepEqual(result.paintCalls,[true,false]);assert.equal(result.hidden,false);assert.equal(result.captures,2);
+  assert.deepEqual(result.decoded,['A','B','A-prime']);
+  const prefix='Pill Slider same-coordinate outline backing diagnostic ';
+  const line=result.reported.find(value=>value.startsWith(prefix));assert.ok(line);
+  const receipt=JSON.parse(line.slice(prefix.length));
+  assert.deepEqual(receipt.original,receipt.restored);assert.deepEqual(receipt.before,receipt.after);
+  assert.deepEqual(receipt.original.focus0,px.focus0);assert.equal(receipt.original['nearby:focus0'].length,84);
+  assert.ok(receipt.hiddenState.same&&receipt.hiddenState.thumbs[0].active&&receipt.hiddenState.thumbs[0].focus);
+  assert.deepEqual(receipt.hiddenState.thumbs[0].outline.slice(0,3),s.thumbs[0].outline.slice(0,3));
+  assert.deepEqual(receipt.backing.focus0,groups.focus0.map(()=>back));
+  for(const mode of ['hidden-identity','hidden-geometry','hidden-layout','restored-identity','missing-backing','restore-pixel','hide-fault','capture-fault','restore-fault']){
+    const bad=make(mode);await assert.rejects(bad.invoke(originalError),error=>error===originalError);
+    const outcome=bad.status();assert.deepEqual(outcome.paintCalls,[true,false],mode);assert.equal(outcome.hidden,false,mode);
+    assert.ok(!outcome.reported.some(value=>value.startsWith(prefix))&&outcome.reported.some(value=>value.includes('outline backing diagnostic unavailable')),mode);
+  }
+  const unrelated=make();const other=Error('other failure');await assert.rejects(unrelated.invoke(other),error=>error===other);
+  assert.deepEqual(unrelated.status().paintCalls,[]);assert.equal(unrelated.status().captures,0);
+  const logger=make();await assert.rejects(logger.invoke(originalError,()=>{throw Error('logging denied');}),error=>error===originalError);
+  assert.equal(logger.status().captures,0);
+});
+
+
+test('Pill diagnostic visibility lease changes only held outline color and restores exact inline attribute',()=>{
+  class NativeThumb {
+    constructor(style){this.inline=style;this.isConnected=true;this.writes=[];this.style={setProperty:(name,value,priority)=>{
+      this.writes.push([name,value,priority]);this.inline=(this.inline??'')+';outline-color:transparent!important';
+    }};}
+    getAttribute(name){assert.equal(name,'style');return this.inline;}
+    setAttribute(name,value){assert.equal(name,'style');this.inline=value;}
+    removeAttribute(name){assert.equal(name,'style');this.inline=null;}
+    matches(selector){return selector===':focus-visible';}
+  }
+  const make=(inline,mode='good')=>{
+    const thumb=new NativeThumb(inline),other=new NativeThumb(null),form={},track={},range={};
+    const root={querySelectorAll:()=>[thumb,other],querySelector:selector=>selector==='[data-pill-slider-track]'?track:range};
+    const held={root,form,track,range,thumbs:[thumb,other]};
+    if(mode==='disconnected')thumb.isConnected=false;
+    if(mode==='wrong-root')held.root={};
+    if(mode==='wrong-thumb')held.thumbs[0]=other;
+    const ctx={HTMLSpanElement:NativeThumb,window:{__arisePillSlider:held},
+      document:{getElementById:id=>id==='pill-slider'?root:form,activeElement:mode==='wrong-focus'?other:thumb}};
+    const lease=hidden=>runInNewContext('('+setPillOutlineBacking.toString()+')("pill-slider","pill-slider-form","__arisePillSlider",hidden)',{...ctx,hidden});
+    return {lease,thumb,other,held};
+  };
+  for(const inline of [null,'transform:translateX(-10px);color:rgb(8,9,10)']){
+    const f=make(inline);f.lease(true);
+    assert.deepEqual(f.thumb.writes,[['outline-color','transparent','important']]);assert.deepEqual(f.other.writes,[]);
+    assert.equal(f.held.outlineBacking.style,inline);assert.equal(f.held.outlineBacking.thumb,f.thumb);
+    f.lease(false);assert.equal(f.thumb.inline,inline);assert.ok(!f.held.outlineBacking);
+    f.lease(false);assert.equal(f.thumb.inline,inline);
+  }
+  for(const mode of ['disconnected','wrong-root','wrong-thumb','wrong-focus']){
+    const f=make(null,mode);assert.throws(()=>f.lease(true),/actual original native focused Pill thumb unavailable/);
+    assert.deepEqual(f.thumb.writes,[]);assert.deepEqual(f.other.writes,[]);
+  }
 });
