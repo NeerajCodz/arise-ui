@@ -87,8 +87,12 @@ export function ghostSwitchPoints(s){
   const [L,T,R,B]=s.box.map(Math.round);
   const edges=[[x,T+1],[R-2,y],[x,B-2],[L+1,y]];
   const outside=[[x,Math.floor(t)-7],[Math.ceil(r)+7,y],[x,Math.ceil(b)+7],[Math.floor(l)-7,y]];
-  const focus=[[x,Math.floor(t)-3],[Math.ceil(r)+2,y],[x,Math.ceil(b)+2],[Math.floor(l)-3,y]];
-  const gap=[[x,Math.floor(t)-1],[Math.ceil(r),y],[x,Math.ceil(b)],[Math.floor(l)-1,y]];
+  // The native outline is 2px wide with a 2px offset. Predetermine the
+  // inner outline and inner gap cells from the same nearest snapped box
+  // edges as the rim. For .1875, the original right outer focus/gap cells
+  // were antialiased; these symmetric inner cells are not a pixel search.
+  const focus=[[x,T-3],[R+2,y],[x,B+2],[L-3,y]];
+  const gap=[[x,T-1],[R,y],[x,B],[L-1,y]];
   const corners=[[Math.floor(l)+1,Math.floor(t)+1],[Math.ceil(r)-2,Math.floor(t)+1],[Math.ceil(r)-2,Math.ceil(b)-2],[Math.floor(l)+1,Math.ceil(b)-2]];
   const cornerBacking=[[Math.floor(l)-2,Math.floor(t)+1],[Math.ceil(r)+1,Math.floor(t)+1],[Math.ceil(r)+1,Math.ceil(b)-2],[Math.floor(l)-2,Math.ceil(b)-2]];
   const result={thumb:[[tx,ty]],track:[[trackX,y]],trackBacking:[[trackX,Math.floor(t)-7]],edges,outside,focus,gap,corners,cornerBacking};

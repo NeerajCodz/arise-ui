@@ -135,16 +135,14 @@ test('Ghost 2px native rim uses the predefined nearest snapped inner cardinal ce
     const [l,t,r,b]=s.box,x=Math.floor((l+r)/2),y=Math.floor((t+b)/2),[L,T,R,B]=s.box.map(Math.round);
     const outer=[[x,T],[R-1,y],[x,B-1],[L,y]],beyond=[[x,T+2],[R-3,y],[x,B-3],[L+2,y]];
     for(const [i,p] of points.edges.entries()){assert.notDeepEqual(p,outer[i],'no outer antialiased cell');assert.notDeepEqual(p,beyond[i],'no cell beyond 2px rim');}
-    const {edges,...unchanged}=points,[pl,pt,pr,pb]=s.thumbBox;
-    // Preserve every other original PNG probe group exactly; only the four
-    // cardinal rim coordinates are corrected, never the physical oracle.
+    const {edges,focus,gap,...unchanged}=points,[pl,pt,pr,pb]=s.thumbBox;
+    // Preserve every probe group other than the separately tested rim,
+    // focus and gap cardinal cells; the physical oracle stays unchanged.
     const expectedOther={thumb:[[Math.floor((pl+pr)/2),Math.floor((pt+pb)/2)]],track:[[Math.floor((pr+r)/2),y]],
       trackBacking:[[Math.floor((pr+r)/2),Math.floor(t)-7]],outside:[[x,Math.floor(t)-7],[Math.ceil(r)+7,y],[x,Math.ceil(b)+7],[Math.floor(l)-7,y]],
-      focus:[[x,Math.floor(t)-3],[Math.ceil(r)+2,y],[x,Math.ceil(b)+2],[Math.floor(l)-3,y]],
-      gap:[[x,Math.floor(t)-1],[Math.ceil(r),y],[x,Math.ceil(b)],[Math.floor(l)-1,y]],
       corners:[[Math.floor(l)+1,Math.floor(t)+1],[Math.ceil(r)-2,Math.floor(t)+1],[Math.ceil(r)-2,Math.ceil(b)-2],[Math.floor(l)+1,Math.ceil(b)-2]],
       cornerBacking:[[Math.floor(l)-2,Math.floor(t)+1],[Math.ceil(r)+1,Math.floor(t)+1],[Math.ceil(r)+1,Math.ceil(b)-2],[Math.floor(l)-2,Math.ceil(b)-2]]};
-    assert.deepEqual(unchanged,expectedOther,'all non-rim groups preserved');
+    assert.deepEqual(unchanged,expectedOther,'all non-rim/focus/gap groups preserved');
   }
 });
 
@@ -232,4 +230,52 @@ test('Ghost focus receipt retains forced Highlight source-over and never changes
   const malformed=async groups=>Object.fromEntries(Object.keys(groups).map(side=>[side,[[20,20,20,255]]]));
   const incomplete=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,malformed,incomplete.push.bind(incomplete)),e=>e===original);
   assert.match(JSON.parse(incomplete[0].slice(prefix.length)).depthError,/incomplete original PNG/);
+});
+
+test('Ghost native 2px outline/2px gap use the predetermined nearest snapped inner cells, not outer AA or beyond-role pixels',()=>{
+  for(const [fraction,expectedFocus,expectedGap] of [
+    [0,[[62,97],[86,112],[62,126],[37,112]],[[62,99],[84,112],[62,124],[39,112]]],
+    [.1875,[[62,97],[86,112],[62,126],[37,112]],[[62,99],[84,112],[62,124],[39,112]]],
+    [.5,[[62,98],[87,112],[62,127],[38,112]],[[62,100],[85,112],[62,125],[40,112]]],
+    [.59375,[[62,98],[87,112],[62,127],[38,112]],[[62,100],[85,112],[62,125],[40,112]]],
+  ]){
+    const {s}=fixture();s.box=[40+fraction,100+fraction,84+fraction,124+fraction];s.thumbBox=[42+fraction,102+fraction,62+fraction,122+fraction];
+    const points=ghostSwitchPoints(s);assert.deepEqual(points.focus,expectedFocus,'predefined actual native inner outline geometry at '+fraction);
+    assert.deepEqual(points.gap,expectedGap,'predefined actual native inner gap geometry at '+fraction);
+    const [l,t,r,b]=s.box,x=Math.floor((l+r)/2),y=Math.floor((t+b)/2),[L,T,R,B]=s.box.map(Math.round);
+    const focusOuter=[[x,T-4],[R+3,y],[x,B+3],[L-4,y]],focusBeyond=[[x,T-5],[R+4,y],[x,B+4],[L-5,y]],
+      gapOuter=[[x,T-2],[R+1,y],[x,B+1],[L-2,y]],gapBeyond=[[x,T],[R-1,y],[x,B-1],[L,y]];
+    for(const [i,p] of points.focus.entries()){
+      assert.notDeepEqual(p,focusOuter[i],'never choose the outer outline cell');assert.notDeepEqual(p,focusBeyond[i],'never choose exterior beyond outline');
+      assert.notDeepEqual(points.gap[i],gapOuter[i],'never choose outer gap cell');assert.notDeepEqual(points.gap[i],gapBeyond[i],'never choose native rim as gap');
+    }
+    assert.deepEqual(points.edges,[[x,T+1],[R-2,y],[x,B-2],[L+1,y]],'previous corrected native rim stays exact');
+    assert.deepEqual(points.outside,[[x,Math.floor(t)-7],[Math.ceil(r)+7,y],[x,Math.ceil(b)+7],[Math.floor(l)-7,y]],'all previous exterior coordinates stay exact');
+  }
+});
+
+test('Ghost measured original focus depth accepts exact inner ring and quiet gap cells but rejects either old outer cell independently',()=>{
+  // Exact original cardinal/depth pixels from 53256976799/job164927010747.
+  // Other fixture groups are synthetic controls, not a new browser capture.
+  const actual={"box":[621.1875,494,665.1875,518],"thumbBox":[623.1875,496,643.1875,516],"expectedFocus":[148,163,184,255],"original":[{"focus":{"point":[643,491],"rgba":[148,163,184,255]},"gap":{"point":[643,493],"rgba":[28,28,34,255]},"outside":{"point":[643,487],"rgba":[28,28,34,255]}},{"focus":{"point":[668,506],"rgba":[142,156,177,255]},"gap":{"point":[666,506],"rgba":[33,34,41,255]},"outside":{"point":[673,506],"rgba":[28,28,34,255]}},{"focus":{"point":[643,520],"rgba":[148,163,184,255]},"gap":{"point":[643,518],"rgba":[28,28,34,255]},"outside":{"point":[643,525],"rgba":[28,28,34,255]}},{"focus":{"point":[618,506],"rgba":[148,163,184,255]},"gap":{"point":[620,506],"rgba":[28,28,34,255]},"outside":{"point":[614,506],"rgba":[28,28,34,255]}}],"pixels":[["643,491",[148,163,184,255]],["643,493",[28,28,34,255]],["643,487",[28,28,34,255]],["668,506",[142,156,177,255]],["666,506",[33,34,41,255]],["673,506",[28,28,34,255]],["643,520",[148,163,184,255]],["643,518",[28,28,34,255]],["643,525",[28,28,34,255]],["618,506",[148,163,184,255]],["620,506",[28,28,34,255]],["614,506",[28,28,34,255]],["643,486",[28,28,34,255]],["643,488",[28,28,34,255]],["643,489",[28,28,34,255]],["643,490",[148,163,184,255]],["643,492",[26,38,47,255]],["643,494",[148,163,184,255]],["643,495",[148,163,184,255]],["643,496",[29,35,47,255]],["672,506",[28,28,34,255]],["671,506",[28,28,34,255]],["670,506",[28,28,34,255]],["669,506",[26,38,47,255]],["667,506",[148,163,184,255]],["665,506",[28,28,34,255]],["664,506",[142,156,176,255]],["663,506",[148,163,184,255]],["643,524",[28,28,34,255]],["643,523",[28,28,34,255]],["643,522",[28,28,34,255]],["643,521",[148,163,184,255]],["643,519",[28,28,34,255]],["643,517",[148,163,184,255]],["643,516",[148,163,184,255]],["643,515",[29,35,47,255]],["613,506",[28,28,34,255]],["615,506",[28,28,34,255]],["616,506",[28,28,34,255]],["617,506",[142,156,177,255]],["619,506",[32,33,40,255]],["621,506",[142,156,177,255]],["622,506",[148,163,184,255]],["623,506",[208,215,223,255]]]};
+  const f=fixture({focused:true});f.s.box=actual.box;f.s.thumbBox=actual.thumbBox;
+  const points=ghostSwitchPoints(f.s);
+  assert.deepEqual(points.focus,[[643,491],[667,506],[643,520],[618,506]]);
+  assert.deepEqual(points.gap,[[643,493],[665,506],[643,518],[620,506]]);
+  assert.deepEqual(points.outside,actual.original.map(p=>p.outside.point),'original exterior samples unchanged');
+  const map=new Map(actual.pixels);const read=point=>{const pixel=map.get(point.join(','));assert.ok(pixel,'actual same-original focus pixel');return pixel;};
+  f.p.focus=points.focus.map(read);f.p.gap=points.gap.map(read);f.p.outside=points.outside.map(read);
+  assert.ok(f.p.focus.every(p=>JSON.stringify(p)===JSON.stringify(actual.expectedFocus)));
+  assert.deepEqual(f.p.gap,f.p.outside,'all four measured gap cells exactly quiet');
+  const measured=verifyGhostSwitchPaint(f.s,f.p,structuredClone(f.s),f.settings);
+  assert.equal(measured.focusContrast,6.613,'all four measured independent focus sides pass the unchanged exact role/contrast/quiet comparator');
+  for(const [group,coordinate] of [
+    ['focus',[668,506]],['focus',[669,506]],['focus',[665,506]],
+    ['gap',[666,506]],['gap',[664,506]],['gap',[663,506]],
+  ]){
+    const wrong=structuredClone(f.p);wrong[group][1]=read(coordinate);
+    assert.throws(()=>verifyGhostSwitchPaint(f.s,wrong,structuredClone(f.s),f.settings),/actual independent outline role at all four sides and clear exterior gap/);
+  }
+  const old=structuredClone(f.p);old.focus[1]=read(actual.original[1].focus.point);old.gap[1]=read(actual.original[1].gap.point);
+  assert.throws(()=>verifyGhostSwitchPaint(f.s,old,structuredClone(f.s),f.settings),/actual independent outline role at all four sides and clear exterior gap/);
 });
