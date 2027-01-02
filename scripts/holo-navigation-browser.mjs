@@ -158,6 +158,81 @@ export function rethrowHoloNavigationFocusContrastFailure(error,s,p,after,settin
   throw error;
 }
 
+
+/** Failure-only, read-only DOM evidence at the original PNG's outer top cells. */
+export function readHoloNavigationAdjacentToggle(selector,toggleSelector,lease,coords){
+  const host=document.querySelector(selector),toggle=document.querySelector(toggleSelector);
+  const icon=host?.querySelector('[data-holo-navigation-chevron]'),root=host?.closest('nav'),prior=window[lease];
+  if(!(host instanceof HTMLButtonElement)||!(toggle instanceof HTMLButtonElement)||!(icon instanceof SVGElement)||!(root instanceof HTMLElement)||
+     prior?.host!==host||prior?.icon!==icon||prior?.root!==root||root.previousElementSibling!==toggle||root.parentElement!==toggle.parentElement)return null;
+  const parent=root.parentElement;
+  const box=node=>{const b=node.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];};
+  const active=document.activeElement;
+  const identity=[host.tagName,host.getAttribute('type'),host.type,host.dataset.holoNavigationRef,host.disabled,host.tabIndex,
+    host.getAttribute('aria-expanded'),host.dataset.state,host.textContent.trim()];
+  const tc=getComputedStyle(toggle),pc=getComputedStyle(parent);
+  const classify=el=>el===toggle?'toggle':toggle.contains(el)?'toggle-child':el===host?'trigger':host.contains(el)?'trigger-child':
+    el===root?'nav':el===parent?'parent':'other';
+  const stack=point=>document.elementsFromPoint(...point).map(el=>classify(el)+':'+el.tagName);
+  return {native:{same:true,identity,root:[root.tagName,root.dataset.orientation],linked:host.getAttribute('aria-controls'),bounds:box(host),icon:box(icon),
+      focus:active===host&&host.matches(':focus-visible'),events:prior.events.slice(),motion:prior.motion.slice(),
+      pending:host.getAnimations().some(a=>a.pending||a.playState==='running')||icon.getAnimations().some(a=>a.pending||a.playState==='running'),
+      viewport:[innerWidth,innerHeight,devicePixelRatio],media:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches]},
+    toggle:{identity:[toggle.tagName,toggle.getAttribute('type'),toggle.type,toggle.disabled,toggle.getAttribute('aria-pressed')],
+      preceding:true,bounds:box(toggle),border:[tc.borderBottomStyle,tc.borderBottomWidth,tc.borderBottomColor],fill:tc.backgroundColor,color:tc.color,
+      outline:[tc.outlineStyle,tc.outlineWidth,tc.outlineOffset,tc.outlineColor],
+      paint:[tc.opacity,tc.filter,tc.boxShadow,tc.transform,tc.visibility,tc.display,tc.backgroundImage,tc.pointerEvents]},
+    layout:[pc.display,pc.flexDirection,pc.rowGap,pc.columnGap],
+    points:coords.map(point=>{const center=point.map(n=>n+.5);return {point,at:point,center,atStack:stack(point),centerStack:stack(center)};})};
+}
+
+// Retain both original strict PNG gates and the existing original-PNG report.
+// Only the observed isolated first outer top quiet-cell miss warrants a DOM read.
+export async function rethrowHoloNavigationAdjacentFocusFailure(error,s,p,after,settings,points,read,log=console.error){
+  if(error instanceof assert.AssertionError&&error.message==='actual independent native outline/backing and gap contrast'&&
+     settings.width===1440&&settings.open===false&&!settings.forced&&!settings.reduced&&settings.nativeType===undefined){
+    try{
+      assert.deepEqual(after,s);
+      assert.deepEqual(points.focus,holoNavPoints(s).focus);
+      assert.throws(()=>verifyHoloNavigationPaint(s,p,after,settings),candidate=>
+        candidate instanceof assert.AssertionError&&candidate.message===error.message);
+      const failures=[];
+      p.focus.forEach((row,index)=>{
+        assert.deepEqual([row.samples.length,row.quiet.length],[points.focus[index].samples.length,2]);
+        assert.ok([...row.samples,...row.quiet].every(opaque));
+        const matches=row.samples.map((pixel,i)=>near(pixel,s.palette)?i:-1).filter(i=>i>=0);
+        assert.ok(matches.length===2&&matches[1]-matches[0]===1&&matches[0]>=1&&matches[1]+2<row.samples.length);
+        const backing=[...row.samples.slice(matches[1]+1,matches[1]+3).map((pixel,i)=>({kind:'gap',i,pixel})),
+          ...row.quiet.map((pixel,i)=>({kind:'quiet',i,pixel}))];
+        for(const ink of matches)for(const bg of backing){
+          const ratio=contrast(row.samples[ink],bg.pixel);
+          if(ratio<3)failures.push({scan:index,kind:bg.kind,i:bg.i,ratio});
+        }
+      });
+      assert.deepEqual(failures.map(({scan,kind,i})=>[scan,kind,i]),[[0,'quiet',0],[0,'quiet',0]]);
+      const coords=points.focus[0].quiet;
+      const measured=await read(coords);
+      assert.deepEqual(measured.native,{same:true,identity:s.native,root:s.root,linked:s.linked,bounds:s.bounds,icon:s.icon,
+        focus:s.focus,events:s.events,motion:s.motion,pending:s.pending,viewport:[s.width,s.height,s.dpr],media:[s.forced,s.reduced]});
+      const toggle=measured.toggle;
+      assert.ok(toggle.preceding===true&&toggle.identity[0]==='BUTTON'&&toggle.identity[1]==='button'&&toggle.identity[2]==='button');
+      assert.ok(toggle.bounds.length===4&&toggle.bounds.every(Number.isFinite)&&toggle.bounds[2]>toggle.bounds[0]&&toggle.bounds[3]>toggle.bounds[1]);
+      const strings=(value,length)=>Array.isArray(value)&&value.length===length&&value.every(v=>typeof v==='string');
+      assert.ok(strings(toggle.border,3)&&typeof toggle.fill==='string'&&typeof toggle.color==='string'&&strings(toggle.outline,4)&&strings(toggle.paint,8));
+      assert.ok(strings(measured.layout,4)&&measured.points.length===2);
+      for(const [i,row] of measured.points.entries()){
+        assert.deepEqual([row.point,row.at,row.center],[coords[i],coords[i],coords[i].map(n=>n+.5)]);
+        assert.ok([row.atStack,row.centerStack].every(stack=>Array.isArray(stack)&&stack.length>0&&stack.every(v=>typeof v==='string')));
+      }
+      log('Holo Navigation adjacent toggle focus failure: '+JSON.stringify({
+        quiet:coords.map((point,i)=>({point,pixel:p.focus[0].quiet[i]})),
+        minimumContrast:Math.min(...failures.map(failure=>failure.ratio)),measured
+      }));
+    }catch{/* Additional diagnostic evidence never changes the original error. */}
+  }
+  rethrowHoloNavigationFocusContrastFailure(error,s,p,after,settings,points,log);
+}
+
 export function assertHoloNavActivation(events,key){
   const keyIndex=events.findIndex(e=>JSON.stringify(e)===JSON.stringify(['keydown',key,true,'trigger']));
   assert.ok(keyIndex>=0&&events.slice(keyIndex+1).some(e=>JSON.stringify(e)===JSON.stringify(['click',null,true,'trigger'])),'trusted native Holo key and subsequent activation');
@@ -209,7 +284,8 @@ export async function assertGalleryHoloNavigation({send,evaluate,poll,settle,vis
     const p=await call(readOriginalPNG,data,s.width,s.height,points);
     const after=await read();
     try{receipt.push({...settings,...verifyHoloNavigationPaint(s,p,after,settings)});}
-    catch(error){rethrowHoloNavigationFocusContrastFailure(error,s,p,after,settings,points);}
+    catch(error){await rethrowHoloNavigationAdjacentFocusFailure(error,s,p,after,settings,points,
+      coords=>call(readHoloNavigationAdjacentToggle,selector,typeToggleSelector,lease,coords));}
     return s;
   };
   const escape=async()=>{
