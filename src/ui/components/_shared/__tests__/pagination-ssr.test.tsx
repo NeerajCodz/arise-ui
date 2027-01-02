@@ -1,4 +1,5 @@
 import '../../../../../packages/ui/tests/archive-index-lab-ssr.test.tsx';
+import './angular-pagination-ssr.test.tsx';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as React from 'react';
