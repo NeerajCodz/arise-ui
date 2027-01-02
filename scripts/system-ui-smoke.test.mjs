@@ -16,6 +16,7 @@ import './tests/matrix-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
+import './tests/circuit-board-accordion-browser.test.mjs';
 import './tests/ghost-checkbox-browser.test.mjs';
 import './tests/padding-checkbox-appearance.test.mjs';
 import assert from 'node:assert/strict';
@@ -1327,7 +1328,7 @@ test('Relay forced actual border and interior depths prove both composited physi
   assert.deepEqual(assertRelayPaint(ordinary),{focus:21,rail:21},'ordinary opaque path retains original proof');
 });
 
-test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 390_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -2405,6 +2406,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     console.log('PASS: actual Pill native Accordion physical capsule/open shoulders and 2px border, trusted keyboard, forced and reduced at 1440/320');
     await (await import('./tech-panel-accordion-browser.mjs')).assertTechPanelAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
     console.log('PASS: actual Tech Panel Accordion native rack seam, native disclosure and owned motion at 1440/320, reduced and forced');
+    await (await import('./circuit-board-accordion-browser.mjs')).assertCircuitAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
+    console.log('PASS: actual Circuit Board native PCB disclosure seam, trusted focus/refs/keyboard and owned chevron at 1440/320, reduced and forced');
     await (await import('./default-popover-entry-browser.mjs')).assertGalleryDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await (await import('./angular-hover-entry-browser.mjs')).assertGalleryAngularHoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
