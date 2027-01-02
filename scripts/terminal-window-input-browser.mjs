@@ -58,10 +58,13 @@ function readTerminal(selector,formSelector,install=false) {
     events:held?.events??[]};
 }
 
-function probePoints(s){
+export function probePoints(s){
   const [l,t,r,b]=s.box,[pl,pr]=s.padding,x=(l+r)/2,y=(t+b)/2,p=(x,y)=>[Math.floor(x),Math.floor(y)];
+  // The native 1-DPR border box paints at its nearest device-pixel
+  // bottom edge (the same two full rows at integral and fractional layout).
+  const bottom=Math.round(b);
   const columns=[l+18,x,r-18].map(x=>[
-    p(x,b-2),p(x,b-1),p(x,b-3),p(x,b+1)
+    p(x,bottom-2),p(x,bottom-1),p(x,bottom-3),p(x,bottom+1)
   ]);
   const focus=[
     {ink:[p(l-4,y),p(l-3,y)],gap:[p(l-2,y),p(l-1,y)],quiet:[p(l-5,y),p(l-6,y),p(l-7,y)]},
@@ -182,7 +185,7 @@ export async function rethrowTerminalUnderlineFailure(error,s,p,settings,points,
   if(error instanceof Error&&error.message===target&&settings.width===320&&settings.focused===true&&settings.forced===true&&settings.reduced===true&&(settings.typed??'')===''){
     try{
       assert.ok(points.columns.length===3&&points.columns.every(column=>column.length===4),'original Terminal underside coordinate shape');
-      const bottom=Math.floor(s.box[3]);
+      const bottom=Math.round(s.box[3]);
       const profile=points.columns.map(column=>Array.from({length:11},(_,i)=>[column[0][0],bottom-5+i]));
       assert.ok(profile.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'Terminal diagnostic depth points inside original PNG');
       const depth=await readDepth(profile);

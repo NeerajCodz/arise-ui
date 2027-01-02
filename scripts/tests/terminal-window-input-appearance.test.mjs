@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertTerminalFieldPaint, assertTerminalHostEffects, rethrowTerminalUnderlineFailure } from '../terminal-window-input-browser.mjs';
+import { assertTerminalFieldPaint, assertTerminalHostEffects, rethrowTerminalUnderlineFailure, probePoints } from '../terminal-window-input-browser.mjs';
 
 const green=[51,255,102,255],muted=[81,246,138,255],dim=[13,69,32,255],black=[0,0,0,255],white=[255,255,255,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
 const over=(s,b)=>[...b.slice(0,3).map((n,i)=>Math.round((s[i]*s[3]+n*(255-s[3]))/255)),255];
@@ -100,4 +100,65 @@ test('Terminal underline diagnostic ignores other failures and cannot replace th
   await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,async()=>{throw Error('fixture decoder absent');},receipt=>reports.push(receipt)),caught=>caught===original);
   assert.equal(reports.length,1);assert.match(reports[0].unavailable,/fixture decoder absent/);
   await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,async()=>({columns:[]}),()=>{throw Error('fixture logger absent');}),caught=>caught===original);
+});
+
+test('Terminal underside uses nearest 1-DPR native bottom edge for all three original columns, preserving other probes',()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true});
+  for(const [bottom,snap] of [[541,541],[541.25,541],[541.484375,541],[541.5,542],[541.59375,542],[541.75,542],[542,542]]){
+    f.s.box=[28,bottom-40,277,bottom];
+    const points=probePoints(f.s);
+    assert.deepEqual(points.columns,[46,152,259].map(x=>[snap-2,snap-1,snap-3,snap+1].map(y=>[x,y])));
+    const top=bottom-40,y=Math.floor(top+20);
+    assert.deepEqual(points.focus,[
+      {ink:[[24,y],[25,y]],gap:[[26,y],[27,y]],quiet:[[23,y],[22,y],[21,y]]},
+      {ink:[[152,Math.floor(top-4)],[152,Math.floor(top-3)]],gap:[[152,Math.floor(top-2)],[152,Math.floor(top-1)]],quiet:[[152,Math.floor(top-5)],[152,Math.floor(top-6)],[152,Math.floor(top-7)]]}
+    ],'original focus probe coordinates are unchanged');
+  }
+});
+test('Terminal original narrow forced PNG underside depth proves both physical 2px rows without searching for paint',()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true});
+  // Raw run 53233162318: all three x columns have this exact original PNG
+  // y536..546 depth. Other fixture roles remain the existing strict oracle.
+  f.s.box=[28,501.59375,277,541.59375];
+  const profile=[white,white,white,white,black,black,white,white,composite,composite,white];
+  const coordinates=probePoints(f.s).columns;
+  const measured=(depths)=>coordinates.map((positions,i)=>positions.map(([x,y])=>{
+    assert.equal(x,[46,152,259][i]);assert.ok(y>=536&&y<=546);return depths[i][y-536];
+  }));
+  const depths=()=>Array.from({length:3},()=>structuredClone(profile));
+  f.p.columns=measured(depths());
+  const receipt=assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s));
+  assert.equal(receipt.underline,21);
+  assert.deepEqual(coordinates,[46,152,259].map(x=>[540,541,539,543].map(y=>[x,y])));
+  assert.ok(receipt.glyph>=4.5&&receipt.focus>=3);
+  const mutations=[
+    d=>d[0][4]=white, // one missing physical row
+    d=>{d[1][3]=black;d[1][5]=white;}, // shifted upward
+    d=>{d[2][4]=white;d[2][6]=black;}, // shifted downward
+    d=>{d[2][4]=white;d[2][5]=white;}, // no underside
+    d=>d[1][5]=composite, // wrong actual native role
+    d=>d[1][3]=black, // incorrect independent interior backing
+    d=>d[0][7]=black, // incorrect independent exterior backing
+  ];
+  for(const mutate of mutations){
+    const bad=depths();mutate(bad);f.p.columns=measured(bad);
+    assert.throws(()=>assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s)),
+      /actual 2px original source-over underline|independent actual Field and Canvas/);
+  }
+  const low=fixture({width:320,focused:true,reduced:true});
+  low.p.columns=Array.from({length:3},()=>[green,green,green,green]);
+  assert.throws(()=>assertTerminalFieldPaint(low.s,low.p,low.settings,structuredClone(low.s)),/actual native underline\/backing contrast/);
+});
+test('Terminal failure-only same-PNG depth centers on the identical rounded bottom boundary and keeps the original assertion',async()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true});
+  f.s.box=[28,501.59375,277,541.59375];f.p.columns[0][0]=white;
+  let original;try{assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s));}catch(error){original=error;}
+  assert.equal(original?.message,'Terminal native 320 focus placeholder actual 2px original source-over underline');
+  const points=probePoints(f.s),reports=[];
+  const expected=[46,152,259].map(x=>Array.from({length:11},(_,i)=>[x,537+i]));
+  await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,async profile=>{
+    assert.deepEqual(profile,expected);return {columns:profile.map(positions=>positions.map(()=>white))};
+  },receipt=>reports.push(receipt)),caught=>caught===original);
+  assert.deepEqual(reports[0].depthColumns.map(row=>row.coordinates),expected);
+  assert.deepEqual(reports[0].originalColumns,points.columns.map((coordinates,i)=>({coordinates,pixels:f.p.columns[i]})));
 });
