@@ -4,11 +4,13 @@
 
 import { ScrollArea } from '@/ui/handlers/scroll-area';
 import { ShowcaseTemplate } from '../_components';
+import { DossierSplitViewLab } from './DossierSplitViewLab';
 
 const SCROLL_AREA_TYPES = ['default'];
 
 export function ScrollAreaShowcase() {
   return (
+    <>
     <ShowcaseTemplate
       componentName="ScrollArea"
       availableTypes={SCROLL_AREA_TYPES}
@@ -27,6 +29,8 @@ export function ScrollAreaShowcase() {
         </ScrollArea>
       )}
     />
+    <DossierSplitViewLab />
+    </>
   );
 }
 

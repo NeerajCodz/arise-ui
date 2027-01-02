@@ -84,4 +84,5 @@ import './terminal-window-input-ssr.test.tsx';
 import './neon-tooltip-ssr.test.tsx';
 import './energy-shield-badge-ink-ssr.test.tsx';
 import './compact-badge-ink-ssr.test.tsx';
+import './padding-checkbox-ssr.test.tsx';
 import './glass-switch-ssr.test.tsx';
