@@ -27,11 +27,12 @@ const AccordionContext = React.createContext<{
   variant?: BaseUIProps["variant"];
   effects?: string;
   uiType?: BaseUIProps["uiType"];
+  animated?: boolean;
 }>({});
 
 const Accordion = React.forwardRef<React.ElementRef<typeof AccordionPrimitive.Root>, AccordionProps>(
   ({ version = "default", variant = "default", effects, uiType = "default", type = "single", ...props }, ref) => (
-    <AccordionContext.Provider value={{ version, variant, effects, uiType }}>
+    <AccordionContext.Provider value={{ version, variant, effects, uiType, animated: props.animated }}>
       <AccordionHandler
         ref={ref}
         version={version}
@@ -40,6 +41,7 @@ const Accordion = React.forwardRef<React.ElementRef<typeof AccordionPrimitive.Ro
         uiType={uiType}
         type={type}
         {...props}
+        {...(version === 'circuit-board' ? { animated: undefined } : {})}
       />
     </AccordionContext.Provider>
   )
@@ -77,13 +79,23 @@ const TechTrigger = React.lazy(() => import('../components/tech-panel/accordion'
 const TechContent = React.lazy(() => import('../components/tech-panel/accordion')
   .then(module => ({ default: module.AccordionContent })));
 
+const CircuitItem = React.lazy(() => import('../components/circuit-board/accordion')
+  .then(module => ({ default: module.AccordionItem })));
+const CircuitTrigger = React.lazy(() => import('../components/circuit-board/accordion')
+  .then(module => ({ default: module.AccordionTrigger })));
+const CircuitContent = React.lazy(() => import('../components/circuit-board/accordion')
+  .then(module => ({ default: module.AccordionContent })));
+
 type CallerOwnedPart = Pick<React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>,
-  'asChild' | 'dangerouslySetInnerHTML'>;
+  'asChild' | 'dangerouslySetInnerHTML' | 'className' | 'style'> & { forceMount?: true };
 function useOrdinaryFamily(props: CallerOwnedPart) {
-  const { version, effects, uiType } = React.useContext(AccordionContext);
-  const raw = props.asChild || props.dangerouslySetInnerHTML != null || (version === 'tech-panel' && uiType === 'unstyled');
+  const { version, effects, uiType, animated } = React.useContext(AccordionContext);
+  const circuitCallerOwned = version === 'circuit-board' &&
+    ((uiType !== 'default' && uiType !== 'outline') || !!props.className || !!props.style || props.forceMount);
+  const raw = props.asChild || props.dangerouslySetInnerHTML != null ||
+    (version === 'tech-panel' && uiType === 'unstyled') || circuitCallerOwned;
   return { version: raw ? undefined : version,
-    leafEffects: effects === 'off' ? 'off' as const : undefined };
+    leafEffects: effects === 'off' || (version === 'circuit-board' && animated === false) ? 'off' as const : undefined };
 }
 
 const AccordionItem = React.forwardRef<
@@ -94,6 +106,7 @@ const AccordionItem = React.forwardRef<
   if (version === 'quantum-gate') return <QuantumItem effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillItem ref={ref} {...props} />;
   if (version === 'tech-panel') return <TechItem ref={ref} {...props} />;
+  if (version === 'circuit-board') return <CircuitItem ref={ref} {...props} />;
   const Item = version === 'angular-corner' ? AngularItem : AccordionPrimitive.Item;
   return <Item ref={ref} {...props} />;
 });
@@ -108,6 +121,7 @@ const AccordionTrigger = React.forwardRef<
   if (version === 'quantum-gate') return <QuantumTrigger effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillTrigger ref={ref} {...props} />;
   if (version === 'tech-panel') return <TechTrigger effects={leafEffects} ref={ref} {...props} />;
+  if (version === 'circuit-board') return <CircuitTrigger effects={leafEffects} ref={ref} {...props} />;
 
   return (
     <AccordionPrimitive.Header className="flex">
@@ -125,6 +139,7 @@ const AccordionContent = React.forwardRef<
   if (version === 'quantum-gate') return <QuantumContent effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillContent ref={ref} {...props} />;
   if (version === 'tech-panel') return <TechContent ref={ref} {...props} />;
+  if (version === 'circuit-board') return <CircuitContent ref={ref} {...props} />;
   const Content = version === 'angular-corner' ? AngularContent : AccordionPrimitive.Content;
   return <Content ref={ref} {...props} />;
 });

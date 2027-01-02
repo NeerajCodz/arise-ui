@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import './circuit-board-accordion-ssr.test.tsx';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ButtonGroup as DefaultButtonGroup } from '../../../src/ui/components/default/button-group';
 import { ButtonGroup as AngularButtonGroup } from '../../../src/ui/components/angular-corner/button-group';

@@ -39,3 +39,13 @@ const angularHoverAmbientEffects = 'transition-all duration-300 [@media(forced-c
 export function resolveAngularHoverAmbientEffectsClassName(version: Version): string | undefined {
   return version === 'angular-corner' ? angularHoverAmbientEffects : undefined;
 }
+
+
+// Circuit Accordion's powered wrapper casts a cyan gradient into native
+// forced-color seam backing. Keep the ordinary glow; suppress its filter
+// immediately when forced colors activate, retaining only the color transition.
+const circuitAccordionAmbientEffects = wrapperAmbientEffects + ' forced-colors:[filter:none] forced-colors:[transition-property:color]';
+
+export function resolveCircuitAccordionAmbientEffectsClassName(version: Version): string | undefined {
+  return version === 'circuit-board' ? circuitAccordionAmbientEffects : undefined;
+}
