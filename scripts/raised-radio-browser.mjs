@@ -187,15 +187,38 @@ export function assertRaisedPress(before,pressed,{reduced=false,forced=false}){
   assert.deepEqual(shadowLayers(pressed.shadow),forced?[]:[[moving?1:2,moving?1:2,0,0]],'ordinary raised pressed depth, static preference');
 }
 
+// Preserve the exact original poll and native readiness gate. Only a failed
+// readiness timeout may report the last existing snapshot; never take an
+// extra read, recover focus, change media, or accept different readiness.
+export async function waitForRaisedNativeRadio({poll,settle,read},{width,selected,reduced=false,forced=false},emit=console.error){
+  const label='actual Raised native radio '+width+' '+selected;
+  let last=null;
+  try{
+    return await poll(label,async()=>{
+      await settle();const s=await read();last=s;const row=s?.rows.find(row=>row?.value===selected);
+      return row?.same&&row.focused&&row.focusVisible&&row.checked==='true'&&!row.active&&s.width===width&&s.reduced===reduced&&s.forced===forced&&s.rows.every(r=>r?.same&&!r.pending)?s:null;
+    });
+  }catch(error){
+    if(error?.message==='Timed out: '+label){
+      try{
+        const row=last?.rows?.find(row=>row?.value===selected);
+        const readiness={same:!!row?.same,focused:!!row?.focused,focusVisible:!!row?.focusVisible,
+          checked:row?.checked==='true',inactive:!!row&&!row.active,width:last?.width===width,
+          reduced:last?.reduced===reduced,forced:last?.forced===forced,
+          allRowsSameAndNotPending:!!last?.rows?.every(r=>r?.same&&!r.pending)};
+        emit('FAILURE RECEIPT: original Raised native readiness '+JSON.stringify({settings:{width,selected,reduced,forced},last,readiness}));
+      }catch{/* The original strict timeout remains authoritative even if logging fails. */}
+    }
+    throw error;
+  }
+}
+
 export async function assertGalleryRaisedRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const read=(install=false)=>call(readRaised,selector,ids,install);
   const key=async(name,code,n,text)=>{const payload={key:name,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};await send('Input.dispatchKeyEvent',{type:'keyDown',...payload,...(text?{text,unmodifiedText:text}:{})});await send('Input.dispatchKeyEvent',{type:'keyUp',...payload});};
   const selectedRow=(s)=>s.rows.find(row=>row.checked==='true');
-  const wait=async({width,selected,reduced=false,forced=false})=>poll('actual Raised native radio '+width+' '+selected,async()=>{
-    await settle();const s=await read(),row=s?.rows.find(row=>row?.value===selected);
-    return row?.same&&row.focused&&row.focusVisible&&row.checked==='true'&&!row.active&&s.width===width&&s.reduced===reduced&&s.forced===forced&&s.rows.every(r=>r?.same&&!r.pending)?s:null;
-  });
+  const wait=settings=>waitForRaisedNativeRadio({poll,settle,read},settings);
   const enter=async()=>{
     await call(selector=>{
       const group=document.querySelector(selector+' [role=radiogroup]');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertRaisedRadioPaint, assertRaisedPress, assertRaisedRadioPaintWithRimReceipt, probesFor } from '../raised-radio-browser.mjs';
+import { assertRaisedRadioPaint, assertRaisedPress, assertRaisedRadioPaintWithRimReceipt, probesFor, waitForRaisedNativeRadio } from '../raised-radio-browser.mjs';
 
 const blue=[6,182,212,255],grey=[100,116,139,255],rim=[148,163,184,255],cyanRim=[8,145,178,255];
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
@@ -121,4 +121,57 @@ test('Raised rim backing samples use the closest fully exterior pixel cells with
     mutate(f);
     assert.throws(()=>assertRaisedRadioPaint(f.s,f.pixels,f.settings,copy(f.s)),message);
   }
+});
+
+test('Raised failure-only readiness receipt preserves the original poll, native snapshot and timeout identity',async()=>{
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:true};
+  const label='actual Raised native radio 320 option2';
+  const success=fixture(settings).s;
+  const initial=copy(success);initial.rows[2].focused=false;
+  const later=copy(success);later.rows[2].focusVisible=false;
+  const logs=[];let reads=0,settles=0,polls=0;
+  const timeout=new Error('Timed out: '+label);
+  const api={settle:async()=>{settles++;},read:async()=>[initial,later][reads++],
+    poll:async(actual,probe)=>{polls++;assert.equal(actual,label);assert.equal(await probe(),null);assert.equal(await probe(),null);throw timeout;}};
+  await assert.rejects(waitForRaisedNativeRadio(api,settings,line=>logs.push(line)),error=>error===timeout);
+  assert.deepEqual([polls,settles,reads,logs.length],[1,2,2,1],'no extra read, wait or retry');
+  const receipt=JSON.parse(logs[0].slice('FAILURE RECEIPT: original Raised native readiness '.length));
+  assert.deepEqual(receipt.settings,{width:320,selected:'option2',reduced:true,forced:true});
+  assert.deepEqual(receipt.last,later);
+  assert.deepEqual(receipt.readiness,{same:true,focused:true,focusVisible:false,checked:true,inactive:true,width:true,reduced:true,forced:true,allRowsSameAndNotPending:true});
+
+  const sequence=[initial,success];reads=settles=polls=0;logs.length=0;
+  const pass=await waitForRaisedNativeRadio({settle:async()=>{settles++;},read:async()=>sequence[reads++],
+    poll:async(actual,probe)=>{polls++;assert.equal(actual,label);assert.equal(await probe(),null);return probe();}},settings,line=>logs.push(line));
+  assert.equal(pass,success,'return the original same observation, not a replacement');
+  assert.deepEqual([polls,settles,reads,logs.length],[1,2,2,0]);
+});
+
+test('Raised readiness diagnostic rejects every original readiness defect, unrelated errors and logger faults',async()=>{
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:true};
+  const timeout=new Error('Timed out: actual Raised native radio 320 option2');
+  const mutations={
+    same:s=>s.rows[2].same=false,focused:s=>s.rows[2].focused=false,focusVisible:s=>s.rows[2].focusVisible=false,
+    checked:s=>s.rows[2].checked='false',inactive:s=>s.rows[2].active=true,
+    width:s=>s.width=319,reduced:s=>s.reduced=false,forced:s=>s.forced=false,
+    allRowsSameAndNotPending:s=>s.rows[1].pending=true,
+  };
+  for(const [name,mutate] of Object.entries(mutations)){
+    const s=fixture(settings).s;mutate(s);const logs=[];let reads=0,settles=0,polls=0;
+    await assert.rejects(waitForRaisedNativeRadio({settle:async()=>{settles++;},read:async()=>{reads++;return s;},
+      poll:async(_label,probe)=>{polls++;assert.equal(await probe(),null);throw timeout;}},settings,line=>logs.push(line)),error=>error===timeout);
+    assert.deepEqual([polls,settles,reads,logs.length],[1,1,1,1],name);
+    const receipt=JSON.parse(logs[0].slice('FAILURE RECEIPT: original Raised native readiness '.length));
+    assert.equal(receipt.readiness[name],false,name);assert.deepEqual(receipt.last,s);
+  }
+  for(const failure of [new Error('unrelated failure'),new Error('Timed out: actual Raised native radio 320 option2 (read failed)')]){
+    const logs=[];let reads=0;
+    await assert.rejects(waitForRaisedNativeRadio({settle:async()=>{},read:async()=>{reads++;return null;},
+      poll:async(_label,probe)=>{assert.equal(await probe(),null);throw failure;}},settings,line=>logs.push(line)),error=>error===failure);
+    assert.equal(reads,1);assert.equal(logs.length,0);
+  }
+  let reads=0;
+  await assert.rejects(waitForRaisedNativeRadio({settle:async()=>{},read:async()=>{reads++;return null;},
+    poll:async(_label,probe)=>{assert.equal(await probe(),null);throw timeout;}},settings,()=>{throw Error('logger fault');}),error=>error===timeout);
+  assert.equal(reads,1,'even a logger fault cannot cause an extra read');
 });
