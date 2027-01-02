@@ -1,0 +1,115 @@
+/* Gallery-only skin. The locked Vercel primitive owns panel layout and handle interaction. */
+.arise-dossier-split {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-inline-size: 0;
+  inline-size: calc(100% - 1rem);
+  max-inline-size: 56rem;
+  gap: 0.875rem;
+  margin: 0 auto 2rem;
+  padding: clamp(0.875rem, 3vw, 1.5rem);
+  color: var(--docs-ink);
+  overflow-wrap: anywhere;
+}
+.arise-dossier-split__frame {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--docs-surface);
+  --cyber-cut-tl: 12px;
+  --cyber-cut-tr: 12px;
+  --cyber-cut-br: 12px;
+  --cyber-cut-bl: 12px;
+  --cyber-border-width: 1px;
+  --cyber-border-color: var(--docs-frame);
+}
+.arise-dossier-split__header { display: grid; gap: 0.5rem; min-inline-size: 0; }
+.arise-dossier-split h2 { font-size: 1.375rem; font-weight: 800; }
+.arise-dossier-split h3 { font-size: 1rem; font-weight: 700; }
+.arise-dossier-split__caption {
+  color: var(--docs-visible-accent);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+.arise-dossier-split__controls { display: flex; flex-wrap: wrap; gap: 0.5rem; min-inline-size: 0; }
+.arise-dossier-split__controls button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--docs-frame);
+  background: var(--docs-background);
+  color: var(--docs-ink);
+  font-weight: 650;
+}
+.arise-dossier-split__controls button[aria-pressed='true'] { border-color: var(--docs-visible-accent); }
+.arise-dossier-split__group {
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 12rem;
+}
+.arise-dossier-split__group[data-orientation='vertical'] { block-size: 22rem; }
+.arise-dossier-split [data-split-panel] { overflow: auto; }
+.arise-dossier-split__pane {
+  box-sizing: border-box;
+  min-block-size: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--docs-frame);
+  background: var(--docs-background);
+}
+.arise-dossier-split__handle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  min-inline-size: 44px;
+  background: var(--docs-background);
+  color: var(--docs-visible-accent);
+  cursor: ew-resize;
+}
+.arise-dossier-split__handle[data-orientation='vertical'] {
+  inline-size: auto;
+  block-size: 44px;
+  min-block-size: 44px;
+  cursor: ns-resize;
+}
+.arise-dossier-split__grip {
+  pointer-events: none;
+  inline-size: 4px;
+  block-size: 32px;
+  background: currentColor;
+}
+.arise-dossier-split__handle[data-orientation='vertical'] .arise-dossier-split__grip {
+  inline-size: 32px;
+  block-size: 4px;
+}
+.arise-dossier-split__handle[data-hovering],
+.arise-dossier-split__handle[data-dragging] { color: var(--docs-ink); }
+.arise-dossier-split__handle[aria-disabled='true'] { cursor: not-allowed; color: var(--docs-frame); }
+.arise-dossier-split__controls button:focus-visible,
+.arise-dossier-split__handle:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--docs-focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  .arise-dossier-split__handle { transition: color 120ms ease-out; }
+}
+@media (forced-colors: active) {
+  .arise-dossier-split { color: CanvasText; }
+  .arise-dossier-split__frame { background: Canvas; --cyber-border-color: CanvasText; }
+  .arise-dossier-split__caption { color: CanvasText; }
+  .arise-dossier-split__pane,
+  .arise-dossier-split__controls button { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .arise-dossier-split__controls button[aria-pressed='true'] { border-color: Highlight; }
+  .arise-dossier-split__handle { background: Canvas; color: CanvasText; }
+  .arise-dossier-split__grip { forced-color-adjust: none; background: CanvasText; }
+  .arise-dossier-split__handle[aria-disabled='true'] { color: GrayText; }
+  .arise-dossier-split__handle[aria-disabled='true'] .arise-dossier-split__grip { background: GrayText; }
+  .arise-dossier-split__controls button:focus-visible,
+  .arise-dossier-split__handle:focus-visible { outline-color: Highlight; }
+}
