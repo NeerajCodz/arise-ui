@@ -1,4 +1,5 @@
 import type { Version } from '@/ui/types/common';
+import { getNeonGlow } from '@/ui/components/neon/_effects';
 
 // Most previews retain the original ambient drop shadow on their wrapper.
 const wrapperAmbientEffects = 'transition-all duration-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.35)]';
@@ -17,4 +18,15 @@ export function resolveShowcaseAmbientEffects(version: Version, enabled: boolean
 
 export function resolveTooltipAmbientEffectsClassName(version: Version): string | undefined {
   return version === 'neon' ? neonTooltipAmbientEffects : undefined;
+}
+
+// The shared Button handler supplies the semantic variant separately from
+// the visual outline choice. That legacy Neon button only emits its 5px
+// text glow for variant='outline', so power this gallery trigger directly.
+// Keep the original intrinsic utility (and its Tailwind filter variables)
+// on this native trigger alone, never on the fixed popup's ancestors.
+export function resolveTooltipTriggerEffectsClassName(version: Version, effects?: string): string | undefined {
+  return version === 'neon' && effects === 'on'
+    ? getNeonGlow('on', 'text') + ' motion-reduce:transition-none forced-colors:transition-none forced-colors:[filter:none]'
+    : undefined;
 }

@@ -5,7 +5,7 @@
 import { Button } from '@/ui/handlers/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/handlers/tooltip';
 import { ShowcaseTemplate } from '../_components';
-import { resolveTooltipAmbientEffectsClassName } from '../_components/showcase-ambient-effects';
+import { resolveTooltipAmbientEffectsClassName, resolveTooltipTriggerEffectsClassName } from '../_components/showcase-ambient-effects';
 
 const TOOLTIP_TYPES = ['default'];
 const markNeonTooltip = (node: HTMLDivElement | null) => { if (node) node.dataset.neonTooltipRef = node.tagName; };
@@ -23,7 +23,7 @@ export function TooltipShowcase() {
         renderComponent={({ version, variant, effects }) => (
           <Tooltip version={version} variant={variant} effects={effects ?? 'off'}>
             <TooltipTrigger asChild>
-              <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm" data-default-tooltip-trigger={version==='default'?'':undefined} data-neon-tooltip-trigger={version==='neon'?'':undefined}>
+              <Button version={version} variant={variant} effects={effects ?? 'off'} uiType="outline" size="sm" className={resolveTooltipTriggerEffectsClassName(version, effects)} data-default-tooltip-trigger={version==='default'?'':undefined} data-neon-tooltip-trigger={version==='neon'?'':undefined}>
                 Hover
               </Button>
             </TooltipTrigger>
