@@ -17,6 +17,7 @@ import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
 import './tests/holo-checkbox-browser.test.mjs';
 import './tests/ghost-checkbox-browser.test.mjs';
+import './tests/terminal-avatar-fallback-browser.test.mjs';
 import './tests/padding-checkbox-appearance.test.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -2553,6 +2554,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     await (await import('./neon-tooltip-browser.mjs')).assertGalleryNeonTooltip({send,evaluate,click,poll,settle,viewport,setMedia,visit});
     const { assertGallerySpinnerMotion } = await import('./spinner-motion-browser.mjs');
     await assertGallerySpinnerMotion({ send, evaluate, click, poll, settle, setMedia, origin, versions: VERSIONS });
+    await (await import('./terminal-avatar-fallback-browser.mjs')).assertGalleryTerminalAvatarFallback({send,evaluate,poll,settle,visit,viewport,setMedia});
     console.log('PASS: real 21-family Spinner statuses retain shape, live normal rotation and static reduced/forced indicators');
     await (await import('./default-skeleton-motion-browser.mjs')).assertGalleryDefaultSkeletonOwnership({evaluate,visit,click,poll,settle,setMedia,viewport});
 

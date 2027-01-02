@@ -9,6 +9,7 @@ import { AnalogClock } from '../../honey-comb/analog-clock';
 import { DigitalClock } from '../../honey-comb/digital-clock';
 // Keep real public Spinner loading/motion SSR in the existing contour SSR CI lane.
 import '../../../../../packages/ui/tests/spinner-motion-ssr.test.tsx';
+import '../../../../../packages/ui/tests/terminal-avatar-fallback-ssr.test.tsx';
 
 test('native keyboard-key semantics survive all perimeter variants and explicit style opt-outs', async () => {
   for (const version of ['angular-corner', 'data-panel', 'energy-shield', 'holo-frame', 'quantum-gate', 'tactical-hud', 'pill']) {
