@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import './switch-motion-ssr.test.tsx';
+import './tech-panel-toggle-ssr.test.tsx';
 import type { ReactElement } from 'react';
 import { renderToPipeableStream, renderToStaticMarkup } from 'react-dom/server';
 import { Toggle } from '../../../src/ui/handlers/toggle';
