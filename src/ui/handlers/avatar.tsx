@@ -27,14 +27,19 @@ const AvatarContext = React.createContext<{
   variant?: BaseUIProps['variant'];
   effects?: string;
   size?: AvatarProps['size'];
+  terminalStockFallback?: boolean;
 }>({});
 
 const Avatar = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Root>,
   AvatarProps
 >(({ version = "default", variant = "default", effects, size = "md", ...props }, ref) => {
+  // Do not impose the stock fallback on an arbitrary caller-owned frame.
+  const terminalStockFallback = version === 'terminal-window' && size === 'md' &&
+    !props.asChild && !props.dangerouslySetInnerHTML && !props.className?.trim() &&
+    (!props.style || Object.keys(props.style).length === 0);
   return (
-    <AvatarContext.Provider value={{ version, variant, effects, size }}>
+    <AvatarContext.Provider value={{ version, variant, effects, size, terminalStockFallback }}>
       <AvatarHandler
         ref={ref}
         version={version}
@@ -64,12 +69,16 @@ const AvatarFallback = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Fallback>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
 >(({ className, ...props }, ref) => {
-  const { version } = React.useContext(AvatarContext);
+  const { version, terminalStockFallback } = React.useContext(AvatarContext);
+  const stockTerminal = terminalStockFallback && !props.asChild && !props.dangerouslySetInnerHTML &&
+    !className?.trim() && (!props.style || Object.keys(props.style).length === 0);
   const followsRootShape = version === 'angular-corner' || version === 'honey-comb' || version === 'pill';
   return (
     <AvatarPrimitive.Fallback
       ref={ref}
-      className={`flex h-full w-full items-center justify-center ${followsRootShape ? 'rounded-[inherit]' : 'rounded-full'} bg-muted font-mono text-xs ${className || ""}`}
+      className={stockTerminal
+        ? "flex h-full w-full items-center justify-center rounded-none bg-[var(--tm-phosphor)]/10 font-mono text-xs text-[var(--tm-phosphor)]"
+        : `flex h-full w-full items-center justify-center ${followsRootShape ? 'rounded-[inherit]' : 'rounded-full'} bg-muted font-mono text-xs ${className || ""}`}
       {...props}
     />
   );
