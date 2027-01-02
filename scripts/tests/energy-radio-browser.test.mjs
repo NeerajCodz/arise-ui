@@ -150,3 +150,73 @@ test('Energy preceding entry diagnostic reports only the original targeted error
   const exotic={toString(){throw Error('format failure');}};
   await assert.rejects(report(attempt(exotic),read,emit),error=>error===exotic);
 });
+
+function redirectedEntryFixture(){
+  const calls=[],diagnosticReads=[],css={display:'block',visibility:'visible',position:'static',overflow:'visible',overflowX:'visible',overflowY:'visible',pointerEvents:'auto',transform:'none'};
+  const make=(tag,id,position,attributes={},properties={})=>{
+    const n={tagName:tag,id,position,attributes,tabIndex:-1,isConnected:true,hidden:false,inert:false,parentElement:null,...properties,
+      getAttribute:key=>n.attributes[key]??null,matches:query=>query===':disabled'&&n.disabled===true,
+      getClientRects:()=>n.isConnected?[{}]:[],getBoundingClientRect:()=>{diagnosticReads.push(id);return {left:0,top:1,right:10,bottom:11};},
+      closest:()=>null,contains:()=>false,compareDocumentPosition:other=>other.position};
+    return n;
+  };
+  const body=make('BODY','body',10);
+  const defaultTile=make('DIV','default-tile',2,{'data-showcase-family':'default'}),energyTile=make('DIV','energy-tile',0,{'data-showcase-family':'energy-shield'});
+  defaultTile.nextElementSibling=energyTile;
+  const preceding=make('DIV','',2,{role:'radiogroup','aria-label':'default preview choices',tabindex:'0'},{tabIndex:0,parentElement:defaultTile});
+  const selected=make('BUTTON','r1-default',2,{role:'radio','aria-checked':'true','data-state':'checked',tabindex:'-1'},{type:'button',disabled:false,parentElement:preceding});
+  const second=make('BUTTON','r2-default',2,{role:'radio','aria-checked':'false','data-state':'unchecked',tabindex:'-1'},{type:'button',disabled:false,parentElement:preceding});
+  const form=make('FORM','energy-form',0,{'data-energy-radio-form':''},{parentElement:energyTile});
+  const group=make('DIV','',0,{role:'radiogroup','aria-label':'energy-shield preview choices',tabindex:'0'},{tabIndex:0,parentElement:form});
+  const energyFirst=make('BUTTON','r1-energy-shield',20,{role:'radio','aria-checked':'true','data-state':'checked',tabindex:'-1'},{type:'button',disabled:false,parentElement:group});
+  preceding.contains=n=>n===selected||n===second;group.contains=n=>n===energyFirst||n===group;
+  form.contains=n=>n===group||n===energyFirst;
+  preceding.closest=q=>q==='[data-showcase-family="default"]'?defaultTile:null;
+  group.closest=q=>q==='[data-showcase-family="energy-shield"]'?energyTile:null;
+  selected.closest=q=>q==='[role=radiogroup]'?preceding:null;second.closest=q=>q==='[role=radiogroup]'?preceding:null;
+  const list=[preceding,selected,second,group,energyFirst],ids=new Map([[selected.id,selected],[second.id,second],[energyFirst.id,energyFirst]]);
+  const doc={body,activeElement:body,querySelector:selector=>selector==='form [role=radiogroup]'?group:selector==='form'?form:null,
+    querySelectorAll:()=>list,getElementById:id=>ids.get(id)??null,hasFocus:()=>true,defaultView:{innerWidth:1440,innerHeight:900}};
+  preceding.focus=options=>{calls.push(['focus',preceding,options]);doc.activeElement=selected;};
+  const observer={group,form,nodes:[energyFirst],setEntry:node=>calls.push(['entry',node])};
+  return {doc,observer,style:()=>css,calls,diagnosticReads,preceding,selected,second,group,energyFirst,defaultTile,energyTile,list,ids};
+}
+test('Energy actual-shaped original Default Radix group focus redirects to the checked native first radiobutton and only rebinds the held entry',()=>{
+  const x=redirectedEntryFixture();
+  energyRadio.attemptEnergyRadioEntry('form',x.doc,x.observer,2,x.style);
+  assert.deepEqual(x.calls,[['entry',x.preceding],['focus',x.preceding,{preventScroll:true}],['entry',x.selected]]);
+  assert.equal(x.doc.activeElement,x.selected);assert.equal(x.selected.tabIndex,-1,'actual immediate pre-React-update tabindex');
+  assert.equal(x.observer.entryFailure,undefined);assert.deepEqual(x.diagnosticReads,[]);
+});
+test('Energy Default redirect fails closed for any unrelated, stale, nonselected, disabled, hidden, wrong native group or nonadjacent target',()=>{
+  const cases=[
+    x=>{x.selected.attributes['aria-checked']='false';},
+    x=>{x.selected.attributes['data-state']='unchecked';},
+    x=>{x.selected.id='r2-default';},
+    x=>{x.ids.set('r1-default',x.second);},
+    x=>{x.selected.tagName='DIV';},
+    x=>{x.selected.type='submit';},
+    x=>{x.selected.attributes.role='button';},
+    x=>{x.selected.disabled=true;},
+    x=>{x.selected.attributes['aria-disabled']='true';},
+    x=>{x.selected.isConnected=false;},
+    x=>{x.preceding.focus=options=>{x.calls.push(['focus',x.preceding,options]);x.selected.tabIndex=3;x.doc.activeElement=x.selected;};},
+    x=>{x.selected.closest=()=>null;},
+    x=>{x.preceding.contains=()=>false;},
+    x=>{x.selected.closest=q=>q==='[role=radiogroup]'?x.preceding:q==='[inert], [hidden], [aria-hidden="true"]'?x.defaultTile:null;},
+    x=>{x.preceding.attributes['aria-label']='other preview choices';},
+    x=>{x.defaultTile.nextElementSibling=null;},
+    x=>{x.list.splice(2,0,x.energyFirst);},
+    x=>{x.group.attributes['aria-label']='wrong destination';},
+    x=>{x.observer.group=x.preceding;},
+    x=>{x.observer.nodes=[];},
+    x=>{x.second.attributes['aria-checked']='true';},
+    x=>{x.preceding.focus=options=>{x.calls.push(['focus',x.preceding,options]);x.doc.activeElement=x.second;};},
+  ];
+  for(const mutate of cases){
+    const x=redirectedEntryFixture();mutate(x);
+    assert.throws(()=>energyRadio.attemptEnergyRadioEntry('form',x.doc,x.observer,2,x.style),error=>error.message===entryFailureMessage);
+    assert.deepEqual(x.calls.map(x=>x[0]),['entry','focus']);
+    assert.ok(x.observer.entryFailure,'original passive failure-only diagnostic retained after mismatch');
+  }
+});

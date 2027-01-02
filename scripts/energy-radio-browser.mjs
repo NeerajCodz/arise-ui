@@ -176,6 +176,30 @@ export function attemptEnergyRadioEntry(s,doc=document,observer=window.__ariseEn
   observer.setEntry(preceding);preceding.focus({preventScroll:true});
   const active=doc.activeElement;
   if(active!==preceding){
+    // The measured native Default Radix group redirects its own focus to
+    // the checked first item synchronously, before React updates tabindex.
+    // Accept only that exact preceding native child; never focus again.
+    try{
+      const first=doc.getElementById('r1-default'),second=doc.getElementById('r2-default'),energyFirst=doc.getElementById('r1-energy-shield');
+      const defaultTile=preceding.closest('[data-showcase-family="default"]'),energyTile=group.closest('[data-showcase-family="energy-shield"]');
+      const index=all.indexOf(preceding);
+      const nativeRadio=(node,id,checked)=>node?.tagName==='BUTTON'&&node.id===id&&node.type==='button'&&node.getAttribute('role')==='radio'&&
+        node.getAttribute('aria-checked')===String(checked)&&node.getAttribute('data-state')===(checked?'checked':'unchecked')&&
+        node.disabled===false&&!node.matches(':disabled')&&node.getAttribute('aria-disabled')!=='true'&&node.isConnected&&node.getClientRects().length>0&&
+        !node.closest('[inert], [hidden], [aria-hidden="true"]');
+      if(observer.group===group&&observer.form===doc.querySelector(s)&&observer.form.contains(group)&&group.isConnected&&
+        group.tagName==='DIV'&&group.getAttribute('role')==='radiogroup'&&group.getAttribute('aria-label')==='energy-shield preview choices'&&
+        observer.nodes?.[0]===energyFirst&&group.contains(energyFirst)&&energyFirst?.isConnected&&
+        preceding.tagName==='DIV'&&preceding.isConnected&&preceding.getAttribute('role')==='radiogroup'&&preceding.getAttribute('aria-label')==='default preview choices'&&
+        defaultTile?.isConnected&&energyTile?.isConnected&&defaultTile.nextElementSibling===energyTile&&
+        active===first&&doc.activeElement===active&&nativeRadio(first,'r1-default',true)&&nativeRadio(second,'r2-default',false)&&
+        [-1,0].includes(active.tabIndex)&&preceding.contains(first)&&preceding.contains(second)&&
+        first.closest('[role=radiogroup]')===preceding&&second.closest('[role=radiogroup]')===preceding&&
+        !group.contains(active)&&(group.compareDocumentPosition(active)&precedingFlag)&&
+        index>=0&&all[index+1]===first&&all[index+2]===second&&all[index+3]===group){
+        observer.setEntry(active);return;
+      }
+    }catch{}
     const original=Error('actual preceding Energy tab stop unavailable');
     try{
       const box=node=>{const r=node.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
