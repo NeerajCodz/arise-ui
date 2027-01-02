@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertTerminalFieldPaint, assertTerminalHostEffects, rethrowTerminalUnderlineFailure, probePoints } from '../terminal-window-input-browser.mjs';
+import * as terminalInputBrowser from '../terminal-window-input-browser.mjs';
 
 const green=[51,255,102,255],muted=[81,246,138,255],dim=[13,69,32,255],black=[0,0,0,255],white=[255,255,255,255],highlight=[5,0,72,204],composite=[55,51,109,255],back=[25,49,59,255];
 const over=(s,b)=>[...b.slice(0,3).map((n,i)=>Math.round((s[i]*s[3]+n*(255-s[3]))/255)),255];
@@ -161,4 +162,57 @@ test('Terminal failure-only same-PNG depth centers on the identical rounded bott
   },receipt=>reports.push(receipt)),caught=>caught===original);
   assert.deepEqual(reports[0].depthColumns.map(row=>row.coordinates),expected);
   assert.deepEqual(reports[0].originalColumns,points.columns.map((coordinates,i)=>({coordinates,pixels:f.p.columns[i]})));
+});
+
+test('Terminal original forced focus gap failure reports complete original left/top profiles without accepting alternative paint',async()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true});
+  // Raw job 164854666933 reached this exact focus-gap assertion only
+  // after passing the strict corrected underside. The previous actual
+  // fractional box is used for a controlled focus fixture; the focus
+  // pixels below are synthetic until the next original hosted PNG.
+  f.s.box=[28,501.59375,277,541.59375];
+  f.p.focus[1].gap[0]=composite;
+  let original;try{assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s));}catch(error){original=error;}
+  assert.equal(original?.message,'Terminal native 320 focus placeholder independent system Canvas and actual clear gap');
+  assert.equal(typeof terminalInputBrowser.rethrowTerminalFocusGapFailure,'function');
+  const stack=original.stack,after=structuredClone(f.s),points=probePoints(f.s),before=structuredClone(f.p);
+  const expected=[Array.from({length:13},(_,i)=>[20+i,521]),Array.from({length:13},(_,i)=>[152,493+i])];
+  let reads=0,reports=[];
+  const makeDepth=profiles=>({columns:profiles.map((coords,i)=>coords.map(point=>{
+    for(const k of ['ink','gap','quiet']){
+      const at=points.focus[i][k].findIndex(([x,y])=>x===point[0]&&y===point[1]);
+      if(at>=0)return f.p.focus[i][k][at].slice();
+    }
+    return white.slice();
+  }))});
+  await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(original,f.s,f.p,f.settings,after,points,async profiles=>{
+    reads++;assert.deepEqual(profiles,expected);return makeDepth(profiles);
+  },receipt=>reports.push(receipt)),caught=>caught===original&&caught.stack===stack);
+  assert.equal(reads,1);assert.equal(reports.length,1);
+  const receipt=reports[0];
+  assert.deepEqual([receipt.before,receipt.after],[f.s,after]);assert.equal(receipt.error,original.message);
+  assert.deepEqual(receipt.depthProfiles.map(row=>row.coordinates),expected);
+  assert.deepEqual(receipt.depthProfiles.map(row=>row.side),['left','top']);
+  assert.deepEqual(receipt.originalFocus.map(row=>row.coordinates),points.focus);
+  assert.deepEqual(receipt.originalFocus.map(row=>row.pixels),f.p.focus);
+  assert.deepEqual(receipt.depthProfiles.map(row=>row.pixels),makeDepth(expected).columns);
+  assert.deepEqual(f.p,before,'diagnostic must not alter original physical samples');
+  assert.throws(()=>assertTerminalFieldPaint(f.s,f.p,f.settings,after),/independent system Canvas and actual clear gap/);
+  for(const [error,settings] of [[new Error('unrelated'),f.settings],[original,{...f.settings,forced:false}],[original,{...f.settings,width:1440}],[original,{...f.settings,reduced:false}],[original,{...f.settings,typed:'A'}]]){
+    let calls=0;await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(error,f.s,f.p,settings,after,points,async()=>{calls++;},()=>{calls++;}),caught=>caught===error);
+    assert.equal(calls,0,'unrelated failure or phase does not decode a diagnostic');
+  }
+  for(const decoder of [
+    async()=>({columns:[]}),
+    async profiles=>{const value=makeDepth(profiles);value.columns[0][4]=[0,0,0,0];return value;},
+    async profiles=>{const value=makeDepth(profiles);value.columns[1][4]=black;return value;},
+    async()=>{throw Error('original PNG decode failure');},
+  ]){
+    reports=[];await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(original,f.s,f.p,f.settings,after,points,decoder,r=>reports.push(r)),caught=>caught===original);
+    assert.equal(reports.length,1);assert.ok(reports[0].unavailable&&!reports[0].depthProfiles);
+  }
+  reports=[];const stale=structuredClone(after);stale.focused=false;
+  await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(original,f.s,f.p,f.settings,stale,points,async()=>{throw Error('unexpected decode');},r=>reports.push(r)),caught=>caught===original);
+  assert.match(reports[0].unavailable,/same complete native observation/);
+  await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(original,f.s,f.p,f.settings,after,points,async profiles=>makeDepth(profiles),()=>{throw Error('logger failure');}),caught=>caught===original);
 });

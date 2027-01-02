@@ -201,6 +201,45 @@ export async function rethrowTerminalUnderlineFailure(error,s,p,settings,points,
   throw error;
 }
 
+// The underside now passes; the next exact failed forced native assertion
+// is the clear focus gap. Read the two full perpendicular depth profiles
+// from the SAME original PNG. This path never changes the probe geometry,
+// accepts an alternate pixel, captures a second image, or replaces the error.
+function isTerminalFocusGapFailure(error,settings){
+  return error instanceof Error&&error.message==='Terminal native 320 focus placeholder independent system Canvas and actual clear gap'&&
+    settings.width===320&&settings.focused===true&&settings.forced===true&&settings.reduced===true&&(settings.typed??'')==='';
+}
+export async function rethrowTerminalFocusGapFailure(error,s,p,settings,after,points,readDepth,report){
+  if(isTerminalFocusGapFailure(error,settings)){
+    try{
+      assert.deepEqual(after,s,'same complete native observation across original Terminal PNG');
+      assert.ok(s.dpr===1&&points.focus.length===2&&p.focus.length===2,'native original 1-DPR focus observation');
+      const [l,t]=s.box,profiles=points.focus.map((row,i)=>{
+        assert.deepEqual([row.ink.length,row.gap.length,row.quiet.length],[2,2,3],'original focus coordinates');
+        const orth=row.ink[0][i===0?1:0],boundary=Math.floor(i===0?l:t);
+        return Array.from({length:13},(_,k)=>i===0?[boundary-8+k,orth]:[orth,boundary-8+k]);
+      });
+      assert.ok(profiles.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'original Terminal focus depth in viewport');
+      const depth=await readDepth(profiles);
+      assert.ok(depth.columns.length===2&&depth.columns.every(column=>column.length===13&&column.every(opaque)),'complete opaque original Terminal focus depth');
+      for(const [i,row] of points.focus.entries()){
+        for(const key of ['ink','gap','quiet']){
+          assert.ok(p.focus[i][key].length===row[key].length);
+          row[key].forEach((coordinate,j)=>{
+            const at=profiles[i].findIndex(point=>point[0]===coordinate[0]&&point[1]===coordinate[1]);
+            assert.ok(at>=0,'original focus point inside depth profile');
+            assert.deepEqual(depth.columns[i][at],p.focus[i][key][j],'same original PNG focus coordinate and RGBA');
+          });
+        }
+      }
+      report({error:error.message,settings,before:s,after,
+        originalFocus:points.focus.map((coordinates,i)=>({side:i===0?'left':'top',coordinates,pixels:p.focus[i]})),
+        depthProfiles:profiles.map((coordinates,i)=>({side:i===0?'left':'top',coordinates,pixels:depth.columns[i]}))});
+    }catch(traceError){try{report({unavailable:String(traceError)});}catch{/* preserve the original strict failure */}}
+  }
+  throw error;
+}
+
 export async function assertGalleryTerminalInput({send,evaluate,poll,settle,click,visit,viewport,setMedia}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const read=(install=false)=>call(readTerminal,selector,formSelector,install);
@@ -224,9 +263,15 @@ export async function assertGalleryTerminalInput({send,evaluate,poll,settle,clic
     assert.ok(all.every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height),'actual Terminal original PNG sample coordinates');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     const pixels=await call(readOriginalPNG,data,s.width,s.height,points);
+    const after=await read();
     try{
-      results.push({...settings,...assertTerminalFieldPaint(s,pixels,settings,await read())});return s;
+      results.push({...settings,...assertTerminalFieldPaint(s,pixels,settings,after)});return s;
     }catch(error){
+      if(isTerminalFocusGapFailure(error,settings)){
+        await rethrowTerminalFocusGapFailure(error,s,pixels,settings,after,points,
+          profile=>call(readOriginalPNG,data,s.width,s.height,{columns:profile,focus:[],rows:[]}),
+          receipt=>console.log('Terminal forced focus gap original PNG diagnostic '+JSON.stringify(receipt)));
+      }
       await rethrowTerminalUnderlineFailure(error,s,pixels,settings,points,
         profile=>call(readOriginalPNG,data,s.width,s.height,{columns:profile,focus:[],rows:[]}),
         receipt=>console.log('Terminal forced underside original PNG diagnostic '+JSON.stringify(receipt)));
