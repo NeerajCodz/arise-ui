@@ -56,7 +56,10 @@ function start(dom){
   const events=[],types=['keydown','pointerdown','click'];
   const record=e=>{
     const row=e.target.closest?.('[data-border-choice]'),action=e.target.closest?.('[role="menuitem"]');
-    const target=row?.dataset.borderChoice??(e.target===dom.prior?'prior':e.target===dom.trigger?'trigger':action?.textContent.trim());
+    const controlled=dom.trigger.getAttribute('aria-controls');
+    const menuEntry=e.type==='keydown'&&e.key==='ArrowDown'&&!!controlled&&
+      e.target===document.getElementById(controlled)&&e.target.getAttribute('role')==='menu';
+    const target=row?.dataset.borderChoice??(e.target===dom.prior?'prior':e.target===dom.trigger?'trigger':menuEntry?'menu-entry':action?.textContent.trim());
     if(target)events.push([e.type,target,e.key??null,e.isTrusted,row?e.target===row:null]);
   };
   for(const type of types)document.addEventListener(type,record,true);
@@ -161,23 +164,101 @@ export function readBorderOpeningBoundary(family){
   });
   return {root:{current:describe(root),original:describe(observation?.root),same:!!root&&observation?.root===root},
     trigger:{current:describe(trigger),original:describe(observation?.trigger),same:!!trigger&&observation?.trigger===trigger},
-    active:describe(active),hasFocus:document.hasFocus(),controlled:describe(controlled),menuCount:candidates.length,menus,
+    active:describe(active),hasFocus:document.hasFocus(),controlled:describe(controlled),activeControlled:!!controlled&&active===controlled,menuCount:candidates.length,menus,
     eventCount:observation?.events?.length??0,events:observation?.events?.slice(-32)??[],
     viewport:[innerWidth,innerHeight,devicePixelRatio],media:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches]};
 }
 
+const openingEvents=[['keydown','prior','Tab',true,null],['keydown','trigger','Enter',true,null]];
+const openingItems=['New','Open','Save',...choiceIds];
+const openingState=value=>value==='mixed'?'indeterminate':value?'checked':'unchecked';
+
+// The existing held snapshots must identify the actually opened File menu,
+// not a closed trigger, nested popup, unrelated action or already-ready New.
+function candidateBorderMenuEntry(s,{width,mode,tabbed}){
+  try{
+    assert.ok((width===1440&&mode==='ordinary')||(width===320&&['reduced','forced'].includes(mode)));
+    assert.deepEqual([tabbed.width,tabbed.dpr,tabbed.forced,tabbed.reduced,tabbed.hasFocus,tabbed.active,tabbed.same,tabbed.pinnedConnected],
+      [width,1,mode==='forced',mode==='reduced',true,'trigger',false,false]);
+    assert.deepEqual(tabbed.root,['DIV','menubar']);assert.ok(tabbed.trigger[2]);
+    assert.deepEqual(tabbed.trigger,['BUTTON','menuitem',tabbed.trigger[2],null,'false']);
+    assert.equal(tabbed.menu,null);assert.deepEqual(tabbed.rows,[]);assert.deepEqual(tabbed.events,openingEvents.slice(0,1));
+    assert.deepEqual([s.width,s.height,s.dpr,s.forced,s.reduced,s.hasFocus,s.same,s.pinnedConnected],
+      [width,tabbed.height,1,mode==='forced',mode==='reduced',true,false,false]);
+    assert.deepEqual(s.root,tabbed.root);assert.ok(s.trigger[3]);
+    assert.deepEqual(s.trigger,['BUTTON','menuitem',tabbed.trigger[2],s.trigger[3],'true']);
+    assert.ok(typeof s.active==='string'&&!['trigger',...openingItems].includes(s.active));
+    assert.deepEqual([s.menu.tag,s.menu.role,s.menu.id,s.menu.label,s.menu.shape,s.menu.items,s.menu.collection],
+      ['DIV','menu',s.trigger[3],s.trigger[2],['none','0px'],openingItems,9]);
+    assert.equal(s.rows.length,6);
+    for(const [i,r] of s.rows.entries())assert.deepEqual([r.id,r.tag,r.role,r.checked,r.state,r.disabled,r.registered,r.ref,r.active,r.nested],
+      [choiceIds[i],'DIV',i<4?'menuitemcheckbox':'menuitemradio',String(initial[i]),openingState(initial[i]),i===3,true,'DIV',false,0]);
+    assert.deepEqual(s.events,openingEvents);
+    return true;
+  }catch{return false;}
+}
+export function canEnterBorderNativeMenu(s,context,boundary){
+  if(!candidateBorderMenuEntry(s,context))return false;
+  try{
+    assert.equal(boundary.hasFocus,true);assert.equal(boundary.activeControlled,true);
+    assert.deepEqual(boundary.viewport,[s.width,s.height,s.dpr]);assert.deepEqual(boundary.media,[s.forced,s.reduced]);
+    assert.equal(boundary.eventCount,2);assert.deepEqual(boundary.events,openingEvents);
+    assert.equal(boundary.root.same,true);assert.deepEqual(boundary.root.current,boundary.root.original);
+    assert.deepEqual([boundary.root.current.tag,boundary.root.current.role,boundary.root.current.connected],['DIV','menubar',true]);
+    assert.equal(boundary.trigger.same,true);assert.deepEqual(boundary.trigger.current,boundary.trigger.original);
+    const trigger=boundary.trigger.current;
+    assert.deepEqual([trigger.tag,trigger.role,trigger.id,trigger.controls,trigger.state,trigger.expanded,trigger.connected,trigger.focused,trigger.registered,trigger.text],
+      ['BUTTON','menuitem',s.trigger[2],s.trigger[3],'open','true',true,false,true,'File']);
+    const active=boundary.active;assert.deepEqual(active,boundary.controlled);
+    assert.deepEqual([active.tag,active.role,active.id,active.labelledBy,active.state,active.tabindex,active.connected,active.focused,active.text,active.box],
+      ['DIV','menu',s.menu.id,s.trigger[2],'open','-1',true,true,s.active,s.menu.box]);
+    assert.equal(boundary.menuCount,1);assert.equal(boundary.menus.length,1);
+    const menu=boundary.menus[0];assert.equal(menu.controlled,true);assert.deepEqual(menu.node,active);
+    assert.deepEqual([menu.choiceCount,menu.roleItemCount,menu.collection,menu.roleItems.length,menu.choiceRows.length],[6,9,9,9,6]);
+    for(const [i,row] of menu.roleItems.entries()){
+      const choice=i>=3,expectedRole=choice?(i-3<4?'menuitemcheckbox':'menuitemradio'):'menuitem';
+      assert.deepEqual([row.tag,row.role,row.connected,row.focused,row.tabindex,row.registered],
+        ['DIV',expectedRole,true,false,'-1',true]);
+      if(!choice)assert.deepEqual([row.text,row.choice,row.disabled,row.checked],[openingItems[i],null,null,null]);
+      else{
+        const native=s.rows[i-3];
+        assert.deepEqual([row.choice,row.checked,row.state,row.disabled,row.box],
+          [native.id,native.checked,native.state,native.disabled?'true':null,native.box]);
+        assert.deepEqual(row,menu.choiceRows[i-3]);
+      }
+    }
+    return true;
+  }catch{return false;}
+}
+
 // Keep the original poll, label, predicate, timing and original error. The
-// existing reads are just retained locally, and the additional DOM read is
-// performed only for the observed first ordinary native opening timeout.
-export async function waitForBorderNativeOpening(wait,{width,mode,tabbed},readBoundary,log=console.error){
+// existing reads are retained locally. A single bounded passive native
+// entry check inside the unchanged poll may send one real ArrowDown only
+// when Radix has focused the connected controlled menu container. The
+// original first-ordinary failure diagnostic remains available.
+export async function waitForBorderNativeOpening(wait,{width,mode,tabbed},readBoundary,log=console.error,enter){
   const label='actual keyboard opens real Border menu and choices mount';
   const predicate=s=>s.active==='New'&&s.menu?.role==='menu'&&s.rows.length===6;
-  let last=null;
-  try{return await wait(label,predicate,s=>{last=s;});}
+  let last=null,examined=false,entryAttempted=false,entryCompleted=false;
+  const context={width,mode,tabbed};
+  // Even if keyDown focused New, a failed keyUp is not a completed native
+  // dispatch. Stay on the identical original deadline and fail closed.
+  const ready=s=>(!entryAttempted||entryCompleted)&&predicate(s);
+  try{return await wait(label,ready,async s=>{
+    last=s;
+    if(!enter||examined||!s||predicate(s)||!candidateBorderMenuEntry(s,context))return;
+    examined=true;
+    try{
+      const boundary=await readBoundary();
+      if(canEnterBorderNativeMenu(s,context,boundary)){
+        entryAttempted=true;await enter();entryCompleted=true;
+      }
+    }catch{/* A failed entry attempt cannot extend or replace the original strict readiness wait. */}
+  });}
   catch(error){
     if(error instanceof Error&&error.message==='Timed out: Border native Menubar '+label&&width===1440&&mode==='ordinary'&&tabbed?.active==='trigger'){
       try{
-        if(!last||!predicate(last)){
+        if(!last||!ready(last)){
           const boundary=await readBoundary();
           log('Border Menubar native opening timeout: '+JSON.stringify({width,mode,tabbed,last,boundary}));
         }
@@ -191,7 +272,7 @@ export async function assertBorderNativeMenubar({send,evaluate,poll,settle,viewp
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const live=(fn)=>evaluate('('+fn.toString()+')(('+native.toString()+')('+[family,preceding,choiceIds].map(x=>JSON.stringify(x)).join(',')+'))');
   const state=()=>live(read);
-  const wait=(label,pred,observe)=>poll('Border native Menubar '+label,async()=>{const s=await state();observe?.(s);return s&&pred(s)?s:null;});
+  const wait=(label,pred,observe)=>poll('Border native Menubar '+label,async()=>{const s=await state();await observe?.(s);return s&&pred(s)?s:null;});
   const press=async name=>{
     const [key,code,number]=({Enter:['Enter','Enter',13],ArrowDown:['ArrowDown','ArrowDown',40],Space:[' ','Space',32],Escape:['Escape','Escape',27]})[name];
     const payload={key,code,windowsVirtualKeyCode:number,nativeVirtualKeyCode:number};
@@ -265,7 +346,14 @@ export async function assertBorderNativeMenubar({send,evaluate,poll,settle,viewp
     await tab();const tabbed=await wait('trusted Tab focuses Border native File trigger',s=>s.active==='trigger');
     await call(selector=>document.querySelector(selector).scrollIntoView({block:'center',behavior:'instant'}),family);await settle();
     await press('Enter');
-    await waitForBorderNativeOpening(wait,{width,mode,tabbed},()=>call(readBorderOpeningBoundary,family));
+    let entryDispatched=false;
+    const opened=await waitForBorderNativeOpening(wait,{width,mode,tabbed},()=>call(readBorderOpeningBoundary,family),console.error,async()=>{
+      assert.equal(entryDispatched,false,'one bounded native menu entry key');
+      entryDispatched=true;await press('ArrowDown');
+    });
+    const entryKeys=entryDispatched?[['menu-entry','ArrowDown',true]]:[];
+    assert.deepEqual(opened.events.filter(e=>e[0]==='keydown').map(e=>[e[1],e[2],e[3]]),
+      [['prior','Tab',true],['trigger','Enter',true],...entryKeys],'trusted native File open and optional controlled-menu entry only');
     assert.equal(await live(pin),true,'pin same native menu and six actual choice hosts');
     await press('ArrowDown');await ready('native action Open','Open',initial);
     await press('ArrowDown');await ready('native action Save','Save',initial);
@@ -281,7 +369,7 @@ export async function assertBorderNativeMenubar({send,evaluate,poll,settle,viewp
     await pointer(selected.rows[1]);v[1]=false;const clicked=await ready('trusted pointer toggles checked native checkbox','checked',v);check(clicked,width,v,'checked');
     assert.ok(clicked.events.some(e=>e[0]==='pointerdown'&&e[1]==='checked'&&e[3]&&e[4]),'actual trusted row pointer target is the native choice, not nested action');
     assert.deepEqual(clicked.events.filter(e=>e[0]==='keydown').map(e=>[e[1],e[2],e[3]]),
-      [['prior','Tab',true],['trigger','Enter',true],['New','ArrowDown',true],['Open','ArrowDown',true],['Save','ArrowDown',true],
+      [['prior','Tab',true],['trigger','Enter',true],...entryKeys,['New','ArrowDown',true],['Open','ArrowDown',true],['Save','ArrowDown',true],
        ['unchecked',' ',true],['unchecked','ArrowDown',true],['checked','ArrowDown',true],['mixed','Enter',true],
        ['mixed','ArrowDown',true],['radio-a','ArrowDown',true],['radio-b',' ',true]],'actual native menu keyboard navigation and activation sequence');
     if(width===1440)await paint(clicked);

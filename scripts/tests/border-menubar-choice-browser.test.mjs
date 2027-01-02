@@ -132,5 +132,89 @@ test('Border native opening boundary reads actual connected trigger, focus, menu
   assert.equal(result.trigger.current.controls,'claimed-id');assert.equal(result.active.role,'menuitem');assert.equal(result.active.text,'New');
   assert.equal(result.controlled,null);assert.equal(result.menuCount,1);assert.equal(result.menus[0].node.id,'actual-id');
   assert.deepEqual(result.menus[0].choiceRows.map(r=>[r.choice,r.role,r.checked]),[['unchecked','menuitemcheckbox','false']]);
-  assert.deepEqual(result.events,observation.events);
+  assert.deepEqual(result.events,observation.events);assert.equal(result.activeControlled,false);
+  const controlledDocument=Object.freeze({...document,activeElement:actual,getElementById:()=>actual});
+  const direct=JSON.parse(JSON.stringify(runInNewContext('('+opening.readBorderOpeningBoundary.toString()+')("family")',{...context,document:controlledDocument})));
+  assert.equal(direct.activeControlled,true);assert.deepEqual(direct.active,direct.controlled);
+});
+
+const entryIds=['unchecked','checked','mixed','locked','radio-a','radio-b'];
+const entryValues=['false','true','mixed','true','true','false'];
+const entryStates=['unchecked','checked','indeterminate','checked','checked','unchecked'];
+function entryProof(){
+  // Geometry/roles derived from the actual PR121 opening timeout; dynamic
+  // Radix IDs are fixture values. Direct active===controlled is checked in
+  // the next real browser read, not inferred from this fixture.
+  const text='NewOpenSaveShow guidesShow gridMixed layersLockedView AView B';
+  const tabbed={...openingTab(),root:['DIV','menubar'],same:false,pinnedConnected:false,height:900,dpr:1};
+  const events=[...tabbed.events,['keydown','trigger','Enter',true,null]];
+  const rows=entryIds.map((id,i)=>({id,tag:'DIV',role:i<4?'menuitemcheckbox':'menuitemradio',checked:entryValues[i],state:entryStates[i],
+    disabled:i===3,registered:true,ref:'DIV',active:false,nested:0,
+    box:[537,631+i*32,719,663+i*32],hit:i===0}));
+  const last={...tabbed,active:text,trigger:['BUTTON','menuitem','trigger-id','menu-id','true'],
+    menu:{tag:'DIV',role:'menu',id:'menu-id',label:'trigger-id',box:[532,530,724,828],shape:['none','0px'],items:['New','Open','Save',...entryIds],collection:9},rows,events};
+  const describe=(tag,role,extra={})=>({tag,id:null,role,state:null,expanded:null,controls:null,labelledBy:null,tabindex:'-1',connected:true,focused:false,choice:null,checked:null,disabled:null,registered:false,text:'',box:[0,0,10,10],...extra});
+  const root=describe('DIV','menubar',{tabindex:'0',text:'File'+text+'Edit',box:[531,486,894,526]});
+  const trigger=describe('BUTTON','menuitem',{id:'trigger-id',state:'open',expanded:'true',controls:'menu-id',tabindex:'0',registered:true,text:'File',box:[536,490,587.328125,522]});
+  const menu=describe('DIV','menu',{id:'menu-id',state:'open',labelledBy:'trigger-id',focused:true,text,box:[532,530,724,828]});
+  const actions=['New','Open','Save'].map((name,i)=>describe('DIV','menuitem',{registered:true,text:name,box:[537,535+i*32,719,567+i*32]}));
+  const choices=rows.map((row,i)=>describe('DIV',row.role,{choice:row.id,checked:row.checked,state:row.state,disabled:i===3?'true':null,registered:true,
+    text:['Show guides','Show grid','Mixed layers','Locked','View A','View B'][i],box:row.box}));
+  const boundary={root:{current:root,original:structuredClone(root),same:true},trigger:{current:trigger,original:structuredClone(trigger),same:true},
+    active:menu,controlled:structuredClone(menu),activeControlled:true,hasFocus:true,menuCount:1,menus:[{node:structuredClone(menu),controlled:true,choiceCount:6,roleItemCount:9,collection:9,choiceRows:choices,roleItems:[...actions,...choices]}],
+    eventCount:2,events,viewport:[1440,900,1],media:[false,false]};
+  return {ctx:{width:1440,mode:'ordinary',tabbed},last,boundary};
+}
+function openingTab(){return {active:'trigger',hasFocus:true,width:1440,forced:false,reduced:false,trigger:['BUTTON','menuitem','trigger-id',null,'false'],menu:null,rows:[],events:[['keydown','prior','Tab',true,null]]};}
+
+test('Border held actual native menu container may receive exactly one trusted ArrowDown before the unchanged New readiness predicate',async()=>{
+  const f=entryProof(),reads=[],keys=[],reports=[];
+  assert.equal(typeof opening.canEnterBorderNativeMenu,'function','missing bounded native menu container entry guard');
+  assert.equal(opening.canEnterBorderNativeMenu(f.last,f.ctx,f.boundary),true);
+  const done={...f.last,active:'New',events:[...f.last.events,['keydown','menu-entry','ArrowDown',true,null]]};
+  let polls=0;
+  const wait=async(label,predicate,observe)=>{
+    polls++;assert.equal(label,openingLabel);
+    assert.equal(predicate(f.last),false,'container focus is not the original New readiness');
+    await observe(f.last);await observe(f.last); // a repeated snapshot cannot cause a second key
+    await observe(done);assert.equal(predicate(done),true);return done;
+  };
+  const result=await opening.waitForBorderNativeOpening(wait,f.ctx,async()=>{reads.push('boundary');return f.boundary;},v=>reports.push(v),async()=>keys.push('ArrowDown'));
+  assert.equal(result,done);assert.equal(polls,1);assert.deepEqual(reads,['boundary']);assert.deepEqual(keys,['ArrowDown']);assert.deepEqual(reports,[]);
+  const already=entryProof(),untouched=[],read=[];
+  const direct={...already.last,active:'New'};
+  assert.equal(await opening.waitForBorderNativeOpening(async(label,predicate,observe)=>{assert.equal(label,openingLabel);await observe(direct);assert.ok(predicate(direct));return direct;},already.ctx,async()=>{read.push(true);return already.boundary;},()=>{},async()=>untouched.push(true)),direct);
+  assert.deepEqual([read,untouched],[[],[]],'already-focused New retains original path');
+});
+test('Border native menu entry rejects unrelated/stale native focus, malformed menu/rows and untrusted opening sequence',async()=>{
+  for(const mutate of [
+    f=>f.ctx.tabbed.active='prior',f=>f.ctx.tabbed.events[0][3]=false,f=>f.last.hasFocus=false,f=>f.last.active='Open',
+    f=>f.last.trigger[3]='another-menu',f=>f.last.menu.id='wrong',f=>f.last.menu.collection=10,f=>f.last.menu.items.reverse(),
+    f=>f.last.rows[0].registered=false,f=>f.last.rows[2].checked='true',f=>f.last.rows[1].nested=1,f=>f.last.same=true,
+    f=>f.last.pinnedConnected=true,f=>f.last.events[1][3]=false,f=>f.boundary.root.same=false,f=>f.boundary.trigger.same=false,
+    f=>f.boundary.trigger.current.expanded='false',f=>f.boundary.activeControlled=false,f=>f.boundary.active.tabindex='0',
+    f=>f.boundary.active.role='menuitem',f=>f.boundary.controlled.id='other',f=>f.boundary.menuCount=2,
+    f=>f.boundary.menus[0].controlled=false,f=>f.boundary.menus[0].roleItems[0].text='Save',f=>f.boundary.menus[0].roleItems[0].disabled='true',
+    f=>f.boundary.menus[0].roleItems[0].registered=false,f=>f.boundary.menus[0].choiceCount=5,
+    f=>f.boundary.menus[0].choiceRows[2].checked='false',f=>f.boundary.eventCount=3,f=>f.boundary.events[1][3]=false,
+    f=>f.boundary.viewport[0]=320,f=>f.boundary.media[0]=true
+  ]){
+    const f=entryProof();mutate(f);assert.equal(opening.canEnterBorderNativeMenu(f.last,f.ctx,f.boundary),false);
+  }
+  const f=entryProof(),error=openingError(),keys=[],reads=[];
+  f.boundary.activeControlled=false;
+  await assert.rejects(()=>opening.waitForBorderNativeOpening(async(label,predicate,observe)=>{
+    assert.equal(label,openingLabel);await observe(f.last);await observe(f.last);assert.equal(predicate(f.last),false);throw error;
+  },f.ctx,async()=>{reads.push(true);return f.boundary;},()=>{},async()=>keys.push(true)),actual=>actual===error);
+  assert.deepEqual(keys,[]);assert.equal(reads.length,2,'one entry boundary plus original failure-only diagnostic');
+  const valid=entryProof(),keyError=[];
+  await assert.rejects(()=>opening.waitForBorderNativeOpening(async(_label,predicate,observe)=>{
+    await observe(valid.last);await observe(valid.last);
+    // The keyDown may have already focused New, but a rejected keyUp
+    // must not be mistaken for a completed trusted native activation.
+    const partial={...valid.last,active:'New',events:[...valid.last.events,['keydown','menu-entry','ArrowDown',true,null]]};
+    await observe(partial);assert.equal(predicate(partial),false,'partial failed dispatch cannot satisfy original New readiness');
+    throw error;
+  },valid.ctx,async()=>valid.boundary,()=>{},async()=>{keyError.push(true);throw Error('key dispatch failed after keyDown');}),actual=>actual===error);
+  assert.equal(keyError.length,1,'failed key always bounded to one attempt, original strict timeout preserved');
 });
