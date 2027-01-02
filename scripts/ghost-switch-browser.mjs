@@ -138,6 +138,43 @@ export function verifyGhostSwitchPaint(s,p,after,{checked,width,variant='default
     focusContrast:focused?+Math.min(...p.focus.map((pixel,i)=>contrast(pixel,p.gap[i]))).toFixed(3):null,track:s.track,trackBacking:p.trackBacking[0],physicalTrack:p.track[0],ink:s.ink,edge:expectedEdge,focus:focused?s.focusInk:null,actualFocus:focused?p.focus:null};
 }
 
+// Failure-only receipt for the exact existing rim assertion. A bounded
+// depth read receives the original screenshot bytes captured by the caller;
+// neither this helper nor its callback takes another screenshot.
+export async function rethrowGhostRimFailure(error,s,p,points,settings,readDepth,log=console.error){
+  const expectedMessage='Ghost Switch '+(settings.variant??'default')+'/'+settings.width+'/'+settings.checked+' four actual physical capsule rim sides against adjacent paint';
+  if(!(error instanceof assert.AssertionError)||error.code!=='ERR_ASSERTION'||error.operator!=='=='||
+    error.actual!==false||error.expected!==true||error.message.split('\n',1)[0]!==expectedMessage)throw error;
+  try{
+    const expectedEdge=s.forced?s.system.ButtonText:s.roles.edge;
+    const specs=[['top',[0,1]],['right',[-1,0]],['bottom',[0,-1]],['left',[1,0]]];
+    const original=specs.map(([side],i)=>{
+      const edge=p.edges[i],outside=p.outside[i],nearRole=near(edge,expectedEdge),ratio=contrast(edge,outside);
+      return {side,edge:{point:points.edges[i],rgba:edge},outside:{point:points.outside[i],rgba:outside},
+        nearRole,contrast:ratio,qualified:nearRole&&ratio>=3};
+    });
+    const offsets=[-3,-2,-1,0,1,2,3,4];
+    let depth=null,depthError=null;
+    try{
+      const groups=Object.fromEntries(specs.map(([side,direction],i)=>[side,offsets.map(offset=>
+        points.edges[i].map((coordinate,j)=>coordinate+offset*direction[j]))]));
+      assert.ok(Object.values(groups).flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&y>=0&&x<s.width&&y<s.height),
+        'Ghost Switch rim depth outside original viewport');
+      const pixels=await readDepth(groups);
+      assert.ok(specs.every(([side])=>pixels?.[side]?.length===offsets.length&&pixels[side].every(opaque)),
+        'incomplete original PNG midpoint depth');
+      depth=specs.map(([side],i)=>({side,samples:offsets.map((offset,j)=>({offset,point:groups[side][j],rgba:pixels[side][j],
+        nearRole:near(pixels[side][j],expectedEdge),contrast:contrast(pixels[side][j],p.outside[i])}))}));
+    }catch(failure){depthError=String(failure?.message??failure);}
+    log('Ghost Switch rim failure original PNG '+JSON.stringify({
+      settings,width:s.width,height:s.height,dpr:s.dpr,box:s.box,thumbBox:s.thumbBox,radius:s.radius,border:s.border,
+      native:s.native,form:s.form,state:s.state,same:s.same,focus:s.focus,outline:s.outline,focusInk:s.focusInk,
+      track:s.track,ink:s.ink,roles:s.roles,system:s.system,shadow:s.shadow,expectedEdge,original,depth,depthError
+    }));
+  }catch{/* Diagnostics, decoder or logger failures must not replace the original assertion. */}
+  throw error;
+}
+
 async function pngPixels(png,width,height,groups){
   const image=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -198,7 +235,9 @@ export async function assertGalleryGhostSwitch({send,evaluate,poll,settle,setMed
     const points=ghostSwitchPoints(s),{data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data,'actual original Ghost native PNG');
     const pixels=await call(pngPixels,data,s.width,s.height,points);
-    receipt.push({...expected,...verifyGhostSwitchPaint(s,pixels,await read(false),expected)});
+    const after=await read(false);
+    try{receipt.push({...expected,...verifyGhostSwitchPaint(s,pixels,after,expected)});}
+    catch(error){await rethrowGhostRimFailure(error,s,pixels,points,expected,groups=>call(pngPixels,data,s.width,s.height,groups));}
     return s;
   };
   const toggle=async(before,settings)=>{

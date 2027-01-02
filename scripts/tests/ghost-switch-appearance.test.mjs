@@ -61,3 +61,64 @@ test('Ghost trusted native Space and exact functional finite thumb transition ca
   ]){const bad=structuredClone(after);mutate(bad);assert.throws(()=>verifyGhostActivation(before,bad,false),{code:'ERR_ASSERTION'});}
   assert.throws(()=>verifyGhostActivation(before,after,true),/immediately static/);
 });
+
+import * as rimDiagnostic from '../ghost-switch-browser.mjs';
+
+test('Ghost failure-only rim receipt preserves the exact original error and reads only bounded original-PNG midpoint depth',async()=>{
+  const {s,p,settings}=fixture({focused:false,fractional:true});
+  const points=ghostSwitchPoints(s),broken=structuredClone(p);
+  broken.edges[1]=broken.outside[1];
+  let original;try{verifyGhostSwitchPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+  assert.ok(original instanceof assert.AssertionError);
+  assert.deepEqual([original.code,original.operator,original.actual,original.expected,original.message.split('\n')[0]],
+    ['ERR_ASSERTION','==',false,true,'Ghost Switch default/1440/false four actual physical capsule rim sides against adjacent paint']);
+  assert.equal(typeof rimDiagnostic.rethrowGhostRimFailure,'function','actual bounded failure-only diagnostic is exported for independent contract checks');
+  const before=structuredClone({s,broken,points,settings}),calls=[],logs=[];
+  const vectors=[[0,1],[-1,0],[0,-1],[1,0]],keys=['top','right','bottom','left'];
+  const depths=[-3,-2,-1,0,1,2,3,4];
+  const read=async groups=>{
+    calls.push(structuredClone(groups));
+    return Object.fromEntries(keys.map((side,i)=>[side,groups[side].map((_,j)=>[10+i,j,20,255])]));
+  };
+  await assert.rejects(rimDiagnostic.rethrowGhostRimFailure(original,s,broken,points,settings,read,logs.push.bind(logs)),error=>error===original);
+  assert.deepEqual({s,broken,points,settings},before,'diagnostic never mutates original capture state or pixels');
+  assert.equal(calls.length,1,'one additional read of the same supplied PNG, no screenshot call');
+  const exact=Object.fromEntries(keys.map((side,i)=>[side,depths.map(d=>points.edges[i].map((n,j)=>n+d*vectors[i][j]))]));
+  assert.deepEqual(calls[0],exact,'predetermined bounded cardinal inward profile at each original rim sample');
+  assert.ok(Object.values(calls[0]).flat().every(([x,y])=>x>=0&&x<s.width&&y>=0&&y<s.height));
+  assert.equal(logs.length,1);const prefix='Ghost Switch rim failure original PNG ';
+  assert.ok(logs[0].startsWith(prefix));const receipt=JSON.parse(logs[0].slice(prefix.length));
+  assert.deepEqual(receipt.box,s.box);assert.deepEqual(receipt.thumbBox,s.thumbBox);assert.deepEqual(receipt.radius,s.radius);
+  assert.deepEqual(receipt.border,s.border);assert.deepEqual(receipt.expectedEdge,s.roles.edge);
+  assert.equal(receipt.original.length,4);assert.equal(receipt.original[1].qualified,false);assert.equal(receipt.original[1].nearRole,false);assert.equal(receipt.original[1].contrast,1);
+  for(const [i,pair] of receipt.original.entries()){
+    assert.deepEqual([pair.side,pair.edge.point,pair.edge.rgba,pair.outside.point,pair.outside.rgba],[keys[i],points.edges[i],broken.edges[i],points.outside[i],broken.outside[i]]);
+    assert.equal(pair.qualified,i!==1);
+  }
+  assert.equal(receipt.depthError,null);assert.equal(receipt.depth.length,4);
+  for(const [i,row] of receipt.depth.entries()){
+    assert.equal(row.side,keys[i]);assert.deepEqual(row.samples.map(p=>p.offset),depths);
+    assert.deepEqual(row.samples.map(p=>p.point),exact[keys[i]]);
+    assert.deepEqual(row.samples.map(p=>p.rgba),exact[keys[i]].map((_,j)=>[10+i,j,20,255]));
+  }
+});
+
+test('Ghost rim diagnostic never runs on unrelated assertions, and unavailable depth or logging never replaces the original throw',async()=>{
+  const {s,p,settings}=fixture(),points=ghostSwitchPoints(s),broken=structuredClone(p);broken.edges[0]=broken.outside[0];
+  let original;try{verifyGhostSwitchPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+  assert.ok(original);assert.equal(typeof rimDiagnostic.rethrowGhostRimFailure,'function');
+  let reads=0,writes=0;const decoder=async()=>{reads++;throw Error('depth decoder unavailable');},log=()=>{writes++;};
+  for(const error of [Error(original.message),Object.assign(new assert.AssertionError({message:original.message,actual:false,expected:true,operator:'==='}),{code:'ERR_ASSERTION'}),new assert.AssertionError({message:'some other native error',actual:false,expected:true,operator:'=='})]){
+    await assert.rejects(rimDiagnostic.rethrowGhostRimFailure(error,s,broken,points,settings,decoder,log),e=>e===error);
+  }
+  assert.deepEqual([reads,writes],[0,0],'unrelated/native wrong assertion receives no new pixel probe or log');
+  const logs=[];await assert.rejects(rimDiagnostic.rethrowGhostRimFailure(original,s,broken,points,settings,decoder,logs.push.bind(logs)),e=>e===original);
+  assert.equal(reads,1);const receipt=JSON.parse(logs[0].slice('Ghost Switch rim failure original PNG '.length));
+  assert.equal(receipt.depth,null);assert.match(receipt.depthError,/depth decoder unavailable/);assert.equal(receipt.original[0].qualified,false);
+  await assert.rejects(rimDiagnostic.rethrowGhostRimFailure(original,s,broken,points,settings,decoder,()=>{throw Error('logger error');}),e=>e===original);
+  assert.equal(reads,2);
+  const outOfBounds=structuredClone(points);outOfBounds.edges[2]=[outOfBounds.edges[2][0],s.height-1];
+  const bounded=[];await assert.rejects(rimDiagnostic.rethrowGhostRimFailure(original,s,broken,outOfBounds,settings,decoder,bounded.push.bind(bounded)),e=>e===original);
+  assert.equal(reads,2,'out-of-viewport depth is not decoded');
+  assert.match(JSON.parse(bounded[0].slice('Ghost Switch rim failure original PNG '.length)).depthError,/outside original viewport/);
+});
