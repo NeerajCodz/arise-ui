@@ -15,6 +15,7 @@ import { ToggleGroup } from '@arise-ui/ui';
 import { ToggleGroup as AngularToggleGroup, ToggleGroupItem as AngularToggleItem } from '../../../src/ui/components/angular-corner/toggle-group';
 import { ToggleGroup as HoneyToggleGroup, ToggleGroupItem as HoneyToggleItem } from '../../../src/ui/components/honey-comb/toggle-group';
 import { ToggleGroup as TechToggleGroup, ToggleGroupItem as TechToggleItem } from '../../../src/ui/components/tech-panel/toggle-group';
+import './border-accordion-ssr.test.tsx';
 
 // Server structure/attributes and class contract only; actual computed
 // orientation, seam pixels and interactions are separate browser assertions.
