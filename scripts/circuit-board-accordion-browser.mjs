@@ -22,7 +22,10 @@ function snapshot(dom,effects){
   const rgba=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
   const box=el=>{const r=el.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
   const system=document.createElement('span');system.style.cssText='position:fixed;width:0;height:0;color:Highlight;border-color:CanvasText';document.body.append(system);
-  const roles=[getComputedStyle(system).color,getComputedStyle(system).borderTopColor];system.remove();
+  const roles=[getComputedStyle(system).color,getComputedStyle(system).borderTopColor];
+  const forced=matchMedia('(forced-colors: active)').matches;
+  const glyphRoles=forced?['ButtonText','GrayText'].map(role=>{system.style.color=role;return getComputedStyle(system).color;}):[];
+  system.remove();
   const sheet=getComputedStyle(dom.group);
   const rows=dom.rows.map(({item,heading,button,icon,panel})=>{
     const edge=getComputedStyle(item),trigger=getComputedStyle(button),mark=getComputedStyle(icon);
@@ -45,9 +48,9 @@ function snapshot(dom,effects){
     sameHost:!!trace&&trace.group===dom.group&&dom.rows.every((r,i)=>Object.keys(r).every(k=>r[k]===trace.rows[i][k])),
     events:trace?.events??[],focused:document.hasFocus(),width:innerWidth,height:innerHeight,dpr:devicePixelRatio,
     page:[document.documentElement.scrollWidth,document.documentElement.clientWidth],
-    forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    forced,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     effects:document.querySelector(effects).getAttribute('aria-pressed')==='true',
-    roles,systemInk:roles.map(rgba),
+    roles,systemInk:roles.map(rgba),glyphInk:glyphRoles.map(rgba),
     pcb:['--cb-trace-lit','--cb-trace','--cb-trace-dim'].map(name=>rgba(sheet.getPropertyValue(name).trim()))};
 }
 function begin(dom){
@@ -93,6 +96,20 @@ export function assertCircuitStrip({before,after,kind,peer,pixels,label}){
   const ratios=observed.map(i=>relativePixelContrast(pixels[i].slice(0,3),peer.slice(0,3)));
   for(const ratio of ratios)assert.ok(ratio>=3,label+' real physical contrast '+ratio);
   return Math.min(...ratios);
+}
+// The original raster oracle remains authoritative. Independently ensure
+// every owned native forced glyph uses its enabled/disabled system stroke,
+// sampled from real CSSOM role colors rather than a hard-coded palette.
+export function assertCircuitForcedGlyphRoles(before,after){
+  assert.ok(before?.forced&&after?.forced&&before.sameHost&&after.sameHost);
+  assert.ok(Array.isArray(before.glyphInk)&&before.glyphInk.length===2&&before.glyphInk.every(ink=>valid(ink)&&ink[3]>0));
+  const [buttonText,grayText]=before.glyphInk;
+  assert.deepEqual(before.glyphStrokes,[[false,buttonText],[false,buttonText],[true,grayText]],'actual native enabled/disabled stock SVG system strokes');
+  assert.deepEqual(before.stroke,buttonText,'original focused native SVG uses ButtonText');
+  assert.deepEqual(after.stroke,before.stroke);
+  assert.deepEqual(after.glyphInk,before.glyphInk);
+  assert.deepEqual(after.glyphStrokes,before.glyphStrokes);
+  return true;
 }
 // Read only the held Circuit row, its ancestors to the known gallery
 // tile, and that tile's one authored backdrop. A pointer-events:none
@@ -478,7 +495,8 @@ const mix=(a,b,p)=>a.slice(0,3).map((x,i)=>Math.round(x*p+b[i]*(1-p)));
 const evidence=s=>({sameHost:s.sameHost,focused:s.focused,active:s.rows[0].active,forced:s.forced,reduced:s.reduced,effects:s.effects,
   dpr:s.dpr,width:s.width,height:s.height,rootType:s.rootType,box:s.rows[0].box,buttonBox:s.rows[0].buttonBox,iconBox:s.rows[0].iconBox,
   refs:s.rows[0].refs,ids:s.rows[0].ids,state:s.rows[0].state,shape:s.rows[0].shape,focus:s.rows[0].focus,focusInk:s.rows[0].focusInk,
-  edge:s.rows[0].edge,text:s.rows[0].text,stroke:s.rows[0].stroke,motion:s.rows[0].motion,roles:s.roles,systemInk:s.systemInk});
+  edge:s.rows[0].edge,text:s.rows[0].text,stroke:s.rows[0].stroke,motion:s.rows[0].motion,roles:s.roles,systemInk:s.systemInk,
+  glyphInk:s.glyphInk,glyphStrokes:s.rows.map(row=>[row.disabled,row.stroke])});
 export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport,setMedia,click}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const live=(fn,...args)=>evaluate('('+fn.toString()+')(('+native.toString()+')('+[root,prior].map(x=>JSON.stringify(x)).join(',')+'),'+args.map(x=>JSON.stringify(x)).join(',')+')');
@@ -603,6 +621,10 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
     assert.ok(marks.length>=4,'actual owned chevron has four role-bearing core pixels '+JSON.stringify({stroke,peer,marks:marks.length}));
     const labelRatio=relativePixelContrast(r.text.slice(0,3),peer.slice(0,3));
     assert.ok(labelRatio>=4.5,'actual label role against measured native backing');
+    if(s.forced){
+      assertCircuitForcedGlyphRoles(before,after);
+      console.log('Circuit Accordion actual forced owned SVG system roles: '+JSON.stringify({ink:before.glyphInk,rows:before.glyphStrokes}));
+    }
     // The original physical seam/focus/glyph/label checks above remain
     // authoritative. An unsuccessful pre-A wait cannot replace their error
     // or falsely bless a successful capture as a settled owner.

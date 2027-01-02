@@ -568,3 +568,24 @@ test('PCB pre-A native color completion rejects same-object replay, changed effe
     assert.equal((await pending).status,'unavailable');assert.equal(f.cleared(),1);assert.deepEqual(f.calls,[]);
   }
 });
+
+test('PCB actual forced owned chevron role receipts require ButtonText on both enabled rows and native disabled GrayText',()=>{
+  assert.equal(typeof diagnostic.assertCircuitForcedGlyphRoles,'function');
+  const gray=[109,109,109,255],lime=[0,255,136,255];
+  const before={...structuredClone(nativeForced),stroke:black,glyphInk:[black,gray],glyphStrokes:[[false,black],[false,black],[true,gray]]};
+  const after=structuredClone(before);
+  assert.equal(diagnostic.assertCircuitForcedGlyphRoles(before,after),true);
+  for(const mutate of [
+    p=>{p.stroke=lime;},p=>{p.glyphStrokes[0][1]=lime;},p=>{p.glyphStrokes[1][1]=gray;},
+    p=>{p.glyphStrokes[2][1]=black;},p=>{p.glyphStrokes[2][0]=false;},p=>{p.glyphStrokes.pop();},
+    p=>{p.glyphInk[0]=[0,0,0,0];},p=>{p.glyphInk[1]=[Infinity,0,0,255];},p=>{p.glyphInk.pop();},
+    p=>{p.forced=false;},
+  ]){
+    const wrong=structuredClone(before);mutate(wrong);
+    assert.throws(()=>diagnostic.assertCircuitForcedGlyphRoles(wrong,structuredClone(wrong)),{code:'ERR_ASSERTION'});
+  }
+  const changed=structuredClone(after);changed.glyphStrokes[1][1]=lime;
+  assert.throws(()=>diagnostic.assertCircuitForcedGlyphRoles(before,changed),{code:'ERR_ASSERTION'});
+  const replaced=structuredClone(after);replaced.glyphInk[1]=black;
+  assert.throws(()=>diagnostic.assertCircuitForcedGlyphRoles(before,replaced),{code:'ERR_ASSERTION'});
+});

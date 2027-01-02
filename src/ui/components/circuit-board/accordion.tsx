@@ -67,6 +67,7 @@ const AccordionTrigger = React.forwardRef<React.ComponentRef<typeof AccordionPri
           <ChevronDown
             data-circuit-accordion-indicator="" aria-hidden="true" focusable="false"
             className={cn('h-4 w-4 shrink-0 text-[color:var(--cb-trace-lit)]',
+              'forced-colors:stroke-[ButtonText] forced-colors:[button:disabled>&]:stroke-[GrayText]',
               effects !== 'off' && 'transition-[rotate] duration-160 motion-reduce:transition-none forced-colors:transition-none')}
           />
         </AccordionTriggerBase>

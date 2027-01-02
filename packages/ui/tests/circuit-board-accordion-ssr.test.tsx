@@ -204,3 +204,39 @@ test('Circuit Accordion ambient override is gallery-only and preserves all 21 fa
   assert.match(template,/\[renderComponent, selectedType, selectedVariant, effectsEnabled, ambientEffectsClassName\]/);
   assert.match(grid,/min-h-\[200px\][^"\n]*overflow-hidden/);
 });
+
+test('Circuit stock native chevron keeps ordinary lime and owns only its forced ButtonText/disabled GrayText stroke',async()=>{
+  const forced=['forced-colors:stroke-[ButtonText]','forced-colors:[button:disabled>&]:stroke-[GrayText]'];
+  for(const kind of ['default','outline'])for(const [effects,animated] of [['off',undefined],['on',undefined],['on',false]] as const){
+    const powered=effects==='on'&&animated!==false;
+    const html=await render(publicFixture(kind,effects,animated));
+    const icons=[...html.matchAll(/<svg\b[^>]*data-circuit-accordion-indicator=""[^>]*>/g)].map(x=>x[0]);
+    assert.equal(icons.length,2,'one native owned SVG per ordinary native trigger including disabled');
+    assert.match(part(html,'disabled'),/ disabled=""/);
+    for(const tag of icons){
+      assert.equal(attr(tag,'stroke'),'currentColor','real Lucide native SVG stroke ownership');
+      assert.equal(attr(tag,'aria-hidden'),'true');assert.equal(attr(tag,'focusable'),'false');
+      const tokens=classes(tag);
+      const css=(await compile('@theme { --spacing:.25rem; } @tailwind utilities;')).build(tokens);
+      assert.match(css,/color:\s*var\(--cb-trace-lit\);/,'ordinary authored lit trace remains');
+      assert.match(css,/@media \(forced-colors: active\)\s*\{\s*stroke:\s*ButtonText;/,'owned SVG must explicitly resolve native system ButtonText under forced colors');
+      assert.match(css,/@media \(forced-colors: active\)\s*\{\s*button:disabled\s*>\s*&\s*\{\s*stroke:\s*GrayText;/,'only actual native disabled parent uses GrayText');
+      assert.deepEqual(tokens.filter(token=>!forced.includes(token)),['lucide','lucide-chevron-down','h-4','w-4','shrink-0','text-[color:var(--cb-trace-lit)]',
+        ...(powered?['transition-[rotate]','duration-160','motion-reduce:transition-none','forced-colors:transition-none']:[])],
+        'exact original ordinary glyph geometry, motion and authored role');
+      for(const token of forced)assert.ok(tokens.includes(token),token);
+      const ordinary=(await compile('@theme { --spacing:.25rem; } @tailwind utilities;')).build(tokens.filter(token=>!forced.includes(token)));
+      const stripped=css.replace(/^\.forced-colors[^\n]*stroke[^\n]*\{\n(?:[^\n]*\n)*?^\}\n/gm,'');
+      assert.equal(stripped,ordinary,'actual compiled ordinary motion, lime and native geometry byte-preserved');
+    }
+    const caller=html.match(/<svg\b[^>]*data-caller-svg=""[^>]*>/)?.[0];
+    assert.ok(caller);assert.doesNotMatch(caller,/ButtonText|GrayText|data-circuit-accordion-indicator/,'caller-owned SVG untouched');
+  }
+  const directCaller=renderToStaticMarkup(<Circuit.Accordion type="single" defaultValue="a"><Circuit.AccordionItem value="a">
+    <Circuit.AccordionTrigger className="caller-trigger"><svg data-caller-svg="" />Caller</Circuit.AccordionTrigger>
+    <Circuit.AccordionContent>Content</Circuit.AccordionContent></Circuit.AccordionItem></Circuit.Accordion>);
+  assert.doesNotMatch(directCaller,/ButtonText|GrayText|data-circuit-accordion-indicator/,'legacy direct caller branch unchanged');
+  assert.match(directCaller,/h-4 w-4 shrink-0 transition-transform duration-200/);
+  const raw=await render(publicFixture('unstyled','on'));
+  assert.doesNotMatch(raw,/ButtonText|GrayText|data-circuit-accordion-indicator/,'nonstock public branch unchanged');
+});
