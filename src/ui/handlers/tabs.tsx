@@ -4,6 +4,7 @@ import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
+import { useVersion } from "../core/version-context";
 
 export interface TabsProps extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root> {
   version?: BaseUIProps["version"];
@@ -68,6 +69,10 @@ const TabsTrigger = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & BaseUIProps
 >(({ className, ...props }, ref) => {
   const context = React.useContext(TabsContext);
+  const { version: globalVersion } = useVersion();
+  const tacticalNativeType = (props.version ?? context.version ?? globalVersion) === "tactical-hud" &&
+    (props.type === "button" || props.type === "submit" || props.type === "reset") &&
+    props.uiType === undefined && (props as { visualType?: string }).visualType === undefined;
   return (
     <TabsTriggerHandler
       ref={ref}
@@ -76,6 +81,7 @@ const TabsTrigger = React.forwardRef<
       variant={context.variant}
       effects={context.effects}
       {...props}
+      {...(tacticalNativeType ? { __ariseTacticalNativeTabsType: true } : {})}
     />
   );
 });

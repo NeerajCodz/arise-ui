@@ -8,6 +8,10 @@ import { RelayChannelsLab } from './RelayChannelsLab';
 
 const TABS_TYPES = ['default'];
 
+function markTacticalTabsRef(node: HTMLElement | null) {
+  if (node) node.dataset.tacticalTabsRef = node.tagName;
+}
+
 export function TabsShowcase() {
   return (
     <>
@@ -22,16 +26,17 @@ export function TabsShowcase() {
             variant={variant}
             effects={effects}
             defaultValue="tab1"
+            {...(version === 'tactical-hud' ? { activationMode: 'manual' as const } : {})}
             className="w-full max-w-sm"
           >
-            <TabsList>
-              <TabsTrigger value="tab1">Tab 1</TabsTrigger>
-              <TabsTrigger value="tab2">Tab 2</TabsTrigger>
-              <TabsTrigger value="tab3">Tab 3</TabsTrigger>
+            <TabsList ref={version === 'tactical-hud' ? markTacticalTabsRef : undefined}>
+              <TabsTrigger value="tab1" ref={version === 'tactical-hud' ? markTacticalTabsRef : undefined}>Tab 1</TabsTrigger>
+              <TabsTrigger value="tab2" {...(version === 'tactical-hud' ? { disabled: true, ref: markTacticalTabsRef } : {})}>Tab 2</TabsTrigger>
+              <TabsTrigger value="tab3" {...(version === 'tactical-hud' ? { type: 'button' as const, ref: markTacticalTabsRef } : {})}>Tab 3</TabsTrigger>
             </TabsList>
-            <TabsContent value="tab1">Content 1</TabsContent>
-            <TabsContent value="tab2">Content 2</TabsContent>
-            <TabsContent value="tab3">Content 3</TabsContent>
+            <TabsContent value="tab1" ref={version === 'tactical-hud' ? markTacticalTabsRef : undefined}>Content 1</TabsContent>
+            <TabsContent value="tab2" ref={version === 'tactical-hud' ? markTacticalTabsRef : undefined}>Content 2</TabsContent>
+            <TabsContent value="tab3" ref={version === 'tactical-hud' ? markTacticalTabsRef : undefined}>Content 3</TabsContent>
           </Tabs>
         )}
       />

@@ -1,6 +1,7 @@
 import './tests/archive-index-browser.test.mjs';
 import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
+import './tests/tactical-native-tabs-browser.test.mjs';
 import './tests/raised-radio-appearance.test.mjs';
 import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
@@ -2415,6 +2416,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
 
     await (await import('./relay-channels-browser.mjs')).assertRelayChannelsBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Relay Channels, trusted manual focus and selection, linked tabs and panels, measured indicator at 1440/320 and forced/reduced');
+    await (await import('./tactical-native-tabs-browser.mjs')).assertTacticalNativeTabs({send,evaluate,poll,settle,viewport,setMedia,click,tab});
+    console.log('PASS: actual Tactical HUD native Tabs manual selection, separate physical rail/focus, authored bracket/pip geometry, qualified label paint at 1440/320 and reduced/forced');
 
     await (await import('./archive-index-browser.mjs')).assertArchiveIndexBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab,families:VERSIONS});
     console.log('PASS: actual Vercel Archive Index, native button pagination, trusted page and endpoint presses, wrapped range, focus and current marker at 1440/320 and forced/reduced');
