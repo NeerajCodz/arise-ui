@@ -111,6 +111,9 @@ test('Large backing probe retains original physical error, exact original A/A-pr
         if(data==='B'){const backing=values.map(group=>group.map(()=>[25,49,59]));if(mode==='missing-hidden')backing.pop();return backing;}
         if(mode==='original-mismatch'&&data==='A')values[0][0]=[8,8,8];
         if(mode==='restored-pixel'&&data==='A-prime')values.at(-1)[0]=[8,8,8];
+        if(mode==='restored-side-drift'&&data==='A-prime'){
+          values[2][0]=[145,158,177];values[4][0]=[145,158,178];
+        }
         return values;
       },
       capture:async()=>{captureCount++;if(mode==='capture-fails'&&hiddenNow)throw Error('capture failure');return hiddenNow?'B':'A-prime';},
@@ -133,7 +136,37 @@ test('Large backing probe retains original physical error, exact original A/A-pr
     await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(edgeError,bad.callbacks,bad.report,bad.failure),error=>error===edgeError);
     const outcome=bad.status();assert.equal(outcome.hiddenNow,false,mode);assert.ok(!outcome.report&&outcome.failure,mode);
     if(mode!=='original-mismatch')assert.equal(outcome.restoreCalls,1,mode);
+    if(mode==='restored-pixel'){
+      assert.equal(outcome.failure.restorationExact,false);
+      const attempt=outcome.failure.attemptedReceipt;
+      assert.deepEqual(attempt.before,s);assert.deepEqual(attempt.after,s);
+      assert.deepEqual(attempt.hiddenState,hidden);
+      assert.deepEqual(attempt.original.slice(0,points.length),malformed);
+      assert.deepEqual(attempt.hidden.at(-1)[0],[25,49,59]);
+      assert.deepEqual(attempt.restored.at(-1)[0],[8,8,8]);
+      assert.notDeepEqual(attempt.original,attempt.restored);
+    }else{
+      assert.equal(outcome.failure.attemptedReceipt,undefined,mode);
+      assert.equal(outcome.failure.restorationExact,undefined,mode);
+    }
   }
+  // Exact RGB change from the failed ordinary job 164436573309. These
+  // numbers are exercised on controlled fixture geometry and synthetic B;
+  // only a new hosted PNG transaction can reveal the actual B.
+  const drift=structuredClone(pixels);drift[2][0]=[144,158,178];drift[4][0]=[145,159,178];
+  let driftError;try{verifyLargeRailPixels(s,drift);}catch(error){driftError=error;}
+  assert.match(driftError.message,/physical capsule edge 1/);
+  const driftCase=make('restored-side-drift',drift);
+  await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(driftError,driftCase.callbacks,driftCase.report,driftCase.failure),error=>error===driftError);
+  const failed=driftCase.status(),attempt=failed.failure.attemptedReceipt;
+  assert.equal(failed.hiddenNow,false);assert.equal(failed.restoreCalls,1);assert.ok(!failed.report);
+  assert.equal(failed.failure.restorationExact,false);assert.match(failed.failure.diagnostic,/exact original A\/A-prime physical sample restoration/);
+  assert.deepEqual(attempt.original[2][0],[144,158,178]);assert.deepEqual(attempt.restored[2][0],[145,158,177]);
+  assert.deepEqual(attempt.original[4][0],[145,159,178]);assert.deepEqual(attempt.restored[4][0],[145,158,178]);
+  assert.deepEqual(attempt.hidden[2][0],[25,49,59]);assert.deepEqual(attempt.hidden[4][0],[25,49,59]);
+  assert.deepEqual(attempt.points,points);assert.equal(attempt.cornerGroups.length,4);
+  assert.deepEqual(attempt.before,s);assert.deepEqual(attempt.hiddenState,hidden);assert.deepEqual(attempt.after,s);
+  assert.notDeepEqual(attempt.original,attempt.restored);
   const corner=make('good',cornerBad);
   await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(cornerError,corner.callbacks,corner.report,corner.failure),error=>error===cornerError);
   assert.ok(corner.status().report&&!corner.status().failure);

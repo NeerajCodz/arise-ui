@@ -201,7 +201,7 @@ function largeCornerBackingGroups(s,points) {
   return groups;
 }
 
-async function collectLargeBackingReceipt({state,pixels,points,originalPng,settings,read,decode,capture,hide,restore,settle}) {
+async function collectLargeBackingReceipt({state,pixels,points,originalPng,settings,read,decode,capture,hide,restore,settle},recordFailedRestore) {
   const cornerGroups=largeCornerBackingGroups(state,points),groups=[...points,...cornerGroups];
   const validate=colors=>{
     assert.ok(Array.isArray(colors)&&colors.length===groups.length&&colors.every((group,i)=>group.length===groups[i].length&&group.every(validRgb)),'complete original RGB backing samples');
@@ -226,8 +226,17 @@ async function collectLargeBackingReceipt({state,pixels,points,originalPng,setti
   assert.deepEqual(after,state,'exact original native state restored after backing probe');
   const restored=validate(await decode(await capture(),groups));
   assert.deepEqual(await read(),state,'same restored native state before/after PNG');
-  assert.deepEqual(restored,original,'exact original A/A-prime physical sample restoration');
-  return {settings,before:state,hiddenState,after,points,cornerGroups,original,hidden,restored};
+  const receipt={settings,before:state,hiddenState,after,points,cornerGroups,original,hidden,restored};
+  try {
+    assert.deepEqual(restored,original,'exact original A/A-prime physical sample restoration');
+  }catch(error){
+    // The browser captured all phases and restored native state, but the
+    // original pixels did not return exactly. Retain the failed transaction
+    // for diagnosis only; this is never a completed backing receipt.
+    recordFailedRestore(receipt);
+    throw error;
+  }
+  return receipt;
 }
 
 // Never accept a backing-only substitute or replace the original strict
@@ -236,8 +245,10 @@ export async function rethrowLargeBackingOnFailure(error,callbacks,
   report=value=>console.error('Large same-coordinate backing diagnostic '+JSON.stringify(value)),
   fail=value=>console.error('Large same-coordinate backing diagnostic unavailable '+JSON.stringify(value))) {
   if(error?.code==='ERR_ASSERTION'&&/^physical capsule (?:edge [0-3] against actual adjacent backing|clipping corner [0-3] against actual exterior)$/.test(error.message)){
-    try {report(await collectLargeBackingReceipt(callbacks));}
-    catch(probeError){try {fail({error:error.message,diagnostic:String(probeError?.message??probeError)});}catch{}}
+    let attemptedReceipt;
+    try {report(await collectLargeBackingReceipt(callbacks,value=>{attemptedReceipt=value;}));}
+    catch(probeError){try {fail({error:error.message,diagnostic:String(probeError?.message??probeError),
+      ...(attemptedReceipt?{restorationExact:false,attemptedReceipt}:{})});}catch{}}
   }
   throw error;
 }
