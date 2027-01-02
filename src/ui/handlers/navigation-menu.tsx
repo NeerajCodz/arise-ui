@@ -3,6 +3,8 @@
 import * as React from "react";
 import * as NavigationMenuPrimitive from "@radix-ui/react-navigation-menu";
 import { createHandler } from "../core/create-handler";
+import { useVersion } from "../core/version-context";
+import { isNativeButtonType } from "../components/_base/button-native-type";
 import type { BaseUIProps } from "../types/common";
 
 const NavigationMenuHandler = createHandler<React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Root> & BaseUIProps>({ componentName: "navigation-menu", exportName: "NavigationMenu" });
@@ -59,8 +61,18 @@ const NavigationMenuTrigger = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Trigger> & BaseUIProps
 >(({ className, children, ...props }, ref) => {
   const context = React.useContext(NavigationMenuContext);
+  const { version: globalVersion } = useVersion();
+  const forwardedVersion = Object.prototype.hasOwnProperty.call(props, "version") ? props.version : context.version;
+  const resolvedVersion = forwardedVersion === undefined ? globalVersion || "default" : forwardedVersion;
+  // Only Holo's ordinary native trigger separates an explicitly supplied
+  // HTML button type from the implicit visual alias. Explicit visual
+  // choices and all other family dispatch contracts remain untouched.
+  const nativeHoloDefault = resolvedVersion === "holo-frame" && isNativeButtonType(props.type) &&
+    props.uiType == null && (props as { visualType?: string }).visualType == null &&
+    !props.asChild && props.dangerouslySetInnerHTML == null;
   return (
-    <NavigationMenuTriggerHandler ref={ref} className={className} version={context.version} variant={context.variant} effects={context.effects} {...props}>
+    <NavigationMenuTriggerHandler ref={ref} className={className} version={context.version} variant={context.variant} effects={context.effects} {...props}
+      {...(nativeHoloDefault ? { __ariseHoloNativeTypeDefault: true } : {})}>
       {children}
     </NavigationMenuTriggerHandler>
   );
