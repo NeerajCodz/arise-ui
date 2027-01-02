@@ -51,13 +51,14 @@ export function observeRaisedFocusTransitions(doc,forced,reduced,limit=96){
 }
 
 export function createRaisedReadinessTrace(read,emit=console.error){
-  let lastTrace=[];
-  return {read:async(...args)=>{
+  let lastTrace=[],lastEntry=null;
+  const nativeRead=async(...args)=>{
     const observation=await read(...args);
-    if(!observation){lastTrace=[];return observation;}
-    const {transitionTrace,...native}=observation;lastTrace=transitionTrace??[];
+    if(!observation){lastTrace=[];lastEntry=null;return observation;}
+    const {transitionTrace,entryBoundary,...native}=observation;lastTrace=transitionTrace??[];lastEntry=entryBoundary??null;
     return native;
-  },emitFailure:line=>{
+  };
+  return {read:nativeRead,readEntry:async(...args)=>({native:await nativeRead(...args),entry:lastEntry}),emitFailure:line=>{
     emit(line);
     emit('FAILURE RECEIPT: original Raised transition chronology '+JSON.stringify(lastTrace));
   }};
@@ -70,7 +71,7 @@ function readRaised(formSelector,ids,install=false,observeTransitions) {
     const keys=[],on=event=>keys.push([event.type,event.key??null,event.target.id,event.isTrusted]);
     const transitions=observeTransitions(document,matchMedia('(forced-colors: active)'),matchMedia('(prefers-reduced-motion: reduce)'));
     form.addEventListener('keydown',on);form.addEventListener('click',on);
-    window.__ariseRaisedRadio={nodes:ids.map(id=>document.getElementById(id)),keys,transitions,cleanup:()=>{
+    window.__ariseRaisedRadio={nodes:ids.map(id=>document.getElementById(id)),form,group,keys,transitions,cleanup:()=>{
       try{form.removeEventListener('keydown',on);form.removeEventListener('click',on);}
       finally{transitions.cleanup();}
     }};
@@ -109,7 +110,8 @@ function readRaised(formSelector,ids,install=false,observeTransitions) {
   return {width:innerWidth,height:innerHeight,page:document.documentElement.scrollWidth,dpr:devicePixelRatio,scroll:[scrollX,scrollY],
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     group:group.getAttribute('role'),orientation:group.getAttribute('aria-orientation'),required:group.getAttribute('aria-required'),label:group.getAttribute('aria-label'),
-    form:[...new FormData(form)],valid:form.checkValidity(),system,rows,keys:held?.keys??[],transitionTrace:held?.transitions.snapshot()??[]};
+    form:[...new FormData(form)],valid:form.checkValidity(),system,rows,keys:held?.keys??[],transitionTrace:held?.transitions.snapshot()??[],
+    entryBoundary:{same:held?.form===form&&held?.group===group,groupFocused:document.activeElement===group,groupTab:group.tabIndex,groupId:group.id}};
 }
 
 export function probesFor(row){
@@ -258,9 +260,46 @@ export async function waitForRaisedNativeRadio({poll,settle,read},{width,selecte
   }
 }
 
+
+// The locked native RovingFocus root may retain its click-focus flag when a
+// held pointer was already on the selected item. On the first genuine Tab
+// after that press the group itself can be the native stop. Complete only
+// that exact group entry with one forward Tab, never script a target focus.
+function isRaisedNativeSelection(s,{width,selected,reduced=false,forced=false}){
+  if(!s||s.width!==width||s.reduced!==reduced||s.forced!==forced||s.dpr!==1||
+    s.group!=='radiogroup'||s.orientation!=='vertical'||s.required!=='true'||s.label!=='raised preview choices'||s.valid!==true||!Array.isArray(s.keys)||
+    JSON.stringify(s.form)!==JSON.stringify([['raised-choice',selected]])||s.rows?.length!==3)return false;
+  return s.rows.every((row,i)=>{
+    const checked=values[i]===selected,disabled=i===1;
+    return row?.id===ids[i]&&row.value===values[i]&&row.tag==='BUTTON'&&row.type==='button'&&row.role==='radio'&&
+      row.checked===String(checked)&&row.state===(checked?'checked':'unchecked')&&row.tab===(checked?0:-1)&&row.disabled===disabled&&
+      row.same===true&&row.group===true&&row.form===true&&row.proxy===true&&row.linked===true&&row.ref==='BUTTON'&&row.pending===false&&row.active===false;
+  });
+}
+
+export async function completeRaisedPressEntry({readEntry,tab,wait},settings){
+  const {native,entry}=await readEntry();
+  // All eligibility comes from the same existing native observation. If the
+  // first Tab already reached the checked item, or is anywhere else, retain
+  // the original readiness poll untouched and do not issue another Tab.
+  const groupOnly=settings.selected==='option2'&&entry?.same===true&&entry.groupFocused===true&&entry.groupTab===0&&typeof entry.groupId==='string'&&
+    isRaisedNativeSelection(native,settings)&&native.rows.every(row=>row.focused===false&&row.focusVisible===false);
+  if(groupOnly)await tab();
+  const settled=await wait(settings);
+  assert.ok(isRaisedNativeSelection(settled,settings),'actual Raised native post-press selected form and roving state');
+  const chosen=settled.rows.find(row=>row.value===settings.selected);
+  assert.ok(chosen?.focused===true&&chosen.focusVisible===true,'actual Raised native selected keyboard focus before media');
+  if(groupOnly){
+    const trusted=settled.keys.slice(native.keys.length).filter(row=>row[0]==='keydown'&&row[1]==='Tab'&&row[2]===entry.groupId&&row[3]===true);
+    assert.equal(trusted.length,1,'exact one trusted forward Tab from the held native Raised group');
+  }
+  return {additionalTab:!!groupOnly,selected:chosen.value,focused:chosen.focused,focusVisible:chosen.focusVisible,
+    tab:chosen.tab,form:settled.form};
+}
+
 export async function assertGalleryRaisedRadio({send,evaluate,poll,settle,click,visit,viewport,setMedia}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
-  const {read,emitFailure}=createRaisedReadinessTrace((install=false)=>install
+  const {read,readEntry,emitFailure}=createRaisedReadinessTrace((install=false)=>install
     ? evaluate('('+readRaised.toString()+')('+JSON.stringify(selector)+','+JSON.stringify(ids)+',true,('+observeRaisedFocusTransitions.toString()+'))')
     : call(readRaised,selector,ids,install));
   const key=async(name,code,n,text)=>{const payload={key:name,code,windowsVirtualKeyCode:n,nativeVirtualKeyCode:n};await send('Input.dispatchKeyEvent',{type:'keyDown',...payload,...(text?{text,unmodifiedText:text}:{})});await send('Input.dispatchKeyEvent',{type:'keyUp',...payload});};
@@ -293,6 +332,8 @@ export async function assertGalleryRaisedRadio({send,evaluate,poll,settle,click,
       assertRaisedPress(before,held,settings);
     }finally{await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',buttons:0,clickCount:1});}
     await enter();
+    const reentry=await completeRaisedPressEntry({readEntry,tab:()=>key('Tab','Tab',9),wait},settings);
+    console.log('PASS: actual Raised post-press native keyboard reentry '+JSON.stringify({settings,...reentry}));
   };
   let prior;
   try{

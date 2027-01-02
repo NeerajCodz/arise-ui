@@ -262,3 +262,78 @@ test('Raised passive trace uses only the existing observation, original readines
   await assert.rejects(waitForRaisedNativeRadio({read:passing.read,settle:async()=>{},poll:async(_label,probe)=>{await probe();throw unrelated;}},settings,passing.emitFailure),e=>e===unrelated);
   assert.equal(logs.length,0);
 });
+
+test('Raised original post-press group-only entry completes exactly one genuine forward Tab before media',async()=>{
+  const complete=raisedTransitions.completeRaisedPressEntry;
+  assert.equal(typeof complete,'function','native post-press entry correction missing');
+  // Actual ordinary PR 53240814914/job 164875404093 passive chronology:
+  // selected radio retained pointer focus, first trusted Tab entered the
+  // native radiogroup root, then forced media changed while root stayed active.
+  const chronology=[{"sequence":26,"event":"pointerdown","key":null,"target":{"tag":"circle","id":null,"role":null,"tab":-1},"active":{"tag":"BUTTON","id":"r2-raised","role":"radio","tab":0},"forced":false,"reduced":true,"trusted":true},{"sequence":27,"event":"pointerup","key":null,"target":{"tag":"circle","id":null,"role":null,"tab":-1},"active":{"tag":"BUTTON","id":"r2-raised","role":"radio","tab":0},"forced":false,"reduced":true,"trusted":true},{"sequence":28,"event":"focusout","key":null,"target":{"tag":"BUTTON","id":"r2-raised","role":"radio","tab":0},"active":{"tag":"BODY","id":null,"role":null,"tab":-1},"forced":false,"reduced":true,"trusted":true},{"sequence":29,"event":"focusin","key":null,"target":{"tag":"BUTTON","id":"r1-pill","role":"radio","tab":0},"active":{"tag":"BUTTON","id":"r1-pill","role":"radio","tab":0},"forced":false,"reduced":true,"trusted":true},{"sequence":30,"event":"keydown","key":"Tab","target":{"tag":"BUTTON","id":"r1-pill","role":"radio","tab":0},"active":{"tag":"BUTTON","id":"r1-pill","role":"radio","tab":0},"forced":false,"reduced":true,"trusted":true},{"sequence":31,"event":"focusout","key":null,"target":{"tag":"BUTTON","id":"r1-pill","role":"radio","tab":0},"active":{"tag":"BODY","id":null,"role":null,"tab":-1},"forced":false,"reduced":true,"trusted":true},{"sequence":32,"event":"focusin","key":null,"target":{"tag":"DIV","id":null,"role":"radiogroup","tab":0},"active":{"tag":"DIV","id":null,"role":"radiogroup","tab":0},"forced":false,"reduced":true,"trusted":true},{"sequence":33,"event":"media:forced","key":null,"target":null,"active":{"tag":"DIV","id":null,"role":"radiogroup","tab":0},"forced":true,"reduced":true,"trusted":true}];
+  assert.deepEqual(chronology.slice(-2).map(e=>[e.event,e.active.role,e.forced]),[['focusin','radiogroup',false],['media:forced','radiogroup',true]]);
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:false};
+  const {s}=fixture(settings),native=copy(s);
+  native.rows[2].focused=false;native.rows[2].focusVisible=false;
+  native.keys=[['keydown','ArrowDown','r1-raised',true],['keydown',' ','r2-raised',true],['click',null,'r2-raised',true]];
+  const entry={same:true,groupFocused:true,groupTab:0,groupId:''};
+  const settled=copy(s);settled.keys=[...native.keys,['keydown','Tab','',true]];
+  const calls=[];
+  const result=await complete({readEntry:async()=>{calls.push('read');return {native,entry};},
+    tab:async()=>{calls.push('Tab');},wait:async actual=>{calls.push('wait');assert.deepEqual(actual,settings);return settled;}},settings);
+  assert.deepEqual(calls,['read','Tab','wait']);
+  assert.deepEqual(result,{additionalTab:true,selected:'option2',focused:true,focusVisible:true,tab:0,form:[['raised-choice','option2']]});
+  // Preserve the original post-media readiness and actual selected focus
+  // oracle: a later forced-media focus loss must still timeout, not recover.
+  const forced={...settings,forced:true},lost=fixture(forced).s;lost.rows[2].focused=false;lost.rows[2].focusVisible=false;
+  const timeout=new Error('Timed out: actual Raised native radio 320 option2');
+  await assert.rejects(waitForRaisedNativeRadio({read:async()=>lost,settle:async()=>{},poll:async(_label,probe)=>{assert.equal(await probe(),null);throw timeout;}},forced,()=>{}),e=>e===timeout);
+});
+test('Raised native press entry never tabs again from selected, outside, wrong group, wrong role, state or form',async()=>{
+  const complete=raisedTransitions.completeRaisedPressEntry??(async()=>{throw Error('missing entry correction');});
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:false};
+  const {s}=fixture(settings),entry={same:true,groupFocused:false,groupTab:0,groupId:''};let tabs=0,waits=0;
+  const result=await complete({readEntry:async()=>({native:s,entry}),tab:async()=>{tabs++;},wait:async()=>{waits++;return s;}},settings);
+  assert.equal(result.additionalTab,false);assert.deepEqual([tabs,waits],[0,1]);
+  const timeout=new Error('Timed out: actual Raised native radio 320 option2');
+  const mutations=[
+    (_,e)=>e.groupFocused=false,(_,e)=>e.same=false,(_,e)=>e.groupTab=-1,(_,e)=>e.groupId=null,
+    (n)=>n.rows[2].same=false,(n)=>n.rows[2].role='button',(n)=>n.rows[2].proxy=false,(n)=>n.rows[2].tab=-1,
+    (n)=>n.rows[0].tab=0,(n)=>n.rows[2].checked='false',(n)=>n.rows[2].disabled=true,(n)=>n.rows[2].active=true,
+    (n)=>n.rows[2].pending=true,(n)=>n.form=[['raised-choice','option1']],(n)=>n.valid=false,
+    (n)=>n.forced=true,(n)=>n.rows[0].focusVisible=true,(n)=>n.group='group',(n)=>delete n.rows[2].pending,
+  ];
+  for(const [i,mutate] of mutations.entries()){
+    const native=copy(s),e={...entry,groupFocused:true};native.rows[2].focused=false;native.rows[2].focusVisible=false;mutate(native,e);
+    let calls=0,reads=0;
+    await assert.rejects(complete({readEntry:async()=>{reads++;return {native,entry:e};},tab:async()=>{assert.fail('unexpected Tab '+i);},
+      wait:async()=>{calls++;throw timeout;}},settings),failure=>failure===timeout);
+    assert.deepEqual([reads,calls],[1,1]);
+  }
+});
+test('Raised actual group-only completion rejects untrusted, missing or duplicate Tab and wrong selected state without retry',async()=>{
+  const complete=raisedTransitions.completeRaisedPressEntry??(async()=>{throw Error('missing entry correction');});
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:false};
+  const s=fixture(settings).s,entry={same:true,groupFocused:true,groupTab:0,groupId:''},native=copy(s);
+  native.rows[2].focused=false;native.rows[2].focusVisible=false;
+  for(const mutate of [
+    n=>n.keys=[], n=>n.keys=[['keydown','Tab','',false]], n=>n.keys=[['keydown','Tab','r2-raised',true]],
+    n=>n.keys=[['keydown','Tab','',true],['keydown','Tab','',true]], n=>n.form=[['raised-choice','option1']], n=>n.rows[2].focusVisible=false,
+  ]){
+    const after=copy(s);after.keys=[['keydown','Tab','',true]];mutate(after);
+    let tabs=0,waits=0,reads=0;
+    await assert.rejects(complete({readEntry:async()=>{reads++;return {native,entry};},tab:async()=>{tabs++;},wait:async()=>{waits++;return after;}},settings));
+    assert.deepEqual([reads,tabs,waits],[1,1,1]);
+  }
+  const original=new Error('Timed out: actual Raised native radio 320 option2');let tabs=0;
+  await assert.rejects(complete({readEntry:async()=>({native,entry}),tab:async()=>{tabs++;},wait:async()=>{throw original;}},settings),e=>e===original);
+  assert.equal(tabs,1);
+});
+test('Raised entry boundary rides the existing native observation and is stripped from physical equality',async()=>{
+  const settings={width:320,selected:'option2',variant:'primary',reduced:true,forced:false},s=fixture(settings).s;
+  const entry={same:true,groupFocused:true,groupTab:0,groupId:''};let reads=0;
+  const traced=raisedTransitions.createRaisedReadinessTrace(async()=>{reads++;return {...s,entryBoundary:entry,transitionTrace:[]};});
+  assert.equal(typeof traced.readEntry,'function');
+  const observed=await traced.readEntry();
+  assert.deepEqual(observed,{native:s,entry});assert.equal(reads,1);assert.equal(observed.native.rows,s.rows);
+  assert.deepEqual(await traced.read(),s);assert.equal(reads,2);assert.ok(!Object.hasOwn(observed.native,'entryBoundary'));
+});
