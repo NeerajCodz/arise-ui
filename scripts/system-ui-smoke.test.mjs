@@ -4,6 +4,7 @@ import './tests/tactical-badge-ink.test.mjs';
 import './tests/raised-radio-appearance.test.mjs';
 import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
+import './tests/angular-hover-entry-browser.test.mjs';
 import './tests/compact-badge-ink.test.mjs';
 import './tests/tech-panel-toggle-browser.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
@@ -2397,6 +2398,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () =
     await (await import('./tech-panel-accordion-browser.mjs')).assertTechPanelAccordion({send,evaluate,poll,settle,viewport,setMedia,click});
     console.log('PASS: actual Tech Panel Accordion native rack seam, native disclosure and owned motion at 1440/320, reduced and forced');
     await (await import('./default-popover-entry-browser.mjs')).assertGalleryDefaultPopoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
+    await (await import('./angular-hover-entry-browser.mjs')).assertGalleryAngularHoverEntry({send,evaluate,poll,settle,click,viewport,setMedia,visit});
     await visit('/ui/button-group','!!document.getElementById("op-toolbar-horizontal")');
     await (await import('./operations-toolbar-browser.mjs')).assertOperationsToolbar({send,evaluate,click,poll,settle,viewport,setMedia});
     console.log('PASS: actual public Operations Toolbar under Button Group, native roving focus, caret, disabled actions, form/link, vertical/RTL, 1440/320 and forced/reduced state');
