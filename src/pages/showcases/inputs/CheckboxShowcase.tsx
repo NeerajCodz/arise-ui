@@ -36,19 +36,24 @@ const ghostRef = (node: HTMLButtonElement | null) => {
 
 function GhostCheckboxPreview({ variant, effects }: Pick<ComponentProps<typeof Checkbox>, 'variant' | 'effects'>) {
   const [checked, setChecked] = useState<boolean | 'indeterminate'>(false);
+  const [nativeType, setNativeType] = useState(false);
   return (
     <form data-ghost-checkbox-demo="" aria-label="Ghost checkbox selection" className="w-full min-w-0 space-y-2">
       <button type="button" data-ghost-set-mixed="" className="arise-docs-showcase-field px-2 py-1 text-xs" onClick={() => setChecked('indeterminate')}>Set mixed</button>
       <div className="flex flex-wrap items-center gap-2">
         <Checkbox version="ghost" variant={variant} effects={effects} id="checkbox-ghost" ref={ghostRef}
-          checked={checked} onCheckedChange={setChecked} name="ghost-selection" value="ready" required />
+          checked={checked} onCheckedChange={setChecked} name="ghost-selection" value="ready" required
+          {...(nativeType ? { type: 'button' as const } : {})} />
         <label htmlFor="checkbox-ghost" className="text-sm">Check me</label>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Checkbox version="ghost" variant={variant} effects={effects} id="checkbox-ghost-locked" name="ghost-locked" value="locked" disabled />
         <label htmlFor="checkbox-ghost-locked" className="text-xs">Locked</label>
       </div>
-      <button type="reset" data-ghost-reset="" className="arise-docs-showcase-field px-2 py-1 text-xs">Reset</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="reset" data-ghost-reset="" className="arise-docs-showcase-field px-2 py-1 text-xs">Reset</button>
+        <button type="button" data-ghost-native-type="" aria-pressed={nativeType} className="arise-docs-showcase-field px-2 py-1 text-xs" onClick={() => setNativeType(value => !value)}>{nativeType ? 'Type: button' : 'Type: auto'}</button>
+      </div>
     </form>
   );
 }

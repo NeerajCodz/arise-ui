@@ -7,6 +7,7 @@ import { Checkbox as GhostCheckbox } from '../../../src/ui/components/ghost/chec
 import { Checkbox as PublicCheckbox } from '../../../src/ui/handlers/checkbox';
 import { createVariantCssVariables } from '../../../src/ui/core/variant-style-provider';
 import { renderPipeableToString } from '../../../src/ui/core/__tests__/render-pipeable';
+import { VersionContext } from '../../../src/ui/core/version-context';
 
 const variants=['default','primary','secondary','neutral','accent','inverse','success','warning','destructive','info'] as const;
 const states=[false,true,'indeterminate'] as const;
@@ -14,7 +15,7 @@ const props=(extra:Record<string,unknown>)=>extra as React.ComponentProps<typeof
 const attr=(tag:string,name:string)=>tag.match(new RegExp('\\s'+name+'="([^"]*)"'))?.[1];
 const button=(html:string)=>{const b=html.match(/<button\b[^>]*>[\s\S]*?<\/button>/)?.[0];assert.ok(b,'actual native button');return b;};
 const tag=(html:string)=>button(html).match(/^<button\b[^>]*>/)![0];
-const classes=(html:string)=>[...html.matchAll(/class="([^"]*)"/g)].flatMap(m=>m[1].replaceAll('&amp;','&').split(/\s+/)).filter(Boolean);
+const classes=(html:string)=>[...html.matchAll(/class="([^"]*)"/g)].flatMap(m=>m[1].replaceAll('&gt;','>').replaceAll('&amp;','&').split(/\s+/)).filter(Boolean);
 const cssFor=async(html:string)=>(await compile('@theme { --spacing: .25rem; --radius-sm: .25rem; --radius-lg: .5rem; --default-transition-duration: 150ms; } @tailwind utilities;')).build([...new Set(classes(html))]);
 const renderPublic=(node:React.ReactElement)=>renderPipeableToString(node,renderToPipeableStream,15000,'Ghost public Checkbox SSR');
 const rgb=(value:string)=>{assert.match(value,/^#[0-9a-f]{6}$/i,'opaque provider paint');return [1,3,5].map(i=>parseInt(value.slice(i,i+2),16));};
@@ -105,8 +106,64 @@ test('Ghost native Slot/raw, nonstock types and translucent/custom variants keep
   assert.match(slot,/role="checkbox"/);assert.match(slot,/aria-checked="mixed"/);assert.match(slot,/margin-left:7px/);assert.match(slot,/>Own mark<\/i>/);assert.doesNotMatch(slot,/<svg|ghost-checkbox-mark|--df-ring/);
   const raw=renderToStaticMarkup(<GhostCheckbox asChild defaultChecked><button id="raw" type="button" dangerouslySetInnerHTML={{__html:'<i>Raw owner</i>'}}/></GhostCheckbox>);
   assert.match(raw,/>Raw owner<\/i>/);assert.doesNotMatch(raw,/<svg|ghost-checkbox-mark|--df-ring/);
-  for(const legacy of [{visualType:'outline'},{visualType:'unstyled'},{variant:'danger-soft'},{variant:'warning-soft'},{variant:'success-soft'},{variant:'custom'},{effects:'custom'},{type:'submit'},{style:{'--gh-border':'#123456'}},{className:'[--gh-border:#123456]'},{className:'hover:[--gh-border:#123456]'}]){
+  for(const legacy of [{visualType:'outline'},{visualType:'unstyled'},{variant:'danger-soft'},{variant:'warning-soft'},{variant:'success-soft'},{variant:'custom'},{effects:'custom'},{type:'submit',uiType:'submit'},{style:{'--gh-border':'#123456'}},{className:'[--gh-border:#123456]'},{className:'hover:[--gh-border:#123456]'}]){
     const html=renderToStaticMarkup(<GhostCheckbox {...props(legacy)} defaultChecked="indeterminate"/>);
     assert.match(html,/h-4 w-4 shrink-0 rounded-sm border border-\[var\(--gh-border\)\]/);assert.match(html,/lucide-check/);assert.doesNotMatch(html,/lucide-minus|ghost-checkbox-mark|--df-ring/);
+  }
+});
+
+test('Ghost explicit legal native button types are stock only without a visual alias or with explicit stock default',async()=>{
+  const forms=async(kind:'direct'|'public'|'inherited',input:Record<string,unknown>)=>{
+    const common={name:'typed-ghost',value:'ready',required:true,defaultChecked:'indeterminate' as const,...input};
+    const node=kind==='direct'?<GhostCheckbox {...props(common)}/>:<PublicCheckbox {...props(common)} {...(kind==='public'?{version:'ghost'}:{})}/>;
+    const host=<form>{node}</form>;
+    return kind==='direct'?renderToStaticMarkup(host):renderPublic(kind==='inherited'?<VersionContext.Provider value={{version:'ghost',setVersion:()=>{}}}>{host}</VersionContext.Provider>:host);
+  };
+  for(const kind of ['direct','public','inherited'] as const){
+    for(const type of [undefined,'button','submit','reset'] as const)for(const input of (type===undefined?[{},{uiType:'default'},{visualType:'default'}]:[{type},{type,uiType:'default'},{type,visualType:'default'}])){
+      const html=await forms(kind,input),b=button(html),native=tag(html),css=await cssFor(html);
+      assert.deepEqual(['type','role','aria-checked','data-state','aria-required'].map(n=>attr(native,n)),[type??'button','checkbox','mixed','indeterminate','true'],kind+' '+JSON.stringify(input)+' native type and state');
+      assert.match(b,/lucide-check/);assert.match(b,/lucide-minus/,kind+' '+JSON.stringify(input)+' real mixed indicator rather than unrecognized visual variant');
+      assert.match(css,/border-color: var\(--df-ring,var\(--gh-text-hover,#fafafa\)\);/);
+      assert.match(css,/outline-width: 2px;/);
+      assert.doesNotMatch(native,/__ariseGhostCheckboxNativeTypeDefault/i,'private handler marker never reaches native DOM');
+      const proxy=[...html.matchAll(/<input\b[^>]*>/g)].map(m=>m[0]);
+      assert.equal(proxy.length,1);assert.deepEqual(['type','name','aria-hidden','tabindex','required','value','checked'].map(n=>attr(proxy[0],n)),['checkbox','typed-ghost','true','-1','','ready',undefined]);
+    }
+    for(const type of ['button','submit','reset'] as const)for(const input of [{type,uiType:type},{type,visualType:type},{type,visualType:'outline'},{type,uiType:'unstyled'},{type,variant:'danger-soft'},{type,variant:'custom'},{type,style:{'--gh-border':'#123456'}},{type,className:'[--gh-border:#123456]'}]){
+      const html=await forms(kind,input),native=tag(html);
+      assert.deepEqual(['type','role','aria-checked'].map(n=>attr(native,n)),[type,'checkbox','mixed']);
+      assert.match(html,/lucide-check/);assert.doesNotMatch(html,/lucide-minus|--df-ring|ghost-checkbox-mark|__ariseGhostCheckboxNativeTypeDefault/i,kind+' '+JSON.stringify(input)+' original explicit caller/nonstock path');
+    }
+  }
+});
+
+test('Ghost only true host rim-token ownership selects legacy; unambiguous descendants and pseudos retain stock native mixed mark',async()=>{
+  const token='[--gh-border:#123456]';
+  const cases=[
+    {className:token,stock:false,selector:/--gh-border:\s*#123456;/},
+    {className:'hover:'+token,stock:false,selector:/&:hover\s*\{[\s\S]*?--gh-border:\s*#123456;/},
+    {className:'[&:hover]:'+token,stock:false,selector:/&:hover\s*\{\s*--gh-border:\s*#123456;/},
+    {className:'[&>span]:'+token,stock:true,selector:/&>span\s*\{\s*--gh-border:\s*#123456;/},
+    {className:'[&_*]:'+token,stock:true,selector:/& \*\s*\{\s*--gh-border:\s*#123456;/},
+    {className:'before:'+token,stock:true,selector:/&::before\s*\{[\s\S]*?--gh-border:\s*#123456;/},
+    {className:'after:'+token,stock:true,selector:/&::after\s*\{[\s\S]*?--gh-border:\s*#123456;/},
+    {className:'[&:is(.a,.b)]:'+token,stock:false,selector:/&:is\(\.a,\.b\)\s*\{\s*--gh-border:\s*#123456;/},
+  ];
+  for(const {className,stock,selector} of cases){
+    for(const html of [renderToStaticMarkup(<GhostCheckbox className={className} defaultChecked="indeterminate"/>),
+      await renderPublic(<PublicCheckbox version="ghost" className={className} defaultChecked="indeterminate"/>)]){
+      const css=await cssFor(html),native=tag(html);
+      assert.match(css,selector,className+' actual locked compiler target');
+      assert.equal(attr(native,'aria-checked'),'mixed');
+      assert.match(html,/lucide-check/);
+      if(stock){
+        assert.match(html,/lucide-minus/,className+' non-host token must not remove actual native mixed mark');
+        assert.match(css,/border-color: var\(--df-ring,var\(--gh-text-hover,#fafafa\)\);/);
+        assert.match(css,/outline-width: 2px;/);
+      }else{
+        assert.doesNotMatch(html,/lucide-minus|ghost-checkbox-mark|--df-ring/,className+' retains conservative host-owned legacy');
+      }
+    }
   }
 });

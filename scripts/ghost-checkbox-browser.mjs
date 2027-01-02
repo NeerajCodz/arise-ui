@@ -5,6 +5,7 @@ const rootSelector='#checkbox-ghost';
 const effectsSelector='button[aria-label="Effects"]';
 const mixedSelector='[data-ghost-checkbox-demo] [data-ghost-set-mixed]';
 const resetSelector='[data-ghost-checkbox-demo] [data-ghost-reset]';
+const typeSelector='[data-ghost-checkbox-demo] [data-ghost-native-type]';
 const variantSelector='.arise-docs-showcase-controls select:has(option[value="neutral"])';
 const opaque=color=>Array.isArray(color)&&color.length===4&&color.every(n=>Number.isInteger(n)&&n>=0&&n<=255)&&color[3]===255;
 const near=(a,b,tolerance=2)=>opaque(a)&&opaque(b)&&a.slice(0,3).every((v,i)=>Math.abs(v-b[i])<=tolerance);
@@ -14,14 +15,14 @@ const checkPath='M20 6 9 17l-5-5',minusPath='M5 12h14';
 
 function readCheckbox(install=false) {
   const root=document.querySelector('#checkbox-ghost'),locked=document.querySelector('#checkbox-ghost-locked');
-  const form=document.querySelector('[data-ghost-checkbox-demo]'),variant=document.querySelector('.arise-docs-showcase-controls select:has(option[value="neutral"])');
-  if(!(root instanceof HTMLButtonElement)||!(locked instanceof HTMLButtonElement)||!(form instanceof HTMLFormElement)||!(variant instanceof HTMLSelectElement))return null;
+  const form=document.querySelector('[data-ghost-checkbox-demo]'),typeControl=document.querySelector('[data-ghost-native-type]'),variant=document.querySelector('.arise-docs-showcase-controls select:has(option[value="neutral"])');
+  if(!(root instanceof HTMLButtonElement)||!(locked instanceof HTMLButtonElement)||!(form instanceof HTMLFormElement)||!(typeControl instanceof HTMLButtonElement)||typeControl.form!==form||!(variant instanceof HTMLSelectElement))return null;
   const proxy=form.elements.namedItem('ghost-selection'),lockedProxy=form.elements.namedItem('ghost-locked');
   if(!(proxy instanceof HTMLInputElement)||!(lockedProxy instanceof HTMLInputElement))return null;
   if(install){
     const events=[],native=e=>events.push([e.type,e.code??null,e.isTrusted]),reset=e=>events.push([e.type,null,e.isTrusted]);
     root.addEventListener('keydown',native);root.addEventListener('click',native);form.addEventListener('reset',reset);
-    window.__ariseGhostCheckbox={root,locked,form,proxy,lockedProxy,events,cleanup:()=>{
+    window.__ariseGhostCheckbox={root,locked,form,typeControl,proxy,lockedProxy,events,cleanup:()=>{
       root.removeEventListener('keydown',native);root.removeEventListener('click',native);form.removeEventListener('reset',reset);
     }};
   }
@@ -49,8 +50,10 @@ function readCheckbox(install=false) {
   });
   const box=rect(root),mid=[(box[0]+box[2])/2,(box[1]+box[3])/2],hit=document.elementFromPoint(...mid);
   const token=name=>rgba(style.getPropertyValue(name).trim()),sides=['Top','Right','Bottom','Left'];
-  return {same:saved?.root===root&&saved?.locked===locked&&saved?.form===form&&saved?.proxy===proxy&&saved?.lockedProxy===lockedProxy,
-    tag:root.tagName,type:root.type,role:root.getAttribute('role'),ref:root.dataset.ghostCheckboxRef,
+  return {same:saved?.root===root&&saved?.locked===locked&&saved?.form===form&&saved?.typeControl===typeControl&&saved?.proxy===proxy&&saved?.lockedProxy===lockedProxy,
+    tag:root.tagName,type:root.type,nativeTypeAttribute:root.getAttribute('type'),typed:typeControl.getAttribute('aria-pressed')==='true',
+    aliases:[root.getAttribute('uiType'),root.getAttribute('visualType')],privateMarker:root.hasAttribute('__ariseGhostCheckboxNativeTypeDefault'),
+    role:root.getAttribute('role'),ref:root.dataset.ghostCheckboxRef,
     linked:root.labels?.length===1&&root.labels[0].control===root&&root.labels[0].htmlFor===root.id,form:root.form===form,
     proxy:[proxy.form===form,proxy.type,proxy.name,proxy.value,proxy.checked,proxy.indeterminate,proxy.disabled,proxy.required],
     data:[...new FormData(form)],locked:[locked.disabled,lockedProxy.disabled,locked.form===form&&lockedProxy.form===form],
@@ -71,12 +74,14 @@ function readCheckbox(install=false) {
 const rgba=color=>Array.isArray(color)&&color.length===4&&color.every(n=>Number.isInteger(n)&&n>=0&&n<=255);
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const qualified=new Set(['default','secondary','accent','neutral','destructive']);
-export function verifyGhostCheckboxState(s,{state,width,variant,forced=false,reduced=false,powered=false}){
+export function verifyGhostCheckboxState(s,{state,width,variant,forced=false,reduced=false,powered=false,typed=false}){
   const checked=state==='checked',mixed=state==='indeterminate',selected=checked||mixed;
   const name='Ghost Checkbox '+variant+'/'+width+'/'+state;
   assert.ok(s,name+' mounted native checkbox');
   assert.deepEqual([s.same,s.tag,s.type,s.role,s.ref,s.linked,s.form,s.dpr,s.width,s.variant,s.forced,s.reduced,s.powered],
     [true,'BUTTON','button','checkbox','BUTTON',true,true,1,width,variant,forced,reduced,powered],name+' native identity');
+  assert.deepEqual([s.nativeTypeAttribute,s.typed,s.aliases,s.privateMarker],
+    ['button',typed,typed?['button','button']:['default','default'],false],name+' actual native type and distinct public resolver aliases, no private marker leak');
   assert.deepEqual(s.proxy,[true,'checkbox','ghost-selection','ready',checked,mixed,false,true],name+' actual native form state');
   assert.deepEqual([s.data,s.locked,s.warning,s.disabled],[checked?[['ghost-selection','ready']]:[],[true,true,true],'true',false],name+' successful FormData and disabled control');
   assert.deepEqual([s.state,s.checked,s.nativeFocus,s.hit,s.pending,s.hovered],[state,mixed?'mixed':String(checked),true,true,false,false],name+' trusted native keyboard focus, settled state and no pointer reveal');
@@ -169,7 +174,7 @@ export function verifyGhostCheckboxPaint(s,p,baseline=null){
   }
   assert.ok(baseline&&baseline.state.state==='unchecked'&&baseline.state.same&&s.same,'original same native checkbox unchecked backing');
   const bs=baseline.state;
-  assert.deepEqual([s.box,s.dpr,s.width,s.height,s.variant,s.forced,s.reduced,s.powered],[bs.box,bs.dpr,bs.width,bs.height,bs.variant,bs.forced,bs.reduced,bs.powered],'same-coordinate native unchecked and current original PNG geometry/preferences');
+  assert.deepEqual([s.box,s.dpr,s.width,s.height,s.variant,s.forced,s.reduced,s.powered,s.typed,s.aliases],[bs.box,bs.dpr,bs.width,bs.height,bs.variant,bs.forced,bs.reduced,bs.powered,bs.typed,bs.aliases],'same-coordinate native unchecked and current original PNG geometry/preferences');
   assertComplete(baseline.pixels,probes);
   assert.deepEqual([p.focus,p.gap,p.quiet],[baseline.pixels.focus,baseline.pixels.gap,baseline.pixels.quiet],'original focus and quiet outside unchanged by selected glyph');
   for(const [i,group] of p.edges.entries()){
@@ -234,6 +239,11 @@ export async function assertGalleryGhostCheckbox({send,evaluate,poll,settle,clic
     assert.ok(actual==='true'||actual==='false','real gallery effects control');
     if((actual==='true')!==enable){await click(effectsSelector);await settle();}
   };
+  const nativeType=async explicit=>{
+    const actual=await evaluate('document.querySelector('+JSON.stringify(typeSelector)+')?.getAttribute("aria-pressed")');
+    assert.ok(actual==='true'||actual==='false','real gallery Ghost native type control');
+    if((actual==='true')!==explicit){await click(typeSelector);await settle();}
+  };
   const waitState=async settings=>{
     await scroll();
     return poll('actual native Ghost Checkbox '+JSON.stringify(settings),async()=>{
@@ -248,7 +258,7 @@ export async function assertGalleryGhostCheckbox({send,evaluate,poll,settle,clic
     const pixels=await evaluate('('+readPixels.toString()+')('+[data,s.width,s.height,probes].map(v=>JSON.stringify(v)).join(',')+')');
     assert.deepEqual(await read(),s,'same full native Ghost checkbox observation after original PNG');
     const paint=verifyGhostCheckboxPaint(s,pixels,baseline);assert.ok(paint.insideContrast>=3,'actual measured inner face and rim qualified');
-    results.push({...settings,...paint,edge:s.edge,focus:s.focusInk,background:s.background,ink:s.ink});
+    results.push({...settings,typed:s.typed,aliases:s.aliases,...paint,edge:s.edge,focus:s.focusInk,background:s.background,ink:s.ink});
     return {state:s,pixels};
   };
   const activate=async(before,settings,baseline)=>{
@@ -269,7 +279,7 @@ export async function assertGalleryGhostCheckbox({send,evaluate,poll,settle,clic
     assert.deepEqual(reset.events.slice(checked.state.events.length).filter(e=>e[0]==='reset'),[['reset',null,true]],'one real native form reset restores unchecked');
   };
   try{
-    await viewport(1440);await setMedia(false,false);await select('default');await power(false);
+    await viewport(1440);await setMedia(false,false);await select('default');await power(false);await nativeType(false);
     await scroll();assert.ok((await read(true))?.same,'mounted same Ghost native host/proxies');
     await testMode({width:1440,variant:'default'});
     await power(true);await click(resetSelector);await tab(true);
@@ -282,9 +292,16 @@ export async function assertGalleryGhostCheckbox({send,evaluate,poll,settle,clic
     await testMode({width:320,variant:'neutral',reduced:true});
     await setMedia(true,true);await select('primary');
     await testMode({width:320,variant:'primary',forced:true,reduced:true});
-    console.log('PASS: native Ghost Checkbox original translucent reveal, distinct checked/mixed glyphs, 16px rim/outline, trusted Space, disabled skip, FormData/reset and powered preferences '+JSON.stringify(results));
+    // Keep all nine original omitted-type captures and their strict oracles.
+    // On that same mounted host, opt into a real explicit native button
+    // type and repeat the forced original-PNG/form/keyboard contract.
+    await nativeType(true);
+    await testMode({width:320,variant:'primary',forced:true,reduced:true,typed:true});
+    await nativeType(false);await click(resetSelector);await tab(true);
+    await waitState({width:320,variant:'primary',forced:true,reduced:true,state:'unchecked'});
+    console.log('PASS: native Ghost Checkbox original translucent reveal, distinct checked/mixed glyphs, 16px rim/outline, trusted Space, disabled skip, FormData/reset and powered preferences; original omitted plus typed button native receipt '+JSON.stringify(results));
   }finally{
     try{await evaluate('(()=>{window.__ariseGhostCheckbox?.cleanup();delete window.__ariseGhostCheckbox;})()');}
-    finally{try{await power(false);}finally{try{await select('default');}finally{try{await setMedia(false,false);}finally{await viewport(1440);}}}}
+    finally{try{await nativeType(false);}finally{try{await power(false);}finally{try{await select('default');}finally{try{await setMedia(false,false);}finally{await viewport(1440);}}}}}
   }
 }

@@ -2,6 +2,7 @@ import { cn } from "@/lib/utils";
 import { Check, Minus } from "lucide-react";
 import * as React from "react";
 import { CheckboxPrimitive } from '../_base/checkbox';
+import { isNativeButtonType } from '../_base/button-native-type';
 import { ghostEffectsClass, type GhostEffects } from "./_effects";
 
 // Ghost's 5% reveal is translucent over the bundled dark gallery. Keep
@@ -17,19 +18,33 @@ const stockForced = 'forced-colors:[:where(&)]:[background-color:ButtonFace] for
 const stockMotion = '[:where(&)]:transition-all [:where(&)]:duration-150 [:where(&)]:ease-[cubic-bezier(0.4,0,0.2,1)] [@media(hover:hover)_and_(forced-colors:none)]:[:where(&:hover)]:[background-color:rgba(255,255,255,0.05)]';
 const stockPreferences = 'motion-reduce:[:where(&)]:transition-none forced-colors:[:where(&)]:transition-none';
 
+// Only well-known non-host targets are excluded from the conservative
+// ownership check. A descendant or pseudo's token cannot own the native rim;
+// unknown arbitrary selectors still keep the previous caller-owned path.
+function callerOwnsRimClass(className?: string) {
+  return (className ?? '').split(/\s+/).some(utility => {
+    const index = utility.indexOf('[--gh-border:');
+    if (index < 0) return false;
+    const prefix = utility.slice(0, index);
+    return !/(?:^|:)(?:before|after|\[&>span\]|\[&_\*\]):$/.test(prefix);
+  });
+}
+
 const Checkbox = React.forwardRef<
   React.ComponentRef<typeof CheckboxPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root> & { effects?: GhostEffects }
->(({ className, effects = "on", ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof CheckboxPrimitive.Root> & { effects?: GhostEffects; __ariseGhostCheckboxNativeTypeDefault?: boolean }
+>(({ className, effects = "on", __ariseGhostCheckboxNativeTypeDefault, ...props }, ref) => {
   const { variant, visualType, uiType, type } = props as typeof props & { variant?: string; visualType?: string; uiType?: string; type?: string };
+  const visual = visualType ?? uiType ?? (isNativeButtonType(type) ? 'default' : type ?? 'default');
+  const implicitNative = __ariseGhostCheckboxNativeTypeDefault === true && isNativeButtonType(type) && visual === type;
   // A caller may explicitly assign the existing rim token rather than a
   // border-color property. Do not replace that authored token with the
   // stock qualification on this host.
   const ownsRimToken = Object.prototype.hasOwnProperty.call(props.style ?? {}, '--gh-border') ||
-    /\[--gh-border:/.test(className ?? '');
+    callerOwnsRimClass(className);
   const stock = !ownsRimToken && (effects === "on" || effects === "off") && !props.asChild && props.dangerouslySetInnerHTML == null &&
     (props.role == null || props.role === 'checkbox') &&
-    (visualType ?? uiType ?? type ?? 'default') === 'default' &&
+    (visual === 'default' || implicitNative) &&
     (variant == null || stockVariants.has(variant));
   const stockRim = weakRimVariants.has(variant ?? 'default')
     ? '[:where(&)]:[border-color:var(--df-ring,var(--gh-text-hover,#fafafa))]'
