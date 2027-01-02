@@ -1,4 +1,5 @@
 import './tests/archive-index-browser.test.mjs';
+import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
 import './tests/raised-radio-appearance.test.mjs';
 import './tests/terminal-window-input-appearance.test.mjs';
@@ -8,6 +9,7 @@ import './tests/tech-panel-toggle-browser.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
+import './tests/compact-progress-browser.test.mjs';
 import './tests/matrix-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
 import './tests/neon-tooltip-browser.test.mjs';
@@ -1319,7 +1321,7 @@ test('Relay forced actual border and interior depths prove both composited physi
   assert.deepEqual(assertRelayPaint(ordinary),{focus:21,rail:21},'ordinary opaque path retains original proof');
 });
 
-test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () => {
+test('built System UI on real Chrome/Chromium', { timeout: 360_000 }, async () => {
   assert.ok(existsSync('dist/index.html'), 'Build must succeed before browser smoke');
   const chrome = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser']
     .find(existsSync);
@@ -2401,6 +2403,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await (await import('./dossier-tree-browser.mjs')).assertDossierTreeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Dossier Tree, trusted disclosure and manual selection, stable linked native hosts, continuous perimeter, 1440/320 hit targets, reduced and forced');
+    await (await import('./holo-navigation-browser.mjs')).assertGalleryHoloNavigation({send,evaluate,poll,settle,viewport,setMedia,visit,click});
 
     await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');
@@ -2524,6 +2527,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
     await assertGalleryProgressMotion({ evaluate, poll, setMedia, versions: VERSIONS });
     console.log('PASS: real 21-family generated Progress ranges keep transform-only cadence and static visible reduced/forced ranges');
     await (await import('./data-panel-progress-browser.mjs')).assertGalleryDataPanelProgress({send,evaluate,poll,settle,viewport,setMedia});
+    await (await import('./compact-progress-browser.mjs')).assertGalleryCompactProgress({send,evaluate,poll,settle,viewport,setMedia});
 
     const { assertDigitalClockMotion } = await import('./digital-clock-motion-browser.mjs');
     await assertDigitalClockMotion({ send, evaluate, click, poll, setMedia, origin });
