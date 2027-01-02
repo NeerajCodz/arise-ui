@@ -73,3 +73,80 @@ test('Energy native cleanup attempts all restorations and cannot replace the pri
   await assert.rejects(observe(true),error=>error===primary);assert.deepEqual(calls.splice(0),['stop','media','viewport']);
   await assert.rejects(observe(false),error=>error===cleanup);assert.deepEqual(calls.splice(0),['stop','media','viewport']);
 });
+
+const entryFailureMessage='actual preceding Energy tab stop unavailable';
+function entryFixture({success=false,unavailable=false,focusThrows=false,styleThrows=false}={}){
+  const calls=[],diagnosticReads=[],css={display:'block',visibility:'visible',position:'static',overflow:'visible',overflowX:'visible',overflowY:'visible',pointerEvents:'auto',transform:'none'};
+  const make=(tag,id,position=2,props={})=>{
+    const attributes={...props.attrs};const n={tagName:tag,id,tabIndex:props.tab??0,isConnected:true,hidden:props.hidden??false,inert:props.inert??false,
+      disabled:props.disabled,type:props.type,parentElement:props.parent??null,position,inGroup:props.inGroup??false,
+      getAttribute:key=>attributes[key]??null,matches:q=>q===':disabled'&&!!props.disabled,
+      getClientRects:()=>props.visible===false?[]:[{}],getBoundingClientRect:()=>{diagnosticReads.push(id);return {left:0,top:1,right:10,bottom:11};}};
+    return n;
+  };
+  const body=make('BODY','body',10,{tab:-1}),wrap=make('DIV','wrap',2,{parent:body,inert:true,attrs:{inert:''},tab:-1});
+  const group=make('DIV','energy-group',0,{attrs:{role:'radiogroup'},parent:body,tab:-1});
+  group.compareDocumentPosition=node=>node.position;group.contains=node=>node.inGroup;
+  const items=Array.from({length:13},(_,i)=>make('BUTTON','prior-'+i,2,{parent:body,type:'button'}));
+  const candidate=make('INPUT','real-preceding',2,{type:'radio',parent:wrap,attrs:{tabindex:'0','aria-hidden':'true'}});
+  const excluded=make('INPUT','negative',2,{type:'hidden',parent:body,tab:-1}),inside=make('BUTTON','inside',2,{parent:group,type:'button',inGroup:true}),following=make('BUTTON','after',4,{parent:body,type:'button'});
+  const list=unavailable?[excluded,inside,following]:[...items,candidate,excluded,inside,following];
+  const doc={body,activeElement:body,querySelector:s=>{calls.push(['group',s]);return group;},
+    querySelectorAll:s=>{calls.push(['query',s]);return list;},hasFocus:()=>true,defaultView:{innerWidth:1440,innerHeight:900}};
+  candidate.focus=options=>{calls.push(['focus',options]);if(focusThrows)throw focusThrows;if(success)doc.activeElement=candidate;};
+  const observer={group,form:{contains:n=>n===group},setEntry:node=>calls.push(['entry',node])};
+  const style=node=>{if(styleThrows)throw Error('diagnostic CSS read failure');return css;};
+  return {doc,observer,style,calls,diagnosticReads,candidate,body};
+}
+test('Energy preceding entry failure records the original selected candidate and actual active identity only after the one unchanged failed focus',()=>{
+  assert.equal(typeof energyRadio.attemptEnergyRadioEntry,'function');
+  const x=entryFixture();
+  assert.throws(()=>energyRadio.attemptEnergyRadioEntry('form',x.doc,x.observer,2,x.style),error=>error.message===entryFailureMessage);
+  assert.deepEqual(x.calls.map(c=>c[0]),['group','query','entry','focus']);
+  assert.equal(x.calls[2][1],x.candidate);assert.deepEqual(x.calls[3][1],{preventScroll:true});
+  const r=x.observer.entryFailure;assert.equal(r.available,true);assert.equal(r.heldGroup,true);assert.equal(r.heldForm,true);
+  assert.deepEqual([r.selected.native.tag,r.selected.native.id,r.selected.native.nativeType,r.selected.native.rawTabIndex,r.selected.native.tabIndex,r.selected.native.ariaHidden],
+    ['INPUT','real-preceding','radio','0',0,'true']);
+  assert.equal(r.selected.ancestors.rows[0].inert,true);assert.equal(r.selected.ancestors.rows[0].inertAttribute,'');
+  assert.equal(r.selected.native.connected,true);assert.equal(r.selected.native.disabled,null);
+  assert.equal(r.active.native.id,'body');assert.equal(r.activeIsBody,true);assert.equal(r.active.queryIndex,-1);
+  assert.equal(r.queryCount,17);assert.equal(r.eligibleCount,14);assert.equal(r.selectedIndex,13);
+  assert.equal(r.eligibleTail.length,8);assert.equal(r.eligibleTail.at(-1).native.id,'real-preceding');
+  assert.equal(r.adjacent.filter(n=>n.selected).length,1);assert.ok(r.adjacent.length<=9);
+  assert.equal(r.adjacent.find(n=>n.native.id==='negative').eligibleIndex,-1);
+  assert.equal(r.adjacent.find(n=>n.native.id==='inside').eligibleIndex,-1);
+  assert.equal(r.adjacent.find(n=>n.native.id==='after').eligibleIndex,-1);
+  const deep=entryFixture();let p=deep.candidate.parentElement;for(let i=0;i<15;i++)p={...p,id:'ancestor-'+i,parentElement:p};deep.candidate.parentElement=p;
+  assert.throws(()=>energyRadio.attemptEnergyRadioEntry('form',deep.doc,deep.observer,2,deep.style),error=>error.message===entryFailureMessage);
+  assert.equal(deep.observer.entryFailure.selected.ancestors.rows.length,12);assert.equal(deep.observer.entryFailure.selected.ancestors.truncated,true);
+  assert.deepEqual(deep.calls.map(c=>c[0]),['group','query','entry','focus']);
+});
+test('Energy entry success, missing predecessor, and actual focus exceptions never run the failure-only passive diagnostic',()=>{
+  const good=entryFixture({success:true});energyRadio.attemptEnergyRadioEntry('form',good.doc,good.observer,2,good.style);
+  assert.deepEqual(good.calls.map(c=>c[0]),['group','query','entry','focus']);assert.equal(good.doc.activeElement,good.candidate);
+  assert.equal(good.observer.entryFailure,undefined);assert.deepEqual(good.diagnosticReads,[]);
+  const missing=entryFixture({unavailable:true});
+  assert.throws(()=>energyRadio.attemptEnergyRadioEntry('form',missing.doc,missing.observer,2,missing.style),/missing preceding native Energy radio tab stop/);
+  assert.deepEqual(missing.calls.map(c=>c[0]),['group','query']);assert.equal(missing.observer.entryFailure,undefined);
+  const original=new Error('native focus method error'),thrown=entryFixture({focusThrows:original});
+  assert.throws(()=>energyRadio.attemptEnergyRadioEntry('form',thrown.doc,thrown.observer,2,thrown.style),error=>error===original);
+  assert.deepEqual(thrown.calls.map(c=>c[0]),['group','query','entry','focus']);assert.equal(thrown.observer.entryFailure,undefined);
+  const fault=entryFixture({styleThrows:true});
+  assert.throws(()=>energyRadio.attemptEnergyRadioEntry('form',fault.doc,fault.observer,2,fault.style),error=>error.message===entryFailureMessage);
+  assert.deepEqual(fault.observer.entryFailure,{available:false,reason:'passive preceding identity read failed'});
+  assert.deepEqual(fault.calls.map(c=>c[0]),['group','query','entry','focus']);
+});
+test('Energy preceding entry diagnostic reports only the original targeted error and cannot replace it even if read or logger fails',async()=>{
+  assert.equal(typeof energyRadio.reportEnergyRadioEntryFailure,'function');
+  const original=new Error(entryFailureMessage),other=new Error('other native failure'),events=[];
+  const attempt=error=>async()=>{if(error)throw error;return 'normal';},read=async()=>{events.push('read');return {available:true,selected:{id:'original'}};};
+  const emit=line=>events.push(line),report=energyRadio.reportEnergyRadioEntryFailure;
+  assert.equal(await report(attempt(null),read,emit),'normal');assert.deepEqual(events,[]);
+  await assert.rejects(report(attempt(other),read,emit),error=>error===other);assert.deepEqual(events,[]);
+  await assert.rejects(report(attempt(original),read,emit),error=>error===original);
+  assert.equal(events.shift(),'read');assert.deepEqual(JSON.parse(events.shift().slice('Energy Radio original preceding focus failure '.length)),{available:true,selected:{id:'original'}});
+  await assert.rejects(report(attempt(original),async()=>{throw Error('read failure');},emit),error=>error===original);
+  await assert.rejects(report(attempt(original),read,()=>{throw Error('logger failure');}),error=>error===original);
+  const exotic={toString(){throw Error('format failure');}};
+  await assert.rejects(report(attempt(exotic),read,emit),error=>error===exotic);
+});

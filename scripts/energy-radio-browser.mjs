@@ -164,6 +164,62 @@ export async function restoreEnergyRadioObservation({stop,media,viewport},hasPri
   try{emit('Energy Radio cleanup after original failure '+failures.map(({name,error})=>name+': '+String(error)).join('; '));}catch{}
 }
 
+// Preserve the original native preceding stop selection and single focus attempt.
+// Only the exact activeElement mismatch records the held identities; no new
+// focus, traversal, viewport request or paint operation occurs in this branch.
+export function attemptEnergyRadioEntry(s,doc=document,observer=window.__ariseEnergyRadio,precedingFlag=Node.DOCUMENT_POSITION_PRECEDING,style=getComputedStyle){
+  const group=doc.querySelector(s+' [role=radiogroup]');
+  const all=[...doc.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),[tabindex]')];
+  const candidates=all.filter(el=>el.tabIndex>=0&&el.getClientRects().length&&(group.compareDocumentPosition(el)&precedingFlag)&&!group.contains(el));
+  const preceding=candidates.at(-1);
+  if(!preceding)throw Error('missing preceding native Energy radio tab stop');
+  observer.setEntry(preceding);preceding.focus({preventScroll:true});
+  const active=doc.activeElement;
+  if(active!==preceding){
+    const original=Error('actual preceding Energy tab stop unavailable');
+    try{
+      const box=node=>{const r=node.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];};
+      const describe=node=>{
+        if(!node)return null;
+        const css=style(node);
+        return {tag:node.tagName,id:node.id,role:node.getAttribute('role'),rawTabIndex:node.getAttribute('tabindex'),tabIndex:node.tabIndex,
+          disabled:typeof node.disabled==='boolean'?node.disabled:null,nativeDisabled:node.matches(':disabled'),ariaDisabled:node.getAttribute('aria-disabled'),
+          inert:node.inert===true,inertAttribute:node.getAttribute('inert'),hidden:node.hidden??null,hiddenAttribute:node.getAttribute('hidden'),ariaHidden:node.getAttribute('aria-hidden'),connected:node.isConnected,
+          nativeType:['INPUT','BUTTON'].includes(node.tagName)?node.type:null,box:box(node),rects:node.getClientRects().length,
+          css:[css.display,css.visibility,css.position,css.overflow,css.overflowX,css.overflowY,css.pointerEvents,css.transform]};
+      };
+      const ancestry=node=>{const rows=[];let p=node?.parentElement;
+        for(;p&&rows.length<12;p=p.parentElement)rows.push(describe(p));
+        return {rows,truncated:!!p};
+      };
+      const record=node=>({native:describe(node),ancestors:ancestry(node),queryIndex:all.indexOf(node),eligibleIndex:candidates.indexOf(node),
+        groupRelation:node?group.compareDocumentPosition(node):null,inGroup:!!node&&group.contains(node)});
+      const index=all.indexOf(preceding);
+      const adjacent=all.slice(Math.max(0,index-4),index+5).map(node=>({native:describe(node),queryIndex:all.indexOf(node),eligibleIndex:candidates.indexOf(node),
+        groupRelation:group.compareDocumentPosition(node),selected:node===preceding,active:node===active}));
+      observer.entryFailure={available:true,queryCount:all.length,eligibleCount:candidates.length,selectedIndex:index,
+        heldGroup:observer.group===group,heldForm:observer.form?.contains(group)??false,documentFocused:doc.hasFocus(),viewport:[doc.defaultView.innerWidth,doc.defaultView.innerHeight],
+        group:record(group),selected:record(preceding),active:record(active),activeIsBody:active===doc.body,
+        eligibleTail:candidates.slice(-8).map(node=>({native:describe(node),queryIndex:all.indexOf(node),eligibleIndex:candidates.indexOf(node)})),
+        adjacent};
+    }catch{try{observer.entryFailure={available:false,reason:'passive preceding identity read failed'};}catch{}}
+    throw original;
+  }
+}
+
+export async function reportEnergyRadioEntryFailure(attempt,read,emit=console.error){
+  try{return await attempt();}
+  catch(original){
+    try{
+      if(String(original).includes('actual preceding Energy tab stop unavailable')){
+        const receipt=await read();
+        if(receipt)emit('Energy Radio original preceding focus failure '+JSON.stringify(receipt));
+      }
+    }catch{}
+    throw original;
+  }
+}
+
 export async function assertGalleryEnergyRadio({send,evaluate,poll,settle,visit,viewport,setMedia}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(a=>JSON.stringify(a)).join(',')+')');
   const read=()=>call(readEnergyRadio,selector,ids);
@@ -188,14 +244,8 @@ export async function assertGalleryEnergyRadio({send,evaluate,poll,settle,visit,
   };
   const enter=async settings=>{
     await view();
-    await call(s=>{
-      const group=document.querySelector(s+' [role=radiogroup]');
-      const preceding=[...document.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),[tabindex]')]
-        .filter(el=>el.tabIndex>=0&&el.getClientRects().length&&(group.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_PRECEDING)&&!group.contains(el)).at(-1);
-      if(!preceding)throw Error('missing preceding native Energy radio tab stop');
-      window.__ariseEnergyRadio.setEntry(preceding);preceding.focus({preventScroll:true});
-      if(document.activeElement!==preceding)throw Error('actual preceding Energy tab stop unavailable');
-    },selector);
+    await reportEnergyRadioEntryFailure(()=>call(attemptEnergyRadioEntry,selector),
+      ()=>evaluate('window.__ariseEnergyRadio?.entryFailure??null'));
     const start=(await read()).keys.length;await key('Tab','Tab',9);
     const next=await wait(settings);assert.deepEqual(next.keys.slice(start),[['keydown','entry','Tab',true],['keyup',ids[0],'Tab',true]]);
   };
