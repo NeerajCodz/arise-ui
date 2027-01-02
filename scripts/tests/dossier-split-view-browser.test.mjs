@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertDossierSplitReceipt, assertDossierSplitPaint } from '../dossier-split-view-browser.mjs';
+import * as split from '../dossier-split-view-browser.mjs';
 
 const expected={width:320,orientation:'horizontal',rtl:false,locked:false,layout:[50,50],focused:true,receipt:'50% / 50%',reason:'initial'};
 const fixture={
@@ -81,4 +82,30 @@ test('Dossier split paint must contain exact native focus and independent grip a
   const weak=structuredClone(good);weak.before.gripInk=weak.before.system[1]=[210,210,210,255];
   weak.after=structuredClone(weak.before);weak.gripPixels=[canvas,...Array(4).fill(weak.before.gripInk),canvas];
   assert.throws(()=>assertDossierSplitPaint(weak),/3:1/);
+});
+
+
+test('original Scroll Area route is all 21 actual native viewport item sequences, not a Pagination nav',()=>{
+  const families=['angular-corner','border','circuit-board','compact','data-panel','default','energy-shield','ghost','glass-morphism','holo-frame',
+    'honey-comb','large','matrix-grid','neon','padding','quantum-gate','pill','raised','tactical-hud','tech-panel','terminal-window'];
+  function fixture(){
+    return families.map(family=>{
+      const items=Array.from({length:20},(_,i)=>({tagName:'DIV',textContent:'Item '+(i+1)}));
+      const viewport={tagName:'DIV',clientHeight:166,scrollHeight:580,overflowY:'scroll',items,
+        querySelectorAll(selector){assert.equal(selector,'div.text-sm');return this.items;}};
+      const tile={dataset:{showcaseFamily:family},viewports:[viewport],
+        querySelectorAll(selector){assert.equal(selector,'[data-showcase-preview] [data-radix-scroll-area-viewport]');return this.viewports;}};
+      return tile;
+    });
+  }
+  const styleOf=node=>({overflowY:node.overflowY});
+  assert.equal(typeof split.hasOriginalScrollAreaGallery,'function');
+  assert.equal(split.hasOriginalScrollAreaGallery(fixture(),families,styleOf),true);
+  for(const mutate of [
+    tiles=>tiles.pop(),tiles=>tiles[0].dataset.showcaseFamily='default',
+    tiles=>tiles[0].viewports=[],tiles=>tiles[0].viewports.push(tiles[0].viewports[0]),
+    tiles=>tiles[0].viewports[0].tagName='SPAN',tiles=>tiles[0].viewports[0].items.pop(),
+    tiles=>tiles[0].viewports[0].items[2].textContent='Item 4',tiles=>tiles[0].viewports[0].items[0].tagName='SPAN',
+    tiles=>tiles[0].viewports[0].scrollHeight=166,tiles=>tiles[0].viewports[0].overflowY='hidden',
+  ]){const tiles=fixture();mutate(tiles);assert.equal(split.hasOriginalScrollAreaGallery(tiles,families,styleOf),false);}
 });

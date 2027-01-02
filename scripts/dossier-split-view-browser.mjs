@@ -93,7 +93,20 @@ export function assertDossierSplitPaint({before:s,after,points,focusPixels,gripP
   return {focus:strip(focusPixels,[2,3],s.focusInk,s.focusBacking),grip:strip(gripPixels,[1,2,3,4],s.gripInk,s.gripBacking)};
 }
 
-function observeSplit(selector,expectedFamilies){
+// The old Scroll Area previews contain a real Radix viewport and all 20
+// numbered rows, not the native Pagination navigation links.
+export function hasOriginalScrollAreaGallery(grid,expectedFamilies,styleOf=getComputedStyle){
+  return grid.length===expectedFamilies.length&&grid.every((tile,i)=>{
+    if(tile.dataset.showcaseFamily!==expectedFamilies[i])return false;
+    const viewports=tile.querySelectorAll('[data-showcase-preview] [data-radix-scroll-area-viewport]');
+    if(viewports.length!==1)return false;
+    const node=viewports[0],items=[...node.querySelectorAll('div.text-sm')];
+    return node.tagName==='DIV'&&node.clientHeight>0&&node.scrollHeight>node.clientHeight&&styleOf(node).overflowY==='scroll'&&
+      items.length===20&&items.every((item,n)=>item.tagName==='DIV'&&item.textContent.trim()==='Item '+(n+1));
+  });
+}
+
+function observeSplit(selector,expectedFamilies,originalGallery){
   const section=document.querySelector(selector),root=section?.querySelector('[data-slot=resizable]'),
     handle=root?.querySelector('[data-slot=resizable-handle]'),grip=handle?.querySelector('.arise-dossier-split__grip'),
     panels=[...root?.querySelectorAll('[data-split-panel]')??[]],controls=[...section?.querySelectorAll('[data-split-control]')??[]],
@@ -134,9 +147,7 @@ function observeSplit(selector,expectedFamilies){
       &&panels.every((p,i)=>p===root.querySelectorAll('[data-split-panel]')[i]&&p.isConnected)
       &&controls.every((c,i)=>c===section.querySelectorAll('[data-split-control]')[i]&&c.isConnected);
     const grid=[...document.querySelectorAll('[data-showcase-family]')];
-    const original=grid.length===expectedFamilies.length&&grid.every((tile,i)=>tile.dataset.showcaseFamily===expectedFamilies[i]
-      &&!!tile.querySelector('nav a[href]')&&tile.textContent.includes('Item 20'))
-      &&!!document.querySelector('[data-showcase-family=default] [data-radix-scroll-area-viewport]');
+    const original=originalGallery(grid,expectedFamilies);
     const focus=handle===document.activeElement,focusVisible=handle.matches(':focus-visible');
     const border=[hs.outlineStyle,hs.outlineWidth,hs.outlineOffset];
     const forced=matchMedia('(forced-colors: active)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -255,7 +266,7 @@ export async function assertDossierSplitViewBrowser({send,evaluate,poll,settle,v
     for(const width of [1440,320]){
       await viewport(width);await setMedia(false,false);
       await visit('/ui/scroll-area','!!document.querySelector("#dossier-split-view-lab [data-slot=resizable-handle][aria-valuenow]")&&!!document.querySelector("[data-showcase-family=default] [data-radix-scroll-area-viewport]")');
-      await evaluate('('+observeSplit.toString()+')('+JSON.stringify(lab)+','+JSON.stringify(families)+')');
+      await evaluate('('+observeSplit.toString()+')('+JSON.stringify(lab)+','+JSON.stringify(families)+',('+hasOriginalScrollAreaGallery.toString()+'))');
       try{
         await center();
         let expected=bounds(width);
