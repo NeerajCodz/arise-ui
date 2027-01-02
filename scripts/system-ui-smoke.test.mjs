@@ -1,4 +1,5 @@
 import './tests/archive-index-browser.test.mjs';
+import './tests/holo-navigation-browser.test.mjs';
 import './tests/tactical-badge-ink.test.mjs';
 import './tests/terminal-window-input-appearance.test.mjs';
 import './tests/energy-shield-badge-ink.test.mjs';
@@ -2399,6 +2400,7 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await (await import('./dossier-tree-browser.mjs')).assertDossierTreeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Dossier Tree, trusted disclosure and manual selection, stable linked native hosts, continuous perimeter, 1440/320 hit targets, reduced and forced');
+    await (await import('./holo-navigation-browser.mjs')).assertGalleryHoloNavigation({send,evaluate,poll,settle,viewport,setMedia,visit,click});
 
     await (await import('./resonance-range-browser.mjs')).assertResonanceRangeBrowser({send,evaluate,poll,settle,viewport,setMedia,visit,click,tab});
     console.log('PASS: actual Vercel Resonance Range, native keys/drag and form, continuous focus and forced/reduced paint at 1440/320');

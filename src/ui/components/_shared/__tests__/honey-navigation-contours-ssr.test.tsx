@@ -1,4 +1,5 @@
 import './honey-dropdown-item-focus-ssr.test.tsx';
+import '../../../../../packages/ui/tests/holo-navigation-trigger-ssr.test.tsx';
 import assert from 'node:assert/strict';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
