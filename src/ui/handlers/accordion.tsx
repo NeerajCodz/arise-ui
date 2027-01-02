@@ -77,20 +77,34 @@ const TechTrigger = React.lazy(() => import('../components/tech-panel/accordion'
 const TechContent = React.lazy(() => import('../components/tech-panel/accordion')
   .then(module => ({ default: module.AccordionContent })));
 
+const BorderItem = React.lazy(() => import('../components/border/accordion')
+  .then(module => ({ default: module.AccordionItem })));
+const BorderTrigger = React.lazy(() => import('../components/border/accordion')
+  .then(module => ({ default: module.AccordionTrigger })));
+const BorderContent = React.lazy(() => import('../components/border/accordion')
+  .then(module => ({ default: module.AccordionContent })));
+
 type CallerOwnedPart = Pick<React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>,
-  'asChild' | 'dangerouslySetInnerHTML'>;
+  'asChild' | 'dangerouslySetInnerHTML' | 'className' | 'style'> & { forceMount?: boolean };
+const borderOpaqueVariants = new Set(['default', 'primary', 'secondary', 'accent', 'neutral', 'inverse', 'info', 'success', 'warning', 'destructive']);
 function useOrdinaryFamily(props: CallerOwnedPart) {
-  const { version, effects, uiType } = React.useContext(AccordionContext);
+  const { version, variant, effects, uiType } = React.useContext(AccordionContext);
   const raw = props.asChild || props.dangerouslySetInnerHTML != null || (version === 'tech-panel' && uiType === 'unstyled');
+  // Border previously used raw Radix leaves. Route only its ordinary default/
+  // outline stock into the family skin, never explicit caller-owned leaves.
+  const borderStock = version === 'border' && !raw && !props.forceMount && props.className == null && props.style == null &&
+    (uiType === 'default' || uiType === 'outline' || uiType == null) && borderOpaqueVariants.has(variant ?? 'default');
   return { version: raw ? undefined : version,
-    leafEffects: effects === 'off' ? 'off' as const : undefined };
+    leafEffects: effects === 'off' ? 'off' as const : undefined,
+    borderVariant: borderStock ? variant ?? 'default' : undefined };
 }
 
 const AccordionItem = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Item>
 >((props, ref) => {
-  const { version, leafEffects } = useOrdinaryFamily(props);
+  const { version, leafEffects, borderVariant } = useOrdinaryFamily(props);
+  if (borderVariant !== undefined) return <BorderItem ref={ref} {...props} variant={borderVariant} />;
   if (version === 'quantum-gate') return <QuantumItem effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillItem ref={ref} {...props} />;
   if (version === 'tech-panel') return <TechItem ref={ref} {...props} />;
@@ -103,7 +117,12 @@ const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Trigger>
 >((props, ref) => {
-  const { version, leafEffects } = useOrdinaryFamily(props);
+  const { version, leafEffects, borderVariant } = useOrdinaryFamily(props);
+  if (borderVariant !== undefined) return (
+    <AccordionPrimitive.Header className="flex">
+      <BorderTrigger ref={ref} {...props} variant={borderVariant} effects={leafEffects} />
+    </AccordionPrimitive.Header>
+  );
   if (version === 'angular-corner') return <AngularTrigger ref={ref} {...props} />;
   if (version === 'quantum-gate') return <QuantumTrigger effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillTrigger ref={ref} {...props} />;
@@ -121,7 +140,8 @@ const AccordionContent = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AccordionPrimitive.Content>
 >((props, ref) => {
-  const { version, leafEffects } = useOrdinaryFamily(props);
+  const { version, leafEffects, borderVariant } = useOrdinaryFamily(props);
+  if (borderVariant !== undefined) return <BorderContent ref={ref} {...props} variant={borderVariant} />;
   if (version === 'quantum-gate') return <QuantumContent effects={leafEffects} ref={ref} {...props} />;
   if (version === 'pill') return <PillContent ref={ref} {...props} />;
   if (version === 'tech-panel') return <TechContent ref={ref} {...props} />;
