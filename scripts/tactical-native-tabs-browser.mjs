@@ -107,6 +107,54 @@ function physicalGlyph(role,peer,pixels,label){
   assert.ok(core.length>=5,label+' at least five actual contrast-bearing native label pixels '+JSON.stringify({role,peer,count:core.length}));
   return core.length;
 }
+
+function nativeGlyphDiagnostic({role,peer,pixels,label,points,context}){
+  const ink=blend(role,peer),vec=ink.map((x,i)=>x-peer[i]),den=vec.reduce((n,x)=>n+x*x,0);
+  const distribution={total:pixels.length,opaque:0,alphaCounts:{},different:0,projectionBelow0:0,projection0ToHalf:0,
+    projectionHalfTo85:0,projection85To105:0,projectionAbove105:0,residualQualified:0,contrastQualified:0,core:0};
+  const rows=new Map(),candidates=[];
+  for(const [i,rgba] of pixels.entries()){
+    const point=points[i],y=point?.[1]??null;
+    const row=rows.get(y)??{y,points:0,different:0,contrastQualified:0,core:0,maxProjection:null,maxContrast:null};
+    row.points++;rows.set(y,row);
+    if(valid(rgba))distribution.alphaCounts[rgba[3]]=(distribution.alphaCounts[rgba[3]]??0)+1;
+    if(!valid(rgba)||rgba[3]!==255||!(den>0))continue;
+    distribution.opaque++;
+    const d=rgba.slice(0,3).map((x,j)=>x-peer[j]),projection=d.reduce((n,x,j)=>n+x*vec[j],0)/den;
+    const residual=Math.max(...d.map((x,j)=>Math.abs(x-projection*vec[j]))),contrast=relativePixelContrast(rgba.slice(0,3),peer.slice(0,3));
+    const qualifiedProjection=projection>=.85&&projection<=1.05,qualifiedResidual=residual<=3,qualifiedContrast=contrast>=4.5;
+    if(projection<0)distribution.projectionBelow0++;
+    else if(projection<.5)distribution.projection0ToHalf++;
+    else if(projection<.85)distribution.projectionHalfTo85++;
+    else if(projection<=1.05)distribution.projection85To105++;
+    else distribution.projectionAbove105++;
+    if(qualifiedResidual)distribution.residualQualified++;
+    if(qualifiedContrast){distribution.contrastQualified++;row.contrastQualified++;}
+    if(qualifiedProjection&&qualifiedResidual&&qualifiedContrast){distribution.core++;row.core++;}
+    row.maxProjection=row.maxProjection==null?projection:Math.max(row.maxProjection,projection);
+    row.maxContrast=row.maxContrast==null?contrast:Math.max(row.maxContrast,contrast);
+    if(d.some(x=>x!==0)){distribution.different++;row.different++;candidates.push({point,rgba,projection,residual,contrast,qualifiedProjection,qualifiedResidual,qualifiedContrast,
+      core:qualifiedProjection&&qualifiedResidual&&qualifiedContrast});}
+  }
+  // Only the already captured original crop; bounded top candidates and per-row
+  // coverage distributions are diagnostic, never an alternative acceptance path.
+  const rounded=x=>+x.toFixed(4),emit=values=>values.slice(0,16).map(x=>({...x,
+    projection:rounded(x.projection),residual:rounded(x.residual),contrast:rounded(x.contrast)}));
+  return {label,role,peer,context,crop:{first:points[0]??null,last:points.at(-1)??null,points:points.length},
+    distribution,rows:[...rows.values()].slice(0,64).map(row=>({...row,
+      maxProjection:row.maxProjection==null?null:rounded(row.maxProjection),maxContrast:row.maxContrast==null?null:rounded(row.maxContrast)})),
+    nearRoleTop:emit(candidates.filter(x=>x.residual<=3).sort((a,b)=>b.projection-a.projection)),
+    contrastTop:emit([...candidates].sort((a,b)=>b.contrast-a.contrast))};
+}
+export function rethrowTacticalGlyphDiagnostic(error,input,log=console.error){
+  try{log('Tactical native glyph diagnostic '+JSON.stringify(nativeGlyphDiagnostic(input)));}catch{}
+  throw error;
+}
+export function assertTacticalGlyphWithDiagnostic(input,log=console.error){
+  const {role,peer,pixels,label}=input;
+  try{return physicalGlyph(role,peer,pixels,label);}
+  catch(error){return rethrowTacticalGlyphDiagnostic(error,input,log);}
+}
 async function pixels(data,width,height,positions){
   const bmp=await createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -195,7 +243,12 @@ export async function assertTacticalNativeTabs({send,evaluate,poll,settle,viewpo
     const after=evidence(await state(),selected,focusedTab),sample=await call(pixels,data,width,height,positions);
     const [fp,...rest]=sample,proof=assertTacticalTabsPaint({before,after,focusPeer:fp,focusStrip:rest.slice(0,5),selectedPeer:rest[5],selectedStrip:rest.slice(6,11),inactivePeer:rest[11],inactiveStrip:rest.slice(12,17)});
     let pos=18;
-    const glyphCounts=glyphs.map(g=>{const peer=sample[pos++],data=sample.slice(pos,pos+=g.points.length);return physicalGlyph(g.role,peer,data,g.name);});
+    const glyphCounts=glyphs.map((g,i)=>{
+      const peer=sample[pos++],data=sample.slice(pos,pos+=g.points.length),source=[a,f,p][i];
+      return assertTacticalGlyphWithDiagnostic({role:g.role,peer,pixels:data,label:g.name,points:g.points,
+        // The original snapshot has text bounds but no sampled font metadata.
+        context:{width,height,variant,mode,hostBox:source.box,textBox:source.textBox,peerPoint:g.peer,font:source.font??null}});
+    });
     if(paintGeometry){
       const peer=sample[pos++],c=sample.slice(pos,pos+=corners.length),p=sample.slice(pos);
       assert.ok(c.length===8&&p.length===4);

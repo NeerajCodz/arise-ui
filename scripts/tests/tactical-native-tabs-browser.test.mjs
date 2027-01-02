@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assertTacticalTabsPaint } from '../tactical-native-tabs-browser.mjs';
+import * as glyphDiagnostics from '../tactical-native-tabs-browser.mjs';
 
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],actual=[55,51,109,255];
 const forced={
@@ -43,4 +44,55 @@ test('Tactical native physical receipt rejects selection conflation, wrong alpha
   for(const s of [low.before,low.after]){s.forced=false;s.focusInk=s.railInk=ink;s.rows[0].ink=s.rows[2].ink=ink;}
   low.focusPeer=low.selectedPeer=low.inactivePeer=peer;low.focusStrip=low.selectedStrip=[peer,peer,ink,ink,peer];low.inactiveStrip=Array.from({length:5},()=>peer);
   assert.throws(()=>assertTacticalTabsPaint(low),/physical contour contrast/);
+});
+
+
+const panelRole=[226,232,240,255],panelPeer=[30,41,59,255];
+const coverage=(a)=>panelRole.map((v,i)=>i===3?255:Math.round(panelPeer[i]+a*(v-panelPeer[i])));
+function glyphInput(pixels){
+  return {role:[...panelRole],peer:[...panelPeer],pixels:pixels.map(p=>[...p]),label:'selected linked panel',
+    points:pixels.map((_,i)=>[100+i,60]),context:{width:1440,height:900,variant:'default',mode:'off',
+      hostBox:[84,44,280,96],textBox:[100,60,178,78],peerPoint:[92,52],font:null}};
+}
+const glyphOracle=()=>{assert.equal(typeof glyphDiagnostics.assertTacticalGlyphWithDiagnostic,'function','same original glyph oracle must expose failure-only evidence');return glyphDiagnostics.assertTacticalGlyphWithDiagnostic;};
+const originalGlyphFailure=/selected linked panel at least five actual contrast-bearing native label pixels/;
+test('Tactical glyph failure records original bounds, role, backing and native coverage distribution without accepting two high-coverage cells',()=>{
+  const foreign=coverage(.86);foreign[0]+=15;
+  const input=glyphInput([panelPeer,panelRole,panelRole,coverage(.8),coverage(.55),foreign,[...panelRole.slice(0,3),254]]);
+  const held=structuredClone(input),logs=[];
+  assert.throws(()=>glyphOracle()(input,entry=>logs.push(entry)),e=>e.code==='ERR_ASSERTION'&&originalGlyphFailure.test(e.message)&&e.message.includes('"count":2'));
+  assert.deepEqual(input,held,'diagnostic cannot mutate the original crop or native evidence');
+  assert.equal(logs.length,1);
+  assert.match(logs[0],/^Tactical native glyph diagnostic /);
+  const d=JSON.parse(logs[0].slice('Tactical native glyph diagnostic '.length));
+  assert.deepEqual([d.label,d.role,d.peer,d.context],[input.label,input.role,input.peer,input.context]);
+  assert.equal(d.distribution.total,7);assert.equal(d.distribution.opaque,6);assert.equal(d.distribution.core,2);
+  assert.deepEqual(d.distribution.alphaCounts,{'254':1,'255':6});
+  assert.equal(d.rows.length,1);assert.equal(d.rows[0].y,60);assert.equal(d.rows[0].core,2);
+  const near=d.nearRoleTop.find(x=>x.point[0]===103);
+  assert.ok(near&&near.projection>.79&&near.projection<.81&&near.residual<=3&&near.contrast>=4.5&&!near.qualifiedProjection&&near.qualifiedResidual&&near.qualifiedContrast&&!near.core);
+  const unrelated=d.contrastTop.find(x=>x.point[0]===105);
+  assert.ok(unrelated&&unrelated.residual>3&&unrelated.contrast>=4.5&&!unrelated.qualifiedResidual&&!unrelated.core);
+  assert.deepEqual(d.crop,{first:[100,60],last:[106,60],points:7});
+});
+test('Tactical glyph diagnostic preserves original projection, residual, contrast and high-coverage pixel floor, and succeeds silently',()=>{
+  const prove=glyphOracle(),logs=[];
+  assert.equal(prove(glyphInput(Array.from({length:5},()=>panelRole)),entry=>logs.push(entry)),5);
+  assert.deepEqual(logs,[],'successful original glyph proof remains silent');
+  const foreign=coverage(.9);foreign[0]+=16;
+  for(const input of [
+    glyphInput(Array.from({length:4},()=>panelRole)),
+    glyphInput(Array.from({length:5},()=>coverage(.81))),
+    glyphInput(Array.from({length:5},()=>foreign)),
+    glyphInput(Array.from({length:5},()=>[...panelRole.slice(0,3),254])),
+  ])assert.throws(()=>prove(input,()=>{}),originalGlyphFailure);
+  const weak=glyphInput(Array.from({length:5},()=>[50,50,50,255]));weak.role=[50,50,50,255];weak.peer=[40,40,40,255];
+  assert.throws(()=>prove(weak,()=>{}),/qualified native role/);
+  const bad=glyphInput([panelRole,panelRole]);assert.throws(()=>prove(bad,()=>{throw Error('logging fault');}),originalGlyphFailure);
+});
+test('Tactical failure-only glyph observer rethrows the exact original error even when diagnostic logging itself fails',()=>{
+  assert.equal(typeof glyphDiagnostics.rethrowTacticalGlyphDiagnostic,'function');
+  const original=new Error('original physical glyph assertion identity'),input=glyphInput([panelRole,panelRole]);
+  for(const logger of [()=>{},()=>{throw Error('diagnostic logger fault');}])
+    assert.throws(()=>glyphDiagnostics.rethrowTacticalGlyphDiagnostic(original,input,logger),error=>error===original);
 });
