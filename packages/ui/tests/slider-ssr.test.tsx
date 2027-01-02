@@ -17,6 +17,7 @@ import './context-menu-submenu-ssr.test.tsx';
 
 import './dossier-tree-lab-ssr.test.tsx';
 import './resonance-range-lab-ssr.test.tsx';
+import './tactical-slider-ssr.test.tsx';
 import './relay-channels-lab-ssr.test.tsx';
 
 // The normal contour/range SSR suite also exercises Progress's normalized
