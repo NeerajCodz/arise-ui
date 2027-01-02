@@ -96,3 +96,41 @@ test('Tactical failure-only glyph observer rethrows the exact original error eve
   for(const logger of [()=>{},()=>{throw Error('diagnostic logger fault');}])
     assert.throws(()=>glyphDiagnostics.rethrowTacticalGlyphDiagnostic(original,input,logger),error=>error===original);
 });
+
+test('Tactical original selected panel font and ancestor paint diagnostic is bounded, passive and never identifies an actual loaded font face',()=>{
+  assert.equal(typeof glyphDiagnostics.inspectTacticalPanelText,'function');
+  const css={fontFamily:'Rajdhani, Inter, sans-serif',fontSize:'16px',fontWeight:'400',fontStyle:'normal',
+    fontStretch:'100%',fontVariant:'normal',lineHeight:'24px',letterSpacing:'normal',fontSynthesis:'weight style small-caps',
+    textRendering:'auto',fontKerning:'auto',opacity:'1',filter:'none',backdropFilter:'none',transform:'none',mixBlendMode:'normal'};
+  let parent=null;const chain=[];
+  for(let i=13;i>=0;i--){
+    const node=Object.freeze({tagName:i?'DIV':'SECTION',parentElement:parent,textContent:i?'':'Panel one',
+      computed:Object.freeze({...css,...(i===2?{opacity:'0.85',filter:'opacity(0.9)',backdropFilter:'blur(2px)',transform:'matrix(1, 0, 0, 1, 0, 0)'}:{})})});
+    chain.unshift(node);parent=node;
+  }
+  const calls=[],checks=[];
+  const view=Object.freeze({getComputedStyle:node=>{calls.push(node);return node.computed;},
+    document:Object.freeze({fonts:Object.freeze({status:'loading',check:(query,text)=>{checks.push([query,text]);return false;}})})});
+  const result=glyphDiagnostics.inspectTacticalPanelText(chain[0],view);
+  assert.deepEqual(result.font,{family:css.fontFamily,size:'16px',weight:'400',style:'normal',stretch:'100%',variant:'normal',
+    lineHeight:'24px',letterSpacing:'normal',fontSynthesis:css.fontSynthesis,textRendering:'auto',fontKerning:'auto'});
+  assert.deepEqual(result.fontSet,{status:'loading',query:'normal 400 16px Rajdhani, Inter, sans-serif',check:false});
+  assert.deepEqual(checks,[[result.fontSet.query,'Panel one']]);assert.deepEqual(calls,chain.slice(0,12));
+  assert.equal(result.paint.length,12);assert.equal(result.truncated,true);
+  assert.deepEqual(result.paint[2],{depth:2,tag:'DIV',opacity:'0.85',filter:'opacity(0.9)',backdropFilter:'blur(2px)',transform:'matrix(1, 0, 0, 1, 0, 0)',mixBlendMode:'normal'});
+  const tail=glyphDiagnostics.inspectTacticalPanelText(chain.at(-1),view);
+  assert.equal(tail.paint.length,1);assert.equal(tail.truncated,false);
+  const unavailable=glyphDiagnostics.inspectTacticalPanelText(chain[0],{...view,document:{fonts:{status:'loaded',check:()=>{throw Error('unsupported query');}}}});
+  assert.deepEqual(unavailable.fontSet,{status:'loaded',query:result.fontSet.query,check:null});
+  assert.equal(glyphDiagnostics.inspectTacticalPanelText(null,view),null);
+  assert.equal(glyphDiagnostics.inspectTacticalPanelText(chain[0],{...view,getComputedStyle:()=>{throw Error('diagnostic unavailable');}}),null);
+  for(const observed of [result,unavailable,null]){
+    const input=glyphInput([panelRole,panelRole]);input.context.font=observed?.font??null;
+    input.context.panelTextBefore=result;input.context.panelTextAfter=observed;
+    const before=structuredClone(input),logs=[];
+    assert.throws(()=>glyphOracle()(input,entry=>logs.push(entry)),originalGlyphFailure);
+    assert.deepEqual(input,before);assert.equal(logs.length,1);
+    const d=JSON.parse(logs[0].slice('Tactical native glyph diagnostic '.length));
+    assert.deepEqual(d.context,input.context);assert.equal(d.distribution.core,2);
+  }
+});

@@ -9,7 +9,29 @@ const native=(family,predecessor)=>{
   const tabs=[...list?.querySelectorAll('[role="tab"]')??[]],panels=tabs.map(tab=>document.getElementById(tab.getAttribute('aria-controls')||''));
   return root&&prior&&list&&tabs.length===3&&panels.every(Boolean)?{root,prior,list,tabs,panels}:null;
 };
-function read(dom,effects){
+// Passive context for an already captured native panel only. FontFaceSet.check
+// is a readiness observation, not an identification of the face Chromium used.
+export function inspectTacticalPanelText(element,view=globalThis){
+  try{
+    if(!element)return null;
+    const computed=view.getComputedStyle(element);
+    const font={family:computed.fontFamily,size:computed.fontSize,weight:computed.fontWeight,style:computed.fontStyle,
+      stretch:computed.fontStretch,variant:computed.fontVariant,lineHeight:computed.lineHeight,letterSpacing:computed.letterSpacing,
+      fontSynthesis:computed.fontSynthesis,textRendering:computed.textRendering,fontKerning:computed.fontKerning};
+    const faces=view.document?.fonts,query=[font.style,font.weight,font.size,font.family].join(' ');
+    let check=null;
+    // A check never loads a font; the outcome may include a fallback.
+    try{if(typeof faces?.check==='function')check=faces.check(query,(element.textContent??'').slice(0,64));}catch{}
+    let ancestor=element;const paint=[];
+    for(let depth=0;ancestor&&depth<12;depth++,ancestor=ancestor.parentElement){
+      const c=depth===0?computed:view.getComputedStyle(ancestor);
+      paint.push({depth,tag:ancestor.tagName,opacity:c.opacity,filter:c.filter,backdropFilter:c.backdropFilter,
+        transform:c.transform,mixBlendMode:c.mixBlendMode});
+    }
+    return {font,fontSet:{status:faces?.status??null,query,check},paint,truncated:!!ancestor};
+  }catch{return null;}
+}
+function read(dom,effects,inspectPanelText){
   if(!dom)return null;
   const ctx=document.createElement('canvas').getContext('2d');
   const rgba=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
@@ -50,6 +72,9 @@ function read(dom,effects){
     box:box(dom.list),graphics:graphics(dom.list),background:rgba(css.backgroundColor),ink:rgba(css.color)},
     same:!!trace&&trace.list===dom.list&&dom.tabs.every((x,i)=>x===trace.tabs[i])&&dom.panels.every((x,i)=>x===trace.panels[i]),
     events:trace?.events??[],focused:document.hasFocus(),ancestorRunning,systemRoles,systemInk:systemRoles.map(rgba),tokens,
+    // Diagnostic-only sibling; the original native evidence/settlement oracle
+    // neither reads nor compares this optional computed text context.
+    panelTextContext:typeof inspectPanelText==='function'?inspectPanelText(dom.panels[rows.findIndex(row=>row.selected)]):null,
     effects:document.querySelector(effects).getAttribute('aria-pressed')==='true',forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
     viewport:[innerWidth,innerHeight,devicePixelRatio],page:[document.documentElement.scrollWidth,document.documentElement.clientWidth]};
 }
@@ -175,6 +200,7 @@ export async function assertTacticalNativeTabs({send,evaluate,poll,settle,viewpo
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const live=(fn,...args)=>evaluate('('+fn.toString()+')(('+native.toString()+')('+[family,predecessor].map(x=>JSON.stringify(x)).join(',')+'),'+args.map(x=>JSON.stringify(x)).join(',')+')');
   const state=()=>live(read,effects);
+  const captureState=()=>evaluate('('+read.toString()+')(('+native.toString()+')('+[family,predecessor].map(x=>JSON.stringify(x)).join(',')+'),'+JSON.stringify(effects)+',('+inspectTacticalPanelText.toString()+'))');
   const wait=(label,predicate)=>poll('Tactical native Tabs '+label,async()=>{const s=await state();return s&&predicate(s)?s:null;});
   const settled=s=>!s.ancestorRunning&&s.rows.every(row=>row.animations===0);
   const key=async name=>{
@@ -238,16 +264,18 @@ export async function assertTacticalNativeTabs({send,evaluate,poll,settle,viewpo
     const positions=[focusPeer,...focusPoints,selectedPeer,...selectedPoints,inactivePeer,...inactivePoints,...glyphs.flatMap(g=>[g.peer,...g.points]),...(paintGeometry?[markPeer,...corners,...pips]:[])];
     const [width,height]=s.viewport;
     assert.ok(positions.every(([x,y])=>x>=0&&x<width&&y>=0&&y<height),'all native physical screenshot probes fit original viewport');
-    assert.deepEqual(evidence(await state(),selected,focusedTab),before,'settled native roles before original capture');
+    const capturedBefore=await captureState();
+    assert.deepEqual(evidence(capturedBefore,selected,focusedTab),before,'settled native roles before original capture');
     const {data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
-    const after=evidence(await state(),selected,focusedTab),sample=await call(pixels,data,width,height,positions);
+    const capturedAfter=await captureState(),after=evidence(capturedAfter,selected,focusedTab),sample=await call(pixels,data,width,height,positions);
     const [fp,...rest]=sample,proof=assertTacticalTabsPaint({before,after,focusPeer:fp,focusStrip:rest.slice(0,5),selectedPeer:rest[5],selectedStrip:rest.slice(6,11),inactivePeer:rest[11],inactiveStrip:rest.slice(12,17)});
     let pos=18;
     const glyphCounts=glyphs.map((g,i)=>{
       const peer=sample[pos++],data=sample.slice(pos,pos+=g.points.length),source=[a,f,p][i];
       return assertTacticalGlyphWithDiagnostic({role:g.role,peer,pixels:data,label:g.name,points:g.points,
-        // The original snapshot has text bounds but no sampled font metadata.
-        context:{width,height,variant,mode,hostBox:source.box,textBox:source.textBox,peerPoint:g.peer,font:source.font??null}});
+        context:{width,height,variant,mode,hostBox:source.box,textBox:source.textBox,peerPoint:g.peer,
+          font:i===2?capturedBefore.panelTextContext?.font??null:source.font??null,
+          ...(i===2?{panelTextBefore:capturedBefore.panelTextContext,panelTextAfter:capturedAfter.panelTextContext}:{})}});
     });
     if(paintGeometry){
       const peer=sample[pos++],c=sample.slice(pos,pos+=corners.length),p=sample.slice(pos);
