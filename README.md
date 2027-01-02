@@ -29,8 +29,8 @@ Open [System UI at port 4173](http://127.0.0.1:4173/ui/system).
 
 ### Vercel UI SDK in Arise
 
-In the running gallery, search for `Vercel` to find nine existing showcase
-routes for ten labs; Input contains two labs. Search for a lab's name to find its route.
+In the running gallery, search for `Vercel` to find ten existing showcase
+routes for eleven labs; Input contains two labs. Search for a lab's name to find its route.
 While its server is running, you can also open the [filtered local gallery](http://localhost:3000/ui?q=Vercel)
 or the [filtered production preview](http://127.0.0.1:4173/ui?q=Vercel).
 The examples use the unstyled Vercel UI SDK React primitives
@@ -49,6 +49,7 @@ a model/provider integration.
 | Tabs | [Relay Channels Lab](http://localhost:3000/ui/tabs#relay-channels-lab) | `Tabs` (gallery-only Vercel tabs; distinct from the Arise Tabs export) |
 | Pagination | [Archive Index Lab](http://localhost:3000/ui/pagination#archive-index-lab) | `Pagination` (gallery-only Vercel pagination; distinct from the Arise Pagination export) |
 | Navigation Menu | [Dossier Tree Lab](http://localhost:3000/ui/navigation-menu#dossier-tree-lab) | `Tree` (gallery-only; not an Arise SDK export) |
+| Scroll Area | [Dossier Split View Lab](http://localhost:3000/ui/scroll-area#dossier-split-view-lab) | `Resizable` (gallery-only; no Arise SDK export) |
 | Progress | [Resource Meter Lab](http://localhost:3000/ui/progress#meter-resource-lab) | `Meter` |
 
 These links are for the running local checkout; on the production preview,
@@ -70,7 +71,9 @@ Vercel Tabs only in the gallery, with manual activation and native indicator
 geometry; it does not replace or extend the separate Arise Tabs. The Archive
 Index Lab uses native Vercel button pagination for nine local records only;
 it does not replace the existing Arise anchor-based Pagination or navigate
-away from the gallery.
+away from the gallery. Dossier Split View uses native Vercel Resizable for
+local bounded pane sizing, keyboard and drag; it leaves the existing themed
+Scroll Area and legacy Resizable sources untouched and does not save layouts.
 
 ### Resource measurements
 
