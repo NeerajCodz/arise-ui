@@ -207,3 +207,49 @@ test('Tactical focus failure records only original physical coordinate native ba
  await assert.rejects(focusDiagnostic.rethrowTacticalFocusFailure(original,s,broken,points,settings,depth,()=>{throw Error('logger fails');},read),e=>e===original);
  assert.equal(calls.length,2,'secondary logger failure never replaces original error');
 });
+
+test('Tactical gallery reserves the measured horizontal 20px thumb plus 2px outline and 2px offset before adjacent controls without moving any original paint point',()=>{
+ assert.equal(typeof focusDiagnostic.verifyTacticalHorizontalClearance,'function');
+ const f=fixture(),s=f.s;
+ // Exact original mounted receipt: the 8px wrapper/root, both native thumbs,
+ // and the next control row/Direction Select share the original viewport.
+ s.rootBox=[756.5,502,1006.75,510];s.track.box=[...s.rootBox];s.range.box=[819.0625,502,944.1875,510];
+ s.thumbs[0].paint.box=[814.0625,496,834.0625,516];s.thumbs[1].paint.box=[929.1875,496,949.1875,516];
+ const old={same:true,controlsActual:true,wrapperClass:'w-full flex justify-center',display:'flex',alignItems:'normal',minHeight:0,
+   wrapperBox:[756.5,502,1006.75,510],controlsBox:[756.5,518,1006.75,562]};
+ s.clearance=old;
+ const points=tacticalSliderPoints(s);
+ assert.deepEqual(points.focus,[[824,493],[824,518]]);assert.deepEqual(points.gap,[[824,495],[824,516]]);
+ assert.deepEqual(points.outside,[[824,490],[824,522]]);
+ assert.throws(()=>focusDiagnostic.verifyTacticalHorizontalClearance(s),/gallery horizontal focus clearance/);
+ assert(s.thumbs[0].paint.box[3]+4>old.controlsBox[1],'actual previous native outline overlapped control row');
+ // The card centers its form. Increasing the centered first wrapper from
+ // 8 to 28 shifts its top/bottom by 10, preserves the exact centered root
+ // and thumb coordinates, and moves the next row down by 10 with gap 8.
+ const proposed={...old,wrapperClass:'w-full flex min-h-7 items-center justify-center',alignItems:'center',minHeight:28,
+   wrapperBox:[756.5,492,1006.75,520],controlsBox:[756.5,528,1006.75,572]};
+ const fixed={...s,clearance:proposed};
+ assert.doesNotThrow(()=>focusDiagnostic.verifyTacticalHorizontalClearance(fixed));
+ assert.deepEqual(tacticalSliderPoints(fixed),points,'all original predeclared PNG coordinates unchanged by evidence');
+ assert.equal(proposed.controlsBox[1]-proposed.wrapperBox[3],8);
+ assert.equal(proposed.controlsBox[1]-points.outside[1][1],6,'predicted room beyond original exterior cell; mounted proof still required');
+ for(const mutate of [
+   x=>x.clearance.same=false,x=>x.clearance.controlsActual=false,x=>x.clearance.alignItems='normal',x=>x.clearance.minHeight=27,
+   x=>x.clearance.wrapperBox[3]--,x=>x.clearance.controlsBox[1]--,x=>x.rootBox[1]++,x=>x.thumbs[1].paint.box[3]++,
+   x=>x.clearance.wrapperClass='w-full flex justify-center',
+ ]){const wrong=structuredClone(fixed);mutate(wrong);assert.throws(()=>focusDiagnostic.verifyTacticalHorizontalClearance(wrong),/gallery horizontal focus clearance/);}
+});
+test('Tactical gallery focus clearance validates fractional narrow horizontal cross-axis envelopes and keeps the authored vertical wrapper unchanged',()=>{
+ const f=fixture({width:320,direction:'rtl',variant:'inverse',reduced:true,fractional:true}),s=f.s,[l,t,r,b]=s.rootBox;
+ s.clearance={same:true,controlsActual:true,wrapperClass:'w-full flex min-h-7 items-center justify-center',display:'flex',alignItems:'center',minHeight:28,
+   wrapperBox:[l,t-10,r,b+10],controlsBox:[l,b+18,r,b+98]};
+ assert.doesNotThrow(()=>focusDiagnostic.verifyTacticalHorizontalClearance(s));
+ const narrow=structuredClone(s);narrow.clearance.controlsBox[1]-=.25;
+ assert.throws(()=>focusDiagnostic.verifyTacticalHorizontalClearance(narrow),/gallery horizontal focus clearance/);
+ const vertical=fixture({width:320,orientation:'vertical',variant:'inverse',reduced:true}).s;
+ vertical.clearance={same:true,controlsActual:true,wrapperClass:'w-full flex justify-center',display:'flex',alignItems:'normal',minHeight:0,
+   wrapperBox:[0,100,280,228],controlsBox:[0,236,280,316]};
+ assert.doesNotThrow(()=>focusDiagnostic.verifyTacticalHorizontalClearance(vertical));
+ vertical.clearance.wrapperClass='w-full flex min-h-7 items-center justify-center';
+ assert.throws(()=>focusDiagnostic.verifyTacticalHorizontalClearance(vertical),/gallery vertical wrapper unchanged/);
+});

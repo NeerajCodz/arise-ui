@@ -21,13 +21,15 @@ function readSlider(install=false){
     direction=demo?.querySelector('select[aria-label="Tactical direction"]'),palette=demo?.querySelector('select[aria-label="Tactical palette"]');
   if(!(root instanceof HTMLSpanElement)||!(form instanceof HTMLFormElement)||!(track instanceof HTMLSpanElement)||!(range instanceof HTMLSpanElement)||
      !(mode instanceof HTMLButtonElement)||!(direction instanceof HTMLSelectElement)||!(palette instanceof HTMLSelectElement)||!thumbs.length)return null;
+  const wrapper=root.parentElement,controlsRow=wrapper?.nextElementSibling;
+  if(!(wrapper instanceof HTMLDivElement)||!(controlsRow instanceof HTMLDivElement))return null;
   const inputs=[...form.elements].filter(e=>e instanceof HTMLInputElement&&e.name.startsWith('hud-range'));
   const saved=window.__ariseTacticalSlider;
   if(install){
     saved?.cleanup();
     const events=[],observe=e=>events.push([e.type,e.code??e.key??null,e.isTrusted,thumbs.indexOf(e.target)]);
     root.addEventListener('keydown',observe);
-    window.__ariseTacticalSlider={root,track,range,thumbs,form,inputs,mode,direction,palette,events,cleanup:()=>root.removeEventListener('keydown',observe)};
+    window.__ariseTacticalSlider={root,track,range,thumbs,form,inputs,mode,direction,palette,wrapper,controlsRow,events,cleanup:()=>root.removeEventListener('keydown',observe)};
   }
   const held=window.__ariseTacticalSlider,canvas=document.createElement('canvas');canvas.width=canvas.height=1;
   const ctx=canvas.getContext('2d'),decode=value=>{
@@ -52,6 +54,13 @@ function readSlider(install=false){
       transition:s.transitionProperty,pending:node.getAnimations().some(a=>a.pending||a.playState==='running'),hit:hit===node||node.contains(hit)};
   };
   const peers=[...document.querySelectorAll('[data-showcase-family] [role=slider]')].length,orientation=root.dataset.orientation;
+  const wrapperStyle=getComputedStyle(wrapper),clearance={
+    same:held?.wrapper===wrapper&&held?.controlsRow===controlsRow&&wrapper.isConnected&&controlsRow.isConnected,
+    controlsActual:wrapper.parentElement===form&&controlsRow.parentElement===form&&wrapper.firstElementChild===root&&wrapper.nextElementSibling===controlsRow&&
+      controlsRow.contains(mode)&&controlsRow.contains(direction)&&controlsRow.contains(palette),
+    wrapperClass:wrapper.className,display:wrapperStyle.display,alignItems:wrapperStyle.alignItems,minHeight:parseFloat(wrapperStyle.minHeight),
+    wrapperBox:box(wrapper),controlsBox:box(controlsRow),
+  };
   return {sameRoot:held?.root===root,sameParts:held?.track===track&&held?.range===range&&held?.form===form&&held?.mode===mode&&held?.direction===direction&&held?.palette===palette,
     sameThumbs:held?.thumbs.length===thumbs.length&&thumbs.every((t,i)=>held.thumbs[i]===t),sameFirst:held?.thumbs[0]===thumbs[0],sameInputs:held?.inputs.length===inputs.length&&inputs.every((t,i)=>held.inputs[i]===t),
     priorDisconnected:!!held&&held.root!==root&&!held.root.isConnected&&!held.track.isConnected&&held.thumbs.every(t=>!t.isConnected),
@@ -61,11 +70,34 @@ function readSlider(install=false){
     inputs:inputs.map(i=>[i.tagName,i.name,i.value,i.form===form,i.style.display]),data:[...new FormData(form)],peers,
     width:innerWidth,height:innerHeight,dpr:devicePixelRatio,page:document.documentElement.scrollWidth,
     forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
-    track:paint(track),range:paint(range),rootBox:box(root),roles,system,events:held?.events??[],
+    track:paint(track),range:paint(range),rootBox:box(root),roles,system,events:held?.events??[],clearance,
   };
 }
 
 const sizes=(corner,pip)=>[...Array.from({length:8},()=>[corner,corner]),...Array.from({length:4},()=>[pip,pip])];
+// Gallery-only clearance for the original horizontal 8px rail and 20px
+// square thumbs. Reserve a 28px cross-axis envelope (2px outline + 2px
+// offset on each side) before the existing 8px controls-row gap. The native
+// Slider and all original physical coordinates/oracles remain unchanged.
+export function verifyTacticalHorizontalClearance(s){
+  const c=s?.clearance,vertical=s?.native?.[2]==='vertical';
+  if(vertical){
+    assert.ok(c?.same&&c.controlsActual&&c.wrapperClass==='w-full flex justify-center','Tactical gallery vertical wrapper unchanged');
+    return;
+  }
+  const name='Tactical gallery horizontal focus clearance';
+  assert.ok(c?.same&&c.controlsActual&&c.wrapperClass==='w-full flex min-h-7 items-center justify-center'&&
+    c.display==='flex'&&c.alignItems==='center'&&c.minHeight===28,name+' actual original horizontal wrapper and adjacent controls');
+  const valid=box=>Array.isArray(box)&&box.length===4&&box.every(Number.isFinite)&&box[2]>box[0]&&box[3]>box[1];
+  assert.ok([c.wrapperBox,c.controlsBox,s.rootBox,s.track.box,...s.thumbs.map(t=>t.paint.box)].every(valid),name+' actual original visible geometry');
+  const [l,t,r,b]=c.wrapperBox,[rl,rt,rr,rb]=s.rootBox;
+  assert.deepEqual(s.rootBox,s.track.box,name+' unchanged native rail/root box');
+  assert.ok(b-t>=28&&c.controlsBox[1]-b>=8,name+' reserved 28px cross-axis and existing 8px controls clearance');
+  assert.ok(approx(rb-rt,8,.1)&&approx((rt+rb)/2,(t+b)/2,.1)&&rl>=l-.1&&rr<=r+.1,name+' unchanged centered 8px native root');
+  assert.ok(s.thumbs.length>0&&s.thumbs.every(({paint:{box}})=>approx(box[3]-box[1],20,.1)&&approx(box[2]-box[0],20,.1)&&
+    box[1]-4>=t-.1&&box[3]+4<=b+.1),name+' every original 20px thumb plus native outline and offset fits before controls');
+}
+
 export function verifyTacticalSingle(s){
   assert.ok(s,'original mounted native single Tactical Slider');
   assert.deepEqual([s.sameRoot,s.sameParts,s.sameThumbs,s.sameInputs,s.native,s.rootLabel,s.variant,s.mode,s.controls,s.peers],
@@ -372,20 +404,20 @@ export async function assertGalleryTacticalSlider({send,evaluate,poll,settle,cli
     await poll('trusted Tactical native slider thumb Tab',async()=>{const s=await read(false);return s?.sameThumbs&&s.thumbs[index]?.focus?s:null;});
   };
   const first=await read(true);
-  verifyTacticalSingle(first);
+  verifyTacticalSingle(first);verifyTacticalHorizontalClearance(first);
   const prior=await call(type=>({width:innerWidth,x:scrollX,y:scrollY,forced:matchMedia('(forced-colors: active)').matches,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,type:document.querySelector(type)?.value}),typeSelector);
   const receipts=[];
   const nativeState=async settings=>poll('actual settled Tactical Slider '+JSON.stringify(settings),async()=>{
     await settle();const row=await read(false);
     if(!row?.sameThumbs||!row.thumbs[settings.focused??0]?.focus||row.thumbs.some(t=>t.paint.pending)||!row.sameInputs)return null;
-    verifyTacticalSliderState(row,settings);return row;
+    verifyTacticalSliderState(row,settings);verifyTacticalHorizontalClearance(row);return row;
   });
   const capture=async settings=>{
     const s=await nativeState(settings);
     const points=tacticalSliderPoints(s),{data}=await send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
     assert.ok(data,'actual original Tactical HUD Slider PNG');
     const pixels=await call(readPixels,data,s.width,s.height,points);
-    const after=await read(false);
+    const after=await read(false);verifyTacticalHorizontalClearance(after);
     try{receipts.push({...settings,...verifyTacticalSliderPaint(s,pixels,after,settings)});}
     catch(error){
       const index=settings.focused??0;

@@ -19,7 +19,7 @@ function TacticalSliderPreview({ variant, effects, orientation }: Pick<Component
   return <div data-tactical-slider-demo="" data-tactical-slider-variant={selected} className="w-full min-w-0 space-y-2"
     style={inverse ? createVariantCssVariables('inverse', 'tactical-hud') as CSSProperties : undefined}>
     <form data-tactical-slider-form="" aria-label="Tactical HUD native range" className="w-full min-w-0 space-y-2">
-      <div className="w-full flex justify-center">
+      <div className={orientation === 'vertical' ? 'w-full flex justify-center' : 'w-full flex min-h-7 items-center justify-center'}>
         <Slider version="tactical-hud" variant={selected} effects={effects} id="slider-tactical-hud"
           ref={(node: HTMLSpanElement | null) => { if (node) node.dataset.tacticalSliderRef = node.tagName; }}
           value={values} onValueChange={setValues} name="hud-range" min={0} max={100} step={ranged ? 5 : 1}
