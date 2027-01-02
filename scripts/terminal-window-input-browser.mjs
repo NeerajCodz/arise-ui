@@ -63,12 +63,15 @@ export function probePoints(s){
   // The native 1-DPR border box paints at its nearest device-pixel
   // bottom edge (the same two full rows at integral and fractional layout).
   const bottom=Math.round(b);
+  // The original native top outline uses that same nearest 1-DPR edge;
+  // leave the already-exact left midpoint and all other probes alone.
+  const top=Math.round(t);
   const columns=[l+18,x,r-18].map(x=>[
     p(x,bottom-2),p(x,bottom-1),p(x,bottom-3),p(x,bottom+1)
   ]);
   const focus=[
     {ink:[p(l-4,y),p(l-3,y)],gap:[p(l-2,y),p(l-1,y)],quiet:[p(l-5,y),p(l-6,y),p(l-7,y)]},
-    {ink:[p(x,t-4),p(x,t-3)],gap:[p(x,t-2),p(x,t-1)],quiet:[p(x,t-5),p(x,t-6),p(x,t-7)]}
+    {ink:[p(x,top-4),p(x,top-3)],gap:[p(x,top-2),p(x,top-1)],quiet:[p(x,top-5),p(x,top-6),p(x,top-7)]}
   ];
   const start=Math.ceil(l+pl),end=Math.min(Math.floor(r-pr),start+Math.ceil((s.typed.length||s.placeholder.length)*s.fontSize+4));
   const rows=[];

@@ -103,17 +103,17 @@ test('Terminal underline diagnostic ignores other failures and cannot replace th
   await assert.rejects(rethrowTerminalUnderlineFailure(original,f.s,f.p,f.settings,points,async()=>({columns:[]}),()=>{throw Error('fixture logger absent');}),caught=>caught===original);
 });
 
-test('Terminal underside uses nearest 1-DPR native bottom edge for all three original columns, preserving other probes',()=>{
+test('Terminal underside and top outline use nearest 1-DPR native edges while preserving the exact left probes',()=>{
   const f=fixture({width:320,focused:true,forced:true,reduced:true});
   for(const [bottom,snap] of [[541,541],[541.25,541],[541.484375,541],[541.5,542],[541.59375,542],[541.75,542],[542,542]]){
     f.s.box=[28,bottom-40,277,bottom];
     const points=probePoints(f.s);
     assert.deepEqual(points.columns,[46,152,259].map(x=>[snap-2,snap-1,snap-3,snap+1].map(y=>[x,y])));
-    const top=bottom-40,y=Math.floor(top+20);
+    const top=bottom-40,topSnap=snap-40,y=Math.floor(top+20);
     assert.deepEqual(points.focus,[
       {ink:[[24,y],[25,y]],gap:[[26,y],[27,y]],quiet:[[23,y],[22,y],[21,y]]},
-      {ink:[[152,Math.floor(top-4)],[152,Math.floor(top-3)]],gap:[[152,Math.floor(top-2)],[152,Math.floor(top-1)]],quiet:[[152,Math.floor(top-5)],[152,Math.floor(top-6)],[152,Math.floor(top-7)]]}
-    ],'original focus probe coordinates are unchanged');
+      {ink:[[152,topSnap-4],[152,topSnap-3]],gap:[[152,topSnap-2],[152,topSnap-1]],quiet:[[152,topSnap-5],[152,topSnap-6],[152,topSnap-7]]}
+    ],'native focus top snaps while exact left coordinates stay unchanged');
   }
 });
 test('Terminal original narrow forced PNG underside depth proves both physical 2px rows without searching for paint',()=>{
@@ -215,4 +215,52 @@ test('Terminal original forced focus gap failure reports complete original left/
   await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(original,f.s,f.p,f.settings,stale,points,async()=>{throw Error('unexpected decode');},r=>reports.push(r)),caught=>caught===original);
   assert.match(reports[0].unavailable,/same complete native observation/);
   await assert.rejects(terminalInputBrowser.rethrowTerminalFocusGapFailure(original,f.s,f.p,f.settings,after,points,async profiles=>makeDepth(profiles),()=>{throw Error('logger failure');}),caught=>caught===original);
+});
+
+
+test('Terminal original forced 320 PNG top and left profiles prove exact focus and gap after native top rounding',()=>{
+  const f=fixture({width:320,focused:true,forced:true,reduced:true});
+  // Actual job 164859640879 same original PNG. Only focus pixels below
+  // are the measured profiles; other independent fixture fields are
+  // controlled, not a claim of complete mounted glyph/underline acceptance.
+  f.s.box=[28,501.59375,277,541.59375];
+  const leftProfile=[white,white,white,white,composite,composite,white,white,white,white,white,white,white];
+  const topProfile=[white,white,white,white,white,composite,composite,white,white,white,white,white,white];
+  const depths=()=>structuredClone([leftProfile,topProfile]);
+  const readFocus=(profile,geometry)=>geometry.map((row,i)=>Object.fromEntries(Object.entries(row).map(([role,coordinates])=>[role,coordinates.map(([x,y])=>{
+    assert.equal(i===0?y:x,i===0?521:152);
+    const at=(i===0?x-20:y-493);assert.ok(at>=0&&at<13);
+    return profile[i][at];
+  })])));
+  const corrected=probePoints(f.s).focus;
+  assert.deepEqual(corrected,[
+    {ink:[[24,521],[25,521]],gap:[[26,521],[27,521]],quiet:[[23,521],[22,521],[21,521]]},
+    {ink:[[152,498],[152,499]],gap:[[152,500],[152,501]],quiet:[[152,497],[152,496],[152,495]]},
+  ]);
+  const original=structuredClone(corrected);
+  original[1]={ink:[[152,497],[152,498]],gap:[[152,499],[152,500]],quiet:[[152,496],[152,495],[152,494]]};
+  f.p.focus=readFocus(depths(),original);
+  assert.throws(()=>assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s)),/independent system Canvas and actual clear gap/);
+  f.p.focus=readFocus(depths(),corrected);
+  const receipt=assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s));
+  assert.equal(receipt.focus,11.31);
+  assert.deepEqual(receipt.actualFocus,[[composite,composite],[composite,composite]]);
+  for(const mutate of [
+    d=>{d[1][5]=white;}, // missing first actual outline row
+    d=>{d[1][6]=white;}, // missing second actual outline row
+    d=>{d[1][4]=composite;d[1][6]=white;}, // shifted one row outward
+    d=>{d[1][5]=white;d[1][7]=composite;}, // shifted one row inward
+    d=>{d[1][5]=black;}, // wrong independently resolved native role
+    d=>{d[1][8]=composite;}, // painted two-pixel gap
+    d=>{d[1][4]=black;}, // wrong independent Canvas exterior
+    d=>{d[0][4]=white;}, // lost original left focus acceptance
+  ]){
+    const bad=depths();mutate(bad);f.p.focus=readFocus(bad,corrected);
+    assert.throws(()=>assertTerminalFieldPaint(f.s,f.p,f.settings,structuredClone(f.s)),
+      /actual clear gap|actual two source-over role pixels/);
+  }
+  const low=fixture({width:320,focused:true,forced:true,reduced:true});
+  const tooLight=[240,240,240,255];low.s.focusInk=tooLight;low.s.system[2]=tooLight;
+  low.p.focus.forEach(row=>{row.ink=[tooLight,tooLight];});
+  assert.throws(()=>assertTerminalFieldPaint(low.s,low.p,low.settings,structuredClone(low.s)),/genuine native two-pixel focus and quiet gap contrast/);
 });
