@@ -4,6 +4,8 @@ import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { createHandler } from "../core/create-handler";
 import type { BaseUIProps } from "../types/common";
+import { useVersion } from "../core/version-context";
+import { isNativeButtonType } from "../components/_base/button-native-type";
 
 export interface TabsProps extends React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root> {
   version?: BaseUIProps["version"];
@@ -21,7 +23,9 @@ const TabsListHandler = createHandler<React.ComponentPropsWithoutRef<typeof Tabs
   exportName: "TabsList"
 });
 
-const TabsTriggerHandler = createHandler<React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & BaseUIProps>({
+const TabsTriggerHandler = createHandler<React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & BaseUIProps & {
+  __ariseHoneyTabStockTrigger?: boolean;
+}>({
   componentName: "tabs",
   exportName: "TabsTrigger"
 });
@@ -68,6 +72,12 @@ const TabsTrigger = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & BaseUIProps
 >(({ className, ...props }, ref) => {
   const context = React.useContext(TabsContext);
+  const { version: globalVersion } = useVersion();
+  const requestedVersion = Object.prototype.hasOwnProperty.call(props, "version") ? props.version : context.version;
+  const version = requestedVersion === undefined ? globalVersion || "default" : requestedVersion;
+  const { uiType, visualType } = props as typeof props & { visualType?: string };
+  const honeyStock = (props.type === undefined || isNativeButtonType(props.type)) &&
+    uiType == null && visualType == null;
   return (
     <TabsTriggerHandler
       ref={ref}
@@ -76,6 +86,7 @@ const TabsTrigger = React.forwardRef<
       variant={context.variant}
       effects={context.effects}
       {...props}
+      {...(version === "honey-comb" ? { __ariseHoneyTabStockTrigger: honeyStock } : {})}
     />
   );
 });

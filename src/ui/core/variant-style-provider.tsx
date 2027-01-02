@@ -49,6 +49,50 @@ function neonChoiceSurfaceInk(surface: string, preferred: string): string {
   return accentInk(surface);
 }
 
+// Honey's Trigger frame is drawn inside its native fill. Preserve the authored
+// amber roles wherever readable; a paired role is needed on the bright palettes.
+// The selected marker is only needed when the two opaque surfaces are too close.
+function honeyTabColors(surface: string, accent: string, paired: string, text: string,
+  secondary: string, primary: string, bright: string) {
+  const fallback = {
+    '--hc-tabs-inactive-ink': 'initial', '--hc-tabs-hover-ink': 'initial',
+    '--hc-tabs-selected-ink': 'initial', '--hc-tabs-inactive-focus': 'initial',
+    '--hc-tabs-active-focus': 'initial', '--hc-tabs-selected-frame': 'initial',
+    '--hc-tabs-selected-width': '0px', '--hc-tabs-selected-forced-width': '0px',
+  };
+  const backing = luminanceOfOpaqueHex(surface), selected = luminanceOfOpaqueHex(accent);
+  if (backing === undefined || selected === undefined) return fallback;
+  const on = (paint: string, background: string, luminance: number) => {
+    let ink = luminanceOfOpaqueHex(paint);
+    const rgba = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)$/.exec(paint);
+    if (ink === undefined && rgba) {
+      const [r, g, b, alpha] = rgba.slice(1).map(Number);
+      if ([r, g, b].every(n => n >= 0 && n <= 255) && alpha >= 0 && alpha <= 1) {
+        const rgb = [1, 3, 5].map((i, c) =>
+          Math.round([r, g, b][c] * alpha + parseInt(background.slice(i, i + 2), 16) * (1 - alpha)));
+        ink = luminanceOfOpaqueHex('#' + rgb.map(n => n.toString(16).padStart(2, '0')).join(''));
+      }
+    }
+    return ink === undefined ? 0 : contrastRatio(ink, luminance);
+  };
+  const listContrast = (paint: string) => on(paint, surface, backing);
+  const selectedContrast = (paint: string) => on(paint, accent, selected);
+  const inactive = [secondary, primary, text].find(paint => listContrast(paint) >= 4.5) ?? accentInk(surface);
+  const hover = [accent, bright, inactive].find(paint => listContrast(paint) >= 4.5) ?? inactive;
+  const inactiveFocus = [bright, inactive].find(paint => listContrast(paint) >= 3) ?? inactive;
+  const weak = contrastRatio(backing, selected) < 3;
+  const marker = [paired, text].find(paint =>
+    listContrast(paint) >= 3 && selectedContrast(paint) >= 3) ?? paired;
+  const activeFocus = [surface, marker, paired].find(paint => selectedContrast(paint) >= 3) ?? paired;
+  return {
+    '--hc-tabs-inactive-ink': inactive, '--hc-tabs-hover-ink': hover,
+    '--hc-tabs-selected-ink': paired, '--hc-tabs-inactive-focus': inactiveFocus,
+    '--hc-tabs-active-focus': activeFocus, '--hc-tabs-selected-frame': marker,
+    '--hc-tabs-selected-width': weak ? '1px' : '0px',
+    '--hc-tabs-selected-forced-width': '1px',
+  };
+}
+
 // Tactical default Cards own an 80% surface, not the entire document. These
 // samples are the bundled dark canvas, plain gallery and brightest cyan grid
 // crossing. Do not infer contrast on arbitrary or translucent backings.
@@ -196,6 +240,8 @@ export function createVariantCssVariables(variant: Variant, version: Version = '
     [prefixed('destructive')]: destructive.accent?.primary || destructive.base || '#ef4444',
     [prefixed('danger')]: destructive.accent?.primary || destructive.base || '#ef4444',
     [prefixed('critical')]: destructive.accent?.primary || destructive.base || '#ef4444',
+    ...(tokenPrefix === 'hc' ? honeyTabColors(colors.background || '#0a0b14', accentPrimary, accentForeground, text,
+      versionVariables['--hc-text-secondary'], versionVariables['--hc-text-primary'], versionVariables['--hc-accent-bright']) : {}),
     ...(tokenPrefix === 'th' ? tacticalDefaultCardColors(surface, accentPrimary, text,
       versionVariables['--th-bracket'], versionVariables['--th-pip']) : {}),
     // Keep the full accent/surface colors and existing aliases untouched:
