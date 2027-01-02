@@ -5,6 +5,7 @@
 import { Button } from '@/ui/handlers/button';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/ui/handlers/hover-card';
 import { ShowcaseTemplate } from '../_components';
+import { resolveAngularHoverAmbientEffectsClassName } from '../_components/showcase-ambient-effects';
 
 const HOVER_CARD_TYPES = ['default'];
 const angularHoverTriggerRef = (node: HTMLButtonElement | null) => {
@@ -18,6 +19,7 @@ export function HoverCardShowcase() {
   return (
     <ShowcaseTemplate
       componentName="HoverCard"
+      ambientEffectsClassName={resolveAngularHoverAmbientEffectsClassName}
       availableTypes={HOVER_CARD_TYPES}
       defaultType="default"
       columns={5}
