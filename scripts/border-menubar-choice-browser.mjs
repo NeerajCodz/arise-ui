@@ -134,11 +134,64 @@ async function pixels(data,width,height,positions){
 }
 const evidence=s=>({same:s.same,hasFocus:s.hasFocus,active:s.active,dpr:s.dpr,width:s.width,height:s.height,forced:s.forced,reduced:s.reduced,highlight:s.highlight,highlightInk:s.highlightInk,
   ordinaryFocus:s.ordinaryFocus,root:s.root,trigger:s.trigger,menu:s.menu,rows:s.rows});
+
+/** Read-only failure boundary; do not focus, open, retry, or capture anything. */
+export function readBorderOpeningBoundary(family){
+  const observation=window.__borderChoiceObservation,root=document.querySelector(family+' [role="menubar"]');
+  const trigger=[...root?.querySelectorAll(':scope > [role="menuitem"]')??[]].find(el=>el.textContent.trim()==='File');
+  const active=document.activeElement;
+  const describe=node=>{
+    if(!node)return null;
+    const b=node.getBoundingClientRect();
+    return {tag:node.tagName,id:node.id||null,role:node.getAttribute('role'),state:node.getAttribute('data-state'),
+      expanded:node.getAttribute('aria-expanded'),controls:node.getAttribute('aria-controls'),labelledBy:node.getAttribute('aria-labelledby'),
+      tabindex:node.getAttribute('tabindex'),connected:node.isConnected,focused:node===active,
+      choice:node.getAttribute('data-border-choice'),checked:node.getAttribute('aria-checked'),disabled:node.getAttribute('aria-disabled'),
+      registered:node.hasAttribute('data-radix-collection-item'),text:node.textContent?.trim().slice(0,100)??null,
+      box:[b.left,b.top,b.right,b.bottom]};
+  };
+  const controlledId=trigger?.getAttribute('aria-controls'),controlled=controlledId?document.getElementById(controlledId):null;
+  const candidates=[...document.querySelectorAll('[role="menu"]')];
+  const menus=candidates.slice(0,8).map(menu=>{
+    const choices=[...menu.querySelectorAll('[data-border-choice]')];
+    const items=[...menu.querySelectorAll('[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]')];
+    return {node:describe(menu),controlled:menu===controlled,choiceCount:choices.length,roleItemCount:items.length,
+      collection:menu.querySelectorAll('[data-radix-collection-item]').length,
+      choiceRows:choices.slice(0,16).map(describe),roleItems:items.slice(0,16).map(describe)};
+  });
+  return {root:{current:describe(root),original:describe(observation?.root),same:!!root&&observation?.root===root},
+    trigger:{current:describe(trigger),original:describe(observation?.trigger),same:!!trigger&&observation?.trigger===trigger},
+    active:describe(active),hasFocus:document.hasFocus(),controlled:describe(controlled),menuCount:candidates.length,menus,
+    eventCount:observation?.events?.length??0,events:observation?.events?.slice(-32)??[],
+    viewport:[innerWidth,innerHeight,devicePixelRatio],media:[matchMedia('(forced-colors: active)').matches,matchMedia('(prefers-reduced-motion: reduce)').matches]};
+}
+
+// Keep the original poll, label, predicate, timing and original error. The
+// existing reads are just retained locally, and the additional DOM read is
+// performed only for the observed first ordinary native opening timeout.
+export async function waitForBorderNativeOpening(wait,{width,mode,tabbed},readBoundary,log=console.error){
+  const label='actual keyboard opens real Border menu and choices mount';
+  const predicate=s=>s.active==='New'&&s.menu?.role==='menu'&&s.rows.length===6;
+  let last=null;
+  try{return await wait(label,predicate,s=>{last=s;});}
+  catch(error){
+    if(error instanceof Error&&error.message==='Timed out: Border native Menubar '+label&&width===1440&&mode==='ordinary'&&tabbed?.active==='trigger'){
+      try{
+        if(!last||!predicate(last)){
+          const boundary=await readBoundary();
+          log('Border Menubar native opening timeout: '+JSON.stringify({width,mode,tabbed,last,boundary}));
+        }
+      }catch{/* Failure-only diagnostics cannot replace the original timeout. */}
+    }
+    throw error;
+  }
+}
+
 export async function assertBorderNativeMenubar({send,evaluate,poll,settle,viewport,setMedia,visit,tab}){
   const call=(fn,...args)=>evaluate('('+fn.toString()+')('+args.map(x=>JSON.stringify(x)).join(',')+')');
   const live=(fn)=>evaluate('('+fn.toString()+')(('+native.toString()+')('+[family,preceding,choiceIds].map(x=>JSON.stringify(x)).join(',')+'))');
   const state=()=>live(read);
-  const wait=(label,pred)=>poll('Border native Menubar '+label,async()=>{const s=await state();return s&&pred(s)?s:null;});
+  const wait=(label,pred,observe)=>poll('Border native Menubar '+label,async()=>{const s=await state();observe?.(s);return s&&pred(s)?s:null;});
   const press=async name=>{
     const [key,code,number]=({Enter:['Enter','Enter',13],ArrowDown:['ArrowDown','ArrowDown',40],Space:[' ','Space',32],Escape:['Escape','Escape',27]})[name];
     const payload={key,code,windowsVirtualKeyCode:number,nativeVirtualKeyCode:number};
@@ -209,10 +262,10 @@ export async function assertBorderNativeMenubar({send,evaluate,poll,settle,viewp
   async function exercise(width,mode){
     await viewport(width);await setMedia(mode==='forced',mode==='reduced');
     assert.equal(await live(start),true,'actual preceding native Menubar Edit receives focus');
-    await tab();await wait('trusted Tab focuses Border native File trigger',s=>s.active==='trigger');
+    await tab();const tabbed=await wait('trusted Tab focuses Border native File trigger',s=>s.active==='trigger');
     await call(selector=>document.querySelector(selector).scrollIntoView({block:'center',behavior:'instant'}),family);await settle();
     await press('Enter');
-    await wait('actual keyboard opens real Border menu and choices mount',s=>s.active==='New'&&s.menu?.role==='menu'&&s.rows.length===6);
+    await waitForBorderNativeOpening(wait,{width,mode,tabbed},()=>call(readBorderOpeningBoundary,family));
     assert.equal(await live(pin),true,'pin same native menu and six actual choice hosts');
     await press('ArrowDown');await ready('native action Open','Open',initial);
     await press('ArrowDown');await ready('native action Save','Save',initial);
