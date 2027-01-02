@@ -949,7 +949,7 @@ async function main() {
     assert.ok(Math.abs(vertical.rangeWidth-vertical.width)<=1&&Math.abs(vertical.rangeHeight/vertical.height-.55)<=.035,'actual vertical range must fill width and follow value');
     console.log('PASS: packed default range slider uncontrolled initialization, controlled multiple thumbs, keyboard focus and vertical layout');
 
-    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion, assertPackedPillCarouselMotion, assertPackedTacticalCarouselMotion, assertPackedCompactCarouselMotion } = await import('./default-carousel-browser.mjs');
+    const { assertPackedDefaultCarouselMotion, assertPackedAngularCarouselMotion, assertPackedPillCarouselMotion, assertPackedTacticalCarouselMotion, assertPackedCompactCarouselMotion, assertPackedEnergyShieldCarouselMotion } = await import('./default-carousel-browser.mjs');
     await assertPackedDefaultCarouselMotion({ send, evaluate, click, key, poll, settle, health });
     console.log('PASS: packed Default Carousel real Embla viewport/API, initial snap, trusted motion, native input/refs and preference jumps');
     await assertPackedAngularCarouselMotion({ send, evaluate, click, key, poll, settle, health });
@@ -963,6 +963,15 @@ async function main() {
     console.log('PASS: packed Tactical HUD Carousel distinct native viewport/caller inner track, bracket and scanline controls, trusted movement, caret, refs, motion preferences and 320px native activation');
     await assertPackedCompactCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport });
     console.log('PASS: packed Compact Carousel square native controls, outer ref/caller inner track props, trusted movement, caret, cleanup, preferences and 320px native activation');
+    const reloadEnergyComparison=async(previousOrigin,check)=>{
+      const nav=await send('Page.navigate',{url:origin+'/'});
+      assert.ok(!nav.errorText,nav.errorText);
+      await poll('fresh mounted Energy Shield comparison fixture',()=>evaluate(
+        'performance.timeOrigin!=='+JSON.stringify(previousOrigin)+'&&location.pathname==="/"&&!!document.querySelector("#carousel-energy-motion-static-previous")'),()=>{check();health();});
+      await evaluate('document.fonts.ready.then(()=>true)');
+    };
+    await assertPackedEnergyShieldCarouselMotion({ send, evaluate, click, key, poll, settle, health, viewport, reloadEnergyComparison });
+    console.log('PASS: packed Energy Shield Carousel rectangular viewport, pointed native six-edge rest/focus rings, trusted movement, caret, outer ref, caller track, plasma and preferences; 320px native activation');
 
     const { assertPackedSwitchMotion } = await import('./switch-motion-browser.mjs');
     await assertPackedSwitchMotion({ send, evaluate, click, key, poll, settle, health });
@@ -1077,6 +1086,12 @@ async function main() {
         })()`);
         assert.ok(compactTelemetry&&compactTelemetry.chars>0&&compactTelemetry.width>0&&compactTelemetry.scroll<=compactTelemetry.width+1&&compactTelemetry.wrap==='anywhere','populated Compact Carousel 768px telemetry fits');
         console.log('PASS: populated Compact Carousel 768px telemetry width',JSON.stringify(compactTelemetry));
+        const energyTelemetry=await evaluate(`(()=>{
+          const output=document.getElementById('carousel-energy-motion-static-api');
+          return output&&{chars:output.textContent.length,width:output.clientWidth,scroll:output.scrollWidth,wrap:getComputedStyle(output).overflowWrap};
+        })()`);
+        assert.ok(energyTelemetry&&energyTelemetry.chars>0&&energyTelemetry.width>0&&energyTelemetry.scroll<=energyTelemetry.width+1&&energyTelemetry.wrap==='anywhere','populated Energy Shield Carousel 768px telemetry fits');
+        console.log('PASS: populated Energy Shield Carousel 768px telemetry width',JSON.stringify(energyTelemetry));
       }
       assertQuantumTabsLayout(await evaluate('('+quantumTabsLayoutSnapshot.toString()+')()'),width);
       await assertBrowserOutline(send,evaluate,{selector:'#angular-button',cuts:[12,12,12,12],stroke:2});

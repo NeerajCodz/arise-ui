@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {assertEnergyShieldCarouselShape,assertEnergyShieldPointedOutline,captureEnergyShieldFreshCycle,describeEnergyShieldFreshPair,describeEnergyShieldOuterClipExperiment} from './energy-shield-carousel-shape.mjs';
 
 // Observe the actual mounted Default carousel's native viewport, physical
 // slide geometry and trusted input. No test state drives the Embla instance.
@@ -117,6 +118,34 @@ function installDefaultCarouselObservation(cases) {
           }),
         };
       })():{};
+      const energyShape=marker==='energy'?(()=>{
+        const forced=matchMedia('(forced-colors: active)').matches;
+        const effectsControl=name==='gallery'?document.querySelector('.arise-docs-showcase-controls button[aria-label="Effects"]'):
+          document.getElementById(prefix+'-effects');
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const context=canvas.getContext('2d');
+        const alpha=paint=>{context.clearRect(0,0,1,1);context.fillStyle=paint;context.fillRect(0,0,1,1);return context.getImageData(0,0,1,1).data[3];};
+        return {forced,energyEffects:effectsControl?.getAttribute('aria-pressed'),
+          overflow:[viewCss.overflowX,viewCss.overflowY],
+          energyCallerTrack:track.classList.contains('energy-carousel-caller-track')&&track.style.outlineOffset==='7px'&&
+            track.getAttribute('aria-label')==='Caller Energy Shield slide track'&&track.dataset.carouselCallerRef===undefined&&
+            !viewport.classList.contains('energy-carousel-caller-track')&&viewport.style.outlineOffset===''&&
+            !viewport.hasAttribute('aria-label')&&viewport.dataset.carouselCallerRef==='DIV',
+          energyThemedControls:[prev,next].map(button=>{
+            const css=getComputedStyle(button),pseudo=getComputedStyle(button,'::before'),{width,height}=button.getBoundingClientRect();
+            const focusVisible=button===document.activeElement&&button.matches(':focus-visible');
+            let systemPaint;
+            if(forced){
+              const probe=document.createElement('span');probe.style.cssText='position:absolute;visibility:hidden;forced-color-adjust:none';
+              probe.style.color=focusVisible?'Highlight':button.disabled?'GrayText':'CanvasText';
+              document.body.append(probe);systemPaint=getComputedStyle(probe).color;probe.remove();
+            }
+            return {width,height,focusVisible,visualType:button.getAttribute('data-type'),
+              utilities:['arise-energy-button','cyber-shape-frame','cyber-shape-hex-pointed','font-bold','rounded'].map(c=>button.classList.contains(c)),
+              clipPath:css.clipPath,ring:pseudo.clipPath,ringWidth:css.getPropertyValue('--_cyber-render-width').trim(),
+              ringPaint:pseudo.backgroundColor,ringAlpha:alpha(pseudo.backgroundColor),systemPaint,filter:css.filter};
+          }),
+        };
+      })():{};
       return {
         name,selector,marker,navAttr,connected:root.isConnected,
         same:document.querySelector(selector)===root&&root.querySelector(':scope > .overflow-hidden')===viewport&&
@@ -126,7 +155,7 @@ function installDefaultCarouselObservation(cases) {
         rootTag:root.tagName,viewportTag:viewport.tagName,trackTag:track.tagName,viewportRef:viewport.dataset.carouselCallerRef,
         prevTag:prev.tagName,nextTag:next.tagName,prevType:prev.type,nextType:next.type,
         prevDisabled:prev.disabled,nextDisabled:next.disabled,prevLabel:prev.textContent.trim(),nextLabel:next.textContent.trim(),
-        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,...tacticalShape,...compactShape,...dataPanelShape,
+        clipPath:viewCss.clipPath,corner:viewCss.getPropertyValue('--corner').trim(),...pillShape,...tacticalShape,...compactShape,...dataPanelShape,...energyShape,
         previousFrame:prev.classList.contains('cyber-shape-frame'),nextFrame:next.classList.contains('cyber-shape-frame'),
         ...geometry(row),api:receipt?JSON.parse(receipt):null,
         callerKey:document.getElementById(prefix+'-'+name+'-caller-key')?.textContent,
@@ -233,6 +262,7 @@ export function assertDefaultCarouselSample(row,index,{packed=false,duration}={}
     }
     if(packed)assert.equal(row.dataPanelCallerTrack,true,label+': original outer ref with inner caller class, attributes and style');
   }
+  if(row.marker==='energy')assertEnergyShieldCarouselShape(row,packed);
   if(packed){
     if(row.marker==='tactical'){
       assert.deepEqual([row.viewportRef,row.trackRef,row.tacticalCallerTrack],[undefined,'DIV',true],
@@ -311,7 +341,117 @@ async function move({watch,name,click,key,poll,settle,health,packed=false,durati
 
 function mediaMode(state,forced,reduced){assert.deepEqual([state.forced,state.reduced],[forced,reduced],'real display preferences');}
 
-async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setMedia,visit,viewport},{family,marker}){
+// Move trusted keyboard focus between adjacent enabled native Energy buttons.
+// These calls do not install focus, attributes or replacement geometry.
+async function energyKeyboardFocus({send,evaluate,settle},from,to,shift){
+  assert.equal(await evaluate('document.activeElement===document.querySelector('+JSON.stringify(from)+')'),true,'native Energy Button owns focus before Tab');
+  const modifiers=shift?8:0;
+  for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key:'Tab',code:'Tab',windowsVirtualKeyCode:9,nativeVirtualKeyCode:9,modifiers});
+  await settle();
+  assert.equal(await evaluate('(()=>{const button=document.querySelector('+JSON.stringify(to)+');return document.activeElement===button&&button.matches(":focus-visible");})()'),true,'actual Energy Shield trusted keyboard focus');
+}
+
+
+function readEnergyShieldGalleryNavFit(rootSelector) {
+  const root=document.querySelector(rootSelector);
+  if(!root)return null;
+  const rect=el=>{const {left,top,right,bottom}=el.getBoundingClientRect();return [left,top,right,bottom];};
+  let clip=root.parentElement;
+  while(clip){
+    const style=getComputedStyle(clip);
+    if(style.overflowX==='hidden'&&style.overflowY==='hidden')break;
+    clip=clip.parentElement;
+  }
+  return {width:innerWidth,frame:clip&&rect(clip),root:rect(root),controls:['previous','next'].map(direction=>{
+    const node=root.querySelector('[data-arise-energy-carousel-nav="'+direction+'"]');
+    return node&&{direction,tag:node.tagName,position:getComputedStyle(node).position,box:rect(node)};
+  })};
+}
+
+async function assertEnergyShieldGalleryNavFit(evaluate,rootSelector,width){
+  const fit=await evaluate('('+readEnergyShieldGalleryNavFit.toString()+')('+JSON.stringify(rootSelector)+')');
+  assert.ok(fit?.frame,'Energy Shield gallery retains its actual clipping frame');
+  assert.equal(fit.width,width,'actual Energy Shield gallery viewport width');
+  assert.deepEqual(fit.controls.map(x=>x&&[x.direction,x.tag,x.position]),[
+    ['previous','BUTTON',width===320?'static':'absolute'],
+    ['next','BUTTON',width===320?'static':'absolute'],
+  ],'original native Energy Shield navigation placement');
+  const [left,top,right,bottom]=fit.frame;
+  for(const {direction,box:[l,t,r,b]} of fit.controls){
+    assert.ok(l>=left&&t>=top&&r<=right&&b<=bottom&&l>=0&&r<=width&&l<r&&t<b,
+      'actual '+width+'px Energy Shield '+direction+' control is not clipped '+JSON.stringify(fit));
+  }
+  const [previous,next]=fit.controls.map(x=>x.box);
+  if(width===320)assert.ok(previous[1]===next[1]&&previous[2]<next[0],'original narrow Energy Shield controls share one flow row');
+  else assert.ok(previous[2]<fit.root[0]&&next[0]>fit.root[2],'original wide Energy Shield controls flank the native viewport');
+  console.log('PASS: actual '+width+'px Energy Shield gallery keeps both native controls inside the clipping frame');
+}
+
+
+// Preserve the actual strict result. An additional, diagnostic-only replay
+// starts only after that exact error has already left the original path.
+export async function compareEnergyShieldAfterOriginalFailure(run,{evaluate,viewport,reload,now=()=>Date.now(),installedPositionExperiment=false}){
+  let original;
+  try {return await run({originalRestoreError:error=>{original=error;}});}
+  catch(error){
+    if(original&&original===error){
+      const report=line=>{try {console.error(line);} catch { /* never replace the original error */ }};
+      try {
+        const deadline=now()+30_000;
+        const check=()=>assert.ok(now()<deadline,'fresh Energy Shield comparison replay budget elapsed');
+        const fresh=async(method,outerClip)=>{
+          check();const previousOrigin=await evaluate('performance.timeOrigin');
+          await viewport(1440);check();
+          if(reload)await reload(previousOrigin,check);
+          check();
+          return run({fresh:{method,previousOrigin,check,...(outerClip?{outerClip,...(installedPositionExperiment?{positionExperiment:true}:{})}:{})}});
+        };
+        // The first fresh transparent capture is explicitly the matched
+        // no-op insertion control; visibility stays untouched. The live
+        // strict transparent capture above is never changed or retried.
+        const transparent=await fresh('transparent','control'),visibility=await fresh('visibility');
+        const pair=describeEnergyShieldFreshPair(transparent,visibility);
+        report('Energy Shield fresh independent paint comparison: '+JSON.stringify({...pair,
+          outerClipArms:{transparent:installedPositionExperiment?'matched-no-op-outer-and-stock-position-control':'matched-no-op-control',visibility:'untouched'}}));
+        const eligible=transparent.outerClip?.mode==='control'&&(!installedPositionExperiment||!!transparent.outerClip.position)&&
+          pair.compared&&pair.quietMatches&&
+          Object.values(pair.masks).every(arm=>!arm.exactRestore&&
+            arm.oracleError==='actual Energy Shield natural ring restores pixel-for-pixel'&&
+            arm.restorationEvidence.contour.initial.pass&&arm.restorationEvidence.contour.restored.pass);
+        if(eligible){
+          try{
+            check();const treatment=await fresh('transparent','treatment');check();
+            report('Energy Shield single-outer clip experiment: '+JSON.stringify(describeEnergyShieldOuterClipExperiment(transparent,visibility,treatment,installedPositionExperiment)));
+          }catch(diagnostic){
+            report('Energy Shield single-outer clip experiment unavailable: '+String(diagnostic.message??diagnostic).split('\n',1)[0].slice(0,320));
+          }
+        }else report('Energy Shield single-outer clip experiment inconclusive: matched control did not reproduce the exact untreated failure with equivalent geometry and quiet backing');
+      } catch(diagnostic){
+        report('Energy Shield fresh independent paint comparison unavailable: '+String(diagnostic.message??diagnostic).split('\n',1)[0].slice(0,320));
+      }
+    }
+    throw error;
+  }
+}
+
+function energyShieldReplayPoll(poll,fresh){
+  return fresh?(label,read,health)=>poll(label,()=>{fresh.check();return read();},()=>{
+    fresh.check();health?.();
+  }):poll;
+}
+
+// These two narrow sites wrap the original strict paint oracle only.
+// Node appends the actual/expected diff to the restoration assertion message.
+export async function energyShieldNarrowOriginal(options,record){
+  try {await assertEnergyShieldPointedOutline(options);}
+  catch(error){
+    if(!options.focused&&error instanceof assert.AssertionError&&error.code==='ERR_ASSERTION'&&
+      error.operator==='deepStrictEqual'&&error.message.split('\n',1)[0]==='actual Energy Shield natural ring restores pixel-for-pixel')record?.(error);
+    throw error;
+  }
+}
+
+async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setMedia,visit,viewport},{family,marker,fresh,originalRestoreError}){
   const rootSelector='[data-showcase-family="'+family+'"] [data-arise-'+marker+'-carousel-root]';
   const navAttr='data-arise-'+marker+'-carousel-nav';
   const watch=motionWatch(evaluate,[{name:'gallery',selector:rootSelector,marker}]);
@@ -320,14 +460,24 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
     await send('Input.dispatchKeyEvent',{type:'keyDown',...params});
     await send('Input.dispatchKeyEvent',{type:'keyUp',...params});
   };
-  const shared={watch,name:'gallery',click,key,poll,settle};
+  const shared={watch,name:'gallery',click,key,poll:energyShieldReplayPoll(poll,fresh),settle};
   let failure;
   try {
     await setMedia(false,false);
     await visit('/ui/carousel','!!document.querySelector('+JSON.stringify(rootSelector+' ['+navAttr+'="next"]:not(:disabled)')+')');
+    fresh?.check();
     assert.equal(await watch.install(),true,'actual '+family+' gallery native viewport and controls');
     mediaMode(await watch.snapshot(),false,false);
     const wide=await waitAt({...shared,index:0});
+    if(marker==='energy'){
+      const effects='.arise-docs-showcase-controls button[aria-label="Effects"]';
+      assert.equal(wide.energyEffects,'false','actual Energy Shield gallery starts with Effects off');
+      if(!fresh)await assertEnergyShieldPointedOutline({send,evaluate,settle,selector:rootSelector+' ['+navAttr+'="next"]',focused:false});
+      await click(effects);
+      assert.equal((await waitAt({...shared,index:0})).energyEffects,'true','trusted Energy Shield Effects enables original plasma glow');
+      await click(effects);
+      assert.equal((await waitAt({...shared,index:0})).energyEffects,'false','trusted Energy Shield Effects restores original quiet ring');
+    }
     if(marker==='tactical'){
       const effects='.arise-docs-showcase-controls button[aria-label="Effects"]';
       assert.equal(wide.tacticalEffects,'false','actual gallery starts with Tactical HUD scanlines off');
@@ -343,6 +493,12 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
     await move({...shared,index:1,nav:'next',immediate:true});
     await setMedia(true,false);mediaMode(await watch.snapshot(),true,false);
     await waitAt({...shared,index:1});
+    if(marker==='energy'){
+      const previous=rootSelector+' ['+navAttr+'="previous"]',next=rootSelector+' ['+navAttr+'="next"]';
+      await assertEnergyShieldGalleryNavFit(evaluate,rootSelector,1440);
+      await energyKeyboardFocus({send,evaluate,settle},next,previous,true);
+      if(!fresh)await assertEnergyShieldPointedOutline({send,evaluate,settle,selector:previous,focused:true});
+    }
     await move({...shared,index:2,nav:'next',immediate:true});
     await setMedia(false,false);
     await viewport(320);
@@ -355,6 +511,13 @@ async function assertGalleryCarouselMotion({send,evaluate,click,poll,settle,setM
         return control&&[control.tagName,getComputedStyle(control).position,root.contains(control)];
       });
     })()`),[['BUTTON','static',true],['BUTTON','static',true]],'narrow '+family+' gallery keeps both real controls in preview flow');
+    if(marker==='energy'){
+      await assertEnergyShieldGalleryNavFit(evaluate,rootSelector,320);
+      const selector=rootSelector+' ['+navAttr+'="previous"]';
+      const focused=await evaluate('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');return document.activeElement===b&&b.matches(":focus-visible");})()');
+      if(fresh)return await captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,...fresh});
+      await energyShieldNarrowOriginal({send,evaluate,settle,selector,focused,diagnoseVisibilityRestoration:true},originalRestoreError);
+    }
     try {
       await move({...shared,index:1,nav:'previous',immediate:false});
     } catch (error) {
@@ -416,7 +579,11 @@ export function assertGalleryCompactCarouselMotion(args){
   return assertGalleryCarouselMotion(args,{family:'compact',marker:'compact'});
 }
 
-async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health,viewport},{marker,prefix}){
+export function assertGalleryEnergyShieldCarouselMotion(args){
+  return compareEnergyShieldAfterOriginalFailure(mode=>assertGalleryCarouselMotion(args,{family:'energy-shield',marker:'energy',...mode}),args);
+}
+
+async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,health,viewport},{marker,prefix,fresh,originalRestoreError}){
   const id=suffix=>prefix+'-'+suffix;
   const refHost=marker==='tactical'?'inner track':'outer viewport';
   const watch=motionWatch(evaluate,['normal','static'].map(name=>({name,selector:'#'+id(name+'-root'),marker,prefix})));
@@ -426,14 +593,23 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
       {name:'prefers-reduced-motion',value:reduced?'reduce':'no-preference'},
     ]});await settle();mediaMode(await watch.snapshot(),forced,reduced);
   };
-  const shared={watch,click,key,poll,settle,health,packed:true};
+  const checkedPoll=energyShieldReplayPoll(poll,fresh);
+  const shared={watch,click,key,poll:checkedPoll,settle,health,packed:true};
   let failure;
   try{
     await send('Emulation.setEmulatedMedia',{features:[{name:'forced-colors',value:'none'},{name:'prefers-reduced-motion',value:'no-preference'}]});
-    await poll('actual packed '+marker+' native Carousels',watch.install,health);
+    await checkedPoll('actual packed '+marker+' native Carousels',watch.install,health);
     await waitAt({...shared,name:'normal',index:1,duration:35});
     await waitAt({...shared,name:'static',index:0,duration:35});
     assert.equal((await watch.snapshot()).refCount,'1:0','actual React19 '+refHost+' callback attached once');
+    if(marker==='energy'){
+      const selector='#'+id('normal-next');
+      if(!fresh)await assertEnergyShieldPointedOutline({send,evaluate,settle,selector,focused:false});
+      await click('#'+id('effects'));
+      assert.equal((await waitAt({...shared,name:'normal',index:1,duration:35})).energyEffects,'true','actual Energy Shield native plasma toggle');
+      await click('#'+id('effects'));
+      assert.equal((await waitAt({...shared,name:'normal',index:1,duration:35})).energyEffects,'false','actual Energy Shield native plasma restored');
+    }
     // The actual editable slide stays selected and its native caret moves.
     await click('#'+id('normal-input'));
     await key('End','End',35);
@@ -459,6 +635,11 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
     await move({...shared,name:'normal',index:1,duration:0,nav:'previous',immediate:true});
     await media(true,false);
     await waitAt({...shared,name:'normal',index:1,duration:0});
+    if(marker==='energy'){
+      const previous='#'+id('normal-previous'),next='#'+id('normal-next');
+      await energyKeyboardFocus({send,evaluate,settle},previous,next,false);
+      if(!fresh)await assertEnergyShieldPointedOutline({send,evaluate,settle,selector:next,focused:true});
+    }
     await move({...shared,name:'normal',index:0,duration:0,nav:'previous',immediate:true});
     await media(false,false);
     await waitAt({...shared,name:'normal',index:0,duration:35});
@@ -474,7 +655,7 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
     };
     const setAnimated=async animated=>{
       await click('#'+id('toggle'));
-      await poll('live mounted Carousel motion prop',async()=>
+      await checkedPoll('live mounted Carousel motion prop',async()=>
         await evaluate('document.getElementById('+JSON.stringify(id('toggle'))+').getAttribute("aria-pressed")')===String(!animated),health);
       await settle();
     };
@@ -520,14 +701,28 @@ async function assertPackedCarouselMotion({send,evaluate,click,key,poll,settle,h
         await viewport(priorWidth);
       }
     }
-    if(marker==='tactical'||marker==='compact'){
+    if(marker==='tactical'||marker==='compact'||marker==='energy'){
       const priorWidth=await evaluate('innerWidth');
+      if(marker==='energy')assert.equal(priorWidth,1440,'actual wide Energy Shield consumer viewport');
       const wide=await watch.read('static');
       try {
         await viewport(320);
         const narrow=await waitAt({...shared,name:'static',index:1,duration:35});
         assert.ok(narrow.width<wide.width,'actual narrower '+marker+' consumer viewport');
+        if(marker==='energy'){
+          const selector='#'+id('static-previous');
+          const focused=await evaluate('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');return document.activeElement===b&&b.matches(":focus-visible");})()');
+          if(fresh)return await captureEnergyShieldFreshCycle({send,evaluate,settle,selector,focused,...fresh});
+          await energyShieldNarrowOriginal({send,evaluate,settle,selector,focused,diagnoseNarrowRestoration:true,diagnoseVisibilityRestoration:true},originalRestoreError);
+        }
         await move({...shared,name:'static',index:0,duration:35,nav:'previous',immediate:true});
+        if(marker==='energy'){
+          await viewport(768);
+          const populated=await waitAt({...shared,name:'static',index:0,duration:35});
+          assert.ok(populated.width>narrow.width,'actual populated 768px Energy Shield viewport');
+          assert.equal(populated.api.align,'center','Energy Shield caller breakpoint restores base alignment below 800px');
+          await move({...shared,name:'static',index:1,duration:35,nav:'next',immediate:true});
+        }
       } finally {
         await viewport(priorWidth);
       }
@@ -561,4 +756,10 @@ export function assertPackedTacticalCarouselMotion(args){
 
 export function assertPackedCompactCarouselMotion(args){
   return assertPackedCarouselMotion(args,{marker:'compact',prefix:'carousel-compact-motion'});
+}
+
+export function assertPackedEnergyShieldCarouselMotion(args){
+  const config={marker:'energy',prefix:'carousel-energy-motion'};
+  if(!args.reloadEnergyComparison)return assertPackedCarouselMotion(args,config);
+  return compareEnergyShieldAfterOriginalFailure(mode=>assertPackedCarouselMotion(args,{...config,...mode}),{...args,reload:args.reloadEnergyComparison,installedPositionExperiment:true});
 }

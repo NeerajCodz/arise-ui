@@ -13,6 +13,7 @@ import './pill-carousel-native-ssr.test.tsx';
 import './data-panel-carousel-native-ssr.test.tsx';
 import './tactical-carousel-native-ssr.test.tsx';
 import './compact-carousel-native-ssr.test.tsx';
+import './energy-shield-carousel-native-ssr.test.tsx';
 import './context-menu-submenu-ssr.test.tsx';
 
 import './dossier-tree-lab-ssr.test.tsx';
