@@ -58,6 +58,29 @@ function GhostCheckboxPreview({ variant, effects }: Pick<ComponentProps<typeof C
   );
 }
 
+const paddingCheckboxRef = (node: HTMLButtonElement | null) => {
+  if (node) node.dataset.paddingCheckboxRef = node.tagName;
+};
+
+function PaddingCheckboxPreview({ variant, effects }: Pick<ComponentProps<typeof Checkbox>, 'variant' | 'effects'>) {
+  const [checked, setChecked] = useState<boolean | 'indeterminate'>(false);
+  return (
+    <form id="padding-checkbox-form" data-padding-checkbox-demo="" aria-label="Padding choice" className="w-full min-w-0 space-y-2">
+      <button id="padding-set-mixed" type="button" data-padding-set-mixed="" className="arise-docs-showcase-field px-2 py-1 text-xs" onClick={() => setChecked('indeterminate')}>Set mixed</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox version="padding" variant={variant} effects={effects} id="checkbox-padding" ref={paddingCheckboxRef}
+          checked={checked} onCheckedChange={setChecked} name="padding-signal" value="ready" required />
+        <label htmlFor="checkbox-padding" className="text-sm">Check me</label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox version="padding" variant={variant} effects={effects} id="checkbox-padding-locked" name="padding-locked" value="locked" disabled />
+        <label htmlFor="checkbox-padding-locked" className="text-xs">Locked</label>
+      </div>
+      <button type="reset" data-padding-reset="" className="arise-docs-showcase-field px-2 py-1 text-xs">Reset</button>
+    </form>
+  );
+}
+
 export function CheckboxShowcase() {
   return (
     <ShowcaseTemplate
@@ -70,6 +93,8 @@ export function CheckboxShowcase() {
         <DataPanelCheckboxPreview variant={variant} effects={effects} />
       ) : version === 'ghost' ? (
         <GhostCheckboxPreview variant={variant} effects={effects} />
+      ) : version === 'padding' ? (
+        <PaddingCheckboxPreview variant={variant} effects={effects} />
       ) : version === 'holo-frame' ? (
         <form id="holo-checkbox-form" className="flex flex-col items-start gap-3">
           <button id="holo-checkbox-reset" type="reset" className="border border-[var(--hf-border-main)] px-2 py-1 text-xs">Reset</button>
