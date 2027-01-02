@@ -30,3 +30,12 @@ export function resolveTooltipTriggerEffectsClassName(version: Version, effects?
     ? getNeonGlow('on', 'text') + ' motion-reduce:transition-none forced-colors:transition-none forced-colors:[filter:none]'
     : undefined;
 }
+
+// Angular HoverCard's fixed native popup spills outside its original tile.
+// Only this gallery keeps the authored ambient glow on the real trigger,
+// leaving the popup's containing chain unfiltered and caller filters intact.
+const angularHoverAmbientEffects = 'transition-all duration-300 [@media(forced-colors:none)]:[&_[data-angular-hover-trigger-ref]]:[filter:var(--tw-blur,)_var(--tw-brightness,)_var(--tw-contrast,)_var(--tw-grayscale,)_var(--tw-hue-rotate,)_var(--tw-invert,)_var(--tw-saturate,)_var(--tw-sepia,)_var(--tw-drop-shadow,)_drop-shadow(0_0_12px_rgba(34,211,238,0.35))]';
+
+export function resolveAngularHoverAmbientEffectsClassName(version: Version): string | undefined {
+  return version === 'angular-corner' ? angularHoverAmbientEffects : undefined;
+}
