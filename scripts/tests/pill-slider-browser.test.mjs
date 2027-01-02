@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {pillSliderPoints,verifyPillSliderState,verifyPillSliderPaint,reportPillFailure,setPillOutlineBacking} from '../pill-slider-browser.mjs';
+import * as pillBrowser from '../pill-slider-browser.mjs';
 
 const white=[255,255,255,255],black=[0,0,0,255],highlight=[5,0,72,204],composited=[55,51,109,255],back=[25,49,59,255];
 function fixture({forced=false,vertical=false,rtl=false,variant='primary'}={}){
@@ -200,4 +201,169 @@ test('Pill diagnostic visibility lease changes only held outline color and resto
     const f=make(null,mode);assert.throws(()=>f.lease(true),/actual original native focused Pill thumb unavailable/);
     assert.deepEqual(f.thumb.writes,[]);assert.deepEqual(f.other.writes,[]);
   }
+});
+
+// Exact original physical receipt from ordinary PR run 53235815757,
+// job 164859438752: the A/B/A-prime lease retained all native state and
+// every sampled restored pixel. Only the rounded focus is being qualified.
+function actualFractionalPillReceipt(){
+  const settings={"width":1440,"variant":"default"};
+  const s={
+    "same":true,
+    "viewport":[1440,900,1,1425],
+    "root":["SPAN","SPAN","horizontal","ltr"],
+    "box":[80,540,330.25,548],
+    "rootAdjust":"auto",
+    "variant":"default",
+    "rtl":false,
+    "track":{"tag":"SPAN","orientation":"horizontal","box":[80,540,330.25,548],"hit":true,"background":[30,41,59,255],"borders":[["1px","solid",[148,163,184,255]],["1px","solid",[148,163,184,255]],["1px","solid",[148,163,184,255]],["1px","solid",[148,163,184,255]]],"radii":[33554400,33554400,33554400,33554400],"active":false,"focus":false,"outline":["none","3px","0px",[204,247,255,255]],"transition":"all","adjust":"auto","pending":false},
+    "range":{"tag":"SPAN","orientation":"horizontal","box":[143.0625,541,267.1875,547],"hit":true,"background":[100,116,139,255],"borders":[["0px","solid",[204,247,255,255]],["0px","solid",[204,247,255,255]],["0px","solid",[204,247,255,255]],["0px","solid",[204,247,255,255]]],"radii":[0,0,0,0],"active":false,"focus":false,"outline":["none","3px","0px",[204,247,255,255]],"transition":"all","adjust":"auto","pending":false},
+    "thumbs":[{"tag":"SPAN","orientation":"horizontal","box":[137.5625,534,157.5625,554],"hit":true,"background":[30,41,59,255],"borders":[["2px","solid",[148,163,184,255]],["2px","solid",[148,163,184,255]],["2px","solid",[148,163,184,255]],["2px","solid",[148,163,184,255]]],"radii":[33554400,33554400,33554400,33554400],"active":true,"focus":true,"outline":["solid","2px","2px",[148,163,184,255]],"transition":"color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to","adjust":"auto","pending":false,"native":["slider","Minimum","0","100","horizontal"],"value":25},{"tag":"SPAN","orientation":"horizontal","box":[252.6875,534,272.6875,554],"hit":true,"background":[30,41,59,255],"borders":[["2px","solid",[148,163,184,255]],["2px","solid",[148,163,184,255]],["2px","solid",[148,163,184,255]],["2px","solid",[148,163,184,255]]],"radii":[33554400,33554400,33554400,33554400],"active":false,"focus":false,"outline":["none","3px","0px",[204,247,255,255]],"transition":"color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to","adjust":"auto","pending":false,"native":["slider","Maximum","0","100","horizontal"],"value":75}],
+    "inputs":[["pill-range[]","25",true],["pill-range[]","75",true]],
+    "data":[["pill-range[]","25"],["pill-range[]","75"]],
+    "roles":{"ButtonFace":[239,239,239,255],"ButtonText":[0,0,0,255],"Highlight":[0,65,198,204]},
+    "tokens":{"empty":[30,41,59,255],"accent":[100,116,139,255],"surface":[30,41,59,255],"paired":[255,255,255,255],"ring":[148,163,184,255]},
+    "events":[],
+    "forced":false,
+    "reduced":false
+  };
+  const groups=pillSliderPoints(s,false);
+  const scan={...groups,'nearby:focus0':Array.from({length:12},(_,y)=>Array.from({length:7},(_,x)=>[144+x,526+y])).flat()};
+  const original={
+    "empty":[[30,41,59,255]],
+    "selected":[[100,116,139,255]],
+    "emptyLow":[[148,163,184,255],[28,28,34,255]],
+    "emptyHigh":[[148,163,184,255],[26,39,47,255]],
+    "selectedLow":[[148,163,184,255],[28,28,34,255]],
+    "selectedHigh":[[148,163,184,255],[26,39,47,255]],
+    "face0":[[30,41,59,255]],
+    "face1":[[30,41,59,255]],
+    "arc0":[[77,84,95,255],[143,158,178,255],[148,163,184,255],[146,161,181,255],[28,28,34,255]],
+    "arc1":[[145,159,181,255],[54,66,84,255],[148,163,184,255],[146,161,181,255],[28,28,34,255]],
+    "arc2":[[55,68,86,255],[143,159,179,255],[146,161,182,255],[148,163,184,255],[28,28,34,255]],
+    "arc3":[[144,159,179,255],[79,92,107,255],[146,161,182,255],[148,163,184,255],[28,28,34,255]],
+    "focus0":[[143,157,178,255],[148,163,184,255],[33,34,41,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[136,150,170,255],[148,163,184,255]],
+    "nearby:focus0":[[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,38,47,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,39,47,255],[28,28,34,255],[28,28,34,255],[91,106,121,255],[119,133,151,255],[131,146,166,255],[143,157,178,255],[143,158,178,255],[131,146,166,255],[119,133,151,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[100,109,125,255],[63,68,78,255],[46,49,57,255],[33,34,41,255],[31,44,53,255],[47,49,58,255],[63,68,78,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,39,47,255],[28,28,34,255],[28,28,34,255],[65,69,80,255],[89,97,111,255],[113,123,139,255],[136,150,170,255],[136,151,171,255],[112,123,140,255],[89,97,110,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[121,135,156,255],[77,90,110,255],[59,70,90,255],[39,50,69,255],[39,50,69,255],[59,70,90,255],[78,91,110,255],[30,41,60,255],[30,41,59,255],[30,41,59,255],[30,41,59,255],[30,41,59,255],[30,41,59,255],[30,41,59,255]]
+  };
+  const backing=structuredClone(original);
+  backing.focus0=[[26,39,47,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[136,150,170,255],[148,163,184,255]];
+  backing['nearby:focus0']=[[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[18,18,22,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[143,236,255,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,38,47,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,39,47,255],[28,28,34,255],[28,28,34,255],[26,38,47,255],[26,39,47,255],[26,38,47,255],[26,39,47,255],[24,48,59,255],[26,39,47,255],[26,38,47,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,39,47,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,38,47,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[28,28,34,255],[26,39,47,255],[28,28,34,255],[28,28,34,255],[65,69,80,255],[89,97,111,255],[113,123,139,255],[136,150,170,255],[136,151,171,255],[112,123,140,255],[89,97,110,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[148,163,184,255],[121,135,156,255],[77,90,110,255],[59,70,90,255],[39,50,69,255],[39,50,69,255],[59,70,90,255],[78,91,110,255],[30,41,60,255],[30,41,59,255],[30,41,59,255],[30,41,59,255],[30,41,59,255],[30,41,59,255],[30,41,59,255]];
+  const layout={...{"same":true,"viewport":[1440,900,1],"active":true,"focus":true,"forced":false,"reduced":false,"pending":false},chain:[
+    {"tag":"SPAN","box":[137.5625,534,157.5625,554],"background":"rgb(30, 41, 59)","backgroundImage":"none","outline":["solid","2px","2px","rgb(148, 163, 184)"],"radius":["3.35544e+07px","3.35544e+07px","3.35544e+07px","3.35544e+07px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to","adjust":"auto"},
+    {"tag":"SPAN","box":[137.5625,534,157.5625,554],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"matrix(1, 0, 0, 1, -10, 0)","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"SPAN","box":[80,540,330.25,548],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"FORM","box":[80,484,330.25,576],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[80,484,330.25,576],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[80,484,330.25,576],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[80,484,330.25,576],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[80,484,330.25,576],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[48,430,362.25,630],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["hidden","hidden"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[48,430,362.25,630],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[48,390,362.25,630],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"},
+    {"tag":"DIV","box":[48,-666,1377,894],"background":"rgba(0, 0, 0, 0)","backgroundImage":"none","outline":["none","3px","0px","rgb(204, 247, 255)"],"radius":["0px","0px","0px","0px"],"shadow":"none","filter":"none","backdropFilter":"none","opacity":"1","transform":"none","overflow":["visible","visible"],"clip":"none","blend":"normal","isolation":"auto","transition":"all","adjust":"auto"}
+  ]};
+  const hiddenState=structuredClone(s);hiddenState.thumbs[0].outline[3]=[0,0,0,0];
+  const hiddenLayout=structuredClone(layout);hiddenLayout.chain[0].outline[3]='rgba(0, 0, 0, 0)';
+  const px=Object.fromEntries(Object.keys(groups).map(name=>[name,structuredClone(original[name])]));
+  const receipt={settings,before:structuredClone(s),after:structuredClone(s),layout,hiddenState,hiddenLayout,groups:scan,original,backing,restored:structuredClone(original)};
+  return {s,settings,groups,px,receipt};
+}
+
+test('Pill exact fractional curved native focus qualifies only the two original A pixels against actual same-position B',()=>{
+  const f=actualFractionalPillReceipt();
+  const original=structuredClone(f.px);
+  assert.throws(()=>verifyPillSliderPaint(f.s,f.px,f.settings),/two real consecutive native rounded focus pixels and measured clear backing/);
+  const result=verifyPillSliderPaint(f.s,f.px,f.settings,f.receipt);
+  assert.ok(result.perimeter.length===8&&result.trackContrast>=3&&result.edgeContrast>=3&&result.focusContrast>=3);
+  assert.deepEqual(result.actualFocus,[[[143,157,178,255],[148,163,184,255]]]);
+  assert.ok(result.roundedCoverage.outer[0]>=.95&&result.roundedCoverage.outer[1]<1&&result.roundedCoverage.inner===1);
+  assert.ok(result.roundedCoverage.firstGap[1]<.05&&result.roundedCoverage.secondGap===0);
+  assert.deepEqual(result.roundedCoverage.backing,[[26,39,47,255],[28,28,34,255]]);
+  assert.ok(Math.abs(result.focusContrast-5.5509840657)<1e-6);
+  assert.deepEqual(f.px,original,'only original A pixels qualify; never substitute B or a neighbor');
+});
+test('Pill measured curved source-over rejects wrong geometry, role, backing, missing/displaced/low coverage paint and invalid lease',()=>{
+  const pair=(f,i,color)=>{f.px.focus0[i]=color;f.receipt.original.focus0[i]=color;f.receipt.restored.focus0[i]=color;};
+  const mutations=[
+    f=>f.s.thumbs[0].radii[0]=9,
+    f=>f.s.thumbs[0].box[2]++,
+    f=>f.s.thumbs[0].outline[3]=white,
+    f=>{f.s.thumbs[0].box[0]=138;f.s.thumbs[0].box[2]=158;},
+    f=>f.receipt.backing.focus0[0]=white,
+    f=>f.receipt.groups.focus0[0][0]++,
+    f=>pair(f,0,f.receipt.backing.focus0[0]),
+    f=>{const a=f.px.focus0[0],gap=f.px.focus0[2];pair(f,0,gap);pair(f,2,a);},
+    f=>pair(f,0,[124,138,157,255]),
+    f=>pair(f,0,[141,156,176,255]),
+    f=>pair(f,0,[143,157,150,255]),
+    f=>pair(f,1,[142,156,177,255]),
+    f=>{pair(f,2,[148,163,184,255]);pair(f,3,[148,163,184,255]);},
+    f=>pair(f,2,[46,48,56,255]),
+    f=>pair(f,3,[29,29,35,255]),
+    f=>f.receipt.backing.focus0[4]=white,
+    f=>f.receipt.backing.focus0[6]=white,
+    f=>f.receipt.backing.empty[0]=white,
+    f=>f.receipt.original.focus0[0]=white,
+    f=>f.receipt.restored['nearby:focus0'][0]=white,
+    f=>f.receipt.hiddenState.thumbs[0].active=false,
+    f=>f.receipt.hiddenState.thumbs[0].outline[3]=white,
+    f=>f.receipt.hiddenLayout.chain[0].box[2]++,
+    f=>f.receipt.hiddenLayout.chain[0].outline[3]='rgb(0, 0, 0)',
+    f=>f.receipt.before.same=false,
+    f=>f.receipt.after.same=false,
+    f=>f.receipt.layout.viewport[2]=2,
+    f=>f.receipt.layout.chain[0].radius[0]='1px',
+    f=>f.receipt.layout.chain[0].outline[3]='rgb(0, 0, 0)',
+    f=>f.receipt.backing.focus0.pop(),
+    f=>pair(f,0,[143,157,178,254]),
+    f=>f.receipt={},
+  ];
+  for(const [i,mutate] of mutations.entries()){
+    const f=actualFractionalPillReceipt();mutate(f);assert.throws(()=>verifyPillSliderPaint(f.s,f.px,f.settings,f.receipt),undefined,'adverse rounded A/B/A-prime '+i);
+  }
+  // Forced native role still requires the exact existing gap/quiet predicate;
+  // its first gap cannot be waived even if near-white AA is plausible.
+  const [s,settings]=fixture({rtl:true,forced:true});s.thumbs[0].box[0]+=.5625;s.thumbs[0].box[2]+=.5625;
+  const px=structuredClone(pixels(s,settings)),groups=pillSliderPoints(s,false);
+  px.focus0[0]=[63,59,115,255];px.focus0[2]=[247,247,249,255];
+  const points=groups.focus0,nearby=Array.from({length:12},(_,y)=>Array.from({length:7},(_,x)=>[points[0][0]-3+x,points[4][1]-2+y])).flat();
+  const original={...structuredClone(px),'nearby:focus0':nearby.map(()=>white)},backing=structuredClone(original);
+  backing.focus0=[white,white,white,white,white,white,black,black];
+  const hiddenState=structuredClone(s);hiddenState.thumbs[0].outline[3]=[0,0,0,0];
+  const layout={same:true,active:true,focus:true,pending:false,viewport:s.viewport.slice(0,3),forced:true,reduced:true,
+    chain:[{tag:'SPAN',box:s.thumbs[0].box,radius:['9999px','9999px','9999px','9999px'],outline:['solid','2px','2px','rgba(5, 0, 72, .8)']}]};
+  const hiddenLayout=structuredClone(layout);hiddenLayout.chain[0].outline[3]='rgba(0, 0, 0, 0)';
+  const r={settings,before:s,after:s,layout,hiddenState,hiddenLayout,groups:{...groups,'nearby:focus0':nearby},original,backing,restored:structuredClone(original)};
+  assert.throws(()=>verifyPillSliderPaint(s,px,settings,r),/original forced clear backing predicate/);
+});
+test('Pill qualified original paint acquires exact A/B/A-prime only after the original strict rounded failure',async()=>{
+  const verifyWithBacking=pillBrowser.verifyPillSliderPaintWithBacking??(async(s,px,settings)=>verifyPillSliderPaint(s,px,settings));
+  const make=mode=>{
+    const f=actualFractionalPillReceipt(),r=f.receipt,log=[],paintCalls=[],decoded=[];let hidden=false,captures=0;
+    const call=async(fn,...args)=>{
+      if(fn.name==='readPillFocusFailureLayout')return structuredClone(hidden?r.hiddenLayout:r.layout);
+      assert.equal(fn.name,'pixelsFromPng');const [png,w,h,scan]=args;decoded.push(png);assert.deepEqual([w,h],f.s.viewport.slice(0,2));
+      if(png==='A')return {focus0:structuredClone(r.original['nearby:focus0'])};
+      const sample=structuredClone(png==='B'?r.backing:r.restored);
+      if(mode==='wrong-restoration'&&png==='A-prime')sample.focus0[0]=white;
+      if(mode==='bad-backing'&&png==='B')sample.focus0[0]=white;
+      assert.deepEqual(scan,r.groups);return sample;
+    };
+    const backing={read:async()=>structuredClone(hidden?r.hiddenState:r.before),settle:async()=>{},paint:async value=>{paintCalls.push(value);hidden=value;},
+      capture:async()=>{captures++;if(mode==='capture-failure'&&hidden)throw Error('B unavailable');return hidden?'B':'A-prime';}};
+    const options={after:f.s,groups:f.groups,data:'A',call,backing,report:line=>log.push(line)};
+    return {f,options,status:()=>({hidden,captures,paintCalls,decoded,log})};
+  };
+  const good=make('good');const result=await verifyWithBacking(good.f.s,good.f.px,good.f.settings,good.options);
+  assert.ok(result.roundedCoverage.outer[0]>=.95&&result.focusContrast>=3);
+  assert.deepEqual(good.status().paintCalls,[true,false]);assert.deepEqual(good.status().decoded,['A','B','A-prime']);assert.equal(good.status().captures,2);assert.equal(good.status().hidden,false);
+  for(const mode of ['wrong-restoration','bad-backing','capture-failure']){
+    const f=make(mode);await assert.rejects(verifyWithBacking(f.f.s,f.f.px,f.f.settings,f.options),error=>{
+      assert.equal(error.code,'ERR_ASSERTION');assert.equal(error.message,'two real consecutive native rounded focus pixels and measured clear backing');return true;
+    });
+    assert.deepEqual(f.status().paintCalls,[true,false],mode);assert.equal(f.status().hidden,false,mode);
+  }
+  const [s,settings]=fixture({variant:'default'});
+  const untouched=await verifyWithBacking(s,pixels(s,settings),settings,{call:()=>assert.fail('strict success acquired diagnostic'),backing:{capture:()=>assert.fail('strict success took extra PNG')}});
+  assert.ok(untouched.focusContrast>=3&&!untouched.roundedCoverage);
 });

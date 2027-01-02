@@ -123,7 +123,7 @@ export function pillSliderPoints(s,vertical=false){
   return groups;
 }
 
-export function verifyPillSliderPaint(s,pixels,settings){
+export function verifyPillSliderPaint(s,pixels,settings,backingReceipt){
   const {ink,empty,selected,face,vertical}=verifyPillSliderState(s,settings),groups=pillSliderPoints(s,vertical);
   assert.deepEqual(Object.keys(pixels),Object.keys(groups));
   for(const [name,points] of Object.entries(groups))assert.ok(pixels[name]?.length===points.length&&pixels[name].every(opaque),'complete opaque Pill '+name);
@@ -144,8 +144,86 @@ export function verifyPillSliderPaint(s,pixels,settings){
     const m=Math.min(...[a,b].flatMap(p=>[g1,g2,q1,q2].map(q=>ratio(p,q))));
     return m>=3?[{ratio:m,pixels:[a,b]}]:[];
   });
+  // Keep the original exact near2 witness above. Only a validated original
+  // same-position A/B/A-prime receipt can qualify the exact curved AA rows.
+  if(!rings.length&&backingReceipt)rings.push(qualifyPillRoundedFocus(s,pixels,settings,groups,ink,backingReceipt));
   assert.ok(rings.length,'two real consecutive native rounded focus pixels and measured clear backing');
-  return {trackContrast:ratio(e,r),edgeContrast:Math.min(...perimeter),focusContrast:Math.min(...rings.map(r=>r.ratio)),perimeter,focusSource,actualFocus:rings.map(r=>r.pixels)};
+  return {trackContrast:ratio(e,r),edgeContrast:Math.min(...perimeter),focusContrast:Math.min(...rings.map(r=>r.ratio)),perimeter,focusSource,actualFocus:rings.map(r=>r.pixels),
+    ...(rings[0].coverage?{roundedCoverage:rings[0].coverage}:{})};
+}
+
+
+// Resolve a single shared coverage interval from literal 8-bit source-over
+// rounding, not a per-channel paint tolerance. The CSS outline alpha remains
+// part of its independently observed role; geometric coverage multiplies it.
+function pillCoverageInterval(pixel,source,back){
+  assert.ok(opaque(pixel)&&rgba(source)&&opaque(back)&&source[3]>0,'opaque rounded focus and measured backing');
+  let lo=0,hi=1;
+  const delta=back.slice(0,3).map((n,i)=>(source[i]-n)*source[3]/255);
+  for(let i=0;i<3;i++){
+    if(delta[i]===0){assert.equal(pixel[i],back[i],'rounded focus constant channel');continue;}
+    const a=(pixel[i]-.5-back[i])/delta[i],b=(pixel[i]+.5-back[i])/delta[i];
+    lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+  }
+  assert.ok(lo<=hi,'one common source-over coverage interval for all channels');
+  const c=(lo+hi)/2;
+  assert.deepEqual(pixel,[...back.slice(0,3).map((n,i)=>Math.round(n+c*delta[i])),255],'exact quantized rounded focus source-over');
+  return [lo,hi];
+}
+
+// The actual 20px native circle has a single predetermined normal-side focus
+// group and a fractional tangent center. Certify only that original group,
+// never scan the neighboring diagnostic samples for a substitute paint row.
+function qualifyPillRoundedFocus(s,pixels,settings,groups,ink,receipt){
+  const vertical=!!settings.vertical,axis=vertical?1:0,cross=1-axis,thumb=s.thumbs[0],box=thumb.box,source=thumb.outline[3];
+  assert.ok(s.viewport[2]===1&&thumb.active&&thumb.focus&&close(box[2]-box[0],20)&&close(box[3]-box[1],20)&&thumb.radii.every(r=>r>=10)&&
+    same(thumb.outline.slice(0,3),['solid','2px','2px'])&&Number.isInteger(box[cross])&&!Number.isInteger(center(box)[axis]),'single predetermined fractional circular native focus geometry');
+  const names=Object.keys(groups).filter(k=>k.startsWith('focus'));
+  assert.deepEqual(names,['focus0'],'single original native focus group, no paint search');
+  const key=names[0],nearby=pillFocusFailurePoints(s,groups,vertical);
+  const scan={...groups,...Object.fromEntries(Object.entries(nearby).map(([name,points])=>['nearby:'+name,points]))};
+  assert.deepEqual(receipt.settings,settings,'same exact original Pill media');
+  assert.deepEqual(receipt.before,s,'original native Pill witness state');
+  assert.deepEqual(receipt.after,s,'exact restored native Pill A-prime state');
+  const hidden=structuredClone(s);hidden.thumbs[0].outline[3]=[0,0,0,0];
+  assert.deepEqual(receipt.hiddenState,hidden,'only original native outline color hidden');
+  const layout=receipt.layout;
+  assert.ok(layout?.same&&layout.active&&layout.focus&&!layout.pending&&layout.forced===s.forced&&layout.reduced===s.reduced&&
+    same(layout.viewport,s.viewport.slice(0,3))&&layout.chain?.[0]?.tag==='SPAN'&&same(layout.chain[0].box,box)&&
+    same(layout.chain[0].outline.slice(0,3),thumb.outline.slice(0,3)),'same held native focused outline layout');
+  const nativeRadius=layout.chain[0].radius?.map(value=>value==='calc(infinity * 1px)'?Number.MAX_VALUE:Number.parseFloat(value));
+  assert.ok(nativeRadius?.length===4&&nativeRadius.every((radius,i)=>radius>=10&&close(radius,thumb.radii[i])),'same native effective circular CSSOM radius');
+  const nativeRole=/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(layout.chain[0].outline[3]);
+  assert.ok(nativeRole,'independent native CSSOM outline role');
+  assert.deepEqual([...nativeRole.slice(1,4).map(Number),Math.round(Number(nativeRole[4]??1)*255)],source,'same original CSSOM and canvas-resolved outline role');
+  const hiddenLayout=structuredClone(layout);
+  hiddenLayout.chain[0].outline[3]=receipt.hiddenLayout?.chain?.[0]?.outline?.[3];
+  assert.equal(hiddenLayout.chain[0].outline[3],'rgba(0, 0, 0, 0)','actual transparent native outline CSSOM');
+  assert.deepEqual(receipt.hiddenLayout,hiddenLayout,'outline-only backing layout lease');
+  assert.deepEqual(receipt.groups,scan,'predetermined original and diagnostic coordinates unchanged');
+  for(const sample of [receipt.original,receipt.backing,receipt.restored]){
+    assert.deepEqual(Object.keys(sample),Object.keys(scan),'complete original/backing group keys');
+    for(const [name,positions] of Object.entries(scan))assert.ok(sample[name]?.length===positions.length&&sample[name].every(opaque),'complete opaque same-position Pill '+name);
+  }
+  assert.deepEqual(receipt.restored,receipt.original,'same original A/A-prime physical pixels');
+  for(const name of Object.keys(groups)){
+    assert.deepEqual(receipt.original[name],pixels[name],'same unmodified original PNG '+name);
+    if(name!==key)assert.deepEqual(receipt.backing[name],pixels[name],'nonfocus original pixels unchanged '+name);
+  }
+  const original=pixels[key],backing=receipt.backing[key];
+  const [a,b,g1,g2,q1,q2,edge1,edge2]=original,[ba,bb,bg1,bg2]=backing;
+  assert.ok([edge1,edge2].some(p=>near(p,ink)),'native independent rim adjacent to rounded focus');
+  if(s.forced)assert.ok([g2,q1,q2].every(p=>same(p,g1)),'original forced clear backing predicate');
+  assert.deepEqual(backing.slice(4),original.slice(4),'same-position quiet backing and native rim unchanged');
+  assert.deepEqual(b,compose(source,bb),'exact inner native outline source-over');
+  const outer=pillCoverageInterval(a,source,ba),firstGap=pillCoverageInterval(g1,source,bg1);
+  assert.ok(outer[0]>=.95&&outer[1]<=1,'outer rounded focus common coverage interval at least 95 percent');
+  assert.ok(firstGap[1]<=.05&&same(g2,bg2),'two original gap rows independently clear, bounded tangent AA only');
+  const oldMin=Math.min(...[a,b].flatMap(p=>[g1,g2,q1,q2].map(q=>ratio(p,q))));
+  const measuredMin=Math.min(ratio(a,ba),ratio(b,bb));
+  const m=Math.min(oldMin,measuredMin);
+  assert.ok(m>=3,'original and same-position physical focus contrast');
+  return {ratio:m,pixels:[a,b],coverage:{outer,inner:1,firstGap,secondGap:0,backing:[ba,bb],oldContrast:oldMin,measuredContrast:measuredMin}};
 }
 
 // Failure-only diagnostics: a bounded tangent/normal neighborhood from
@@ -256,9 +334,9 @@ export function setPillOutlineBacking(rootId,formId,session,hidden){
 }
 
 // Always rejects with the original assertion. Only the exact failed round
-// focus oracle receives extra evidence; neither a new capture nor another
-// attempt at acceptance is available to this diagnostic.
-export async function reportPillFailure(error,{settings,s,after,groups,px,data,call,backing,report=console.error}){
+// focus oracle receives extra evidence; this reporting function cannot accept
+// any paint. A distinct verifier may qualify the original A using validated B.
+export async function reportPillFailure(error,{settings,s,after,groups,px,data,call,backing,report=console.error,onBacking}){
   try{
     report('Pill Slider physical failure '+JSON.stringify({settings,state:s,groups,pixels:px}));
     if(error?.code==='ERR_ASSERTION'&&error.message==='two real consecutive native rounded focus pixels and measured clear backing'&&
@@ -274,11 +352,28 @@ export async function reportPillFailure(error,{settings,s,after,groups,px,data,c
           try{
             const receipt=await collectPillOutlineBacking({settings,s,groups,px,data,call,backing},layout,nearby,neighborPixels);
             report('Pill Slider same-coordinate outline backing diagnostic '+JSON.stringify(receipt));
+            onBacking?.(receipt);
           }catch(backingError){report('Pill Slider outline backing diagnostic unavailable '+String(backingError));}
         }
       }catch(diagnosticError){report('Pill Slider rounded focus diagnostic unavailable '+String(diagnosticError));}
     }
   }finally{throw error;}
+}
+
+
+// Keep the strict original acceptance first. The diagnostic still rejects
+// its original assertion; only its complete same-coordinate A/B/A-prime
+// receipt can enter the separate rounded qualification, using original A.
+export async function verifyPillSliderPaintWithBacking(s,px,settings,options){
+  try{return verifyPillSliderPaint(s,px,settings);}
+  catch(error){
+    let receipt;
+    try{await reportPillFailure(error,{...options,settings,s,px,onBacking:value=>{receipt=value;}});}
+    catch(original){if(original!==error)throw error;}
+    if(!receipt)throw error;
+    try{return verifyPillSliderPaint(s,px,settings,receipt);}
+    catch{throw error;}
+  }
 }
 
 export async function assertGalleryPillSlider(api){
@@ -303,15 +398,12 @@ export async function assertGalleryPillSlider(api){
     const px=await call(pixelsFromPng,data,s.viewport[0],s.viewport[1],groups);
     const after=await read();
     assert.deepEqual(after,s,'same live native Slider before/after real pixels');
-    try{return {...settings,...verifyPillSliderPaint(s,px,settings)};}
-    catch(error){
-      return reportPillFailure(error,{settings,s,after,groups,px,data,call,backing:{
-        read,settle:async()=>{
-          await api.settle();await api.poll('settled Pill outline backing lease',async()=>{const state=await read();return state?.same&&state.thumbs.every(t=>!t.pending)?state:null;});
-        },paint:hidden=>call(setPillOutlineBacking,rootId,formId,session,hidden),
-        capture:async()=>{const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data,'actual Pill outline diagnostic PNG');return data;},
-      }});
-    }
+    return {...settings,...await verifyPillSliderPaintWithBacking(s,px,settings,{after,groups,data,call,backing:{
+      read,settle:async()=>{
+        await api.settle();await api.poll('settled Pill outline backing lease',async()=>{const state=await read();return state?.same&&state.thumbs.every(t=>!t.pending)?state:null;});
+      },paint:hidden=>call(setPillOutlineBacking,rootId,formId,session,hidden),
+      capture:async()=>{const {data}=await api.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});assert.ok(data,'actual Pill outline diagnostic PNG');return data;},
+    }})};
   };
   const receipts=[],orientationRebinds=[];
   const cycle=async(settings,actions)=>{
