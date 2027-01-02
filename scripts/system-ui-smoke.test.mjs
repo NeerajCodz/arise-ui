@@ -6,6 +6,7 @@ import './tests/compact-badge-ink.test.mjs';
 import './tests/tech-panel-toggle-browser.test.mjs';
 import './tests/matrix-button-browser.test.mjs';
 import './tests/honey-dropdown-focus.test.mjs';
+import './tests/border-menubar-choice-browser.test.mjs';
 import './tests/data-panel-progress-browser.test.mjs';
 import './tests/matrix-switch-appearance.test.mjs';
 import './tests/data-panel-checkbox-appearance.test.mjs';
@@ -2529,6 +2530,8 @@ test('built System UI on real Chrome/Chromium', { timeout: 330_000 }, async () =
 
     await (await import('./terminal-muted-foreground-browser.mjs')).assertGalleryTerminalMutedForeground({send,evaluate,poll,settle,click,origin});
     await (await import('./neon-choice-ink-browser.mjs')).assertGalleryNeonChoiceInk({send,evaluate,poll,settle,click,origin});
+    await (await import('./border-menubar-choice-browser.mjs')).assertBorderNativeMenubar({send,evaluate,poll,settle,viewport,setMedia,visit,tab});
+    console.log('PASS: actual Border native Menubar choice indicator registration, trusted keyboard/pointer state and real check/mixed/dot paint at 1440/320 reduced/forced');
 
     await (await import('./default-tooltip-browser.mjs')).assertGalleryDefaultTooltip({send,evaluate,click,poll,viewport,setMedia,visit});
     await (await import('./neon-tooltip-browser.mjs')).assertGalleryNeonTooltip({send,evaluate,click,poll,settle,viewport,setMedia,visit});
