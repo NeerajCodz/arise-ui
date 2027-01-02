@@ -178,6 +178,51 @@ export async function rethrowGhostRimFailure(error,s,p,points,settings,readDepth
   throw error;
 }
 
+// Failure-only receipt for the original independent focus/clear-gap assertion.
+// The decoder reads bounded coordinates from the same supplied original PNG;
+// no recapture, sample change, acceptance fallback or state mutation.
+function isGhostFocusFailure(error,settings){
+  const expectedMessage='Ghost Switch '+(settings.variant??'default')+'/'+settings.width+'/'+settings.checked+' actual independent outline role at all four sides and clear exterior gap';
+  return (settings.focused??true)===true&&error instanceof assert.AssertionError&&error.code==='ERR_ASSERTION'&&error.operator==='=='&&
+    error.actual===false&&error.expected===true&&error.message.split('\n',1)[0]===expectedMessage;
+}
+
+export async function rethrowGhostFocusFailure(error,s,p,points,settings,readDepth,log=console.error){
+  if(!isGhostFocusFailure(error,settings))throw error;
+  try{
+    const expectedFocus=s.forced?s.system.Highlight:s.roles.edge;
+    const specs=[['top',[0,1]],['right',[-1,0]],['bottom',[0,-1]],['left',[1,0]]];
+    const original=specs.map(([side],i)=>{
+      const focus=p.focus[i],gap=p.gap[i],outside=p.outside[i],composed=over(expectedFocus,gap);
+      const nearRole=near(focus,composed),gapContrast=contrast(focus,gap),outsideContrast=contrast(focus,outside),clearGap=near(gap,outside);
+      return {side,focus:{point:points.focus[i],rgba:focus},gap:{point:points.gap[i],rgba:gap},outside:{point:points.outside[i],rgba:outside},
+        composed,nearRole,gapContrast,outsideContrast,clearGap,qualified:nearRole&&gapContrast>=3&&outsideContrast>=3&&clearGap};
+    });
+    // Symmetric predeclared radial offsets around the ORIGINAL focus sample.
+    // Include the adjacent clear gap, measured exterior and native rim cells.
+    const offsets=[-5,-4,-3,-2,-1,0,1,2,3,4,5];
+    let depth=null,depthError=null;
+    try{
+      const groups=Object.fromEntries(specs.map(([side,direction],i)=>[side,offsets.map(offset=>
+        points.focus[i].map((coordinate,j)=>coordinate+offset*direction[j]))]));
+      assert.ok(Object.values(groups).flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&y>=0&&x<s.width&&y<s.height),
+        'Ghost Switch focus depth outside original viewport');
+      const pixels=await readDepth(groups);
+      assert.ok(specs.every(([side])=>pixels?.[side]?.length===offsets.length&&pixels[side].every(opaque)),
+        'incomplete original PNG focus midpoint depth');
+      depth=specs.map(([side],i)=>({side,samples:offsets.map((offset,j)=>({offset,point:groups[side][j],rgba:pixels[side][j],
+        nearRole:near(pixels[side][j],original[i].composed),gapContrast:contrast(pixels[side][j],p.gap[i]),
+        outsideContrast:contrast(pixels[side][j],p.outside[i]),nearGap:near(pixels[side][j],p.gap[i]),nearOutside:near(pixels[side][j],p.outside[i])}))}));
+    }catch(failure){depthError=String(failure?.message??failure);}
+    log('Ghost Switch focus failure original PNG '+JSON.stringify({
+      settings,width:s.width,height:s.height,dpr:s.dpr,box:s.box,thumbBox:s.thumbBox,radius:s.radius,border:s.border,
+      native:s.native,form:s.form,state:s.state,same:s.same,focus:s.focus,outline:s.outline,focusInk:s.focusInk,
+      track:s.track,ink:s.ink,roles:s.roles,system:s.system,shadow:s.shadow,expectedFocus,original,depth,depthError
+    }));
+  }catch{/* A decoder, role calculation or logger failure must not replace the original assertion. */}
+  throw error;
+}
+
 async function pngPixels(png,width,height,groups){
   const image=await createImageBitmap(new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'}));
   try{
@@ -240,7 +285,11 @@ export async function assertGalleryGhostSwitch({send,evaluate,poll,settle,setMed
     const pixels=await call(pngPixels,data,s.width,s.height,points);
     const after=await read(false);
     try{receipt.push({...expected,...verifyGhostSwitchPaint(s,pixels,after,expected)});}
-    catch(error){await rethrowGhostRimFailure(error,s,pixels,points,expected,groups=>call(pngPixels,data,s.width,s.height,groups));}
+    catch(error){
+      const readDepth=groups=>call(pngPixels,data,s.width,s.height,groups);
+      if(isGhostFocusFailure(error,expected))await rethrowGhostFocusFailure(error,s,pixels,points,expected,readDepth);
+      await rethrowGhostRimFailure(error,s,pixels,points,expected,readDepth);
+    }
     return s;
   };
   const toggle=async(before,settings)=>{

@@ -170,3 +170,66 @@ test('Ghost measured original rim depth accepts its true inner cell but rejects 
   const shifted=structuredClone(f.p);shifted.edges[1]=read([664,506]);
   assert.throws(()=>verifyGhostSwitchPaint(f.s,shifted,structuredClone(f.s),f.settings),/four actual physical capsule rim sides/);
 });
+
+test('Ghost original focus failure receipt preserves exact error, all four focus/gap/outside predicates and bounded same-PNG radial samples',async()=>{
+  const {s,p,settings}=fixture({focused:true,fractional:true});
+  const points=ghostSwitchPoints(s),broken=structuredClone(p);broken.focus[1]=broken.outside[1];broken.gap[3]=[40,40,46,255];
+  let original;try{verifyGhostSwitchPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+  assert.ok(original instanceof assert.AssertionError);
+  assert.deepEqual([original.code,original.operator,original.actual,original.expected,original.message.split('\n')[0]],
+    ['ERR_ASSERTION','==',false,true,'Ghost Switch default/1440/false actual independent outline role at all four sides and clear exterior gap']);
+  assert.equal(typeof rimDiagnostic.rethrowGhostFocusFailure,'function','actual bounded failure-only focus diagnostic');
+  const before=structuredClone({s,broken,points,settings}),calls=[],logs=[];
+  const vectors=[[0,1],[-1,0],[0,-1],[1,0]],keys=['top','right','bottom','left'],offsets=[-5,-4,-3,-2,-1,0,1,2,3,4,5];
+  const read=async groups=>{calls.push(structuredClone(groups));return Object.fromEntries(keys.map((side,i)=>[side,groups[side].map((_,j)=>[11+i,j,20,255])]));};
+  await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,read,logs.push.bind(logs)),error=>error===original);
+  assert.deepEqual({s,broken,points,settings},before,'no mutation to original capture state or pixels');
+  assert.equal(calls.length,1,'one bounded additional read of supplied original PNG, no new screenshot');
+  const exactGroups=Object.fromEntries(keys.map((side,i)=>[side,offsets.map(offset=>points.focus[i].map((n,j)=>n+offset*vectors[i][j]))]));
+  assert.deepEqual(calls[0],exactGroups,'exact predetermined radial profile around each ORIGINAL focus cell');
+  assert.equal(logs.length,1);const prefix='Ghost Switch focus failure original PNG ';assert.ok(logs[0].startsWith(prefix));
+  const receipt=JSON.parse(logs[0].slice(prefix.length));
+  assert.deepEqual([receipt.box,receipt.thumbBox,receipt.outline,receipt.focusInk,receipt.expectedFocus,receipt.native,receipt.form],
+    [s.box,s.thumbBox,s.outline,s.focusInk,s.roles.edge,s.native,s.form]);
+  assert.deepEqual(receipt.original.map(row=>row.qualified),[true,false,true,false]);
+  assert.deepEqual([receipt.original[1].nearRole,receipt.original[1].gapContrast,receipt.original[1].outsideContrast,receipt.original[1].clearGap],[false,1,1,true]);
+  assert.ok(receipt.original[3].nearRole&&receipt.original[3].gapContrast>=3&&receipt.original[3].outsideContrast>=3&&!receipt.original[3].clearGap);
+  for(const [i,row] of receipt.original.entries()){
+    assert.deepEqual([row.side,row.focus.point,row.focus.rgba,row.gap.point,row.gap.rgba,row.outside.point,row.outside.rgba,row.composed],
+      [keys[i],points.focus[i],broken.focus[i],points.gap[i],broken.gap[i],points.outside[i],broken.outside[i],s.roles.edge]);
+  }
+  assert.equal(receipt.depthError,null);assert.equal(receipt.depth.length,4);
+  for(const [i,row] of receipt.depth.entries()){
+    assert.equal(row.side,keys[i]);assert.deepEqual(row.samples.map(x=>x.offset),offsets);
+    assert.deepEqual(row.samples.map(x=>x.point),exactGroups[keys[i]]);
+    assert.deepEqual(row.samples.map(x=>x.rgba),exactGroups[keys[i]].map((_,j)=>[11+i,j,20,255]));
+  }
+});
+
+test('Ghost focus receipt retains forced Highlight source-over and never changes original throw when unrelated or unavailable',async()=>{
+  const {s,p,settings}=fixture({focused:true,width:320,reduced:true,forced:true,variant:'inverse'}),points=ghostSwitchPoints(s),broken=structuredClone(p);
+  broken.focus[0]=[5,0,72,255];
+  let original;try{verifyGhostSwitchPaint(s,broken,structuredClone(s),settings);}catch(error){original=error;}
+  assert.ok(original);assert.equal(typeof rimDiagnostic.rethrowGhostFocusFailure,'function');
+  let reads=0,writes=0;const read=async()=>{reads++;throw Error('original focus depth decoder unavailable');},log=()=>{writes++;};
+  for(const error of [Error(original.message),new assert.AssertionError({message:original.message,actual:false,expected:true,operator:'==='}),
+    new assert.AssertionError({message:'some other native focus error',actual:false,expected:true,operator:'=='})]){
+    await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(error,s,broken,points,settings,read,log),e=>e===error);
+  }
+  await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,{...settings,focused:false},read,log),e=>e===original);
+  assert.deepEqual([reads,writes],[0,0],'no unrelated/non-focus diagnostic work');
+  const logs=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,read,logs.push.bind(logs)),e=>e===original);
+  assert.equal(reads,1);const prefix='Ghost Switch focus failure original PNG ',receipt=JSON.parse(logs[0].slice(prefix.length));
+  assert.deepEqual(receipt.expectedFocus,s.system.Highlight);assert.deepEqual(receipt.original[0].composed,over(s.system.Highlight,white));
+  assert.equal(receipt.original[0].nearRole,false);assert.equal(receipt.original[0].qualified,false);
+  assert.deepEqual(receipt.original.slice(1).map(row=>row.qualified),[true,true,true]);
+  assert.equal(receipt.depth,null);assert.match(receipt.depthError,/focus depth decoder unavailable/);
+  await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,read,()=>{throw Error('logger error');}),e=>e===original);
+  assert.equal(reads,2);
+  const out=structuredClone(points);out.focus[1]=[s.width-1,50];
+  const bounded=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,out,settings,read,bounded.push.bind(bounded)),e=>e===original);
+  assert.equal(reads,2,'out-of-viewport radial group is never decoded');assert.match(JSON.parse(bounded[0].slice(prefix.length)).depthError,/outside original viewport/);
+  const malformed=async groups=>Object.fromEntries(Object.keys(groups).map(side=>[side,[[20,20,20,255]]]));
+  const incomplete=[];await assert.rejects(rimDiagnostic.rethrowGhostFocusFailure(original,s,broken,points,settings,malformed,incomplete.push.bind(incomplete)),e=>e===original);
+  assert.match(JSON.parse(incomplete[0].slice(prefix.length)).depthError,/incomplete original PNG/);
+});
