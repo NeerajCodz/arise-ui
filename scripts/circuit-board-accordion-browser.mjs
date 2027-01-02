@@ -84,6 +84,41 @@ export function assertCircuitStrip({before,after,kind,peer,pixels,label}){
   for(const ratio of ratios)assert.ok(ratio>=3,label+' real physical contrast '+ratio);
   return Math.min(...ratios);
 }
+// Failure-only evidence: decode a bounded depth from the same original PNG
+// already used by the strict strip oracle. Never adjust its coordinates,
+// source roles, one-/two-cell requirement, contrast floor or original error.
+export async function rethrowCircuitSeamContrastFailure(error,input,coords,{
+  readDepth,reportFailure=line=>process.stderr.write(line+'\n')
+}={}){
+  const {before,after,kind,peer,pixels,label}=input;
+  if(error instanceof assert.AssertionError&&kind==='seam'&&label==='bottom seam @1440'&&before.width===1440&&
+     !before.effects&&!before.reduced&&!before.forced&&error.message.startsWith(label+' real physical contrast ')){
+    try{
+      assert.deepEqual(after,before);
+      assert.throws(()=>assertCircuitStrip(input),candidate=>candidate instanceof assert.AssertionError&&candidate.message===error.message);
+      const [l,,r,b]=before.box,normalY=Math.round(b)-1,x=coords.peer[0];
+      assert.ok([.25,.75].some(p=>x===Math.floor(l+(r-l)*p)));
+      assert.deepEqual(coords.peer,[x,normalY-3]);
+      assert.deepEqual(coords.points,Array.from({length:5},(_,i)=>[x,normalY-2+i]));
+      const depthPoints=Array.from({length:13},(_,i)=>[x,normalY-8+i]);
+      assert.ok(depthPoints.every(([px,py])=>px>=0&&px<before.width&&py>=0&&py<before.height));
+      const depth=await readDepth(depthPoints);
+      assert.ok(Array.isArray(depth)&&depth.length===depthPoints.length&&depth.every(p=>valid(p)&&p[3]===255));
+      const at=point=>depth[point[1]-depthPoints[0][1]];
+      assert.deepEqual(at(coords.peer),peer);
+      for(const [i,point]of coords.points.entries())assert.deepEqual(at(point),pixels[i]);
+      const ratio=relativePixelContrast(pixels[2].slice(0,3),peer.slice(0,3));
+      assert.equal(error.message,label+' real physical contrast '+ratio);
+      await reportFailure('Circuit Accordion original seam contrast failure witness: '+JSON.stringify({
+        label,before,after,role:before.edge,focusRole:before.focusInk,contrast:ratio,
+        peer:{point:coords.peer,pixel:peer},strip:coords.points.map((point,i)=>({point,pixel:pixels[i]})),
+        depth:depthPoints.map((point,i)=>({point,pixel:depth[i]}))
+      }),error);
+    }catch{/* The original strict strip error remains authoritative. */}
+  }
+  throw error;
+}
+
 function readPixels(data,width,height,positions){
   return createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/png'})).then(bmp=>{
     try{
@@ -158,8 +193,15 @@ export async function assertCircuitAccordion({send,evaluate,poll,settle,viewport
     const after=evidence(await read());
     const pixels=await call(readPixels,data,s.width,s.height,positions);
     let cursor=0;
-    const ratios=strips.map(q=>{const peer=pixels[cursor++],strip=pixels.slice(cursor,cursor+=q.points.length);
-      return assertCircuitStrip({before,after,kind:q.kind,peer,pixels:strip,label:q.label+' @'+s.width});});
+    const ratios=[];
+    for(const q of strips){
+      const peer=pixels[cursor++],strip=pixels.slice(cursor,cursor+=q.points.length);
+      const input={before,after,kind:q.kind,peer,pixels:strip,label:q.label+' @'+s.width};
+      try{ratios.push(assertCircuitStrip(input));}
+      catch(error){await rethrowCircuitSeamContrastFailure(error,input,q,{
+        readDepth:points=>call(readPixels,data,s.width,s.height,points)
+      });}
+    }
     const peer=pixels[cursor++],patch=pixels.slice(cursor),stroke=r.stroke;
     assert.ok(valid(peer)&&peer[3]===255&&valid(stroke)&&stroke[3]>0);
     const ink=stroke.slice(0,3).map((x,i)=>Math.round((x*stroke[3]+peer[i]*(255-stroke[3]))/255));
