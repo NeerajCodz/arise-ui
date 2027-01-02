@@ -131,6 +131,12 @@ test('Large backing probe retains original physical error, exact original A/A-pr
   assert.deepEqual(receipt.report.original,receipt.report.restored);assert.deepEqual(receipt.report.original.slice(0,points.length),malformed);
   assert.deepEqual(receipt.report.before,s);assert.deepEqual(receipt.report.after,s);
   assert.equal(receipt.report.cornerGroups.length,4);assert.equal(receipt.report.cornerGroups[0].length,5);
+  assert.deepEqual(receipt.report.sideGroups.map(group=>group.length),[21,21]);
+  for(const [i,index] of [2,4].entries()){
+    const [x,y]=points[index][0],expected=[];
+    for(let dy=-3;dy<=3;dy++)for(let dx=-1;dx<=1;dx++)expected.push([x+dx,y+dy]);
+    assert.deepEqual(receipt.report.sideGroups[i],expected);
+  }
   for(const mode of ['hidden-geometry','restored-identity','original-mismatch','restored-pixel','capture-fails','hide-fails','missing-hidden','restore-fails']){
     const bad=make(mode);
     await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(edgeError,bad.callbacks,bad.report,bad.failure),error=>error===edgeError);
@@ -159,12 +165,12 @@ test('Large backing probe retains original physical error, exact original A/A-pr
   const driftCase=make('restored-side-drift',drift);
   await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(driftError,driftCase.callbacks,driftCase.report,driftCase.failure),error=>error===driftError);
   const failed=driftCase.status(),attempt=failed.failure.attemptedReceipt;
-  assert.equal(failed.hiddenNow,false);assert.equal(failed.restoreCalls,1);assert.ok(!failed.report);
+  assert.equal(failed.hiddenNow,false);assert.equal(failed.restoreCalls,1);assert.equal(failed.captureCount,2);assert.ok(!failed.report);
   assert.equal(failed.failure.restorationExact,false);assert.match(failed.failure.diagnostic,/exact original A\/A-prime physical sample restoration/);
   assert.deepEqual(attempt.original[2][0],[144,158,178]);assert.deepEqual(attempt.restored[2][0],[145,158,177]);
   assert.deepEqual(attempt.original[4][0],[145,159,178]);assert.deepEqual(attempt.restored[4][0],[145,158,178]);
   assert.deepEqual(attempt.hidden[2][0],[25,49,59]);assert.deepEqual(attempt.hidden[4][0],[25,49,59]);
-  assert.deepEqual(attempt.points,points);assert.equal(attempt.cornerGroups.length,4);
+  assert.deepEqual(attempt.points,points);assert.equal(attempt.cornerGroups.length,4);assert.deepEqual(attempt.sideGroups,receipt.report.sideGroups);
   assert.deepEqual(attempt.before,s);assert.deepEqual(attempt.hiddenState,hidden);assert.deepEqual(attempt.after,s);
   assert.notDeepEqual(attempt.original,attempt.restored);
   const corner=make('good',cornerBad);
@@ -178,4 +184,47 @@ test('Large backing probe retains original physical error, exact original A/A-pr
   const logger=make();
   await assert.rejects(receiptBrowser.rethrowLargeBackingOnFailure(edgeError,logger.callbacks,()=>{throw Error('logger failed');},()=>{throw Error('logger failed again');}),error=>error===edgeError);
   assert.equal(logger.status().restoreCalls,1);
+});
+
+
+test('Large corner comparison uses the same-row fully exterior backing measured in the original failed Archive job',()=>{
+  // The original and hidden/restored PNGs in job 164851535271 agreed at
+  // all four corner cells and their side neighbors. The two old top
+  // exterior cells were a different existing gallery grid row. Isolate
+  // ONLY the corner predicate with controlled exact-role side witnesses;
+  // the actual measured side colors below must still fail the full oracle.
+  const {s,pixels}=fixture();
+  s.width=1440;s.height=900;s.bounds=[982,494,1238,518];
+  const points=largeRailPoints(s);
+  const cornerPoints=[[983,495],[1236,495],[1236,516],[983,516]],
+    outsidePoints=[[981,495],[1238,495],[1238,516],[981,516]];
+  assert.deepEqual(points.slice(5),cornerPoints.map((point,i)=>[point,outsidePoints[i]]));
+  const actualCorner=[28,28,34],oldExterior=[[26,39,47],[26,38,47],[28,28,34],[28,28,34]];
+  const original=structuredClone(pixels);
+  original.splice(5,4,...oldExterior.map(backing=>[actualCorner,backing]));
+  assert.throws(()=>verifyLargeRailPixels(s,original),/physical capsule clipping corner 0 against actual exterior/);
+  const corrected=structuredClone(pixels);
+  corrected.splice(5,4,...outsidePoints.map(()=>[actualCorner,actualCorner]));
+  assert.deepEqual(verifyLargeRailPixels(s,corrected).cornerDeltas,[0,0,0,0]);
+  const actualSides=structuredClone(corrected);
+  actualSides[2][0]=[144,158,178];actualSides[4][0]=[145,159,178];
+  assert.throws(()=>verifyLargeRailPixels(s,actualSides),/physical capsule edge 1 against actual adjacent backing/);
+  for(let i=0;i<4;i++)for(const change of [
+    p=>{p[5+i][0]=[148,163,184];}, // actual leaked native rim
+    p=>{p[5+i][1]=[26,39,47];}, // unrelated backing
+    p=>{p[5+i]=[[148,163,184],[148,163,184]];}, // flooded corner, no edge contrast
+  ]){
+    const bad=structuredClone(corrected);change(bad);
+    assert.throws(()=>verifyLargeRailPixels(s,bad),new RegExp('physical capsule clipping corner '+i+' against actual exterior'));
+  }
+  // Geometry remains relative to the real bounds, including noninteger
+  // positions. The whole exterior cell is outside the native rail.
+  for(const bounds of [[982,494,1238,518],[982.5,494.25,1238.25,518.25],[40.25,50.25,240.5,74.25]]){
+    const [l,t,r,b]=bounds,probe=largeRailPoints({...s,bounds});
+    assert.deepEqual(probe.slice(5).map(g=>g[0]),[[Math.floor(l)+1,Math.floor(t)+1],[Math.ceil(r)-2,Math.floor(t)+1],[Math.ceil(r)-2,Math.ceil(b)-2],[Math.floor(l)+1,Math.ceil(b)-2]]);
+    for(const [i,[corner,exterior]] of probe.slice(5).entries()){
+      assert.equal(exterior[1],corner[1]);
+      assert.ok(i===0||i===3?exterior[0]+1<=l:exterior[0]>=r);
+    }
+  }
 });

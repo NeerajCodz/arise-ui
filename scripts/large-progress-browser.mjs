@@ -120,11 +120,13 @@ export function largeRailPoints(s) {
     [...unique(b).map(py=>[xMid,py-1]),[xMid,Math.ceil(b)+1]],
     [...unique(l).map(px=>[px,y]),[Math.floor(l)-2,y]],
   ];
+  // Compare each unchanged clipped corner cell to its same-row, fully
+  // exterior side cell, not a different horizontal gallery grid row.
   const corners=[
-    [[Math.floor(l)+1,Math.floor(t)+1],[Math.floor(l)+1,Math.floor(t)-2]],
-    [[Math.ceil(r)-2,Math.floor(t)+1],[Math.ceil(r)-2,Math.floor(t)-2]],
-    [[Math.ceil(r)-2,Math.ceil(b)-2],[Math.ceil(r)-2,Math.ceil(b)+1]],
-    [[Math.floor(l)+1,Math.ceil(b)-2],[Math.floor(l)+1,Math.ceil(b)+1]],
+    [[Math.floor(l)+1,Math.floor(t)+1],[Math.floor(l)-1,Math.floor(t)+1]],
+    [[Math.ceil(r)-2,Math.floor(t)+1],[Math.ceil(r),Math.floor(t)+1]],
+    [[Math.ceil(r)-2,Math.ceil(b)-2],[Math.ceil(r),Math.ceil(b)-2]],
+    [[Math.floor(l)+1,Math.ceil(b)-2],[Math.floor(l)-1,Math.ceil(b)-2]],
   ];
   const points=[[[xL,y],[xR,y]],...edges,...corners];
   assert.ok(points.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'all predetermined paint samples in viewport');
@@ -195,14 +197,30 @@ function largeCornerBackingGroups(s,points) {
   const directions=[[-1,-1],[1,-1],[1,1],[-1,1]];
   const groups=points.slice(5).map(([point,exterior],index)=>{
     const [x,y]=point,[dx,dy]=directions[index];
-    return [point,exterior,[x+dx*2,y],[x,y+dy*2],[x+dx*2,y+dy*2]];
+    // Keep the previous cross-row exterior as diagnostic evidence. The
+    // new same-row exterior already covers the original outward-x probe.
+    const oldExterior=[x,dy<0?Math.floor(s.bounds[1])-2:Math.ceil(s.bounds[3])+1];
+    return [point,exterior,oldExterior,[x,y+dy*2],[x+dx*2,y+dy*2]];
   });
   assert.ok(groups.length===4&&groups.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'all predetermined same-coordinate corner backing points in viewport');
   return groups;
 }
 
+// Failure-only midpoint profiles from the same three PNGs. On each curved
+// side, include every original candidate column plus one on either side,
+// within three rows of the predetermined tangent midpoint.
+function largeSideBackingGroups(s,points) {
+  const groups=[points[2],points[4]].map(group=>{
+    const candidates=group.slice(0,-1),xs=candidates.map(p=>p[0]),y=candidates[0][1],out=[];
+    for(let dy=-3;dy<=3;dy++)for(let x=Math.min(...xs)-1;x<=Math.max(...xs)+1;x++)out.push([x,y+dy]);
+    return out;
+  });
+  assert.ok(groups.length===2&&groups.every(g=>g.length>=21&&g.length<=28)&&groups.flat().every(([x,y])=>Number.isSafeInteger(x)&&Number.isSafeInteger(y)&&x>=0&&x<s.width&&y>=0&&y<s.height),'all predetermined same-coordinate side backing points in viewport');
+  return groups;
+}
+
 async function collectLargeBackingReceipt({state,pixels,points,originalPng,settings,read,decode,capture,hide,restore,settle},recordFailedRestore) {
-  const cornerGroups=largeCornerBackingGroups(state,points),groups=[...points,...cornerGroups];
+  const cornerGroups=largeCornerBackingGroups(state,points),sideGroups=largeSideBackingGroups(state,points),groups=[...points,...cornerGroups,...sideGroups];
   const validate=colors=>{
     assert.ok(Array.isArray(colors)&&colors.length===groups.length&&colors.every((group,i)=>group.length===groups[i].length&&group.every(validRgb)),'complete original RGB backing samples');
     return colors;
@@ -226,7 +244,7 @@ async function collectLargeBackingReceipt({state,pixels,points,originalPng,setti
   assert.deepEqual(after,state,'exact original native state restored after backing probe');
   const restored=validate(await decode(await capture(),groups));
   assert.deepEqual(await read(),state,'same restored native state before/after PNG');
-  const receipt={settings,before:state,hiddenState,after,points,cornerGroups,original,hidden,restored};
+  const receipt={settings,before:state,hiddenState,after,points,cornerGroups,sideGroups,original,hidden,restored};
   try {
     assert.deepEqual(restored,original,'exact original A/A-prime physical sample restoration');
   }catch(error){
